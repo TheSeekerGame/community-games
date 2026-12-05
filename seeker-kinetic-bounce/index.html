@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' https://rpc.mainnet.chain.robinhood.com https://robinhood.drpc.org wss://relay.damus.io wss://nos.lol wss://relay.primal.net wss://offchain.pub wss://nostr.mom wss://relay.nostr.net ws://localhost:* ws://127.0.0.1:*; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0F0E16">
+<title>SEEKER - kinetic bounce</title>
+<meta name="description" content="SEEKER - kinetic bounce: cling to turning rock, launch, and climb ahead of the dark flood. An arcade game in the universe of The Seeker.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="space" aria-hidden="true"></canvas>
+<canvas id="game" width="180" height="320" aria-label="SEEKER - kinetic bounce"></canvas>
+<p id="msg" hidden></p>
+<noscript><p id="noscript">SEEKER - kinetic bounce needs JavaScript to run.</p></noscript>
+<script src="src/boot.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

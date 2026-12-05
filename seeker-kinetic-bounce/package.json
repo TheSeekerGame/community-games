@@ -1,0 +1,12 @@
+{
+  "name": "seeker-kinetic-bounce",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SEEKER - kinetic bounce: cling to turning rock, launch, climb. An arcade game in the universe of The Seeker.",
+  "license": "(MIT OR Apache-2.0)",
+  "scripts": {
+    "test": "node --test",
+    "serve": "node tools/serve.mjs"
+  }
+}

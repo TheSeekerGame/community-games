@@ -10,6 +10,7 @@ at <https://theseekergame.github.io/community-games/>.
 | [Soundings](soundings/) | A quiet ice-fishing game on the frozen sea of The Seeker's planet, with SEEKER NET seekers at your side. | [play](https://theseekergame.github.io/community-games/soundings/) |
 | [Dweller](dweller/) | A dark side-scroller: stay in the shadow, avoid the light, reach the rainbow crystal. | [play](https://theseekergame.github.io/community-games/dweller/) |
 | [Resonance Vault](seeker-resonance-vault/) | A tactical match-three descent through six icy chambers. Thaw frost, borrow creature powers, and uncover Theorem relics. By [@QuillshiftGame](https://x.com/QuillshiftGame). | [play](https://theseekergame.github.io/community-games/seeker-resonance-vault/) |
+| [SEEKER - kinetic bounce](seeker-kinetic-bounce/) | A one-button arcade climb: cling to turning rocks and launch from one to the next, up an endless shaft, world after world, while the Fog of Nothing rises below. Alone, against bots, or in a battle royale of up to four. By [@eskabe_btc](https://x.com/eskabe_btc). | [play](https://theseekergame.github.io/community-games/seeker-kinetic-bounce/) |
 
 ## Adding a game
 

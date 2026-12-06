@@ -81,12 +81,19 @@
     .btn.play:hover, .btn.play:focus-visible { background: #ffffff; outline: none; }
     .btn.ghost { color: var(--text); background: rgba(11, 13, 19, 0.55); box-shadow: inset 0 0 0 var(--u) var(--line2); }
     .btn.ghost:hover, .btn.ghost:focus-visible { box-shadow: inset 0 0 0 var(--u) var(--muted); outline: none; }
-    /* the selector: small covers, the current one filling a line until the next */
+    /* the selector: small covers, the current one filling a line until the next. It keeps to
+       the right of the banner's words (--picks-from, measured by the script), its covers narrow
+       to share that room, and where they would get too small it is not shown (.cramped) */
     .picks { position: absolute; z-index: 3; right: 0; left: 0; bottom: calc(var(--u) * 8); pointer-events: none; }
-    .picks .wrap { display: flex; justify-content: flex-end; gap: calc(var(--u) * 3); }
-    .pick { pointer-events: auto; position: relative; width: calc(var(--u) * 66); padding: 0; border: 0; background: var(--panel); color: var(--muted); font: inherit; text-align: left; cursor: pointer; clip-path: var(--cut1); opacity: 0.72; transition: opacity 0.08s; }
+    .picks .wrap { display: flex; justify-content: flex-end; gap: calc(var(--u) * 3); padding-left: var(--picks-from, 0px); }
+    .hero.cramped .picks { visibility: hidden; }
+    .pick { pointer-events: auto; position: relative; flex: 0 1 calc(var(--u) * 66); min-width: calc(var(--u) * 44); padding: 0; border: 0; background: var(--panel); color: var(--muted); font: inherit; text-align: left; cursor: pointer; clip-path: var(--cut1); opacity: 0.72; transition: opacity 0.08s; }
     .pick img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
     .pick span { display: block; padding: var(--u) calc(var(--u) * 3) calc(var(--u) * 2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* a narrow cover keeps its name readable: the pixel font at two thirds, still on its grid
+       (the selector is only shown where --u is 3px, so 180px is 60 units) */
+    .pick { container-type: inline-size; }
+    @container (max-width: 180px) { .pick span { font-size: calc(var(--px) * 2 / 3); line-height: calc(var(--u) * 8); padding: calc(var(--u) * 2) calc(var(--u) * 3); } }
     .pick i { position: absolute; left: 0; bottom: 0; height: var(--u); width: 0; background: var(--pale); }
     .pick.on { opacity: 1; color: var(--text); }
     .pick:hover, .pick:focus-visible { opacity: 1; outline: none; }
@@ -306,6 +313,40 @@
         fill(games[cur]);
         tag.style.minHeight = th + 'px';
         chips.style.minHeight = ch + 'px';
+        place();
+      }
+      // the selector begins right of whatever of the words reaches down beside it (the tagline
+      // line by line, the tags, the buttons), for every game; where the covers would have to get
+      // narrower than they may, it is left out
+      function place() {
+        const hero = picks.closest('.hero');
+        hero.classList.remove('cramped');
+        picks.style.removeProperty('--picks-from');
+        const box = picks.getBoundingClientRect();
+        if (!box.height) return;                           // no selector on this screen
+        const step = parseFloat(getComputedStyle(picks).columnGap) || 0, line = document.createRange();      // the room between two covers
+        const need = () => {                               // where the covers may begin, as they stand now
+          const top = pickEls[0].getBoundingClientRect().top;
+          let right = box.left;
+          for (const g of games) {
+            fill(g);
+            const tag = $('heroTag'), shown = tag.getBoundingClientRect().bottom;      // a tagline cut short on short screens: only its lines in view count
+            line.selectNodeContents(tag);
+            const rects = [...[...line.getClientRects()].filter((r) => r.top < shown - 1), ...[...$('heroChips').children, ...document.querySelectorAll('.hero .actions > *')].map((el) => el.getBoundingClientRect())];
+            for (const r of rects) if (r.bottom > top - step * 3) right = Math.max(right, r.right);      // as much room above the covers as beside them
+          }
+          fill(games[cur]);
+          return Math.ceil(right - box.left + step * 3);
+        };
+        const set = (px) => picks.style.setProperty('--picks-from', px + 'px');
+        // measured first with the covers at their largest, so it holds; covers that narrow get
+        // lower too and may clear a line: then the room is measured again, and kept if it holds
+        const safe = need();
+        set(safe);
+        const less = need();
+        let from = safe;
+        if (less < safe) { set(less); if (need() <= less) from = less; else set(safe); }
+        hero.classList.toggle('cramped', pickEls[0].getBoundingClientRect().left < box.left + from - 1);      // the covers ran out of room
       }
       show(0);
       fit();
@@ -320,7 +361,7 @@
         const tick = (now) => {
           const k = Math.min(1, (now - t0) / PERIOD);
           if (!hold) pickEls[cur].querySelector('i').style.width = `${Math.floor(k * 12) / 12 * 100}%`;
-          if (!hold && k >= 1) show((cur + 1) % games.length);
+          if (!hold && k >= 1 && !hero.classList.contains('cramped')) show((cur + 1) % games.length);      // no turning without the selector
           if (hold) t0 = now - (pickEls[cur].querySelector('i').style.width ? parseFloat(pickEls[cur].querySelector('i').style.width) / 100 * PERIOD : 0);
           requestAnimationFrame(tick);
         };

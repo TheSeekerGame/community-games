@@ -1,0 +1,108 @@
+// Taking things from a world and making things of them: the cutter and its beam, the scanner, the pieces that come of it,
+// and the analyser aboard. The rules are in src/craft; this is where they meet the ground, the body and the keys.
+//
+//   early                       true until the scanner can see further than this dimension: doors, ringing and brews are not there yet
+//   targets(pos, reach, add)    what can be picked, cut or scanned, for place.targets
+//   use(T)                      E on one of them        update(dt, t) -> true while it keeps the hands busy
+//   scan()                      F: a wave runs out, and what can be taken near by shows its mark
+//   hud(state)                  the signs: mark, found, plan          bench() opens the analyser
+import { Craft, fits } from '../craft/bench.js';
+import { cook, edible, stats as mealStats } from '../craft/cook.js';
+import { PLANS } from '../craft/plans.js';
+import { bandOf, kindOf, lootOf, propsOf, tintOf } from '../craft/matter.js';
+import { clamp, damp, norm, len, dot, cross } from '../core/math.js';
+import { hash3, hash2, unit } from '../core/hash.js';
+import { ranked } from '../essence/essence.js';
+
+const ROOM = 10, REACH = 3.4, SEE = 13, HARD = new Set(['tree', 'giant', 'stone', 'crystal']);      // kinds of things without a better bag; how far the beam goes, how close a creature must be
+const LONG = 9, RINGS = 38;                                    // seconds a mark stays after a scan; how fast the wave runs, m/s
+const PLAIN = new Set(['wood', 'heart', 'stone', 'metal', 'crystal', 'fibre']);      // said beside the name of the kind it came from
+const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+export class Work {
+  constructor(game, saved) { this.g = game; this.C = new Craft(saved); this.on = null; this.half = new Map(); this.found = []; this.view = null; this.late = []; this.glint = 0; this.shown = 0; this.changed = true; this.meal = saved?.meal?.left > 0 ? saved.meal : null; this.apply(); }
+  get early() { return this.C.stat('scanner', 'level', 1) < 4; }
+  save() { return { ...this.C.save(), meal: this.meal }; }
+  get band() { return Math.min(4, this.C.stat('cutter', 'band', 1) + this.fed.band); }
+  get room() { return this.C.stat('bag', 'room', ROOM); }
+  // a thing made is a thing one has: what it does to the body
+  apply() { const w = this.g.walker, C = this.C, m = this.fed = mealStats(this.meal); if (w) w.gear = { leap: C.stat('boots', 'leap', 1) * m.leap, pace: C.stat('boots', 'pace', 1) * m.pace, glide: C.stat('wing', 'glide', 0), fall: m.fall }; this.lamp = C.stat('lamp', 'light', 1); this.view?.setTool?.(C.gear.cutter); this.changed = true; }
+  enter(P) { this.leave(); const M = this.g.mods.cutview; if (!M) return; try { this.view = new M.CutView({ stage: this.g.stage, bus: this.g.bus, planet: P.planet, body: this.g.body3 }); this.view.setTool(this.C.gear.cutter); } catch (e) { console.error('cutter:', e); this.view = null; } }
+  leave() { this.stop(); this.view?.dispose(); this.view = null; this.half.clear(); this.found.length = 0; this.late.length = 0; }
+
+  // ---- what is in reach
+  targets(pos, reach, add, all = true) {
+    const g = this.g, P = g.place, u = norm(pos), H = this._h || (this._h = []);
+    if (all) for (const h of P.planet.near(pos, reach, P.hits)) if (h.spec.role !== 'crystal') add({ type: 'plant', pos: h.pos, reach: reach + 0.4, spec: h.spec, hit: h });
+    for (const h of P.planet.near(pos, REACH, H, 'cut')) { const R = Math.max(0.12, (h.sp.radius || 0.3) * h.scale), tall = (h.sp.height || h.spec.size) * h.scale, y = clamp(tall * 0.55, 0.15, 1.35), to = [0, 1, 2].map((i) => pos[i] - h.pos[i]), k = dot(to, u), f = norm(to.map((c, i) => c - u[i] * k)); add({ type: 'cut', pos: h.pos.map((c, i) => c + u[i] * y + f[i] * Math.min(R, 2) * 0.8), reach: REACH + 1.4, spec: h.spec, hit: h, band: bandOf(h.spec), R, tall, bias: h.spec.role === 'tree' ? 0.1 : 0.2 }); }
+    if (all) for (const b of P.parts.herd?.near?.(pos, SEE) || []) if (b.spec && b.pos && !this.C.known[`b${b.spec.id}`]) add({ type: 'life', pos: b.pos, reach: SEE + (b.spec.size || 1), spec: b.spec, being: b, bias: 0.045 * far(b.pos, pos) + 0.28 * far(b.pos, pos) - 0.6 });
+  }
+  use(T) {
+    if (T.type === 'plant') return this.pick(T); if (T.type === 'life') { this.on = { T, k: 0, what: 'life' }; this.view?.setTool?.(this.C.gear.scanner); return; } if (this.full(T.spec)) return; const tool = this.band, id = T.hit.id; this.on = { T, what: 'cut', k: this.half.get(id) || 0, good: 0, all: 0, dull: T.band > tool, seed: hash2(T.spec.id, T.hit.i + 7), t: 0, next: 0, seam: null };
+    if (!this.on.dull) { this.g.bus.emit('cut-start', { pos: T.pos, spec: T.spec, band: T.band, tool }); }
+  }
+  pick(T) { const g = this.g; if (this.full(T.spec)) return; const n = lootOf(T.spec); this.take(T); this.view?.pick?.(T.hit); g.acts.act('reach', 0.8); g.bus.emit('picked', { pos: T.pos, item: this.gain(T.spec, n, 0.35) }); }
+  take(T) { const P = this.g.place, m = P.memory; P.planet.take(T.hit); m.taken.push(T.hit.id); if (m.taken.length > 3000) m.taken.shift(); }
+  full(spec) { const S = this.g.satchel, k = kindOf(spec); if (S.length < this.room || S.some((x) => x.species === spec.id && x.kind === k)) return false; this.g.face.tell('Satchel full'); return true; }
+  // ---- a meal: what it is made of decides what it does, for a few minutes. One at a time
+  eat(items) { const g = this.g, m = cook(items); if (!m) return null; for (const it of items) { it.count = (it.count || 1) - 1; if (it.count <= 0) { const i = g.satchel.indexOf(it); if (i >= 0) g.satchel.splice(i, 1); } } this.meal = { ...m, left: m.secs }; const first = !g.known[`m${m.key}`]; g.known[`m${m.key}`] = 1; this.apply(); g.ledger.add({ type: 'meal', key: m.key }); g.bus.emit('meal', { meal: m, on: true, first }); g.save(); return m; }
+  kitchen() {
+    const g = this.g, L = g.satchel.filter(edible); if (!L.length || !g.ui) return g.acts.coffee(null); g.ui.open('cook', { items: L, meal: this.meal, known: (m) => !!g.known[`m${m.key}`], onCook: (items) => { g.ui.close(); g.acts.coffee(null, () => this.eat(items)); }, onCoffee: () => { g.ui.close(); g.acts.coffee(null); } });
+  }
+  _digest(dt) { const m = this.meal; if (!m) return; m.left -= dt; if (m.left <= 0) { this.meal = null; this.apply(); this.g.bus.emit('meal', { meal: m, on: false }); } }
+  stop(done = false) { const o = this.on; if (!o) return; this.on = null; if (o.what === 'cut') { if (!o.dull) { this.half.set(o.T.hit.id, done ? 0 : o.k); this.g.bus.emit('cut-stop', { done }); } this.view?.beam?.(null); } else this.view?.setTool?.(this.C.gear.cutter); if (this.g.acts.gesture?.name === 'cut') this.g.acts.gesture = null; }
+
+  update(dt, t) {
+    this._digest(dt); const g = this.g, w = g.walker, I = g.input; for (let i = this.late.length - 1; i >= 0; i--) if ((this.late[i].s -= dt) <= 0) this.late.splice(i, 1)[0].f(); this.scanned(dt); const o = this.on, out = g.mode === 'foot' && !w.inside; this.view?.show?.(out && !!o); if (out && this.view) this.view.update(dt, t, g.person());
+    if (!o) return false; if (!out || I.let('use') || !I.down.has('use') || w.mode === 'swim' && o.what === 'cut') { this.stop(); return true; } g.acts.lookAt = o.T.pos; const G = g.acts.gesture; if (!G || G.name !== 'cut') g.acts.act('cut', 3); g.acts.gesture.t = 0.4; return o.what === 'life' ? this._life(o, dt) : this._cut(o, dt);
+  }
+  // the beam goes where one looks; the seam wanders, slowly, over what is being cut
+  _cut(o, dt) {
+    const g = this.g, w = g.walker, T = o.T, h = T.hit, u = norm(h.pos), E = g.stage.eye, L = g._look, C = this.C, tool = this.band; const to = [0, 1, 2].map((i) => w.pos[i] - h.pos[i]), up = dot(to, u), flat = to.map((c, i) => c - u[i] * up), d = len(flat); if (d - Math.min(T.R, 40) > REACH + 1.2) { this.stop(); return true; } const f = flat.map((c) => c / (d || 1)), side = cross(u, f);
+    const lo = 0.12, hi = clamp(T.tall * 0.85, 0.25, 2.3), wide = Math.min(T.R * 0.62, 1.1), front = Math.min(T.R, d - 0.3); let ax = 0, ay = 1; { const k = [0, 1, 2].map((i) => h.pos[i] + f[i] * front * 0.8 - E[i]), q = -(L.x * f[0] + L.y * f[1] + L.z * f[2]); if (q > 0.05) { const s = -dot(k, f) / q, p = [E[0] + L.x * s, E[1] + L.y * s, E[2] + L.z * s], r = p.map((c, i) => c - h.pos[i]); ax = clamp(dot(r, side), -T.R * 0.8, T.R * 0.8); ay = clamp(dot(r, u), lo, hi + 0.3); } }
+    const at = (x, y) => { const z = Math.sqrt(Math.max(0, front * front - Math.min(x * x, front * front))); return h.pos.map((c, i) => c + side[i] * x + u[i] * y + f[i] * z); }, hand = [0, 1, 2].map((i) => w.pos[i] + u[i] * 1.15 - f[i] * 0.35), to3 = at(ax, ay); o.t += dt;
+    if (o.dull) { if (o.t >= o.next) { o.next = o.t + 0.16 + 0.1 * unit(hash2(o.seed, Math.floor(o.t * 9))); this.view?.glance?.(to3); g.bus.emit('cut-glance', { pos: to3, band: T.band, tool }); } this.view?.beam?.({ from: hand, to: to3, on: false, k: 0, dull: true, spec: T.spec }); return true; }
+    const s = o.seam || (o.seam = [ax, ay, unit(o.seed) * 9]), v = 0.5 + 0.12 * T.band, a = s[2] + o.t * v, gx = wide * Math.sin(a * 1.13 + 1) * 0.9, gy = lo + (hi - lo) * (0.5 + 0.42 * Math.sin(a * 0.71)); const k = 1 - Math.exp(-dt * 0.9), step = 0.42 * dt; s[0] += clamp((gx - s[0]) * k, -step, step); s[1] += clamp((gy - s[1]) * k, -step, step);
+    const eye = far(E, to3), on = Math.hypot(ax - s[0], ay - s[1]) < Math.max(0.17, 0.048 * eye); o.lit = damp(o.lit ?? 1, on ? 1 : 0, 9, dt); o.all += dt; if (on) o.good += dt; const need = (T.spec.role === 'stone' && T.spec.loose ? 0.9 : 1.5) + 0.7 * T.band + (T.spec.role === 'giant' ? 6 : Math.min(2, T.tall * 0.05)); o.k = Math.min(1, o.k + dt * C.stat('cutter', 'speed', 1) * this.fed.speed * (0.3 + 0.7 * o.lit) * (1 + 0.25 * (tool - T.band)) / need); const seam = at(s[0], s[1]);
+    this.view?.beam?.({ from: hand, to: to3, seam, on, k: o.k, spec: T.spec }); g.bus.emit('cut', { pos: to3, seam, on, k: o.k, spec: T.spec }); if (o.k >= 1) this._done(o, f); return true;
+  }
+  _done(o, f) {
+    const g = this.g, T = o.T, h = T.hit, share = o.good / Math.max(0.1, o.all), n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * (0.75 + 0.5 * share)), dir = f.map((c) => -c); this.stop(true); const wait = this.view?.fell?.(h, dir)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n }); if (T.spec.role === 'giant') g.jolt = 0.6;
+  }
+  // a creature, held in the light of the scanner until it is known
+  _life(o, dt) {
+    const g = this.g, w = g.walker, b = o.T.being; if (b.gone || b.hidden || far(b.pos, w.pos) > SEE + 4 + (b.spec.size || 1)) { this.stop(); return true; } const p = g.face.screen(b.pos), W = innerWidth, H = innerHeight, seen = p && Math.abs(p.x - W / 2) < W * 0.22 && Math.abs(p.y - H / 2) < H * 0.34; o.k = clamp(o.k + dt * (seen ? this.C.stat('scanner', 'quick', 1) / 2.2 : -0.6), 0, 1); g.bus.emit('scan-hold', { being: b, k: o.k }); if (o.k < 1) return true;
+    this.stop(); this.C.known[`b${b.spec.id}`] = { life: true, role: b.spec.role }; const ideas = this.C.scanned(b.spec.role); g.known[`s${b.spec.id}`] = 1; g.ledger.add({ type: 'gather', n: g.body.world.n, kind: 'life', species: b.spec.id, seed: b.spec.seed, depth: 1, self: g.self.seed }); g.face.tell(g.face.nameSpecies(b.spec, g.body.world)); g.bus.emit('scanned', { being: b, spec: b.spec, ideas }); this.ideas(ideas, 0.9); g.save(); return true;
+  }
+
+  // ---- what one has
+  matter(spec, n) { const g = this.g, w = g.body.world; return { uid: hash3(spec.id, g.satchel.length, Math.floor(g.t * 10)), kind: kindOf(spec), seed: spec.seed, species: spec.id, chord: spec.chord, depth: 1, tone: ranked(spec.chord)[0], veil: spec.veil, from: { n: w.n, sun: w.sun }, hour: g.sky.clock.hour, sky: g.sky.weather.sky, clean: 1, count: n, tint: tintOf(spec, w), colors: spec.colors, props: propsOf(spec), name: g.face.nameSpecies(spec, w) }; }
+  gain(spec, n, wait = 0) {
+    const g = this.g, S = g.satchel, k = kindOf(spec); let it = S.find((x) => x.species === spec.id && x.kind === k); const first = !g.known[`s${spec.id}`]; g.known[`s${spec.id}`] = 1; if (it) it.count += n; else { it = this.matter(spec, n); S.push(it); } this.changed = true; if (first) g.ledger.add({ type: 'gather', n: g.body.world.n, kind: k, species: spec.id, seed: spec.seed, depth: 1, self: g.self.seed }); const ideas = this.C.meet(it); this.later(wait, () => { g.face.tell(`${it.name}${PLAIN.has(k) ? `, ${k}` : ''} +${n}`); this.shown = 7; g.bus.emit('gather', { item: it, spec, world: g.body?.world, first }); }); this.ideas(ideas, wait + 1.1); g.save(); return it;
+  }
+  later(s, f) { this.late.push({ s, f }); }
+  ideas(L, wait) { L.forEach((plan, i) => this.later(wait + i * 0.8, () => { this.glint = 12; this.shown = 12; this.changed = true; this.g.bus.emit('idea', { plan }); })); }
+
+  // ---- the scanner
+  scan() {
+    const g = this.g, w = g.walker, P = g.place; if (!P || g.mode !== 'foot' || w.inside || w.sitting || (this.cool || 0) > g.t) return; this.cool = g.t + 1.2; g.acts.act('cut', 0.7); const R = this.C.stat('scanner', 'far', 45) * this.fed.far, p = w.pos.slice(); g.bus.emit('scan-out', { pos: p, far: R }); g.fxs?.play?.('ring-out', { pos: p, chord: g.self.fork.chord, scale: 0.8 }); g.face.did('call');
+    const want = this.next()?.slots.filter((s) => !s.full).map((s) => PLANS[this.next().plan].slots.find((q) => q.id === s.slot)) || [], per = new Map(), F = this.found; F.length = 0; const all = [...P.planet.near(p, R, [], 'cut'), ...P.planet.near(p, R * 0.6, [])]; const slots = this.next()?.slots || [], got = (id) => g.satchel.reduce((a, x) => a + (x.species === id ? x.count || 1 : 0), 0); for (const h of all) { h.want = want.some((q) => got(h.spec.id) + lootOf(h.spec) > (slots.find((s) => s.slot === q.id)?.have || 0) && fits(q, { kind: kindOf(h.spec), props: propsOf(h.spec), species: h.spec.id })); h.fresh = !this.C.known[h.spec.id]; h.rank = h.d - (h.want ? 30 : 0) - (h.fresh ? 14 : 0) - (h.spec.ore ? 12 : 0); } all.sort((a, b) => a.rank - b.rank);
+    for (const h of all) { const n = per.get(h.spec.id) || 0; if (n >= (h.want ? 2 : 1) || h.d < 1.5) continue; per.set(h.spec.id, n + 1); const u = norm(h.pos), up = clamp((h.sp.height || h.spec.size) * h.scale * 0.7, 0.3, 2.2); F.push({ id: h.id, pos: h.pos.map((c, i) => c + u[i] * up), d: h.d, t: 0, kind: kindOf(h.spec), band: bandOf(h.spec), tint: tintOf(h.spec, g.body.world), want: h.want }); if (F.length >= 9) break; }
+    for (const b of P.parts.herd?.near?.(p, R) || []) if (b.spec && !this.C.known[`b${b.spec.id}`] && !per.has(b.spec.id)) { per.set(b.spec.id, 1); F.push({ id: b.id, pos: b.pos, d: far(b.pos, p), t: 0, kind: 'life', band: 0, tint: b.spec.colors?.mark || [0.6, 0.6, 0.6] }); if (F.length >= 12) break; }
+  }
+  scanned(dt) { const F = this.found; for (let i = F.length - 1; i >= 0; i--) { F[i].t += dt; if (F[i].t > LONG * this.fed.stay + F[i].d / RINGS || this.g.place?.planet.taken.has(F[i].id)) F.splice(i, 1); } }
+
+  // ---- the analyser
+  next() { if (this.changed) { this.changed = false; const n = this._next = this.C.wants(this.g.satchel); this.g.ship?.analyser?.set?.(n && { plan: n.plan, ready: n.ready, fresh: n.fresh, slots: n.slots }); } return this._next; }
+  bench() {
+    const g = this.g, C = this.C; if (!g.ui) return; g.ui.open('bench', { craft: C, items: g.satchel, model: (gear) => g.mods.toolmodel?.toolGeometry(gear), onMake: (plan, picks) => { const r = C.make(plan, picks, g.satchel); if (!r) return null; g.ledger.add({ type: 'built', plan, seed: r.gear.seed }); g.known.built = (g.known.built || 0) + 1; this.apply(); g.bus.emit('built', { gear: r.gear, was: r.was }); this.ideas(r.ideas || [], 1.2); g.save(); return r; }, onClose: () => { for (const id of C.ideas) C.seen.add(id); this.glint = 0; this.changed = true; g.save(); } });
+  }
+
+  // ---- signs
+  hud(s, dt) {
+    s.meal = null; const e = this.meal; if (e && !this.g.scene) { const m = this._e || (this._e = {}); m.effects = e.effects; m.left = clamp(e.left / e.secs, 0, 1); m.now = e.secs - e.left < 9; s.meal = m; }
+    const g = this.g, T = g.acts.target, o = this.on, out = g.mode === 'foot' && !g.walker.inside && !g.scene; s.mark = s.plan = s.found = null; if (!this.early && !o || !out) { if (g.mode === 'helm' || g.scene) return; } const tool = this.band, at = o?.T || (T?.type === 'cut' || T?.type === 'life' ? T : null);
+    if (out && at) { const p = g.face.screen(at.type === 'life' ? (() => { const b = at.being, u = norm(b.pos); return b.pos.map((c, i) => c + u[i] * (b.height || b.spec.size) * 0.55); })() : at.pos), m = this._m || (this._m = {}); if (p) { m.x = p.x; m.y = p.y; m.band = at.band || 0; m.tool = tool; m.k = o && !o.dull ? o.k : this.half.get(at.hit?.id) || null; m.dull = !!o?.dull; m.life = at.type === 'life'; s.mark = m; } }
+    if (out && this.found.length) { const L = this._f || (this._f = []); L.length = 0; for (const f of this.found) { const a = clamp((f.t - f.d / RINGS) * 3, 0, 1) * clamp((LONG * this.fed.stay + f.d / RINGS - f.t) / 1.5, 0, 1); if (a <= 0) continue; const p = g.face.screen(f.pos); if (!p) continue; const q = f.o || (f.o = {}); q.x = p.x; q.y = p.y; q.a = a; q.kind = f.kind; q.band = f.band; q.tool = tool; q.tint = f.tint; q.want = f.want; L.push(q); } s.found = L; }
+    this.shown = Math.max(0, this.shown - dt); this.glint = Math.max(0, this.glint - dt); const n = this.next(); if (n && (out || g.walker.inside) && !g.ui.busy) { const p = this._p || (this._p = {}); p.plan = n.plan; p.ready = n.ready; p.fresh = n.fresh; p.slots = n.slots.map((q) => ({ needs: q.needs, have: q.have, n: q.n, tint: q.best?.tint || null })); this.a = damp(this.a || 0, this.shown > 0 || n.ready ? 1 : g.satchel.length ? 0.8 : 0, 3, dt); p.a = this.a; if (this.a > 0.03) s.plan = p; }
+  }
+}

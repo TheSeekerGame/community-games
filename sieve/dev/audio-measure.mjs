@@ -1,0 +1,47 @@
+// Ears for someone without any: loudness (BS.1770), peaks, spectrum, width, clicks, and a
+// picture of the sound. Plain functions over Float32 channels, plus readers and writers.
+import { writeFileSync } from 'node:fs';
+import { deflateSync } from 'node:zlib';
+
+export function fft(re, im) {
+  const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let l = 2; l <= n; l <<= 1) { const a = -2 * Math.PI / l, wr = Math.cos(a), wi = Math.sin(a), h = l >> 1; for (let i = 0; i < n; i += l) { let cr = 1, ci = 0; for (let k = 0; k < h; k++) { const p = i + k, q = p + h, xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr; re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi; const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t; } } }
+}
+export const dB = (x) => 10 * Math.log10(Math.max(1e-14, x));
+export function power(x, n = 8192, hop = n >> 1, from = 0, to = x.length) {          // mean power spectrum, Hann
+  const w = Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n)), P = new Float64Array(n / 2), re = new Float64Array(n), im = new Float64Array(n); let m = 0;
+  for (let s = from; s + n <= to; s += hop, m++) { for (let i = 0; i < n; i++) { re[i] = x[s + i] * w[i]; im[i] = 0; } fft(re, im); for (let i = 0; i < n / 2; i++) P[i] += (re[i] ** 2 + im[i] ** 2); }
+  const k = 1 / Math.max(1, m) / (n * n / 8) / 1.5 * 0.5 * 2; for (let i = 0; i < P.length; i++) P[i] *= k; return P;
+}
+const biquad = (x, [b0, b1, b2, a1, a2]) => { const y = new Float64Array(x.length); let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v; } return y; };
+export function loudness(ch, rate) {                              // integrated LUFS with gates, and the short-term line (3 s)
+  const kw = ch.map((x) => { let G = 3.999843853973347, f = 1681.974450955533, Q = 0.7071752369554196, K = Math.tan(Math.PI * f / rate), Vh = 10 ** (G / 20), Vb = Vh ** 0.4996667741545416, a0 = 1 + K / Q + K * K; let y = biquad(x, [(Vh + Vb * K / Q + K * K) / a0, 2 * (K * K - Vh) / a0, (Vh - Vb * K / Q + K * K) / a0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0]); f = 38.13547087602444; Q = 0.5003270373238773; K = Math.tan(Math.PI * f / rate); a0 = 1 + K / Q + K * K; return biquad(y, [1, -2, 1, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0]); });
+  const h = Math.floor(rate * 0.1), n = Math.floor(kw[0].length / h), e = new Float64Array(n); for (const y of kw) for (let i = 0; i < n; i++) { let s = 0; for (let j = i * h; j < (i + 1) * h; j++) s += y[j] * y[j]; e[i] += s / h; }
+  const L = (z) => -0.691 + dB(z), blk = []; for (let i = 0; i + 4 <= n; i++) blk.push((e[i] + e[i + 1] + e[i + 2] + e[i + 3]) / 4); const g1 = blk.filter((z) => L(z) > -70), m1 = g1.reduce((a, b) => a + b, 0) / (g1.length || 1), g2 = g1.filter((z) => L(z) > L(m1) - 10), I = L(g2.reduce((a, b) => a + b, 0) / (g2.length || 1));
+  const st = []; for (let i = 0; i + 30 <= n; i += 10) { let s = 0; for (let j = 0; j < 30; j++) s += e[i + j]; st.push(+L(s / 30).toFixed(1)); } return { I: +I.toFixed(1), st };
+}
+export function clicks(ch, rate, k = 14) {                        // where the sound jumps: high-passed bursts far above what is around them
+  const out = []; for (const x of ch) { const d = new Float64Array(x.length); for (let i = 3; i < x.length; i++) d[i] = x[i] - 3 * x[i - 1] + 3 * x[i - 2] - x[i - 3]; const w = Math.floor(rate * 0.02); let around = 1e-7; for (let i = w; i + w < x.length; i += w) { let p = 0, e = 0, at = 0; for (let j = i; j < i + w; j++) { const a = Math.abs(d[j]); e += a; if (a > p) { p = a; at = j; } } e /= w; if (p > k * Math.max(around, 2e-6) && p > 0.0008) out.push([+(at / rate).toFixed(3), +p.toFixed(4)]); around = around * 0.7 + e * 0.3; } } return out.sort((a, b) => b[1] - a[1]);
+}
+export function measure(ch, rate) {
+  const n = ch[0].length; let pk = 0, e = 0, bad = 0; const dc = []; for (const x of ch) { let s = 0; for (const v of x) { if (!(v === v)) bad++; const a = Math.abs(v); if (a > pk) pk = a; e += v * v; s += v; } dc.push(s / n); }
+  const M = new Float32Array(n), D = new Float32Array(n); for (let i = 0; i < n; i++) { M[i] = (ch[0][i] + ch[1][i]) / 2; D[i] = (ch[0][i] - ch[1][i]) / 2; } const P = power(M, 16384), S = power(D, 16384), hz = rate / 16384, both = P.map((v, i) => v + S[i]); let tot = 0, cen = 0; const bands = [[20, 80], [80, 160], [160, 320], [320, 640], [640, 1280], [1280, 2560], [2560, 5120], [5120, 20000]], B = bands.map(() => 0);
+  both.forEach((v, i) => { const f = i * hz; if (f < 20) return; tot += v; cen += v * f; bands.forEach(([a, b], k) => { if (f >= a && f < b) B[k] += v; }); }); const rms = Math.sqrt(e / n / ch.length), L = loudness(ch, rate), ms = [0, 0]; for (let i = 0; i < n; i++) { ms[0] += M[i] ** 2; ms[1] += D[i] ** 2; }
+  return { lufs: L.I, st: L.st, peak: +(20 * Math.log10(pk || 1e-9)).toFixed(1), rms: +(20 * Math.log10(rms || 1e-9)).toFixed(1), dc: Math.max(...dc.map(Math.abs)), bad, centroid: Math.round(cen / tot), under2k: +(100 * B.slice(0, 5).reduce((a, b) => a + b, 0) / tot).toFixed(1), bands: B.map((v) => Math.round(dB(v / tot))), width: +Math.sqrt(ms[1] / (ms[0] + 1e-15)).toFixed(2), clicks: clicks(ch, rate) };
+}
+export function peaks(x, rate, from, to, count = 14, least = -58) {  // the partials standing in a stretch of sound (Hz, dB)
+  const n = 65536, P = power(x, n, n >> 2, Math.floor(from * rate), Math.min(x.length, Math.floor(to * rate))), o = [], hz = rate / n; let top = 0; for (const v of P) top = Math.max(top, v);
+  for (let i = 20; i < P.length - 2; i++) if (P[i] > P[i - 1] && P[i] >= P[i + 1] && P[i] > P[i - 8] * 6 && P[i] > P[i + 8] * 6 && dB(P[i] / top) > least) { const a = dB(P[i - 1]), b = dB(P[i]), c = dB(P[i + 1]); o.push({ f: (i + 0.5 * (a - c) / (a - 2 * b + c)) * hz, db: dB(P[i] / top) }); } return o.sort((a, b) => b.db - a.db).slice(0, count);
+}
+export function centre(x, rate, from, to, f, cents = 32) {        // where the middle of a (perhaps trembling) note lies, in cents from f; null if it does not stand out
+  const n = 32768, P = power(x, n, n >> 2, Math.floor(from * rate), Math.min(x.length, Math.floor(to * rate))), hz = rate / n, k = 2 ** (cents / 1200), sum = (a, b) => { let e = 0, m = 0, c = 0; for (let i = Math.ceil(a / hz); i <= b / hz; i++) { e += P[i]; m += P[i] * i * hz; c++; } return [e, m, e / Math.max(1, c)]; }, [e, m, mean] = sum(f / k, f * k), [, , lo] = sum(f / k / k, f / k), [, , hi] = sum(f * k, f * k * k); return mean > 12 * (lo + hi) / 2 ? 1200 * Math.log2(m / e / f) : null;
+}
+export function wav(file, ch, rate) { const n = ch[0].length, b = Buffer.alloc(44 + n * 4); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 4, 40); for (let i = 0; i < n; i++) for (let c = 0; c < 2; c++) b.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(ch[c][i] * 32767))), 44 + i * 4 + c * 2); writeFileSync(file, b); }
+// a picture: time to the right, pitch upward (log, 40 Hz .. 12 kHz), left ear above right. Lines at every octave of the root.
+export function picture(file, ch, rate, { w = 1100, h = 330, floor = -92, top = -22 } = {}) {
+  const n = 8192, rows = [], win = Float64Array.from({ length: n }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n)), px = Buffer.alloc((w * 3 + 1) * h * 2 + 0), re = new Float64Array(n), im = new Float64Array(n), T = ch[0].length;
+  const col = (v) => { v = Math.max(0, Math.min(1, v)); return [Math.round(255 * Math.min(1, v * v * 1.5 + 0.03)), Math.round(255 * Math.pow(v, 1.6) * 0.92), Math.round(255 * Math.min(1, 0.09 + v * 0.62 + (v > 0.8 ? (v - 0.8) : 0)))]; };
+  for (let c = 0; c < 2; c++) for (let x = 0; x < w; x++) { const s = Math.floor(x / w * (T - n)); for (let i = 0; i < n; i++) { re[i] = ch[c][s + i] * win[i]; im[i] = 0; } fft(re, im); for (let y = 0; y < h; y++) { const f0 = 40 * Math.pow(300, 1 - (y + 1) / h), f1 = 40 * Math.pow(300, 1 - y / h), a = f0 / rate * n, b = Math.max(a + 1, f1 / rate * n); let m = 0; for (let i = Math.floor(a); i < b && i < n / 2; i++) m = Math.max(m, re[i] ** 2 + im[i] ** 2); const v = (dB(m / (n * n / 16)) - floor) / (top - floor); let q = col(v); const oct = Math.log2(f1 / 55.125), line = Math.abs(oct - Math.round(oct)) < 0.012; if (line) q = q.map((z) => Math.min(255, z + 22)); const o = (c * h + y) * (w * 3 + 1) + 1 + x * 3; px[o] = q[0]; px[o + 1] = q[1]; px[o + 2] = q[2]; } }
+  const crc = (b) => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; }, chunk = (t, d) => { const b = Buffer.alloc(12 + d.length); b.writeUInt32BE(d.length, 0); b.write(t, 4); d.copy(b, 8); b.writeUInt32BE(crc(b.subarray(4, 8 + d.length)), 8 + d.length); return b; }, ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h * 2, 4); ih[8] = 8; ih[9] = 2;
+  writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', deflateSync(px)), chunk('IEND', Buffer.alloc(0))]));
+}

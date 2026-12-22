@@ -1,0 +1,14 @@
+// node dev/ship.test.mjs : nothing of the cabin sticks out of the hull, nothing of the hull
+// comes into the cabin, one can walk from the ground to every place aboard.
+globalThis.window = globalThis; globalThis.location = { search: '' };
+const { buildInterior } = await import('../src/ship/interior.js'), { parts, RAMP } = await import('../src/ship/exterior.js'), H = await import('../src/ship/hull.js'), { Ship } = await import('../src/ship/ship.js');
+let bad = 0; const near = new Map(), note = (tag, p) => { bad++; const k = `${tag} z ${Math.round(p[2] * 2) / 2} y ${Math.round(p[1] * 2) / 2} ${p[0] > 0 ? 'left' : 'right'}`; near.set(k, (near.get(k) || 0) + 1); };
+const top = (z) => { const s = H.section(z); return s[1] + s[3]; }, low = (z) => { const s = H.section(z); return s[1] - s[3]; };
+const b = buildInterior(); for (let i = 0; i < b.count; i++) { const p = b.pos.slice(i * 3, i * 3 + 3); if (p[2] > 4.8 || p[2] < -8.3 || (p[0] < 0 && p[1] < 1.63 && p[2] > 3.2 && p[2] < 4.3)) continue; const w = H.halfWidth(p[2], p[1], 0); if (Math.abs(p[0]) > w + 0.02 && p[1] < top(p[2]) - 0.05) note('cabin out', p); }
+for (const [n, m] of [['hull', parts.hullMesh()], ['roots', parts.roots()]]) for (let i = 0; i < m.count; i++) { const p = m.pos.slice(i * 3, i * 3 + 3); if (p[2] > 4.8 || p[2] < -6.5 || p[1] < H.FLOOR) continue; const w = H.halfWidth(p[2], p[1], H.WALL + 0.05); if (Math.abs(p[0]) < w && p[1] < H.ceiling(p[2], Math.abs(p[0]), H.WALL + 0.05)) note(n + ' in', p); }
+for (const [k, n] of [...near].sort((a, c) => c[1] - a[1]).slice(0, 30)) console.log(k, n);
+const ship = new Ship({ bakeLight: false }); ship.update(0, 0, { ramp: 1, landed: 1 });
+const free = (x, z, r = 0.24) => { if (ship.floorAt(x, z) === null) return false; for (const s of ship.solids) { if (Array.isArray(s)) { if (x > s[0] - r && x < s[1] + r && z > s[2] - r && z < s[3] + r) return false; } else if (Math.hypot(x - s.x, z - s.z) < s.r + r) return false; } return true; };
+const G = 0.08, key = (i, j) => `${i},${j}`, seen = new Set(), q = [[Math.round((-RAMP.foot + 0.1) / G), Math.round(3.75 / G)]]; seen.add(key(...q[0])); while (q.length) { const [i, j] = q.pop(); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = key(i + a, j + c); if (seen.has(k) || !free((i + a) * G, (j + c) * G)) continue; seen.add(k); q.push([i + a, j + c]); } }
+for (const [n, a] of Object.entries(ship.anchors)) { if (/crew|hover|bench|table|helm|rampFoot|outside|bunkEye|terminal/.test(n)) continue; const ok = [...seen].some((k) => { const [i, j] = k.split(',').map(Number); return Math.hypot(i * G - a.pos[0], j * G - a.pos[2]) < 0.2; }); console.log(ok ? 'reach' : 'CANNOT REACH', n); if (!ok) bad++; }
+console.log('cells walked', seen.size, 'triangles', ship.triangles, bad ? `problems ${bad}` : 'ok');

@@ -1,0 +1,147 @@
+// Creatures. makeCreature(spec, world, opts) grows a body from an essence (creature-plan.js,
+// creature-parts.js, creature-float.js), shares its skin among all of its kind, and moves it.
+//
+//   const c = makeCreature(spec, world);  scene.add(c.root)
+//   c.setPose({ speed, turn, alert, look, state });  c.update(dt, t);  c.dispose()
+//     speed  m/s forward; turn rad/s toward its +x. Move the root by exactly these and the feet stay planted.
+//     look   a point in the creature's own space to look at, or null
+//     state  'stand' 'graze' 'drink' 'listen' 'shake' 'sleep' 'display' 'kneel' 'rush'
+//   c.ground = (x, z) -> altitude of the ground at that place of its own space;  c.alt = its own altitude
+//   c.light 0..2 how lit its lights are;  c.fade 0..1 there or not;  c.drain 0..1 colour gone;  c.arc bend (great swimmers)
+//   c.near(bool) level of detail;  c.shadow(bool);  c.head(out) where its head is now, own space
+//   c.hugs: true when the root should lie along the ground (things without legs)
+// One draw call, and one more for soft lights if it has any. Root scale may vary by individual.
+import * as THREE from '../three.js';
+import { cast, LAYER } from '../gfx/materials.js';
+import { clamp, TAU } from '../core/math.js';
+import { hash2, unit } from '../core/hash.js';
+import { Skin } from './creature-mesh.js';
+import { Pose, Walk, solveLeg } from './gait.js';
+import { groundPlan } from './creature-plan.js';
+import { growParts, skinGround } from './creature-parts.js';
+import { drifterPlan, flyerPlan, fishPlan } from './creature-float.js';
+import { skinMat, lightMat, lightGeometry } from './creature-mat.js';
+
+const kinds = new Map();                                       // species in use, by spec.id
+const planOf = (spec, world) => (spec.role === 'drifter' ? drifterPlan : spec.role === 'flyer' ? flyerPlan : spec.role === 'fish' || spec.role === 'leviathan' ? fishPlan : (s, w) => growParts(groundPlan(s, w)))(spec, world);
+const lay = (X, low) => { const S = new Skin(low ? (X.crit ? .36 : .5) : X.crit ? .52 : X.kind === 'fish' ? .7 : 1, low); if (X.kind === 'drift' || X.kind === 'fly' || X.kind === 'fish' || X.kind === 'leviathan') for (const f of X.parts) f(S); else skinGround(X, S); return S.build(); };
+
+// a species: one plan, two skins, its lights. Counted, and let go when the last of its kind leaves.
+export function speciesOf(spec, world) {
+  const key = `${spec.id}:${spec.size.toFixed(3)}`; let s = kinds.get(key);
+  if (!s) {
+    const plan = planOf(spec, world); s = { key, plan, refs: 0, geo: [lay(plan, false), lay(plan, true)], glow: plan.lights.length ? lightGeometry(plan.lights, plan.C.glow) : null };
+    if (plan.legs.length || plan.kind === 'coil' || plan.kind === 'foot') s.bow = bowOf(plan);
+    kinds.set(key, s);
+  }
+  s.refs++; return s;
+}
+export function release(s) { if (--s.refs <= 0) { s.geo.forEach((g) => g.dispose()); s.glow?.dispose(); kinds.delete(s.key); } }
+// how far the neck must bend for the head to reach the ground, and how much the body has to help
+function bowOf(X) {
+  if (X.headless || !X.neck) return { neck: 0, body: 0 };
+  const P = new Pose(X.rig), n = X.neck.length, y = (bend, body) => { for (let i = 0; i < X.torso.length; i++) P.turn(X.torso[i], 0, i ? 0 : body); for (const b of X.neck) P.turn(b, 0, bend / (n + .6)); P.turn(X.head, 0, bend * .6 / (n + .6)); return P.cur[X.head * 12 + 10] + P.cur[X.head * 12 + 7] * X.HS; };
+  let best = [0, 0, 1e9]; const goal = X.HS * .5; for (const body of X.legs.length > 3 ? [0, .12, .24] : [0]) for (let b = 0; b <= 2.7; b += .1) { const h = y(b, body), d = Math.abs(h - goal) + body * X.height * .2 + (h < goal * .4 ? X.height : 0); if (d < best[2]) best = [b, body, d]; }
+  P.tex.dispose(); return { neck: best[0], body: best[1] };
+}
+
+const ease = (a, b, rate, dt) => a + (b - a) * (1 - Math.exp(-rate * dt)), FLAT = () => 0;
+export class Creature {
+  constructor(spec, world, { scale = 1, phase = null, tint = 0 } = {}) {
+    const s = this.species = speciesOf(spec, world), X = this.plan = s.plan, P = this.pose = new Pose(X.rig); this.spec = spec; this.scale = scale;
+    this.root = new THREE.Object3D(); this.root.scale.setScalar(scale);
+    const mesh = (geo, mat) => { const m = new THREE.SkinnedMesh(geo, mat); m.bindMode = 'detached'; m.skeleton = P.skeleton; const b = s.geo[0].boundingSphere; m.boundingSphere = new THREE.Sphere(b.center.clone(), b.radius * 1.3); m.raycast = () => {}; this.root.add(m); return m; };
+    this.body = mesh(s.geo[0], skinMat()); if (s.glow) { this.glow = mesh(s.glow, lightMat()); this.glow.layers.set(LAYER.FX); this.glow.renderOrder = 5; }
+    this.height = X.height * scale; this.length = X.length * scale; this.radius = X.radius * scale; this.hugs = X.kind === 'coil' || X.kind === 'foot';
+    this.phase = phase ?? unit(hash2(spec.seed, 5)) * TAU; this.want = { speed: 0, turn: 0, alert: 0, look: null, state: 'stand' }; this.ground = FLAT; this.alt = 0; this.light = .6; this.fade = 1; this.drain = 0; this.arc = 0; this.level = 0;
+    this.w = { graze: 0, sleep: 0, display: 0, kneel: 0, listen: 0, rush: 0, shake: 0 }; this.yaw = 0; this.nod = 0; this.alert = 0; this.bendT = 0; this.trail = 0; this.went = 0; this.beat = this.phase; this.pulse = 0;
+    const big = Math.sqrt(Math.max(0.2, X.hip || X.height)), slow = X.giant ? 1.7 : 1; this.breath = 1.9 / big;
+    if (X.legs.length) { this.walk = new Walk(X.legs, { hip: X.hip, stride: X.hip * { stilt: .33, digit: .36, column: .27, spider: .3 }[X.kind], slow, lift: X.kind === 'spider' ? .2 : X.kind === 'column' ? .1 : .17 }); this.walkSpeed = this.walk.walk * scale; this.runSpeed = this.walk.runs * scale * (X.stalk ? 1.9 : 1); }
+    else { this.walkSpeed = { coil: .8, foot: .22, drift: .5, fly: 7, fish: .7, leviathan: 2.6 }[X.kind] * Math.sqrt(X.kind === 'fly' ? X.W : Math.max(.3, X.height)) * scale; this.runSpeed = this.walkSpeed * { coil: 4, foot: 2, drift: 3, fly: 1.8, fish: 4, leviathan: 2 }[X.kind]; }
+    const I = P.info, m = X.mark; I[2] = X.kind === 'fish' || X.kind === 'leviathan' || X.kind === 'fly' ? X.length : X.height; I[3] = 1.7 / Math.pow(Math.max(.3, I[2]), .35); I[8] = X.C.mark[0]; I[9] = X.C.mark[1]; I[10] = X.C.mark[2]; I[11] = m.kind; I[12] = m.scale * 3; I[13] = m.k; I[14] = tint; I[15] = m.off; I[1] = this.phase;
+    this.update(0, this.phase * 3);
+  }
+  setPose(p) { const w = this.want; if (p.speed !== undefined) w.speed = p.speed; if (p.turn !== undefined) w.turn = p.turn; if (p.alert !== undefined) w.alert = p.alert; if (p.look !== undefined) w.look = p.look; if (p.state !== undefined) w.state = p.state; return this; }
+  near(on) { const l = on ? 0 : 1; if (l !== this.level) { this.level = l; this.body.geometry = this.species.geo[l]; } }
+  shadow(on) { if (on !== !!this.casts) { this.casts = on; cast(this.body, on); } }
+  head(out) { const C = this.pose.cur, X = this.plan, o = (X.headless || X.head === undefined ? X.torso?.[0] ?? 0 : X.head) * 12, k = X.HS || 0; for (let r = 0; r < 3; r++) out[r] = (C[o + 9 + r] + C[o + 6 + r] * k) * this.scale; return out; }
+  // set the feet down where they belong (after being moved by something other than its own steps)
+  settle(spread = 0) { this.walk?.place(this.ground, spread * this.plan.hip); }
+
+  update(dt, t) {
+    const X = this.plan, w = this.want, W = this.w, P = this.pose, I = P.info, k = 1 / this.scale, st = w.state, R = X.giant ? .35 : 1.6;
+    W.graze = ease(W.graze, st === 'graze' || st === 'drink' ? 1 : 0, 1.5 * R, dt); W.sleep = ease(W.sleep, st === 'sleep' ? 1 : 0, .55 * R, dt); W.display = ease(W.display, st === 'display' ? 1 : 0, 1.6 * R, dt); W.kneel = ease(W.kneel, st === 'kneel' ? 1 : 0, .6 * R, dt); W.listen = ease(W.listen, st === 'listen' ? 1 : 0, 5 * R, dt); W.rush = ease(W.rush, st === 'rush' ? 1 : 0, 4, dt); W.shake = ease(W.shake, st === 'shake' ? 1 : 0, 5, dt);
+    this.alert = ease(this.alert, w.alert, 4, dt); this.bendT = ease(this.bendT, clamp(w.turn, -1.2, 1.2), 2.2 * R, dt); this.trail = ease(this.trail, w.speed, 1.2, dt); this.went += w.speed * k * dt;
+    const wake = 1 - W.sleep, br = t * this.breath * (1 - .45 * W.sleep) + this.phase;
+    I[0] = this.fade; I[4] = this.light * (1 - .75 * W.sleep) * (1 + .35 * W.display + .5 * this.alert * W.rush); I[5] = Math.min(X.spec.singular ? .8 : .6, X.spec.glows * (X.spec.singular ? 1 : .7) * Math.max(0, this.light - .5)) * (.72 + .28 * Math.sin(t * .8 + this.phase)); I[6] = W.display; I[7] = this.drain;
+    if (X.legs.length) this._walks(dt, t, k, br, wake); else if (this.hugs) this._slides(dt, t, k, br, wake); else if (X.kind === 'drift') this._drifts(dt, t, k, br, wake); else if (X.kind === 'fly') this._flies(dt, t, k, wake); else this._swims(dt, t, k);
+    P.write();
+  }
+  // where to look: toward a point, or idly about
+  _gaze(dt, t, wake) {
+    const X = this.plan, L = this.want.look, C = this.pose.cur, o = (X.neck?.length ? X.neck[0] : X.head ?? 0) * 12, rate = X.giant ? .5 : 1.6 + 3 * this.alert; let y, p;
+    if (L && wake > .4) { const k = 1 / this.scale, dx = L[0] * k - C[o + 9], dy = L[1] * k - C[o + 10], dz = L[2] * k - C[o + 11]; y = clamp(Math.atan2(dx, dz), -1.9, 1.9); p = clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -.7, .9); }
+    else { const s = this.phase, slow = X.giant ? .3 : 1; y = (.38 * Math.sin(t * .23 * slow + s) * Math.sin(t * .11 * slow + s * 2.3) + .12 * Math.sin(t * .61 * slow + s * 1.7)) * wake + this.bendT * .5; p = (.07 * Math.sin(t * .37 * slow + s * 3.1)) * wake; }
+    this.yaw = ease(this.yaw, y, rate, dt); this.nod = ease(this.nod, p, rate, dt);
+  }
+  // neck and head: a look, a bow to the ground, or a rest
+  _neck(t, k, bow, lift) {
+    const X = this.plan, P = this.pose, W = this.w; if (X.head === undefined) return; const n = X.neck.length, d = n + .6, tug = W.graze * (.05 * Math.sin(t * 1.3 + this.phase) + .03 * Math.sin(t * 3.1)), side = W.graze * .22 * Math.sin(t * .21 + this.phase * 2), look = 1 - .8 * W.graze - .7 * W.sleep;
+    const yaw = (this.yaw * look + side) / d, pit = (this.nod * look + bow + tug - lift) / d; for (let i = 0; i < n; i++) P.turn(X.neck[i], yaw * (i ? 1 : .7), pit, 0);
+    P.turn(X.head, yaw * .9, pit * .6 - (X.hp || 0) * .5 * this.alert, .16 * W.listen * Math.sin(this.phase * 7) + .5 * W.shake * Math.sin(t * 17));
+    if (X.lamp) { const L = X.lamp, C = P.cur, B = X.rig.bind, o = L * 12; P.turn(L, 0, 0); const a = .10 * Math.sin(t * 1.5 + this.phase) - this.trail * k * .12 / Math.sqrt(X.height), b = .08 * Math.sin(t * 1.1 + 2) - this.bendT * .25; for (let r = 0; r < 9; r++) C[o + r] = B[o + r]; C[o + 6] = -b; C[o + 7] = -1; C[o + 8] = a; const l = Math.hypot(b, 1, a); for (let r = 6; r < 9; r++) C[o + r] /= l; }
+    if (X.ant) P.turn(X.ant, .10 * Math.sin(t * .9 + this.phase) + .05 * Math.sin(t * 6.3) * this.alert, .08 * Math.sin(t * .7) - .35 * this.alert * .5 + .25 * W.sleep + this.trail * k * -.02, .05 * Math.sin(t * 1.1));
+  }
+  _tail(t, k, wake) {
+    const X = this.plan, P = this.pose, T = X.tail; if (!T?.length) return; const v = Math.min(1, this.trail * k / (X.hip * 1.5)), n = T.length;
+    for (let i = 0; i < n; i++) P.turn(T[i], (.10 + .05 * v) * Math.sin(t * (X.giant ? .35 : 1.05) + this.phase - i * .8) * (1 + i * .3) * (wake * .8 + .2) + this.bendT * .28, (i ? .03 : 0) * Math.sin(t * .8 - i) + .12 * this.w.sleep - .10 * v * (i === 0 ? 1 : 0) - .15 * this.w.display * (i ? .4 : 1), 0);
+  }
+  _extras(t, k) {
+    const X = this.plan, P = this.pose, W = this.w;
+    if (X.crest) { P.turn(X.crest, 0, 0, .05 * Math.sin(t * .8 + this.phase) - this.bendT * .1); const h = .74 + .26 * W.display + .03 * Math.sin(t * 1.1) - .3 * W.sleep; P.scale(X.crest, 1, h, 1); }
+    if (X.sac) { const s = 1 + .05 * Math.sin(t * this.breath * 2) + .32 * W.display + .10 * this.alert; P.turn(X.sac, 0, 0); P.scale(X.sac, s, s, s); }
+    if (X.halo) { P.turn(X.halo, .10 * Math.sin(t * .31 + this.phase), .09 * Math.sin(t * .23), 0); P.cur[X.halo * 12 + 10] += X.haloR * (.06 * Math.sin(t * .5 + this.phase) + .12 * W.display); }
+    if (X.headless && X.ant) P.turn(X.ant, .08 * Math.sin(t * .7), .07 * Math.sin(t * .9 + 1), 0);
+  }
+  _walks(dt, t, k, br, wake) {
+    const X = this.plan, P = this.pose, C = P.cur, Q = X.rig.rel, W = this.w, K = this.walk, bow = this.species.bow, hip = X.hip, many = X.torso.length, w = this.want;
+    K.update(dt, w.speed * k, w.turn, this.alt * k, k === 1 ? this.ground : (this._g ||= (x, z) => this.ground(x * this.scale, z * this.scale) / this.scale));
+    this._gaze(dt, t, wake);
+    const low = Math.max(W.sleep * (X.kind === 'spider' ? .62 : .66), W.kneel * .42) * hip, b0 = X.torso[0], z0 = X.rig.bind[b0 * 12 + 11], pitch = K.pitch + W.graze * bow.body + W.rush * .1 + W.kneel * (many > 1 ? .16 : .05), rise = (.035 * hip * (K.bob - .35) - low + W.display * hip * .03 - W.rush * hip * .1);
+    P.turn(b0, this.bendT * .06 + .015 * Math.sin(t * .4 + this.phase), pitch, K.roll * .7 + K.lean / hip * -.16 + W.shake * .1 * Math.sin(t * 21));
+    C[b0 * 12 + 9] += K.lean * .32; C[b0 * 12 + 10] += K.down - Math.tan(K.pitch) * z0 + rise + hip * .006 * Math.sin(br);
+    for (let i = 1; i < many; i++) P.turn(X.torso[i], this.bendT * .3 / (many - 1), .02 * Math.sin(br + i) + (many > 2 ? .03 * Math.sin(K.phase * TAU * 2 + i * 1.7) : 0), W.shake * .08 * Math.sin(t * 21 + i));
+    const b = 1 + (.013 + .014 * W.sleep) * Math.sin(br); for (let i = 0; i < many; i++) P.scale(X.torso[i], b, b, 1);
+    this._neck(t, k, bow.neck * Math.max(W.graze, W.sleep * .8, W.kneel * .55), .22 * this.alert + .28 * W.listen + .3 * W.display); this._tail(t, k, wake); this._extras(t, k);
+    const curl = X.kind === 'column' ? .25 : X.kind === 'spider' ? .15 : .6;
+    for (let i = 0; i < X.legs.length; i++) { const l = X.legs[i], q = l.parent * 12, o = l.bone * 12, x = Q[o + 9], y = Q[o + 10], z = Q[o + 11]; solveLeg(C, l.bone, C[q] * x + C[q + 3] * y + C[q + 6] * z + C[q + 9], C[q + 1] * x + C[q + 4] * y + C[q + 7] * z + C[q + 10], C[q + 2] * x + C[q + 5] * y + C[q + 8] * z + C[q + 11], K.x[i], K.a[i] - this.alt * k, K.z[i], l, K.up[i] * curl); }
+  }
+  _slides(dt, t, k, br, wake) {
+    const X = this.plan, P = this.pose, W = this.w, G = X.ground, coil = X.kind === 'coil', L = X.TL; this._gaze(dt, t, wake);
+    const wave = coil ? 5.2 / L : 0, A = coil ? .62 : .05, th = (z) => A * Math.cos(wave * (z + this.went) + this.phase); let last = coil ? th(0) * .35 : 0;
+    P.turn(X.torso[0], last, W.sleep * .1, 0); const s = 1 + .014 * Math.sin(br); P.scale(X.torso[0], s, s, 1);
+    for (let i = 0; i < G.length; i++) { const a = coil ? th(-(i + 1) * L / G.length) : .06 * Math.sin(t * .3 + i), y = -(a - last) - this.bendT * (coil ? .3 : .22); last = a; P.turn(G[i], coil ? -y : -y * .4, 0, 0); if (!coil) { const q = 1 + .06 * Math.sin(this.went * 9 / X.L + i * 1.8 + t * .4); P.scale(G[i], q, 2 - q, 1); } }
+    this._neck(t, k, this.species.bow.neck * Math.max(W.graze, W.sleep * .95, W.kneel * .5), .2 * this.alert + .2 * W.display); this._extras(t, k);
+  }
+  _drifts(dt, t, k, br, wake) {
+    const X = this.plan, P = this.pose, v = Math.min(1.2, this.trail * k * .55 / Math.sqrt(X.R)), rate = 1.5 / Math.sqrt(Math.max(.3, X.R)), s = t * rate * (.6 + .4 * wake) + this.phase, pu = Math.pow(.5 + .5 * Math.sin(s), 2);
+    // body bones lie with z up, y back: pitch leans it forward
+    P.turn(X.body, .10 * Math.sin(t * .17 + this.phase), v * .28 + .05 * Math.sin(t * .4 + this.phase), .06 * Math.sin(t * .33)); P.cur[X.body * 12 + 10] += X.R * (.16 * Math.sin(s - .7) - .5 * this.w.sleep);
+    P.turn(X.rim, 0, 0); const r = 1.05 - .16 * pu, h = 1 + .12 * pu; P.scale(X.rim, r, r, X.form === 'ring' ? r : h);
+    for (let i = 0; i < X.hang.length; i++) P.turn(X.hang[i], 0, v * (i ? .16 : .3) + .07 * Math.sin(s * .7 - i * .9), .07 * Math.sin(t * .5 * rate + this.phase - i * 1.1) + this.bendT * .15);
+  }
+  _flies(dt, t, k, wake) {
+    const X = this.plan, P = this.pose, still = this.trail < .3 && this.w.sleep > .5, hz = 7.5 / Math.pow(Math.max(.25, X.W), .75); this.beat += dt * hz; const g = .55 + .45 * Math.sin(t * .37 + this.phase), a = this.beat, amp = (still ? 0 : .5 * (.35 + .65 * g)) * wake, fold = this.w.sleep; this._gaze(dt, t, wake);
+    P.turn(X.torso[0], 0, -.06, -this.bendT * .5); P.cur[X.torso[0] * 12 + 10] -= Math.sin(a) * X.W * .025 * amp * 2;
+    P.turn(X.head, this.yaw * .5, this.nod * .5 + .05, this.bendT * .3); P.turn(X.tail[0], this.bendT * .3, .05 * Math.sin(t * 1.3) - .06);
+    for (let s = 0; s < 2; s++) { const [i, o] = X.wings[s], sg = s ? 1 : -1; P.turn(i, fold * 1.25 * sg, -(Math.sin(a) * amp + .12) * (1 - fold) + .5 * fold, 0); P.turn(o, fold * .3 * sg, -(Math.sin(a - .9) * amp * 1.1 - .05) * (1 - fold), 0); }
+  }
+  _swims(dt, t, k) {
+    const X = this.plan, P = this.pose; if (X.kind !== 'leviathan') { P.turn(X.torso[0], .05 * Math.sin(t * 2), 0, 0); return; }
+    this.beat += dt * (.35 + this.trail * .12) * 3 / Math.sqrt(X.length / 10); const a = this.beat, c = this.arc, n = X.tail.length;
+    P.turn(X.torso[0], 0, .04 * Math.sin(a), -this.bendT * .3); P.turn(X.neck[0], this.bendT * .2, .05 * Math.sin(a + .8) + c * .35, 0); P.turn(X.head, this.bendT * .2, .04 * Math.sin(a + 1.2) + c * .3, 0);
+    for (let i = 0; i < n; i++) P.turn(X.tail[i], this.bendT * .18, .09 * (1 + i * .35) * Math.sin(a - i * .75) + c * .3, 0);
+  }
+  dispose() { this.shadow(false); this.root.removeFromParent(); this.pose.tex.dispose(); release(this.species); }
+}
+export const makeCreature = (spec, world, opts) => new Creature(spec, world, opts);

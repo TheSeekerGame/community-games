@@ -1,0 +1,104 @@
+<!doctype html>
+<!-- Every screen of the interface with pretend state, without the game.
+     dev/ui.html?screen=boot|satchel|you|worlds|life|words|still|terminal|pause   opens a window
+                &hud=touch|look|ring|arrive|compass|flight|land|fish|say|read|notice|turn|chart|sit   something out there
+                &bg=dusk|day|night|white|space|live   behind it (live: the viewer's own 3D; &scene= &world=)
+                &rings=12 (how long a life)  &things=30  &empty=1  &touch=1  &lines=400
+     In the console: ui, demo(name), backdrop(name). Keys 1..9 open windows, 0 closes. -->
+<html lang="en"><head><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>The Sieve: interface</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="game"><canvas id="view"></canvas></div><div id="ui"></div>
+<script>window.READY = false;</script>
+<script type="module">
+import { UI } from './src/ui/ui.js';
+import { Bus } from './src/core/bus.js';
+import * as Num from './src/core/numbers.js';
+import { makeWorld } from './src/universe/world.js';
+import { ecologyOf } from './src/essence/ecology.js';
+import { Self, gather, brew, water } from './src/essence/self.js';
+import { Rng, hash2, unit } from './src/core/hash.js';
+import * as Names from './src/essence/names.js';
+import { TINT } from './src/essence/tones.js';
+import { hex, mix, toHex } from './src/core/color.js';
+import { bayer, srgb } from './src/ui/pix.js';
+
+const P = new URLSearchParams(location.search), num = (k, d) => (P.has(k) ? Number(P.get(k)) : d); Num.build();
+// ---- something to look at behind it: painted ridges in fog, drawn at the picture's own size
+const MOOD = { dusk: ['#2a3040', '#8a6a66', '#1c222c', 0.55], day: ['#6f8896', '#b9c3c8', '#3b4a4c', 0.8], night: ['#07090f', '#1c2634', '#0a0d13', 0.4], white: ['#c9d3d8', '#f3f6f6', '#aab6bb', 0.9], space: ['#05060a', '#07090f', '#05060a', 0] };
+const view = document.getElementById('view');
+function backdrop(name = 'dusk') {
+  const dpr = devicePixelRatio || 1, k = Math.max(1, Math.round(innerHeight * dpr / num('lines', 400))), W = Math.ceil(innerWidth * dpr / k), H = Math.ceil(innerHeight * dpr / k), [a, b, c, f] = MOOD[name] || MOOD.dusk, A = hex(a), B = hex(b), C = hex(c), r = new Rng(num('seed', 11)), im = new ImageData(W, H), d = im.data, L = 44; view.width = W; view.height = H; Object.assign(view.style, { width: `${W * k / dpr}px`, height: `${H * k / dpr}px` });
+  const n1 = (x, s) => { const i = Math.floor(x), t = x - i, u = t * t * (3 - 2 * t); return unit(hash2(i, s)) * (1 - u) + unit(hash2(i + 1, s)) * u; }, ridge = (x, s) => n1(x * 0.008, s) * 0.55 + n1(x * 0.025, s + 1) * 0.28 + n1(x * 0.08, s + 2) * 0.12 + n1(x * 0.3, s + 3) * 0.05;
+  const layers = Array.from({ length: 6 }, (_, i) => ({ y: H * (0.5 + i * 0.09), h: H * (0.12 + i * 0.05), s: 50 + i * 7, k: (i + 1) / 6 })), trees = Array.from({ length: 26 }, () => ({ x: r.next() * W, l: r.int(2, 5), h: r.range(0.08, 0.34) * H }));
+  for (let x = 0; x < W; x++) { const tops = layers.map((q) => q.y - ridge(x + q.s * 99, q.s) * q.h); for (let y = 0; y < H; y++) { const v = y / H; let col = mix(A, B, Math.min(1, Math.pow(v * 1.7, 1.4))); if (f) layers.forEach((q, i) => { if (y > tops[i]) col = mix(mix(B, A, 0.2), C, q.k * (1 - f * 0.55 * Math.max(0, 1 - (y - tops[i]) / (H * 0.2)))); for (const t of trees) if (t.l === i) { const w = 0.6 + (y - (q.y - t.h)) / t.h * 2.2 * (i / 5), top = q.y - t.h - ridge(t.x, 7) * 20; if (Math.abs(x - t.x - Math.sin(y * 0.05 + t.x) * 1.6) < w && y > top && y < q.y + 6) col = mix(mix(B, A, 0.2), C, Math.min(1, q.k * 1.15)); if (Math.hypot((x - t.x) / 2.1, y - top) < t.h * 0.11 && y < top + t.h * 0.05) col = mix(mix(B, A, 0.2), C, Math.min(1, q.k * 1.1)); } });
+    else if (unit(hash2(x * 7919 + y, 3)) > 0.9965 - 0.004 * n1((x + y) * 0.02, 4)) col = mix(A, [0.8, 0.85, 0.9], unit(hash2(x, y))); const s = srgb(col), i4 = (y * W + x) * 4, q = bayer(x, y) - 0.5; for (let j = 0; j < 3; j++) d[i4 + j] = Math.floor(s[j] / 255 * L + 0.5 + q) / L * 255; d[i4 + 3] = 255; } }
+  view.getContext('2d').putImageData(im, 0, 0);
+}
+let live = null; if (P.get('bg') === 'live') { live = document.createElement('iframe'); live.src = `dev/viewer.html?scene=${P.get('scene') || 'kit'}&world=${P.get('world') || 1000}&sun=${P.get('sun') || 0.1}`; Object.assign(live.style, { position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0 }); document.getElementById('game').append(live); } else backdrop(P.get('bg') || 'dusk');
+
+// ---- a pretend life, made with the game's own rules
+const r = new Rng(num('seed', 11), 'life'), self = new Self(), worlds = [], items = [], waters = [], species = []; const HOURS = ['dawn', 'day', 'dusk', 'night'], SKIES = ['clear', 'clear', 'rain', 'fog', 'storm', 'snow'];
+const visit = (n) => { const w = makeWorld(n, Num.sunOf(n)), eco = ecologyOf(w); worlds.push({ n, sun: w.sun, world: w }); return { w, eco }; }, empty = P.get('empty') === '1', rings = empty ? 0 : num('rings', 7);
+for (let i = 0; i < Math.max(rings, empty ? 0 : 8); i++) {
+  const { w, eco } = visit(i === 0 ? 1000 : r.int(300, 900000)), pool = [...eco.flora, ...eco.minerals].filter((s) => s.take && self.sees(s.veil)), took = []; for (let k = 0; k < 6 && pool.length; k++) { const s = r.pick(pool), it = gather(self, s, w, { hour: r.pick(HOURS), sky: r.pick(SKIES), n: k }); it.count = r.chance(0.2) ? r.int(2, 5) : 1; it.name = Names.nameThing(it, s, w); took.push(it); if (!species.some((q) => q.spec.id === s.id)) species.push({ spec: s, item: it, name: Names.nameSpecies(s, w), place: w.name }); } for (const s of eco.fauna.slice(0, 3)) species.push({ spec: s, name: Names.nameSpecies(s, w), place: w.name });
+  if (r.chance(0.6)) took.push(gather(self, { ...r.pick(pool.length ? pool : eco.flora), answer: true }, w, { kind: 'answer', hour: 'night' })); if (eco.fish[0]) took.push(gather(self, eco.fish[0], w, { kind: 'fish' })); if (r.chance(0.4) && eco.singular) took.push(gather(self, eco.singular, w, { kind: 'note' })); const wa = water(w, self); if (w.land.sea !== null) waters.push(wa);
+  if (i < rings) { const use = [r.pick(took), r.pick(took)], b = brew(use, wa); b.name = Names.nameBrew(use, b); self.drink(b); Object.assign(self.rings[self.rings.length - 1], { from: `${w.name}, ${r.pick(['at dusk', 'before dawn', 'in rain', 'late'])}`, parts: use.map((u) => u.name || Names.nameThing(u, null, w)) }); } items.push(...took);
+}
+self.fork.chord = items[2]?.chord || self.fork.chord; self.fork.depth = 2; self.heart.chord = items[5]?.chord || self.heart.chord; self.heart.depth = 1; items.length = Math.min(items.length, num('things', 34)); if (worlds.length) { Object.assign(worlds[worlds.length - 1], { here: true }); worlds.forEach((w, i) => { w.last = ['first and only time', 'twice', 'three times'][i % 3]; w.life = ['four kinds met', 'nine kinds met', 'one kind met'][i % 3]; w.left = i % 2 ? 'one stone read' : ''; w.grew = i % 3 === 0 ? items.find((x) => x.kind === 'answer') : null; }); }
+const remainders = empty ? [] : [['It counted us. We came out uneven. It left.'], ['We kept the lamp lit for someone. We forgot who. We kept it lit.'], ['The water was higher then. You would be standing in our kitchen.'], ['Do not ring here. Something is still deciding.'], ['All of us fit in the one boat. That was the sad part.'], ['Whoever you are, you have her walk.']].map(([text], i) => ({ text, place: worlds[i % worlds.length].world.name }));
+
+const bus = new Bus(); bus.on('*', (t, d) => { log.push(t); if (P.get('log')) console.log(t, JSON.stringify(d)?.slice(0, 200)); }); const log = window.log = [];
+const art = await import('./src/crew/art.js').catch(() => null), chain = await import('./src/crew/chain.js').catch(() => null);
+const ui = window.ui = new UI({ root: document.getElementById('ui'), bus, art }); if (P.get('touch') === '1') { ui.touchscreen = true; ui.resize(true); } Object.assign(window, { self, items, worlds, bus, backdrop });
+let aboard = [709, 1489], out = 709; const place = (it) => Num.nameOf(it.from.n);
+const ACT = (it) => [{ id: 'still', label: 'Take it to the still' }, { id: 'plant', label: 'Plant it here' }, { id: 'drop', label: 'Leave it here', hold: true }].filter((a) => it.kind !== 'water' || a.id === 'still');
+if (chain) { const c = new chain.Chain(); c.start?.(); ui.chain = c; } ui.source('satchel', () => ({ items, place, actions: ACT, onAction: (id, it) => { if (id === 'drop') { items.splice(items.indexOf(it), 1); ui.refresh(); } } }));
+ui.source('you', () => ({ self, canLetGo: true, onLetGo: () => { const c = self.letGo(); ui.refresh(); bus.emit('letgo', { change: c, self }); } }));
+ui.source('worlds', () => ({ worlds: [...worlds].reverse(), course: null, onCourse: (n) => console.log('course', n) })); ui.source('life', () => ({ species })); ui.source('words', () => ({ remainders }));
+ui.source('still', () => ({ items, waters, self, place, known: (k) => known.has(k), vessels: { soil: { off: P.get('nosoil') === '1', why: 'Nothing here to pour it on.' } }, onPour: (o) => { known.add(o.key); const b = brew(o.items, o.water); ui.close(); if (o.vessel === 'cup' && !o.black) bus.emit('drink', { brew: b, change: self.drink(b), self }); } })); const known = window.known = new Set();
+ui.source('terminal', () => ({ aboard, out, onInvite: (t) => { aboard = [...aboard, t]; ui.refresh(ui.sources.terminal()); }, onDismiss: (t) => { aboard = aboard.filter((x) => x !== t); if (out === t) out = null; ui.refresh(ui.sources.terminal()); }, onWalk: (t) => { out = t; ui.refresh(ui.sources.terminal()); } }));
+ui.source('pause', () => ({ onResume() {}, onLeave() {}, onWipe() { console.log('wiped'); } })); ui.source('boot', () => ({ going: rings > 0 && P.get('fresh') !== '1', ready: P.get('wait') === '1' ? false : true, onBegin: () => ui.close(), onAgain() {} }));
+
+const cx = () => innerWidth / 2, cy = () => innerHeight / 2, clearState = () => ui.set({ touch: null, look: null, ring: null, compass: null, flight: null, fishing: null, chart: null, choice: null, sit: false, buttons: null });
+const target = { key: 'F', verb: 'ring', hold: true, name: 'smoke lantern', r: 30 }; let ringing = null;
+const DEMO = {
+  none: clearState, touch: () => ui.set({ touch: { ...target, x: cx() + 30, y: cy() + 20 } }), look: () => ui.set({ look: { name: 'Something large, a long way off' } }),
+  ring: (near = 0.3, phase = 0.4) => { ringing = null; ui.set({ ring: { near, phase, x: cx(), y: cy(), tone: 2 }, touch: null }); }, ringlive: () => { ringing = { t: 0, phase: 0 }; }, arrive: () => ui.hud.arrive({ name: worlds[0]?.world.name || 'Savol Dek', line: 'Warm, and very still. Something here grows at night.' }),
+  compass: () => ui.set({ compass: { heading: 0.4, marks: [{ kind: 'ship', bearing: 0.9, dist: 840 }, { kind: 'answer', bearing: 0.32, dist: 310 }, { kind: 'water', bearing: -0.2, dist: 1200 }, { kind: 'remainder', bearing: -0.55, dist: 2200 }, { kind: 'planted', bearing: 1.3, dist: 90 }, { kind: 'sign', bearing: 3.2, dist: 400 }] } }),
+  flight: () => ui.set({ flight: { speed: 214, height: 1240, climb: 5, target: { name: 'Belat Von', dist: 8.4e7, x: cx() * 1.36, y: cy() * 0.62 } } }), land: () => ui.set({ flight: { speed: 38, height: 60, climb: -4, land: { ok: true, key: 'L', text: 'set down here' } } }),
+  fish: (tension = 0.35, bite = false) => ui.set({ fishing: { tension, slack: 1, bite } }), say: () => ui.hud.say({ token: 1489, lines: ['You drank it. You actually drank it. I had a whole speech prepared about why you should not.', 'It was a good speech.'] }), read: () => ui.hud.read(remainders[0]?.text || 'It counted us. We came out uneven. It left.'), notice: () => ui.hud.notice('Rain is coming over the ridge.'),
+  choice: () => ui.set({ choice: { text: 'It holds out its note.', options: [['E', 'take it'], ['Q', 'leave it']] } }), turn: () => { const w = makeWorld(4500, Num.sunOf(4500)), b = brew(items.length ? [items[1], items[4]] : [gather(self, ecologyOf(w).flora[0], w)], waters[0]); bus.emit('drink', { change: self.drink(b), self }); }, sit: () => ui.set({ sit: true }),
+  chart: (reach = true) => ui.set({ chart: { pick: { x: cx() + 40, y: cy() - 30, sun: { name: Num.nameOf(7919), tone: 6, worlds: reach ? [{ name: 'Belat Von', visited: true }, { name: 'Thiyek Sash' }, { name: 'Molad Rirn' }] : null }, dist: reach ? 9 : 60, reachable: reach, visited: reach } } }),
+};
+window.demo = (n, ...a) => DEMO[n](...a); for (const n of (P.get('hud') || '').split(',')) if (DEMO[n]) DEMO[n]();
+// test(): drives every window by keys and says what went wrong (node tools/shot.mjs "dev/ui.html" --eval "test()")
+window.test = async () => {
+  const bad = [], ok = (c, m) => { if (!c) bad.push(m); }, nap = (ms) => new Promise((f) => setTimeout(f, ms)); let leaked = 0; const leak = () => { leaked++; }; addEventListener('keydown', leak);
+  const press = async (code, key = '', o = {}) => { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { code, key, bubbles: true, cancelable: true, ...o })); await nap(20); (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keyup', { code, key, bubbles: true })); await nap(20); };
+  ui.open('satchel'); let g = ui.win.grid; ok(ui.busy, 'busy with a window open'); await press('ArrowRight'); ok(g.sel === 1, `right selects the next thing (${g.sel})`); await press('KeyS'); ok(g.sel === 1 + g.o.cols, `down goes a row down (${g.sel})`); await press('KeyE'); ok(ui.win.acts.contains(document.activeElement), 'E goes to what can be done'); await press('KeyQ'); ok(ui.win && g.root.contains(document.activeElement), 'Q comes back to the grid'); await press('Tab'); ok(ui.name === 'you', `Tab turns the page (${ui.name})`);
+  await press('ArrowDown'); ok(document.activeElement === ui.win.path, 'down from the figure is the path'); const n = ui.win.at; await press('ArrowLeft'); ok(ui.win.at === n - 1, 'left goes back a ring'); await press('ArrowDown'); ok(document.activeElement !== ui.win.path, 'down leaves the path'); await press('Tab'); ok(ui.name === 'worlds', 'then the worlds');
+  const I = ui.win.input; I.focus(); I.value = Num.nameOf(424242); I.dispatchEvent(new Event('input')); ok(ui.win.found?.n === 424242, 'a name gives its place back'); await press('Enter'); ok(ui.win.right.contains(document.activeElement), 'Enter goes to the course'); I.focus(); await press('KeyI', 'i'); ok(ui.name === 'worlds', 'letters are letters while typing'); await press('Escape'); ok(ui.win && !I.value, 'Esc empties the field first'); await press('Escape'); ok(!ui.busy, 'then goes back to the game'); ui.open('worlds'); await press('KeyJ'); ok(!ui.busy, 'the key that opens it closes it');
+  ok(!leaked || bad.length, `no key reaches the game while a window is open (${leaked})`); leaked = 0; const rings = self.rings.length; ui.open('still'); await press('KeyE'); await press('ArrowRight'); await press('KeyE'); ok(ui.win.inside.length === 2, `E puts things in (${ui.win.inside.length})`); await press('KeyE'); ok(ui.win.inside.length === 1, 'and takes them out'); await press('Space'); await nap(60); ok(!ui.busy && self.rings.length === rings + 1, 'Space pours'); ok(!!ui.hud.turned.s, 'and what it did is shown');
+  ui.open('pause'); await press('ArrowDown'); await press('Enter'); ok(document.activeElement.classList.contains('srow'), 'into the settings'); const v = ui.settings.sound; await press('ArrowLeft'); ok(ui.settings.sound < v, 'left turns it down'); await press('ArrowRight'); await press('KeyQ'); ok(ui.busy, 'Q first leaves the settings'); await press('KeyQ'); ok(!ui.busy, 'then goes on');
+  ui.open('terminal'); for (let i = 0; i < 60 && !ui.win.ready; i++) await nap(100); ok(ui.win.ready, 'the terminal answers'); ui.win.input.focus(); ui.win.input.value = '2222'; ui.win.input.dispatchEvent(new Event('input')); await nap(60); ok(ui.win.token === 2222, `a number finds its seeker (${ui.win.token})`); const was = aboard.length; await press('Enter'); await press('Enter'); await nap(60); if (document.activeElement.textContent !== 'Ask it aboard') ok(false, `on: ${document.activeElement.className} ${document.activeElement.textContent}`); await press('Enter'); await nap(80); ok(aboard.length === was + 1, 'and can be asked aboard'); await press('KeyQ'); await press('KeyQ'); ok(!ui.busy, 'closed');
+  leaked = 0; await press('KeyW'); ok(leaked === 1, 'keys are the game\'s again'); removeEventListener('keydown', leak); return bad.length ? bad : 'all well';
+};
+// fit(): every window at many sizes: words that run off the window or over one another
+window.fit = async (sizes = [[1280, 720, 1], [1366, 768, 1], [1024, 768, 1], [1440, 900, 2], [1512, 982, 2], [1920, 1080, 1], [2560, 1080, 1], [3840, 2160, 1], [844, 390, 3], [800, 600, 1], [667, 375, 2], [390, 844, 3], [820, 1180, 2]], names = ORDER) => {
+  const host = document.getElementById('ui'), out = [], nap = (ms) => new Promise((f) => setTimeout(f, ms)), was = devicePixelRatio;
+  for (const [w, h, dpr] of sizes) {
+    Object.defineProperty(window, 'devicePixelRatio', { value: dpr, configurable: true }); Object.assign(host.style, { width: `${w}px`, height: `${h}px`, right: 'auto', bottom: 'auto' }); ui.touchscreen = dpr === 3 || w < 700; ui.resize(true); const tag = `${w}x${h} (${ui.W}x${ui.H})`;
+    for (const n of names) {
+      ui.open(n); if (n === 'terminal') for (let i = 0; i < 40 && !ui.win.ready; i++) await nap(50); if (n === 'still') { ui.win.put(items[1]); ui.win.put(items[4]); ui.win.put(items[7]); } await nap(40); const box = ui.root.getBoundingClientRect(), L = [], walk = document.createTreeWalker(ui.win.root, NodeFilter.SHOW_TEXT);
+      for (let t; (t = walk.nextNode());) { if (!t.textContent.trim() || t.parentElement.offsetParent === null || t.parentElement.closest('.n')) continue; const r = document.createRange(); r.selectNodeContents(t); for (const q of r.getClientRects()) { const m = q.height * 0.2; L.push({ t: t.textContent.slice(0, 28), l: q.left, r: q.right, a: q.top + m, b: q.bottom - m, e: t.parentElement }); } }
+      for (const q of ui.win.root.querySelectorAll('.cell, .natures canvas, .nature > canvas, .siphon, .screen')) { const c = q.getBoundingClientRect(); if (c.width) L.push({ t: q.className, l: c.left, r: c.right, a: c.top, b: c.bottom, e: q, pic: 1 }); }
+      const u = ui.u * 0.9; for (const q of L) if (q.l < box.left - u || q.r > box.right + u || q.a < box.top - u || q.b > box.bottom + u) out.push(`${tag} ${n}: off the window: ${q.t}`);
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if ((a.pic && b.pic) || a.e === b.e || a.e.contains(b.e) || b.e.contains(a.e)) continue; if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > u && Math.min(a.b, b.b) - Math.max(a.a, b.a) > u) out.push(`${tag} ${n}: ${a.t} / ${b.t}`); }
+    } ui.close();
+  }
+  Object.defineProperty(window, 'devicePixelRatio', { value: was, configurable: true }); host.removeAttribute('style'); ui.touchscreen = P.get('touch') === '1'; ui.resize(true); return [...new Set(out)].slice(0, 80);
+};
+const ORDER = ['boot', 'satchel', 'you', 'worlds', 'life', 'words', 'still', 'terminal', 'pause']; addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT') return; const i = Number(e.key); if (e.code.startsWith('Digit')) { if (i === 0) ui.close(); else ui.open(ORDER[i - 1]); } else if (!ui.busy && e.code === 'KeyI') ui.open('satchel'); else if (!ui.busy && e.code === 'KeyJ') ui.open('worlds'); });
+if (P.get('focus') !== '0') { const add = []; for (const s of document.styleSheets) for (const q of s.cssRules) if (q.selectorText?.includes(':focus')) add.push(q.cssText.replaceAll(':focus', '.fk')); const st = document.createElement('style'); st.textContent = add.join('\n'); document.head.append(st); setInterval(() => { for (const e of document.querySelectorAll('.fk')) if (e !== document.activeElement) e.classList.remove('fk'); if (document.activeElement !== document.body) document.activeElement?.classList.add('fk'); }, 50); }   // headless pages never count as focused
+await document.fonts.ready; await Promise.all(["30px 'Tektur Pixel 30'", "10px 'Seeker Pixel'"].map((f) => document.fonts.load(f))); if (P.get('screen')) ui.open(P.get('screen'));
+let last = performance.now(), t = 0, n = 0; function frame() { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; if (ringing) { ringing.t += dt; const near = Math.max(0, 1 - Math.abs(ringing.t - 3) / 3); ringing.phase += dt * Math.abs(ringing.t - 3) * 6; if (ringing.t > 3.1) { ringing = null; ui.set({ ring: null }); bus.emit('ring', { ok: true, clean: 1 }); } else ui.set({ ring: { near, phase: ringing.phase, tone: 2 } }); } ui.update(dt, t); if (++n === 20) window.READY = true; requestAnimationFrame(frame); } frame();
+</script></body></html>

@@ -1,0 +1,7 @@
+// Tells the browser about every module up front, so the first visit does not walk the import
+// chain one round trip at a time. Run after adding or removing files: node tools/preload.mjs
+import { readFile, writeFile } from 'node:fs/promises'; import { dirname, join, normalize, relative } from 'node:path'; import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('..', import.meta.url)), seen = new Map();
+async function walk(f) { if (seen.has(f)) return; seen.set(f, 1); let s; try { s = await readFile(join(root, f), 'utf8'); } catch { seen.delete(f); console.warn('missing', f); return; } const at = dirname(f); const deps = [...s.matchAll(/(?:^|[\s;}])(?:import|export)\b[^'"`;]*?from\s*['"](\.[^'"]+)['"]|(?:^|[\s;}])import\s*['"](\.[^'"]+)['"]/g)].map((m) => m[1] || m[2]); if (f.endsWith('game/mods.js')) deps.push(...[...s.matchAll(/'(\.\.\/[^']+\.js)'/g)].map((m) => m[1])); for (const d of deps) await walk(normalize(join(at, d))); }
+await walk('src/main.js'); const list = [...seen.keys()].filter((f) => f !== 'src/main.js'), page = join(root, 'index.html'), html = await readFile(page, 'utf8'), A = '<!-- modules -->', B = '<!-- /modules -->', block = `${A}\n${list.map((f) => `<link rel="modulepreload" href="${relative('.', f)}">`).join('\n')}\n${B}`;
+await writeFile(page, html.includes(A) ? html.replace(new RegExp(`${A}[\\s\\S]*?${B}`), block) : html.replace('</head>', `${block}\n</head>`)); console.log(list.length, 'modules');

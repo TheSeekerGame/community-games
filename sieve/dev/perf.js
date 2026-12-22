@@ -1,0 +1,13 @@
+// Time the game: await window.perf(seconds) -> { cpu, gpu (ms, median and p95), calls, ktris, passes }. Loaded by dev/perf.py.
+window.perf = async (secs = 3) => {
+  const g = window.sieve, gl = g.pipe.renderer.getContext(), X = gl.getExtension('EXT_disjoint_timer_query_webgl2'), step = g.step.bind(g), cpu = [], gpu = [], open = [], long = [];
+  let last = performance.now(); g.step = (dt) => { const now = performance.now(); long.push(now - last); last = now; const q = X && open.length < 6 ? gl.createQuery() : null; if (q) gl.beginQuery(X.TIME_ELAPSED_EXT, q); const a = performance.now(); step(dt); cpu.push(performance.now() - a); if (q) { gl.endQuery(X.TIME_ELAPSED_EXT); open.push(q); } while (open.length && gl.getQueryParameter(open[0], gl.QUERY_RESULT_AVAILABLE)) { const o = open.shift(); if (!gl.getParameter(X.GPU_DISJOINT_EXT)) gpu.push(gl.getQueryParameter(o, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(o); } };
+  await new Promise((r) => setTimeout(r, secs * 1000)); delete g.step; const s = (a, p) => { const b = a.slice(2).sort((x, y) => x - y); return b.length ? +b[Math.floor(b.length * p)].toFixed(2) : 0; };
+  return JSON.stringify({ cpu: s(cpu, 0.5), cpu95: s(cpu, 0.95), gpu: s(gpu, 0.5), gpu95: s(gpu, 0.95), frame95: s(long, 0.95), frames: cpu.length, calls: g.pipe.renderer.info.render.calls, ktris: g.pipe.renderer.info.render.triangles / 1000 | 0, px: `${g.pipe.w}x${g.pipe.h}` });
+};
+// Each pass on its own: await passes(seconds) -> median GPU ms of every renderer.render call in a frame, in order
+window.passes = async (secs = 4) => {
+  const g = window.sieve, r = g.pipe.renderer, gl = r.getContext(), X = gl.getExtension('EXT_disjoint_timer_query_webgl2'), render = r.render, frame = g.pipe.render, sum = [], names = [], open = []; let i = 0;
+  g.pipe.render = function (s) { i = 0; frame.call(this, s); }; r.render = function (s, c) { const k = i++; names[k] = s === g.pipe.qs ? s.children[0].material.name || s.children[0].material.fragmentShader.length + 'ch' : c === g.pipe.sun ? 'shadow' : c.layers.mask === 1 ? 'world' : 'fx'; if (open.length > 40) return render.call(this, s, c); const q = gl.createQuery(); gl.beginQuery(X.TIME_ELAPSED_EXT, q); render.call(this, s, c); gl.endQuery(X.TIME_ELAPSED_EXT); open.push([k, q]); while (open.length && gl.getQueryParameter(open[0][1], gl.QUERY_RESULT_AVAILABLE)) { const [n, o] = open.shift(); (sum[n] = sum[n] || []).push(gl.getQueryParameter(o, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(o); } };
+  await new Promise((t) => setTimeout(t, secs * 1000)); r.render = render; delete g.pipe.render; return names.map((n, k) => `${n} ${sum[k] ? sum[k].sort((a, b) => a - b)[sum[k].length >> 1].toFixed(2) : '?'}`).join(' | ');
+};

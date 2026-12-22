@@ -1,0 +1,25 @@
+// Stand anywhere on a world. dev/planet.html?world=1000&lat=20&lon=40&h=1.7&head=0&pitch=-3&sun=0.3&az=60&cloud=.3&fog=1
+// h: height over the ground in m (or alt= over the sphere). WASD + drag to fly about, shift faster. window.go({...}) sets any of them.
+import * as THREE from '../src/three.js'; import * as Num from '../src/core/numbers.js'; import { Pipeline } from '../src/gfx/pipeline.js'; import { airOf, light } from '../src/gfx/air.js'; import { Stage } from '../src/core/stage.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { Planet } from '../src/planet/planet.js'; import { U } from '../src/gfx/materials.js'; import { A } from '../src/gfx/composite.js';
+const P = new URLSearchParams(location.search), S = { world: 1000, lat: 20, lon: 40, h: 1.7, head: 0, pitch: -2, sun: 0.3, az: 60, cloud: null, fog: null, storm: 0, fov: 62, seek: 1, veils: 0, wet: 0, snow: 0 }; for (const [k, v] of P) S[k] = Number(v);
+Num.build(); const pipe = new Pipeline(document.getElementById('c'), { lines: S.lines || 400 }), stage = new Stage(); let planet, world, air;
+const dirOf = () => { const a = S.lat * Math.PI / 180, b = S.lon * Math.PI / 180; return [Math.cos(a) * Math.cos(b), Math.sin(a), Math.cos(a) * Math.sin(b)]; };
+let eye = [0, 0, 0], frames = 0, t = 0, last = performance.now(), ms = 0, cpu = 0;
+function build() { planet?.dispose(); world = makeWorld(S.world, Num.sunOf(S.world)); air = airOf(world); planet = new Planet({ stage, world, eco: S.bare ? { flora: [], minerals: [], fauna: [], fish: [] } : ecologyOf(world), quality: S.q || 1 }); planet.sees = (v) => v < 0 || !!S.veils; window.planet = planet; place(); }
+function place() { const d = dirOf(); if (S.seek && planet.terra.sea !== null && !S.alt) for (let i = 0; i < 400 && planet.terra.alt(dirOf()) < planet.terra.sea + 2; i++) S.lon += 0.7; const q = dirOf(), g = planet.terra.alt(q), r = world.radius + (S.alt ?? Math.max(g, planet.terra.sea ?? -1e9) + S.h); eye = q.map((v) => v * r); }
+window.go = (o) => { const w = S.world; Object.assign(S, o); if (S.world !== w) build(); else if (['lat', 'lon', 'h', 'alt'].some((k) => k in o)) place(); frames = 0; window.READY = false; }; window.S = S; build();
+const keys = new Set(); addEventListener('keydown', (e) => keys.add(e.code)); addEventListener('keyup', (e) => keys.delete(e.code)); let drag = null; addEventListener('pointerdown', (e) => { drag = [e.clientX, e.clientY]; }); addEventListener('pointerup', () => { drag = null; }); addEventListener('pointermove', (e) => { if (drag) { S.head += (e.clientX - drag[0]) * 0.2; S.pitch -= (e.clientY - drag[1]) * 0.2; drag = [e.clientX, e.clientY]; } }); addEventListener('resize', () => pipe.resize());
+const look = new THREE.Vector3(), up = new THREE.Vector3();
+function frame() {
+  const now = performance.now(), raw = now - last, dt = Math.min(0.05, raw / 1000); last = now; t += dt; ms += (raw - ms) * 0.05; U.uTime.value = t;
+  const l = Math.hypot(...eye), u = eye.map((v) => v / l), [E, N] = planet._axes(u), h = S.head * Math.PI / 180, p = S.pitch * Math.PI / 180; up.set(...u); look.set(...[0, 1, 2].map((i) => (N[i] * Math.cos(h) + E[i] * Math.sin(h)) * Math.cos(p) + u[i] * Math.sin(p)));
+  const sp = (keys.has('ShiftLeft') ? 260 : 14) * dt; if (keys.has('KeyW')) eye = eye.map((v, i) => v + look.getComponent(i) * sp); if (keys.has('KeyS')) eye = eye.map((v, i) => v - look.getComponent(i) * sp); const lim = world.radius + planet.terra.altAt(eye) + 1.7, r2 = Math.hypot(...eye); if (r2 < lim) eye = eye.map((v) => v * lim / r2);
+  stage.eye = eye; stage.place(); const c = pipe.camera; if (c.fov !== S.fov) { c.fov = S.fov; c.updateProjectionMatrix(); } c.up.copy(up); c.lookAt(look);
+  const a = S.az * Math.PI / 180, ch = Math.sqrt(Math.max(0, 1 - S.sun * S.sun)), sun = [0, 1, 2].map((i) => (N[i] * Math.cos(a) + E[i] * Math.sin(a)) * ch + u[i] * S.sun), alt = l - world.radius;
+  const L = light(air, { alt, up: u, sun, sunColor: [1, 0.95, 0.9], weather: { cloud: S.cloud ?? world.air.cloud, fog: S.fog ?? 0.5 + world.air.fogness * 0.6, storm: S.storm }, aurora: world.air.aurora, ground: planet.terra.sea ?? 0 }); pipe.look.uExp.value = L.exposure;
+  U.uWind.value.set(E[0], E[1], E[2], world.air.wind); const c0 = performance.now(); planet.update(dt, t, eye, look, { speed: 0, fov: S.fov, aspect: pipe.w / pipe.h, fogFar: Infinity, wet: S.wet, snow: S.snow }); pipe.render(stage.scene); cpu += (performance.now() - c0 - cpu) * 0.05;
+  frames++; if (frames > 20 && planet.ready && planet.species.every((s) => s.lods) && planet.classes.every((q) => q.list.every((x) => x.sets) || !q.list.length)) window.READY = true;
+  if (frames % 20 === 0) document.getElementById('t').textContent = `${world.name}  ${world.kind}  ${pipe.renderer.info.render.calls} calls ${(pipe.renderer.info.render.triangles / 1000) | 0}k tris  ${planet.stats.plants} plants  ${planet.nodes.size} chunks  cpu ${cpu.toFixed(1)} frame ${ms.toFixed(1)}`;
+  requestAnimationFrame(frame);
+}
+frame();

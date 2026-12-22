@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Only the game's own files may run, and it may only talk to the public RPCs of Robinhood Chain. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self'; connect-src 'self' https://rpc.mainnet.chain.robinhood.com https://robinhood.drpc.org; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The Sieve</title>
+<meta name="description" content="Explore a foggy, endless universe in a small ship: land, gather, build better tools, fish, cook and scan strange animals.">
+<meta name="theme-color" content="#07080c">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="The Sieve">
+<meta property="og:description" content="Explore a foggy, endless universe in a small ship.">
+<meta property="og:image" content="assets/cover.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%2307080c' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23c2c9c9' d='M7 2h2v4H7z'/%3E%3Cpath fill='%23cf7b5f' d='M10 7h3v1h1v1h-1v1h-3z'/%3E%3Cpath fill='%2391cbde' d='M3 11h1v-1h1V9h1v1h1v1H6v1H5v1H3z'/%3E%3Cpath fill='%238aa05c' d='M2 7h3v1h1v1H2z'/%3E%3Cpath fill='%23f0f2e8' d='M7 7h2v2H7z'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/SeekerPixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/TekturPixel30.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<!-- modules -->
+<link rel="modulepreload" href="src/game/game.js">
+<link rel="modulepreload" href="src/core/keep.js">
+<link rel="modulepreload" href="src/three.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="src/core/numbers.js">
+<link rel="modulepreload" href="src/core/hash.js">
+<link rel="modulepreload" href="src/gfx/pipeline.js">
+<link rel="modulepreload" href="src/gfx/materials.js">
+<link rel="modulepreload" href="src/gfx/composite.js">
+<link rel="modulepreload" href="src/gfx/noise3d.js">
+<link rel="modulepreload" href="src/gfx/air.js">
+<link rel="modulepreload" href="src/core/color.js">
+<link rel="modulepreload" href="src/core/math.js">
+<link rel="modulepreload" href="src/gfx/kit.js">
+<link rel="modulepreload" href="src/core/stage.js">
+<link rel="modulepreload" href="src/core/bus.js">
+<link rel="modulepreload" href="src/core/input.js">
+<link rel="modulepreload" href="src/essence/ledger.js">
+<link rel="modulepreload" href="src/essence/self.js">
+<link rel="modulepreload" href="src/essence/tones.js">
+<link rel="modulepreload" href="src/essence/essence.js">
+<link rel="modulepreload" href="src/universe/system.js">
+<link rel="modulepreload" href="src/universe/world.js">
+<link rel="modulepreload" href="src/universe/palettes.js">
+<link rel="modulepreload" href="src/seeker/controller.js">
+<link rel="modulepreload" href="src/essence/pairs.js">
+<link rel="modulepreload" href="src/seeker/camera.js">
+<link rel="modulepreload" href="src/game/conditions.js">
+<link rel="modulepreload" href="src/game/flight.js">
+<link rel="modulepreload" href="src/game/ring.js">
+<link rel="modulepreload" href="src/game/place.js">
+<link rel="modulepreload" href="src/planet/planet.js">
+<link rel="modulepreload" href="src/planet/terrain.js">
+<link rel="modulepreload" href="src/core/noise.js">
+<link rel="modulepreload" href="src/planet/ground.js">
+<link rel="modulepreload" href="src/planet/cube.js">
+<link rel="modulepreload" href="src/planet/build.js">
+<link rel="modulepreload" href="src/essence/ecology.js">
+<link rel="modulepreload" href="src/game/mods.js">
+<link rel="modulepreload" href="src/space/stars.js">
+<link rel="modulepreload" href="src/space/lattice.js">
+<link rel="modulepreload" href="src/space/far.js">
+<link rel="modulepreload" href="src/space/sky.js">
+<link rel="modulepreload" href="src/space/system.js">
+<link rel="modulepreload" href="src/space/chart.js">
+<link rel="modulepreload" href="src/life/herd.js">
+<link rel="modulepreload" href="src/life/fauna.js">
+<link rel="modulepreload" href="src/life/creature-mesh.js">
+<link rel="modulepreload" href="src/life/gait.js">
+<link rel="modulepreload" href="src/life/creature-plan.js">
+<link rel="modulepreload" href="src/life/creature-parts.js">
+<link rel="modulepreload" href="src/life/creature-float.js">
+<link rel="modulepreload" href="src/life/creature-mat.js">
+<link rel="modulepreload" href="src/life/creature-move.js">
+<link rel="modulepreload" href="src/life/fish.js">
+<link rel="modulepreload" href="src/life/singular.js">
+<link rel="modulepreload" href="src/life/counters.js">
+<link rel="modulepreload" href="src/life/answer.js">
+<link rel="modulepreload" href="src/ruins/parts.js">
+<link rel="modulepreload" href="src/ruins/remainders.js">
+<link rel="modulepreload" href="src/ruins/landmarks.js">
+<link rel="modulepreload" href="src/ruins/elsewhere.js">
+<link rel="modulepreload" href="src/ruins/shapes.js">
+<link rel="modulepreload" href="src/ruins/gate.js">
+<link rel="modulepreload" href="src/game/gate-kinds.js">
+<link rel="modulepreload" href="src/ruins/otherside.js">
+<link rel="modulepreload" href="src/ruins/holds.js">
+<link rel="modulepreload" href="src/ship/string.js">
+<link rel="modulepreload" href="src/ship/hull.js">
+<link rel="modulepreload" href="src/story/letter.js">
+<link rel="modulepreload" href="src/gfx/weather.js">
+<link rel="modulepreload" href="src/gfx/effects.js">
+<link rel="modulepreload" href="src/craft/view.js">
+<link rel="modulepreload" href="src/craft/tool-model.js">
+<link rel="modulepreload" href="src/craft/matter.js">
+<link rel="modulepreload" href="src/ship/ship.js">
+<link rel="modulepreload" href="src/ship/skin.js">
+<link rel="modulepreload" href="src/ship/exterior.js">
+<link rel="modulepreload" href="src/ship/bake.js">
+<link rel="modulepreload" href="src/ship/interior.js">
+<link rel="modulepreload" href="src/ship/props.js">
+<link rel="modulepreload" href="src/ship/coffee.js">
+<link rel="modulepreload" href="src/ship/glass.js">
+<link rel="modulepreload" href="src/ship/analyser.js">
+<link rel="modulepreload" href="src/seeker/body.js">
+<link rel="modulepreload" href="src/seeker/rig.js">
+<link rel="modulepreload" href="src/seeker/model.js">
+<link rel="modulepreload" href="src/seeker/poses.js">
+<link rel="modulepreload" href="src/seeker/cloak.js">
+<link rel="modulepreload" href="src/seeker/tools.js">
+<link rel="modulepreload" href="src/seeker/growth.js">
+<link rel="modulepreload" href="src/seeker/motes.js">
+<link rel="modulepreload" href="src/seeker/look.js">
+<link rel="modulepreload" href="src/crew/crew.js">
+<link rel="modulepreload" href="src/crew/art.js">
+<link rel="modulepreload" href="src/crew/bot.js">
+<link rel="modulepreload" href="src/crew/voxel.js">
+<link rel="modulepreload" href="src/crew/objects.js">
+<link rel="modulepreload" href="src/crew/help.js">
+<link rel="modulepreload" href="src/crew/chain.js">
+<link rel="modulepreload" href="src/crew/wallet.js">
+<link rel="modulepreload" href="src/crew/voice.js">
+<link rel="modulepreload" href="src/essence/names.js">
+<link rel="modulepreload" href="src/crew/voice-script.js">
+<link rel="modulepreload" href="src/crew/voice-traits.js">
+<link rel="modulepreload" href="src/crew/voice-places.js">
+<link rel="modulepreload" href="src/crew/voice-deeds.js">
+<link rel="modulepreload" href="src/crew/voice-muse.js">
+<link rel="modulepreload" href="src/crew/voice-stories.js">
+<link rel="modulepreload" href="src/crew/voice-more.js">
+<link rel="modulepreload" href="src/crew/voice-loops.js">
+<link rel="modulepreload" href="src/audio/sound.js">
+<link rel="modulepreload" href="src/audio/rack.js">
+<link rel="modulepreload" href="src/audio/loom.js">
+<link rel="modulepreload" href="src/audio/draw.js">
+<link rel="modulepreload" href="src/audio/tuning.js">
+<link rel="modulepreload" href="src/audio/score.js">
+<link rel="modulepreload" href="src/audio/instruments.js">
+<link rel="modulepreload" href="src/audio/outside.js">
+<link rel="modulepreload" href="src/audio/calls.js">
+<link rel="modulepreload" href="src/audio/fork.js">
+<link rel="modulepreload" href="src/audio/guides.js">
+<link rel="modulepreload" href="src/audio/hands.js">
+<link rel="modulepreload" href="src/audio/gate.js">
+<link rel="modulepreload" href="src/audio/wonders.js">
+<link rel="modulepreload" href="src/audio/craft.js">
+<link rel="modulepreload" href="src/ui/ui.js">
+<link rel="modulepreload" href="src/ui/dom.js">
+<link rel="modulepreload" href="src/ui/pix.js">
+<link rel="modulepreload" href="src/ui/nav.js">
+<link rel="modulepreload" href="src/ui/keys.js">
+<link rel="modulepreload" href="src/ui/hud.js">
+<link rel="modulepreload" href="src/ui/glyph.js">
+<link rel="modulepreload" href="src/ui/signs.js">
+<link rel="modulepreload" href="src/craft/cook.js">
+<link rel="modulepreload" href="src/ui/icons.js">
+<link rel="modulepreload" href="src/ui/text.js">
+<link rel="modulepreload" href="src/ui/chart.js">
+<link rel="modulepreload" href="src/ui/light.js">
+<link rel="modulepreload" href="src/ui/touch.js">
+<link rel="modulepreload" href="src/ui/settings.js">
+<link rel="modulepreload" href="src/ui/boot.js">
+<link rel="modulepreload" href="src/ui/satchel.js">
+<link rel="modulepreload" href="src/ui/frame.js">
+<link rel="modulepreload" href="src/ui/grid.js">
+<link rel="modulepreload" href="src/ui/you.js">
+<link rel="modulepreload" href="src/ui/codex.js">
+<link rel="modulepreload" href="src/ui/still.js">
+<link rel="modulepreload" href="src/ui/siphon.js">
+<link rel="modulepreload" href="src/ui/bench.js">
+<link rel="modulepreload" href="src/craft/plans.js">
+<link rel="modulepreload" href="src/craft/bench.js">
+<link rel="modulepreload" href="src/ui/cook.js">
+<link rel="modulepreload" href="src/ui/terminal.js">
+<link rel="modulepreload" href="src/ui/pause.js">
+<link rel="modulepreload" href="src/ui/words.js">
+<link rel="modulepreload" href="src/game/save.js">
+<link rel="modulepreload" href="src/game/work.js">
+<link rel="modulepreload" href="src/game/acts.js">
+<link rel="modulepreload" href="src/game/face.js">
+<link rel="modulepreload" href="src/game/home.js">
+<link rel="modulepreload" href="src/life/flora.js">
+<link rel="modulepreload" href="src/life/plantkit.js">
+<link rel="modulepreload" href="src/life/minerals.js">
+<link rel="modulepreload" href="src/game/herald.js">
+<link rel="modulepreload" href="src/game/deep.js">
+<link rel="modulepreload" href="src/game/gate.js">
+<link rel="modulepreload" href="src/game/ready.js">
+<link rel="modulepreload" href="src/game/opening.js">
+<!-- /modules -->
+</head>
+<body>
+<div id="game"><canvas id="view" tabindex="-1" aria-label="The world. Everything you need to know is also said in words."></canvas></div>
+<div id="ui"></div>
+<p class="quietly" id="quietly" role="status"></p>
+<noscript><p class="quietly">The Sieve needs JavaScript.</p></noscript>
+<script src="src/before.js"></script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

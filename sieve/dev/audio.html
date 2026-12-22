@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>The Sieve, by ear</title>
+<style>
+:root{color-scheme:dark}body{margin:0;background:#0b0d12;color:#aab2bd;font:13px/1.5 ui-monospace,Menlo,monospace;padding:22px 26px}h1{font-size:14px;font-weight:500;color:#d9dee4;margin:0 0 4px}p{margin:0 0 16px;max-width:76ch}
+section{margin:0 0 16px}h2{font-size:11px;font-weight:500;color:#717b88;margin:0 0 6px}button{background:#161a22;color:#c5ccd5;border:1px solid #262c37;border-radius:3px;padding:4px 10px;margin:0 4px 5px 0;font:inherit;cursor:pointer}button:hover{background:#1e2430}button.on{border-color:#CF7B5F;color:#f0d9cf}
+label{display:inline-block;margin:0 18px 6px 0}input[type=range]{width:130px;vertical-align:middle}canvas{display:block;width:100%;max-width:1040px;height:170px;background:#07080c;border-radius:3px}#m{white-space:pre;color:#87909c;min-height:3em}select,input[type=number]{background:#161a22;color:#c5ccd5;border:1px solid #262c37;font:inherit;padding:2px 4px}
+</style></head><body>
+<h1>The Sieve, by ear</h1><p>Press a scene. Everything is made here, now. Events can be sent on top of any scene.</p>
+<section><h2>scenes</h2><div id="scenes"></div></section><section><h2>events</h2><div id="events"></div></section><section><h2>single sounds</h2><div id="once"></div></section>
+<section><h2>fork: hold, and let go when it is still</h2><button id="fork">hold to ring</button> <label>match by itself <input type="range" id="near" min="0" max="1" step="0.01" value="0"></label></section>
+<section><h2>state</h2><div id="state"></div></section><canvas id="c" width="1040" height="170"></canvas><div id="m"></div>
+<script>window.READY = true; window.DONE = false;</script><script type="module" src="audio-page.js"></script></body></html>

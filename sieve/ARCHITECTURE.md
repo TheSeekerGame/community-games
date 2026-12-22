@@ -1,0 +1,147 @@
+# Architecture and contracts
+
+Static files, ES modules, no build step, no dependencies but the vendored `vendor/three.module.min.js`
+(r170, imported only through `src/three.js`). Everything is made in code: no image or model files
+except the SEEKER NET atlas. Read DESIGN.md first.
+
+## House rules
+
+- **Look at what you make.** `node tools/shot.mjs "dev/viewer.html?scene=<yours>&..." out.png` renders in
+  headless Chrome on the real GPU; then open the PNG and be a harsh art director. Use `--steps file.json`
+  to take many pictures from one page. Use `--size 960x600`. Save pictures outside the project.
+- Put your own scene(s) in `dev/scenes/<name>.js`, node tests in `dev/<name>.test.mjs`.
+- Deterministic: `Rng` / `hash*` from `src/core/hash.js`, never `Math.random()` for anything that shapes the world.
+- Colours are **linear** `[r,g,b]` arrays (`hex('#..')` converts). Mix with `core/color.js` (OKLab).
+- Meters, seconds, radians. Models: +y up, +z forward, origin at the feet / base (y = 0).
+- No allocation in per-frame code (reuse arrays/vectors), no per-frame geometry building. Few draw calls: merge.
+- Compact readable code, a short comment at the top of each file saying what it is for. No em dashes in
+  player-facing text. Player-facing text never mentions primes, numbers theory, modulo, formulas.
+- Hidden vocabulary (chord, tone, veil index, depth) is for code. Players see names: Still Tide Ember Haze Gale Glass Loam Spark.
+
+## Shared kit (exists)
+
+| file | gives |
+|---|---|
+| `core/hash.js` | `Rng(seed, tag)`: next range int chance pick gauss weighted shuffle; `hash2..4`, `hashStr`, `unit` |
+| `core/color.js` | `hex mix blend shift scale luma toHex INK` |
+| `core/keep.js` | `kept(key, fallback)`, `keep(key, v)`: the browser's storage, which may refuse or hand back rubbish |
+| `core/math.js` | vectors on arrays, `clamp lerp smooth damp TAU` |
+| `core/numbers.js` | the number line: `place(n)` lattice position, `PR`, `D`, `sunsNear`, `nameOf`, `numberFromName`, `sunOf` |
+| `core/stage.js` | `Stage`: `add(obj, posArray)`, `eye`, `place()`. The camera is always at scene (0,0,0) |
+| `essence/tones.js essence.js` | the eight natures (`TINT`, `NAME`, `MUL`, `TOUCHED`, `GIVEN`), `cross kinship ranked` |
+| `essence/ecology.js` | `ecologyOf(world)` -> `{ flora, minerals, fauna, fish, singular, veils }` specs |
+| `essence/self.js` | `Self`, `gather brew graft catchOf reach`; item shape is documented at its top |
+| `essence/ledger.js` | `Ledger`: events, their types are listed at its top |
+| `universe/world.js system.js` | `makeWorld(n, sun)`, `makeSystem(p)`: genome (`pal land air chord heat wet life kind radius ...`) |
+| `gfx/kit.js` | `Mesher`: tube lathe grid box ball blade disc; per-vertex `glow sway gloss ao`; `build({crease})`; `bezier spline ico` |
+| `gfx/materials.js` | `lit({instanced, interior, doubleSide, wrap, extra...})`, `glowMat`, `halo`, `glassMat`, `cast(mesh)`, `fx(obj)`, shared uniforms `U`, `LAYER` |
+| `gfx/composite.js` | the air pass; its uniforms `A` (`A.tStars` is a cube texture of the sky, `A.uStarRot`, `A.uStarPow`) |
+| `gfx/pipeline.js` | `Pipeline`: `render(scene)`, `camera`, `look` (uExp uFade uWarp uVig uSat uBloom...) |
+| `gfx/air.js` | `airOf(world)`, `light(air, {...})` sets all light from the sun's height and weather |
+| `dev/viewer.html` | see its header for the URL options |
+
+Materials: opaque things use `lit()`. Anything that glows additively, is transparent or is a sprite is an FX
+object: `glowMat/halo/glassMat` + `fx(obj)`, drawn after the fog. Emissive surfaces: `glow` 1..3.
+Extra shader code goes in `lit({ extra: { parsV, vert, vertEnd, parsF, frag, out }, uniforms })`.
+
+## Frames of reference
+
+Positions are double arrays `[x,y,z]` in the *body frame*: the centre of the world you are at is `[0,0,0]`
+and it does not turn (the sky does). Up is `norm(pos)`. `terra` is the ground, everywhere:
+
+```
+terra.world, terra.R
+terra.alt(dir)          altitude of the ground above the sphere at a unit direction (m)
+terra.ground(pos)       -> { alt, normal:[x,y,z] }        (reused object: copy what you keep)
+terra.height(pos)       pos's height above the ground
+terra.sea               altitude of the water or null;  terra.depth(pos): water depth there, 0 on land
+terra.wet(dir)          0..1 how damp the place is
+```
+`player`: `{ pos, vel, up, facing: Vector3, speed, mode:'foot'|'swim'|'glide'|'sit'|'seat'|'cabin', hush 0..1 (1 = unnoticeable), self, lamp }`.
+`clock`: `{ t, day 0..1 (0.25 noon, 0.75 midnight at the player), night 0..1, hour:'dawn'|'day'|'dusk'|'night' }`.
+`weather`: `{ cloud, fog, storm, wind 0..1, falls:'none'|'rain'|'snow'|..., rain 0..1, sky:'clear'|'cloud'|'rain'|'snow'|'storm'|'fog'|... }`.
+
+## Modules and the shape they must have
+
+Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt, t, ...)`.
+
+- **life/flora.js** `buildFlora(spec, world)` -> `{ lods: [geo0, geo1, geo2], height, radius, reach, swept, hollow, doubleSide, wrap }` (kit attributes,
+  no DOM: also runs in a worker). Budgets in triangles for lods: tree 700/160/28, giant 2600/600/90, shrub 220/60/10, flower/fungus 160/40/8, tuft 24/9/4, reed 30/10/4, kelp 120/30/8.
+- **life/minerals.js** `buildMineral(spec, world)` same shape, 260/70/16.
+- **life/fauna.js** `makeCreature(spec, world)` -> `Creature { root, height, length, radius, setPose({ speed, turn, alert 0..1, look:[x,y,z]|null, state }), update(dt, t), dispose() }`.
+- **life/herd.js** `class Herd { constructor({ stage, terra, world, eco, bus }) ; update(dt, t, player, clock, weather); near(pos, radius) -> [being]; ring(being, clean) ; dispose() }`.
+- **life/singular.js, life/counters.js** as in the fauna brief.
+- **ship/** `class Ship { root, interior, exterior, update(dt, t, state), anchors, floorAt(x, z), solids }` in the ship's local frame.
+- **seeker/body.js** `class SeekerBody { root, update(dt, t, motion), setSelf(self), hold(tool) }`.
+- **crew/** `class Crew`, `class Voice`. **audio/** `class Sound`. **space/** `class Sky, Stars, Chart`. **ui/** `class UI`. **ruins/**, **gfx/weather.js**.
+
+`bus` (`core/bus.js`): `bus.on(type, fn)`, `bus.emit(type, data)`. Everything that happens is said there.
+
+## Events on the bus
+
+The rules behind the late game (doors, lamps, the other side):
+
+- **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, making, cooking. `early` (scanner below level 4) hides doors, ringing
+  and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `cook.js`
+  (meals); looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`. See CRAFT.md.
+- **crew/wallet.js** `Wallet`: which seekers are yours. Asks a wallet for its address and for nothing else; `chain.holdings(address)` reads the rest.
+- **space/far.js**, `far-worker.js`: suns past the list of the first million, worked out in workers as one flies, exact to 2^53. A world out there is
+  named by its sun's own number. The bright edge of sight is worked out, not made of suns, and costs the same everywhere.
+- **game/gate.js** `Gate`: a world's door. Where it stands, what its three lamps ask for (`gate-kinds.js`), what lights them, what it
+  opens on, which star it points to. Kept as `memory(world).gate`. `gate.quiet` is true until the first door is open: nothing else asks
+  for attention then. `game.path` lists the doors gone through, `game.letter` the pages found, `count.doors` how many were opened.
+- **game/ready.js** `Ready`: the flask, the buttons, hard places, and how far a ring can close (`cap(need)`).
+- **game/opening.js** `Opening`: the first thirteen seconds, and the one place (`SITE`) where every journey starts.
+- **essence/pairs.js** the twenty-eight pair gifts; `acts.mods` holds what the held ones change, read where it happens.
+- How it looks: `ruins/gate.js`, `ruins/otherside.js`, `ruins/holds.js`, `ship/string.js`, `planet.ghosts/find/grow`. The letter: `story/letter.js`.
+
+What a ring shows is in `src/ruins/elsewhere.js` (where, how it looks, the buried cases) and `src/ruins/shapes.js` (the forms,
+their names and lines, shared with the book). `memory(world).echoes` and `.opened` hold the ids of what was recorded or dug up,
+`game.echoes` what the book shows.
+
+Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. Payloads:
+
+| event | data |
+|---|---|
+| `arrive` | `{ system }` came to a sun from between the stars; `orbit` `{ world }` near a world from space; `enter-air` `{ world }`; `land` `{ world, first }` ship settled; `leave` `{ world }` |
+| `fold` | `{ from, to, duration }` the ship has left a system and is between the stars (to is 0 when flown by hand); ends with `arrive`. See `src/game/deep.js`: systems and the wall of suns are one space, 2e7 m to a lattice unit |
+| `step` | `{ surface:'soil'|'rock'|'snow'|'sand'|'water'|'grass'|'metal'|'glass', speed, left }`; `jump`, `touch` `{ speed }`, `splash` `{ size }`, `glide` `{ on }`, `blink` |
+| `ring-start` `ring-hold` | `{ target, near 0..1, beat }` the fork is ringing; `ring` `{ target, clean 0..1, ok }` let go; `ring-out` `{}` a push with no target |
+| `thin-air` `echo-seen` `echo-recorded` | `{ pos }` something unseen is close; `{ site, dist }` a ring has shown a thing from elsewhere; `{ echo, first, world }` it is in the book |
+| `cache-seen` `unearth` `cache-open` | `{ pos }`; `{ pos }` a buried case is coming up; `{ item, from, world }` what was in it, and the world that grew there |
+| `gate-seen` | `{ pos, first }` a ring has shown the door for the first time on this world |
+| `gate-lamp` `gate-lit` | `{ i, n, kind, tone, from, pos }` lamp i has been earned, n of three now, and its light sets off (2.4 s); `{ i, n, pos }` it has arrived |
+| `coil` `soar` `breach` | a pair gift at work in the legs: the spring is ready; `{ on }` the ground lets go; out of the water like a fish |
+| `counter-asks` `counter-left` `stalker-near` | somebody wants what you do not have yet `{ tone, need }`; and gave up; something follows |
+| `gate-knock` | `{ pos, left }` somebody knocked at the shut door; so many lamps are still dark |
+| `cut-start` `cut-stop` | `{ pos, spec, band, tool }`; `{ done }` the cutter's beam goes on, or off (see CRAFT.md for all of these) |
+| `cut` | `{ pos, seam, on, k, spec }` every frame while it runs |
+| `cut-glance` | `{ pos, band, tool }` too hard for the tool |
+| `felled` | `{ pos, spec, size, item, n }` it is down, or apart |
+| `picked` | `{ pos, item }` taken by hand |
+| `scan-out` | `{ pos, far }` a wave from the scanner |
+| `scan-hold` | `{ being, k }` a creature held in its light |
+| `scanned` | `{ being, spec, ideas }` it is known now |
+| `idea` | `{ plan }` a new shape in the analyser |
+| `built` | `{ gear, was }` something was made |
+| `meal` | `{ meal, on }` eaten, or it has worn off |
+| `mix` | `{ kind, tone, step }` something goes into the still |
+| `other-tick` | `{ pos }` on the other side all the clocks tick once, because you stopped |
+| `gate-open` `gate-cross` `gate-done` | `{ pos }` the third is lit; `{ in, pos }` walked through, in or back; `{ world, star, page }` back through the door with the thing from the other side, page 1.. of the letter |
+| `ghosts` | `{ pos, tones }` a ring has shown outlines of life one cannot see |
+| `pair` `made` `sprout` | `{ a, b, name, first }` two natures held at once for the first time; `{ item, first }` a mix nobody made before; `{ pos, spec }` two planted things made a third between them |
+| `creature-leads` `creature-there` `stalker-took` | `{ being, to }` it walks ahead to something hidden; `{ being, pos }` it has got there; `{ being, item }` |
+| `hold-seen` `hold-rim` `hold-lost` | `{ hold }` a hard place, from far off; `{ hold, ready }` at its rim; `{ hold }` it was too much: one wakes aboard |
+| `button` `flask` `ring-short` | `{ tone, first }` one nature that stays for good; `{ on, brew }` drunk out there, or worn off; `{ target, tone }` the ring will not close for want of this nature |
+| `gather` | `{ item, spec, world, veiled, first }`; `found` `{ item, world }` an Answer |
+| `cast` `bite` `hooked` `lost` `catch` | fishing; `catch` `{ item, spec }` |
+| `coffee` `brew-start` `brew-done` `drink` | `{ brew }`; `drink` `{ brew, change:{came,went}, depth }`; `letgo` `{ change }`; `tune-fork` `tune-heart` `plant` `{ item }` |
+| `creature-near` | `{ being, spec, dist }` first time close; `startle` `{ spec }`; `giant-seen` `{ spec }` |
+| `singular-sign` `met-singular` `singular-rung` `took-note` `left-note` | `{ spec, stage }` |
+| `giant-step` `counter-step` `leviathan` | `{ dist, size, pos }`, `{ dist, pos, rest }`, `{ spec, pos, dist }` |
+| `counter-near` `counted` `counter-gone` | `{ item }` for what was taken |
+| `read` | `{ remainder, text }`; `sit` `{ on, where }`; `idle` `{ seconds }` |
+| `hour` | `{ hour }` dawn, day, dusk, night begins; `weather` `{ sky }` changed; `veil` `{ tone, open }` |
+| `door` `ramp` `engine` `sit-helm` `stand-helm` | the ship |
+| `invite` `dismiss` `say` | `{ token }`; `say` `{ token, lines }` a companion speaks |
+| `ui-open` `ui-close` `ui-move` `ui-pick` `notice` | the interface; `notice` `{ text }` |

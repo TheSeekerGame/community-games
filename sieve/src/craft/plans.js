@@ -1,0 +1,41 @@
+// What can be made. Nobody has a list of it: the analyser works it out from what one has found (bench.js), and shows
+// the shape of a thing with empty places in it. A place says only what kind of matter it wants.
+//
+//   PLANS[id] = { id, name, slots: [{ id, needs: { prop: least }, not?: [kinds], n }], idea, does(parts) -> stats }
+//     idea: what puts it into one's head. 'start' | { prop, least }: such a material was held | { scan: role }: such a creature was
+//     scanned | { made: id }: that was made. The first plan is there from the beginning
+//   GEAR0: what one sets out with
+const P = (parts, id) => parts.find((x) => x.slot === id)?.props || {};
+export const PLANS = {
+  cutter: {
+    name: 'cutter', idea: 'start', slots: [{ id: 'head', needs: { hard: 3 }, n: 4 }, { id: 'grip', needs: { springy: 2 }, n: 3 }],
+    does(p) { const h = P(p, 'head'), g = P(p, 'grip'); return { band: Math.min(4, h.hard - 1), speed: 1 + 0.12 * (g.light || 0) + 0.08 * (h.live || 0), gain: 1 + 0.1 * (h.clear || 0) }; },      // hard 3, 4, 5: bands 2, 3, 4
+  },
+  rod: {
+    name: 'rod', idea: { prop: 'springy', least: 3 }, slots: [{ id: 'shaft', needs: { springy: 3 }, not: ['fish', 'kelp', 'fungus', 'flower'], n: 3 }, { id: 'line', needs: { light: 3 }, not: ['wood', 'crystal', 'fish'], n: 4 }],
+    does(p) { const s = P(p, 'shaft'), l = P(p, 'line'); return { ease: 0.06 * (s.springy - 3) + 0.03 * l.springy, far: 1 + 0.12 * l.light, lure: 0.08 * l.live }; },
+  },
+  lamp: {
+    name: 'lamp', idea: { prop: 'live', least: 2 }, slots: [{ id: 'core', needs: { live: 2 }, n: 2 }, { id: 'glass', needs: { clear: 1 }, n: 2 }],
+    does(p) { return { light: 1 + 0.35 * P(p, 'core').live + 0.12 * P(p, 'glass').clear }; },
+  },
+  bag: {
+    name: 'satchel', idea: { scan: 'grazer' }, slots: [{ id: 'frame', needs: { springy: 2 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 4 }, { id: 'cloth', needs: { light: 3 }, not: ['wood', 'crystal'], n: 6 }],
+    does(p) { return { room: 8 + 2 * P(p, 'frame').springy + P(p, 'cloth').light }; },
+  },
+  scanner: {
+    name: 'scanner', idea: { prop: 'clear', least: 3 }, slots: [{ id: 'lens', needs: { clear: 3 }, n: 2 }, { id: 'coil', needs: { live: 3 }, n: 2 }],
+    does(p) { return { level: 2, far: 60 + 14 * P(p, 'lens').clear, quick: 1 + 0.12 * P(p, 'coil').live }; },
+  },
+  boots: {
+    name: 'boots', idea: { scan: 'critter' }, slots: [{ id: 'sole', needs: { springy: 4 }, n: 3 }, { id: 'strap', needs: { light: 3 }, n: 3 }],
+    does(p) { return { leap: 1.25 + 0.14 * (P(p, 'sole').springy - 3), pace: 1 + 0.03 * P(p, 'strap').light }; },
+  },
+  wing: {
+    name: 'wing', idea: { scan: 'flyer' }, slots: [{ id: 'spar', needs: { springy: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 4 }, { id: 'skin', needs: { light: 4 }, n: 6 }],
+    does(p) { return { glide: 1 + 0.15 * (P(p, 'skin').light - 4) + 0.08 * (P(p, 'spar').springy - 3) }; },
+  },
+};
+for (const k in PLANS) PLANS[k].id = k;
+// what one sets out with: an old cutter that takes soft wood and loose stone, a scanner that tells names, a dim lamp
+export const GEAR0 = { cutter: { id: 'cutter', parts: [], stats: { band: 1, speed: 0.85, gain: 1 } }, scanner: { id: 'scanner', parts: [], stats: { level: 1, far: 45, quick: 1 } }, lamp: { id: 'lamp', parts: [], stats: { light: 1 } } };

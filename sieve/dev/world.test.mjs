@@ -1,0 +1,6 @@
+import * as Num from '../src/core/numbers.js'; import { makeSystem } from '../src/universe/system.js'; import { NAME } from '../src/essence/tones.js'; import { toHex } from '../src/core/color.js';
+Num.build();
+let t = performance.now(), c = {}, falls = {}, rings = 0, moons = 0, see = [], sea = 0, N = 0;
+for (let i = 1000; i < 9000; i++) { const s = makeSystem(Num.PR[i * 7]); for (const b of s.bodies) { const w = b.world; c[w.kind] = (c[w.kind] || 0) + 1; if (w.kind === 'land') { N++; falls[w.air.falls] = (falls[w.air.falls] || 0) + 1; rings += !!w.rings; see.push(w.air.see); sea += w.land.sea !== null; } } }
+see.sort((a, b) => a - b); console.log(c, falls, 'rings', rings, 'sea', (sea / N).toFixed(2), 'see p10/50/90', see[see.length / 10 | 0], see[see.length / 2 | 0], see[see.length * .9 | 0], ((performance.now() - t) / 8000).toFixed(3) + ' ms/system');
+for (const p of [709, 7919, 104729, Num.sunOf(30030), Num.sunOf(65536)]) { const s = makeSystem(p); console.log(p, s.sun.name, NAME[s.sun.tone]); for (const b of s.bodies) { const w = b.world; console.log('   ', w.kind, w.n, w.name, w.nature.map((t) => NAME[t] + ' ' + w.chord[t].toFixed(2)).join(' '), 'R', w.radius, 'heat', w.heat.toFixed(2), 'wet', w.wet.toFixed(2), 'see', w.air.see, w.air.falls, toHex(w.pal.g0), toHex(w.pal.f0), toHex(w.pal.sky)); } }

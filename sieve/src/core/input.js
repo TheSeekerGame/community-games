@@ -1,0 +1,38 @@
+// Keys, mouse, pad and touch, reduced to a few intentions. Read once a frame:
+//   i.move [x, y] -1..1    i.look [dx, dy] radians this frame    i.held(name)  i.hit(name)  i.let(name)   i.wheel
+// Names: use jump run sit view ring back map bag inside land sense up down alt1..3. The touch layer calls i.touch(...).
+const KEYS = {
+  KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'bwd', ArrowDown: 'bwd', KeyA: 'lft', ArrowLeft: 'lft', KeyD: 'rgt', ArrowRight: 'rgt', Space: 'jump', ShiftLeft: 'run', ShiftRight: 'run', KeyE: 'use', Enter: 'use', KeyF: 'ring', KeyC: 'sit', KeyV: 'view', KeyQ: 'back', Escape: 'esc', KeyM: 'map', Tab: 'sense', KeyI: 'bag', KeyB: 'bag', KeyJ: 'codex', KeyL: 'land', KeyX: 'down', ControlLeft: 'down', KeyR: 'alt1', KeyT: 'alt2', KeyG: 'alt3', KeyZ: 'flask', KeyP: 'photo', KeyH: 'hud',
+};
+const PAD = { 0: 'jump', 1: 'back', 2: 'use', 3: 'ring', 4: 'sense', 5: 'run', 6: 'down', 7: 'fwdT', 8: 'map', 9: 'esc', 10: 'view', 11: 'sit', 12: 'bag', 13: 'land', 14: 'alt1', 15: 'codex' };
+export class Input {
+  constructor(el) {
+    this.el = el; this.down = new Set(); this.pressed = new Set(); this.freed = new Set(); this.move = [0, 0]; this.look = [0, 0]; this.wheel = 0; this._d = [0, 0]; this._w = 0; this.sens = 1; this.invert = false; this.enabled = true; this.locked = false; this.tm = [0, 0]; this.padWas = {}; this.last = 'keys'; this.idle = 0; this.pointer = [0, 0]; this.dragging = false; this.ax = [0, 0, 0, 0]; this.loose = 0;
+    addEventListener('keydown', (e) => { const a = KEYS[e.code]; if (!a) return; const t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return; if (this.enabled && (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow'))) e.preventDefault(); this.last = 'keys'; this.idle = 0; if (this.again && this.enabled && e.code !== 'Escape') this.lock(); if (!e.repeat) this.press(a); });
+    addEventListener('keyup', (e) => { const a = KEYS[e.code]; if (a) this.release(a); }); addEventListener('blur', () => { for (const a of [...this.down]) this.release(a); });
+    el.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; this.dragging = true; this.idle = 0; if (this.enabled && !this.locked && this.wantLock) { try { const p = el.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* fine without */ } } if (this.locked && e.button === 0) this.press('use'); if (this.locked && e.button === 2) this.press('ring'); });
+    addEventListener('pointerup', (e) => { this.dragging = false; if (e.button === 0 && this.down.has('use')) this.release('use'); if (e.button === 2) this.release('ring'); }); el.addEventListener('contextmenu', (e) => e.preventDefault());
+    document.addEventListener('pointerlockchange', () => { const was = this.locked; this.locked = document.pointerLockElement === el; if (this.locked) this.lockAt = performance.now(); if (was && !this.locked && !this.freeing && performance.now() - (this.lockAt ?? -1e9) > 600 && this.enabled && document.hasFocus()) { this.lostAt = performance.now(); this.pressed.add('esc'); } this.freeing = false; this.loose = 0; });
+    addEventListener('pointerdown', (e) => { if (e.target?.closest?.('button')) return; this.pointer[0] = e.clientX; this.pointer[1] = e.clientY; }, true);
+    addEventListener('pointermove', (e) => { if (e.pointerType === 'touch' && e.target?.closest?.('button')) return; if (e.pointerType === 'mouse') this.last = this.last === 'pad' ? 'keys' : this.last; if (this.enabled && !this.locked && !this.dragging && e.pointerType === 'mouse') this.loose = Math.min(300, this.loose + Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0)); this.pointer[0] = e.clientX; this.pointer[1] = e.clientY; if (!this.enabled || e.pointerType === 'touch') return; if (this.locked || this.dragging) { this._d[0] += e.movementX || 0; this._d[1] += e.movementY || 0; this.idle = 0; } });
+    el.addEventListener('wheel', (e) => { this._w += Math.sign(e.deltaY) * Math.min(3, Math.abs(e.deltaY) / 60); this.idle = 0; }, { passive: true }); this.wantLock = true;
+  }
+  press(a) { if (!this.down.has(a)) { this.down.add(a); this.pressed.add(a); } }
+  release(a) { if (this.down.delete(a)) this.freed.add(a); }
+  // hold the pointer again after a window; a browser may say no, then a click does it
+  // not on the same Esc that closed a window: to the browser that key means let go, and it would. The next key or click does it
+  lock() { if (!this.wantLock || this.locked || this.last !== 'keys') return; this.again = performance.now() - (this.escAt ?? -1e9) < 500; if (this.again) return; try { const p = this.el.requestPointerLock?.(); p?.catch?.(() => {}); } catch { /* a click will do it */ } }
+  unlock() { if (document.pointerLockElement) { this.freeing = true; document.exitPointerLock(); } }
+  touch({ move, look, press, release }) { this.last = 'touch'; this.idle = 0; if (move) this.tm = move; if (look) { this._d[0] += look[0]; this._d[1] += look[1]; } if (press) this.press(press); if (release) this.release(release); }
+  held(a) { return this.enabled && this.down.has(a); }
+  hit(a) { return this.enabled && this.pressed.has(a); }
+  let(a) { return this.freed.has(a); }
+  raw(a) { return this.pressed.has(a); }                        // pressed even while a window is open
+  begin(dt) {                                                  // once a frame, before anything reads it
+    if (this.enabled && !this.was) this.pressed.clear(); this.was = this.enabled; const k = this.enabled, g = (navigator.getGamepads && [...navigator.getGamepads()].find((p) => p && p.connected)) || null; let mx = (this.held('rgt') ? 1 : 0) - (this.held('lft') ? 1 : 0), my = (this.held('fwd') ? 1 : 0) - (this.held('bwd') ? 1 : 0), lx = this._d[0] * 0.0022, ly = this._d[1] * 0.0022;
+    if (g) { const dz = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86), a = g.axes.map(dz); for (let i = 0; i < 4; i++) this.ax[i] = a[i] || 0; if (a.some((v) => v)) { this.last = 'pad'; this.idle = 0; } mx += a[0] || 0; my -= a[1] || 0; lx += (a[2] || 0) * dt * 2.6; ly += (a[3] || 0) * dt * 2; g.buttons.forEach((b, i) => { const n = PAD[i], w = this.padWas[i]; if (!n || b.pressed === !!w) return; this.padWas[i] = b.pressed; this.last = 'pad'; this.idle = 0; b.pressed ? this.press(n) : this.release(n); }); }
+    if (this.held('fwdT')) my += 1; this.loose = Math.max(0, this.loose - dt * 60);
+    if (k) { mx += this.tm[0]; my += this.tm[1]; } const l = Math.hypot(mx, my); this.move[0] = k ? (l > 1 ? mx / l : mx) : 0; this.move[1] = k ? (l > 1 ? my / l : my) : 0; this.look[0] = k ? lx * this.sens : 0; this.look[1] = k ? ly * this.sens * (this.invert ? -1 : 1) : 0; this.wheel = k ? this._w : 0; this._d[0] = this._d[1] = this._w = 0; this.idle += dt;
+  }
+  end() { this.pressed.clear(); this.freed.clear(); }
+}

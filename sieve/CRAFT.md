@@ -1,0 +1,66 @@
+# Gathering and making
+
+What it is: land on a planet and enjoy the planet; gather plants, cut
+trees with a device, take stones; put what was found into an analyser that shows what could come of it (no list of recipes); better
+tools open what could not be taken before; everything shown, not told; it all looks like science fiction; no hunger, no voxels.
+
+## The loop
+**See it. Cut it. Carry it home. The analyser shows a shape with an empty place. Find what fits. Make it. Now you can take what you could not.**
+
+- **Hands**: flowers, caps, reeds, small bushes come with one short press.
+- **The cutter**: hold the key and a thin beam runs from the tool to a tree, a stone, a vein of metal, a crystal. A bright **seam** wanders
+  over the thing. Keep the beam on the seam and it goes much faster and gives more. Then a tree comes down; a stone falls apart. The pieces fly to you.
+- **Bands** show how hard a thing is: 1 to 4 short lines, on the thing's mark and on the tool itself. Too few on the tool: the beam **glances off**
+  in sparks with a dull sound, the thing's upper lines blink, nothing else. No words.
+- **The scanner** (F): a wave runs out over the ground, and what can be taken near you shows its mark for a while; what fits an empty place comes first.
+  A creature close by is scanned with the same key as everything else (hold E, keep it in view): then it is known, and may bring a new shape to the analyser.
+- **The analyser** stands by the ship's door. Shapes made of light, turning. Each has places: filled ones in the colour of the matter you have, empty ones
+  dark with the sign of what they want (hard, light, springy, live, clear) and how much. What it is made of decides what it can do, and how it looks.
+- **The sign**: small, at the foot of the screen: the shape nearest to being made, its places filling up as you gather. When it is whole it glows,
+  and a small ship beside it says: aboard.
+- **Nobody explains.** No line of text says what can be seen, or what a button does.
+
+## Rules, done: `src/craft/matter.js` `plans.js` `bench.js` (read their headers), `dev/craft.test.mjs`
+Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear.
+Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, bag, scanner, boots, wing.
+An item: as in `essence/self.js`, and `species` (id of the plant or stone), `count`, `tint` (linear colour), `name`.
+
+## Cooking, rules done: `src/craft/cook.js`, `dev/cook.test.mjs`
+Up to three plants, caps, kelp or fish. The five properties mean the same as in the analyser: hard cuts better, light falls slower, springy jumps higher,
+live runs faster, clear scans further. Different kinds of things together give a second effect; a fish makes it last longer. A meal is unknown until eaten once.
+
+## Events on the bus
+| event | data |
+|---|---|
+| `cut-start` `cut-stop` | `{ pos, spec, band, tool }`; `{ done }` the beam goes on, or off |
+| `cut` | every frame while it runs: `{ pos, seam:[x,y,z], on: bool (the beam is on the seam), k: 0..1 how far, spec }` |
+| `cut-glance` | `{ pos, band, tool }` too hard: several times a second while held |
+| `felled` | `{ pos, spec, size, item, n }` it is down, or apart |
+| `picked` | `{ pos, item }` taken by hand |
+| `scan-out` | `{ pos, far }` the wave |
+| `scan-hold` `scanned` | `{ being, k }`; `{ being, spec, ideas:[plan] }` |
+| `idea` | `{ plan }` a new shape is there to be seen |
+| `made` is taken (essence), so: `built` | `{ gear, was }` |
+
+## Who builds what
+**A. The cut seen from outside**: `src/craft/view.js` (new), `src/craft/tool-model.js` (new), and the look of `ore` and `loose` stones in `src/life/minerals.js`.
+```
+toolGeometry(gear) -> { geometry, tip:[x,y,z], grip:[x,y,z], length }     any plan's thing, from its parts: their tints are its colours, their kinds its
+   materials, its seed its shape. Bands glow on a cutter as that many short lines. parts: [] is the old worn one. Used in the hand, by the analyser and the shelf
+new CutView({ stage, bus, planet, body }) .setTool(gear) .show(bool) .beam({ from, to, on, k } | null) .glance(pos) .fell(hit, dir) .pick(hit) .light .update(dt, t, player) .dispose()
+   fell: a tree tips over, slowly, along dir, and comes apart in dust and light when it meets the ground; a stone or crystal cracks and falls into pieces; then
+   the pieces (few, pretty, in the thing's own colours) fly into the satchel
+```
+**B. The analyser and the signs**: `src/ui/bench.js` (new), `src/ui/hud.js` + `signs.js` (new small parts), `src/ui/icons.js` + `text.js` (icons and words of the new kinds), `src/ship/analyser.js` (new: the machine), `style.css`.
+```
+ui.open('bench', { craft, items, model: toolGeometry, onMake(plan, picks), onClose })       shapes() is what it shows
+drawProp(P, prop, x, y, c)   propMark(prop, size)   drawPlan(P, plan, x, y, size, slots)     the five signs and the outline of each plan
+hud: plan: null | { plan, slots:[{ needs, have, n, tint }], ready, a:0..1 }      the sign at the foot of the screen
+     mark: null | { x, y, band, tool, k:0..1|null, dull: bool }      on the thing you look at: its lines, how many your tool has, how far it is cut
+     found: [{ x, y, a, kind, band, tool, tint }]                    marks after a scan
+new Analyser({ ship, bus }) .set({ plan, ready, fresh }) .update(dt, t)      stands by the door: a shape of light turns over it, see `model`
+```
+**C. Sound**: `src/audio/craft.js` (new) and its lines in `sound.js`.
+**Lead**: `src/game/*`, `src/craft/{matter,plans,bench}.js`, words, saves, hiding what comes later, `dev/craft.test.mjs`.
+
+For everybody: work only in your files; others work in the same folder at the same time. House rules in ARCHITECTURE.md. Nothing committed.

@@ -2,7 +2,8 @@
 // seconds: { s: visit, n: number, t: seconds since the visit began, i?: the device (first packet), r: rows }
 //   ['@', t, where, world, meters from the ship, meters gone, frames a second, longest frame ms, picture step, seconds without a touch]
 //   ['#', { name: how many times }]      [name, t, what, how many?]      ['!', t, error]
-// Never: names, addresses, wallet, seekers' numbers, anything typed.
+//   ['note', t, text, where] what the player wrote to us, by their own hand (notes.js)
+// Never: names, addresses, wallet, seekers' numbers, anything else typed.
 const EVERY = 20, QUIET = 120, KEEP = 40, BOX = 'playtest.out', ME = 'playtest.me';
 const COUNT = new Set(['jump', 'scan-out', 'cut-glance', 'cut-start', 'ui-pick', 'ui-no', 'gather', 'chunk', 'startle', 'ring-short']);
 const SKIP = new Set(['step', 'cut', 'cut-stop', 'ring-hold', 'ring-start', 'ring-out', 'scan-hold', 'say', 'ui-move', 'touch', 'splash', 'hour', 'weather', 'door', 'ramp', 'engine', 'other-tick', 'giant-step', 'counter-step', 'bite', 'bench-put', 'glide', 'coil', 'idle', 'creature-near', 'veil']);
@@ -47,8 +48,11 @@ export class Watch {
   }
   keep() { const L = this.out.slice(-KEEP); if (!this.off && (this.rows.length || Object.keys(this.sums).length || !this.n)) L.push({ ...this.packet(), open: 1 }); store.set(BOX, L); }
   flush() { if (this.off) return; const p = this.packet(); this.out.push(p); if (this.out.length > KEEP) this.out.shift(); this.n++; this.rows = []; this.by.clear(); this.sums = {}; this.f = { n: 0, t: 0, worst: 0 }; this.gone = 0; this.sent = this.t; this.keep(); this.post({ n: `${p.s}.${p.n}`, data: p }); }
+  // what the player wrote to us, and where they were when they did. True once a relay has it
+  place() { const g = this.g, W = g.ui?.win; return [this.where(), g.ui?.name === 'bench' && W?.plan && W.f ? `${W.plan}: ${W.slots.map((s, i) => `${s.id} ${W.f[i].have}/${s.n}`).join(', ')}` : '', g.goals?.at?.id ? `goal ${g.goals.at.id}` : ''].filter(Boolean).join('; '); }
+  tell(text, at = '') { if (this.off) return Promise.resolve(false); this.rows.push(['note', this.t, String(text).slice(0, 600), at]); const n = `${this.s}.${this.n}`; return new Promise((r) => { (this.hear = this.hear || new Map()).set(n, r); this.flush(); }); }
   // the relays have it, or not: then it is tried again with the next one
-  answer({ n, ok }) { const i = this.out.findIndex((p) => `${p.s}.${p.n}` === n); if (i < 0) return; if (ok) { this.out.splice(i, 1); this.keep(); } else setTimeout(() => { const p = this.out.find((q) => `${q.s}.${q.n}` === n); if (p && !this.off) this.post({ n, data: p }); }, 45000); }
+  answer({ n, ok }) { if (ok && this.hear?.has(n)) { this.hear.get(n)(true); this.hear.delete(n); } const i = this.out.findIndex((p) => `${p.s}.${p.n}` === n); if (i < 0) return; if (ok) { this.out.splice(i, 1); this.keep(); } else setTimeout(() => { const p = this.out.find((q) => `${q.s}.${q.n}` === n); if (p && !this.off) this.post({ n, data: p }); }, 45000); }
   leave() { if (this.off || this.t === this.left) return; this.left = this.t; this.row('hide'); const a = this.idle; this.idle = 0; this.flush(); this.idle = a; }
   end() { this.off = true; this.stop?.(); clearInterval(this.tick); console.error = this.say; for (const [k, f] of this.h) removeEventListener(k, f, true); document.removeEventListener('visibilitychange', this.vis); this.out = []; store.drop(BOX); store.drop(ME); }
 }

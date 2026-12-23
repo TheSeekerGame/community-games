@@ -30,6 +30,7 @@ export const GOALS = [
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, how: () => [{ ...H, text: 'get on, outside' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
   { id: 'drive', text: 'Build a better engine', plan: 'drive' },
+  { id: 'scanner', text: 'Build a better scanner', plan: 'scanner' },
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...M, text: 'star chart' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
 ];

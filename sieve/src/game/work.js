@@ -75,7 +75,7 @@ export class Work {
     this.view?.beam?.({ from: hand, to: to3, seam, on, k: o.k, spec: T.spec }); g.bus.emit('cut', { pos: to3, seam, on, k: o.k, spec: T.spec }); if (o.k >= 1) this._done(o, f); return true;
   }
   _done(o, f) {
-    const g = this.g, T = o.T, h = T.hit, share = o.good / Math.max(0.1, o.all), n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * (0.75 + 0.5 * share)), dir = f.map((c) => -c); this.stop(true); const wait = this.view?.fell?.(h, dir)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n }); if (T.spec.role === 'giant') g.jolt = 0.6;
+    const g = this.g, T = o.T, h = T.hit, share = o.good / Math.max(0.1, o.all), n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * (0.75 + 0.5 * share)), dir = f.map((c) => -c); this.stop(true); if (o.all > 2 && share > 0.6) g.face.did('seam'); const wait = this.view?.fell?.(h, dir)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n }); if (T.spec.role === 'giant') g.jolt = 0.6;
   }
   // a creature, held in the light of the scanner until it is known
   _life(o, dt) {

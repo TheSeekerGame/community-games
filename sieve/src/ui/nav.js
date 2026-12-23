@@ -2,7 +2,7 @@
 // thing in that direction, Enter or E chooses it, Q or Esc goes back, Tab turns the page.
 import { dirOf, HOT } from './keys.js';
 
-const LIVE = 'button:not([disabled]), input:not([disabled]), [tabindex="0"]';
+const LIVE = 'button:not([disabled]), input:not([disabled]), textarea, [tabindex="0"]';
 export const focusables = (root) => [...root.querySelectorAll(LIVE)].filter((e) => e.offsetParent !== null && e.tabIndex >= 0 && getComputedStyle(e).visibility !== 'hidden');
 
 export function step(root, dir) {                              // the nearest one that way; true if there was one
@@ -27,9 +27,10 @@ export class Nav {
   constructor(ui) { this.ui = ui; this.held = null; this.pad = { b: [], dir: null, next: 0 }; }
   // returns true if the key was the interface's
   down(e) {
-    const ui = this.ui, w = ui.win, a = document.activeElement, typing = a && a.tagName === 'INPUT' && w.root.contains(a), c = e.code;
+    const ui = this.ui, w = ui.win, a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && w.root.contains(a), c = e.code;
     if (c === 'Escape' && performance.now() - (ui.input?.lostAt ?? -1e9) < 350) return true;       // the same Esc that let the mouse go
     if (c === 'Escape' && ui.input) ui.input.escAt = performance.now();
+    if (typing && a.tagName === 'TEXTAREA') { if (e.isComposing) return 'type'; if (c === 'Escape') { if (!e.repeat) { a.blur(); ui.back(); } return true; } if (c === 'Enter' && !e.shiftKey) { if (!e.repeat) a._enter?.(); return true; } return 'type'; }          // several lines: all keys write, and what is written stays
     if (typing) {
       if (c === 'Escape' || (c === 'KeyQ' && a.inputMode === 'numeric' && !a.value)) { if (e.repeat) return true; if (a.value) { a.value = ''; a.dispatchEvent(new Event('input')); } else { a.blur(); ui.back(); } return true; }
       if (c === 'ArrowUp' || c === 'ArrowDown') { step(w.root, c === 'ArrowUp' ? 'up' : 'down'); return true; }

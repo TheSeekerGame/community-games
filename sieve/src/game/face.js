@@ -144,6 +144,7 @@ export class Face {
     if (F) { if (F.state === 'wait') return (L.fish || 0) < 3 ? say(F.nib ? 'Something is nibbling. Not yet' : 'Wait until the float goes under') : null; if (F.state === 'bite') return say(touch ? 'A bite! Press ring and keep holding' : 'A bite! Press now and keep holding', E); return R.near > 0.72 ? say('Let go!') : say(touch ? 'Hold ring until the circle closes' : 'until the ring closes', E, true); }
     if (R.on) return (L.ring || 0) < 3 || R.target?.type === 'singular' ? (R.near > 0.72 ? say('Let go!') : say(touch ? 'Hold ring until the circle closes' : 'until the ring closes', E, true)) : null;
     if (w.mode === 'swim' && g.work.C.has('scooter') && !(L.scoot >= 0.7) && !touch) return say('while swimming to use the sea scooter', pad ? 'RB' : 'Space', true);
+    if (g.work.on?.what === 'cut' && !g.work.on.dull && (L.seam || 0) < 3 && (this.seamT || 0) < 45) { this.seamT = (this.seamT || 0) + (this.dt || 0.016); return say('Keep the beam on the bright spot: more pieces'); }
     if (this.gotIt) { if (g.t < this.gotIt.t) return say(this.gotIt.text); this.gotIt = null; }
     if (w.inside && g.gate.quiet && (L.walk || 0) < 2) { this.lesson('walk', this.dt || 0.016); return say(touch ? 'Left thumb walks, right thumb looks' : pad ? 'Left stick walks' : 'to walk', touch || pad ? '' : 'WASD'); }
     if (!w.inside && !w.sitting && !A.target && g.gate.feels(w.pos) && this.g.gate.doors < 4) return say(touch ? 'Something is here. Press call' : 'rings. Something is here', pad ? 'Y' : 'F');

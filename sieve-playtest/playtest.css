@@ -11,3 +11,8 @@
 #ask small { color: #8a919e; font-size: 13px; }
 #stop { position: fixed; right: 12px; bottom: 10px; z-index: 80; font: 12px ui-monospace, Menlo, monospace; padding: 5px 9px; border: 1px solid #3a4150; background: #07080c; color: #8a919e; cursor: pointer; }
 #stop:hover, #stop:focus-visible { color: #f0f2e8; border-color: #8a919e; }
+.ui .tellus { position: absolute; right: 2.4rem; top: 1.8rem; z-index: 6; display: flex; gap: .5rem; align-items: center; color: #b4bbc3; text-shadow: .1rem 0 0 rgba(7,8,12,.8), -.1rem 0 0 rgba(7,8,12,.8), 0 .1rem 0 rgba(7,8,12,.8), 0 -.1rem 0 rgba(7,8,12,.8); }
+.ui .tellus:hover, .ui .tellus.asks { color: #f0f2e8; } .tellus .tellq { color: #ffb877; } .tall .tellus { right: 1.2rem; } .glass:not(.busy) .tellus { top: 60px; } .glass .tellus::after { content: ''; position: absolute; inset: -1.4rem -1.2rem; } .tellus .key { background: rgba(7, 8, 12, .62); }
+.tell { max-width: 36rem; } .tell .tellask { color: #f0f2e8; margin-bottom: 1rem; } .ui .tell textarea { display: block; width: 100%; font: 1.2rem/1.7rem ui-monospace, Menlo, Consolas, monospace; color: #f0f2e8; background: rgba(7, 8, 12, .6); border: .1rem solid #5a626e; border-radius: 0; padding: .6rem .7rem; resize: none; caret-color: #ffb877; pointer-events: auto; -webkit-user-select: text; user-select: text; } .ui .tell textarea:focus { outline: none; border-color: #c2c9c9; } .tell textarea::placeholder { color: #8f97a3; }
+.tellgo { display: flex; gap: 2.4rem; margin: 1rem 0 1.4rem .9rem; } .ui .tellgo .act { display: flex; gap: .5rem; align-items: center; } .tell .aside { color: #8f97a3; margin: 0; }
+@supports (-webkit-touch-callout: none) { .ui .tell textarea { font-size: max(16px, 1rem); } }

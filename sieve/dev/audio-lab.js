@@ -37,6 +37,8 @@ export const SCENES = {
   rain: { secs: 60, set: (s) => S({ world: world(30030), self: SELF.tide, weather: { rain: 0.6, falls: 'rain', sky: 'rain', wind: 0.2 }, near: { trees: 0.7 } })(s), run: walk('soil') },
   snow: { secs: 60, set: (s) => S({ world: world(121), self: SELF.deep, weather: { rain: 0.6, falls: 'snow', sky: 'snow', wind: 0.2 }, near: { trees: 0 } })(s), run: walk('snow', 0.62) },
   shore: { secs: 60, set: (s) => S({ world: world(1001), self: SELF.tide, weather: { wind: 0.55 }, near: { water: 0.85, trees: 0.1 } })(s), run: walk('sand') },
+  // on, away, fast, a jump, slower, off
+  bike: { secs: 34, set: (s) => S({ world: world(1001), self: SELF.tide, weather: { wind: 0.15 }, near: { water: 0.3, trees: 0.4 } })(s), run: (s, t, bus, mem) => { at([[3, (s, b) => { s.bike = { speed: 0, push: 0, air: false }; b.emit('ride', { on: true }); }], [18, (s, b) => b.emit('jump', {})], [28, (s, b) => { s.bike = null; b.emit('ride', { on: false }); }]])(s, t, bus, mem); const b = s.bike; if (b) { b.push = t < 5 ? 0 : t < 11 ? 0.55 : t < 22 ? 1 : 0; b.speed += (b.push * 30 - b.speed) * 0.09; b.air = t > 18 && t < 19.2; } } },
   lake: { secs: 60, set: (s) => S({ world: world(1001), self: SELF.tide, weather: { wind: 0.1 }, near: { water: 0.85, trees: 0.5 }, clock: { hour: 'dusk' } })(s) },
   swim: { secs: 60, set: (s) => S({ mode: 'swim', world: world(1001), self: SELF.tide, player: { underwater: 1, speed: 1.4 }, near: { water: 1 } })(s) },
   cabin: { secs: 90, set: (s) => S({ mode: 'cabin', world: world(1000), self: SELF.tide, player: { indoor: 1 }, ship: { dist: 0 }, clock: { hour: 'dusk' } })(s) },

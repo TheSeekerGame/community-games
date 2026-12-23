@@ -184,6 +184,8 @@ void main(){
       }
       if (fb - fa > reach) { float x = fb - fa - reach, h = altAt(mu, fa + reach + x * 0.3), den = uSigma * exp(-max(0.0, h - uFogBase) / uHazeH); float a = exp(-tau) * (1.0 - exp(-den * x)); L += a * (uFogAmb * (0.5 + 0.5 * smoothstep(-60.0, 260.0, h - uFogBase + mu * 220.0)) + uFogSun * ph * 0.8); tau += den * x; }
       float vk = sky || t > 4e4 ? mix(1.0, uVeil.x, smoothstep(0.0, 0.35, mu)) : 1.0; c = c * exp(-tau * vk) + L * mix(1.0, vk, uVeil.y);
+      // seen from above and past the edge of the world, a ray goes through the fog twice, and half of the lit air stands before the far half of it
+      if (sky && fa > 0.0) c += S * max(0.0, mix(exp(-tau * 0.5), 1.0, 0.15) - exp(-tau * vk)) * smoothstep(hTop, max(uAirTop, hTop + 1.0), uAlt);
       // lamps in the fog, in closed form
       for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0 || uLampFog < 0.01) continue; float b = dot(l.xyz, d), q2 = max(0.04, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * uLampFog * min(0.012, uSigma * 4.0 + uMist.x * 1.1 + 0.0006) * (1.0 - q1 / l.w); }
     }

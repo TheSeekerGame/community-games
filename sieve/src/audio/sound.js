@@ -13,7 +13,7 @@
 // state: { mode: 'boot'|'space'|'fly'|'foot'|'cabin'|'fold'|'chart'|'swim', world|null, self, clock, weather,
 //   player: { speed, height, surface, indoor, underwater, pos }, ship: { throttle, speed, dist, landed, pan? },
 //   near: { water, trees, stream?, still?, singular: { dist, pan }|null, answer: { dist, pan, chord }|null, counter?: { dist, pan }|null,
-//           creatures: [{ dist, pan, spec, call }] }, ring: { on, near, clean, targetChord, selfChord }|null, sitting, lowPower?,
+//           creatures: [{ dist, pan, spec, call }] }, ring: { on, near, clean, targetChord, selfChord }|null, sitting, lowPower?, bike: { speed, push 0..1, air }|null,
 //   other: 0..1 how far on the other side of the door, hold: { tone, near, depth, ready, close }|null a place that asks for a nature }
 //
 //   sound.js   what is told, and to whom        score.js   the music: drone, place, you
@@ -111,7 +111,7 @@ export class Sound {
   tick() { if (!this.ctx) return; const now = this.ctx.currentTime; this.R.sweep(now); this.craft.watch(now); if (!this.score.mood) return; this.score.tick(now); this.outside.tick(now, this.s); }
 
   _take(x) {
-    const s = this.s; if (x.mode) s.mode = x.mode; s.world = x.world ?? null; s.self = x.self ?? s.self; s.player.indoor = s.player.underwater = 0; for (const k of ['clock', 'weather', 'player', 'ship']) if (x[k]) Object.assign(s[k], x[k]); if (x.near) { const N = s.near; N.water = N.trees = N.stream = 0; N.singular = N.answer = null; Object.assign(N, x.near); s.near.creatures = x.near.creatures || []; if (!('counter' in x.near)) delete s.near.counter; } s.ring = x.ring ?? null; s.sitting = !!x.sitting; s.other = clamp(+x.other || 0, 0, 1); s.hold = x.hold ?? null;
+    const s = this.s; if (x.mode) s.mode = x.mode; s.world = x.world ?? null; s.self = x.self ?? s.self; s.player.indoor = s.player.underwater = 0; for (const k of ['clock', 'weather', 'player', 'ship']) if (x[k]) Object.assign(s[k], x[k]); if (x.near) { const N = s.near; N.water = N.trees = N.stream = 0; N.singular = N.answer = null; Object.assign(N, x.near); s.near.creatures = x.near.creatures || []; if (!('counter' in x.near)) delete s.near.counter; } s.ring = x.ring ?? null; s.sitting = !!x.sitting; s.other = clamp(+x.other || 0, 0, 1); s.hold = x.hold ?? null; const b = x.bike; s.bike = b && Number.isFinite(b.speed) && Number.isFinite(b.push) ? b : null;
     for (const g in NUMBERS) { const N = NUMBERS[g], o = s[g]; for (const k in N) if (!Number.isFinite(o[k])) o[k] = N[k]; } const P = s.player; for (const k in NUMBERS.player) if (P[k] < 0) P[k] = 0; const L = s.ship.landed; s.ship.landed = L === true || L > 0.5;     // (a number: how far the legs are out)
     // the engine runs until she stands, not until the legs are out: the events say when; if they do not, some seconds after
     if (L === true) this.air = false; else if (L === false || L < 0.5) { this.air = true; this.outAt = 0; } else if (this.air && L > 0.97) { if (!this.outAt) this.outAt = this.time; else if (this.time - this.outAt > 7) this.air = false; } s.ship.run = this.air; s.ship.legs = this.air && L > 0 ? +L : 0;
@@ -148,7 +148,7 @@ export class Sound {
     // what minds you, what asks for more
     on('creature-watch', (d) => W().watch(d)); on('stalker-near', (d) => W().stalks(d)); on('stalker-took', (d) => W().took(d)); on('creature-leads', (d) => W().leads(d)); on('creature-there', (d) => W().there(d)); on('hold-seen', (d) => W().afar(d)); on('hold-rim', (d) => W().rim(d)); on('hold-lost', () => W().lost());
     // the body
-    on('step', (d) => H().step(d, this.s)); on('jump', (d) => H().jump(!!d.again)); on('coil', () => H().coil()); on('soar', (d) => H().soar(d.on !== false)); on('breach', () => H().breach()); on('touch', (d) => H().touch(d.speed)); on('splash', (d) => H().splash(d.size)); on('stroke swim-stroke', () => H().stroke()); on('climb', () => H().climb()); on('glide', (d) => { this.s.gliding = !!d.on; H().glide(d.on); }); on('blink', () => H().blink());
+    on('step', (d) => H().step(d, this.s)); on('jump', (d) => H().jump(!!d.again)); on('ride', (d) => H().ride(d.on !== false)); on('coil', () => H().coil()); on('soar', (d) => H().soar(d.on !== false)); on('breach', () => H().breach()); on('touch', (d) => H().touch(d.speed)); on('splash', (d) => H().splash(d.size)); on('stroke swim-stroke', () => H().stroke()); on('climb', () => H().climb()); on('glide', (d) => { this.s.gliding = !!d.on; H().glide(d.on); }); on('blink', () => H().blink());
     // cutting, taking, scanning, making
     on('cut-start', (d) => C().cutStart(d)); on('cut', (d) => C().cut(d)); on('cut-stop', (d) => C().cutStop(d)); on('cut-glance', (d) => C().glance(d)); on('felled', (d) => C().felled(d)); on('chunk', (d) => C().chunk(d)); on('picked', (d) => C().picked(d)); on('scan-out', (d) => C().scanOut(d)); on('scan-hold', (d) => C().scanHold(d)); on('scanned', (d) => C().scanned(d)); on('idea', (d) => C().idea(d)); on('built', (d) => C().built(d));
     // taking, planting, fishing

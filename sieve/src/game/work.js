@@ -6,6 +6,7 @@
 //   use(T)                      E on one of them        update(dt, t) -> true while it keeps the hands busy
 //   scan()                      F: a wave runs out, and what can be taken near by shows its mark
 //   hud(state)                  the signs: mark, found, plan          bench() opens the analyser
+import { NOW } from '../craft/uses.js';
 import { Craft, fits } from '../craft/bench.js';
 import { cook, edible, stats as mealStats, COFFEE } from '../craft/cook.js';
 import { PLANS } from '../craft/plans.js';
@@ -100,11 +101,11 @@ export class Work {
   scanned(dt) { const F = this.found; for (let i = F.length - 1; i >= 0; i--) { F[i].t += dt; if (F[i].t > LONG * this.fed.stay + F[i].d / RINGS || this.g.place?.planet.taken.has(F[i].id)) F.splice(i, 1); } }
 
   // ---- the analyser
-  next() { if (this.changed) { this.changed = false; const all = this.all; this._goal = this.C.sign(all); const n = this._next = this.C.wants(all); this.g.ship?.analyser?.set?.(n && { plan: n.plan, ready: n.ready, fresh: n.fresh, slots: n.slots }); } return this._next; }
+  next() { if (this.changed) { this.changed = false; const all = this.all; const q = this.g.goals?.at?.plan, C = this.C, S = C.sign(all), own = C.goal && C.goal !== q && !C.gear[C.goal]?.parts?.length; this._goal = q && !own ? C.shapes(all).find((s) => s.plan === q) || S : (own && C.shapes(all).find((s) => s.plan === C.goal)) || S;          /* the goal on the screen, unless one chose another thing in the workshop */ const n = this._next = this.C.wants(all); this.g.ship?.analyser?.set?.(n && { plan: n.plan, ready: n.ready, fresh: n.fresh, slots: n.slots }); } return this._next; }
   goal() { this.next(); return this._goal; }
   bench(plan = null) {
     const g = this.g, C = this.C; let open = null; if (!g.ui) return; for (const x of g.satchel) { const i = g.shelf.findIndex((y) => y.kind === x.kind && y.species === x.species); if (i >= 0) x.count = (x.count || 1) + (g.shelf.splice(i, 1)[0].count || 1); } const items = [...g.satchel, ...g.shelf], used = () => { for (const L of [g.satchel, g.shelf]) for (let i = L.length - 1; i >= 0; i--) if ((L[i].count ?? 1) <= 0) L.splice(i, 1); g.face.contents(); };      /* what is in the storage can be used too */
-    g.ui.open('bench', { craft: C, items, plan, model: (gear) => g.mods.toolmodel?.toolGeometry(gear), onPlan: (plan) => { open = plan; }, onMake: (plan, picks) => { const r = C.make(plan, picks, items); if (!r) return null; used(); g.ledger.add({ type: 'built', plan, seed: r.gear.seed }); g.known.built = (g.known.built || 0) + 1; open = null; this.apply(); g.bus.emit('built', { gear: r.gear, was: r.was }); this.ideas(r.ideas || [], 1.2); g.save(); return r; }, onClose: () => { C.left(this.all, open); for (const id of C.ideas) C.seen.add(id); this.glint = 0; this.changed = true; g.save(); } });
+    g.ui.open('bench', { craft: C, items, plan, model: (gear) => g.mods.toolmodel?.toolGeometry(gear), onPlan: (plan) => { open = plan; }, onMake: (plan, picks) => { const r = C.make(plan, picks, items); if (!r) return null; used(); g.ledger.add({ type: 'built', plan, seed: r.gear.seed }); g.known.built = (g.known.built || 0) + 1; open = null; this.apply(); g.bus.emit('built', { gear: r.gear, was: r.was }); if (!r.was && NOW[plan] && !g.ui?.touchscreen && g.input.last !== 'pad') g.bus.emit('notice', { text: NOW[plan] }); this.ideas(r.ideas || [], 1.2); g.save(); return r; }, onClose: () => { C.left(this.all, open); for (const id of C.ideas) C.seen.add(id); this.glint = 0; this.changed = true; g.save(); } });
   }
 
   // ---- signs

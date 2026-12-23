@@ -163,6 +163,8 @@ export class Craft {
     this.say(breath, f[2], { when: t - 0.1, a: 0.06, h: 0.02, r: 0.4, gain: 0.012, q: 14, back: true, hall: 0.8, dest: K.here }); this.say(felt, f[0] / 2, { when: t + 0.25, gain: 0.02, hall: 1.2, bright: 1400, dest: K.here });
     f.forEach((x, i) => petal(K, x, { when: t + 0.25 + gap * i * (i === 2 ? 1.18 : 1), a: 0.03 + 0.015 * i, r: i === 2 ? 1.9 : 0.8, gain: [0.02, 0.018, 0.025][i], pan: side * (i - 1) * 0.28, bright: 2100, hall: 1.3, wave: 'hum', dest: K.here })); this.say(glass, f[2] * 2, { when: t + 0.8, a: 0.5, h: 0.1, r: 1.7, gain: 0.005, pan: -side * 0.4, hall: 1.8, dest: K.here });
   }
+  // a goal is done: two soft notes, a fifth apart, after whatever is sounding
+  goal() { const K = this.K, t = Math.max(this.now + 0.1, Math.min(this.speakAt, this.now + 2.2)); this.speakAt = t + 1; [1, 1.5].forEach((k, i) => { this.say(felt, 294 * k, { when: t + i * 0.16, gain: 0.05, hall: 0.9, dest: K.here }); petal(K, 588 * k, { when: t + i * 0.16, a: 0.03, r: 1.2, gain: 0.014, pan: i ? 0.2 : -0.2, bright: 1800, hall: 1.1, dest: K.here }); }); }
   // matter closing into a thing: everything is drawn in from both sides, bends to where it belongs, and holds
   built(d) {
     const K = this.K, now = this.now, r = this.r, w = heft(d.gear), f = motif(d.gear?.id).map((x) => x / 2), close = 0.62 + 0.2 * w, t = now + close; this.speakAt = Math.max(this.speakAt, t + 1.8); this.S.dim(0.7, 0.6, 2 + w, 4);

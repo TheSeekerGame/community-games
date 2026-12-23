@@ -1,4 +1,4 @@
-// Stopping for a moment. ui.open('pause', { page: 'settings'|'keys'|'credits', from: 'boot'|null, onResume(), onLeave(), onWipe() })
+// Stopping for a moment. ui.open('pause', { page: 'goals'|'settings'|'keys'|'credits', from: 'boot'|null, onResume(), onLeave(), onWipe() })
 // Settings are kept by the interface: ui.settings, and `setting` { key, value } on the bus.
 import { el, clear, button, holdButton, key } from './dom.js';
 import { footing } from './frame.js';
@@ -10,12 +10,13 @@ const SET = [
   ['Sound', [pct('sound', 'Master'), pct('music', 'Music'), pct('world', 'Effects')]],
   ['Picture', [{ k: 'lines', name: 'Resolution', of: [[300, 'low'], [400, 'medium'], [540, 'high']] }, { k: 'fov', name: 'Field of view', lo: 50, hi: 90, step: 4 }, { k: 'textSize', name: 'Text size', of: [[0, 'normal'], [1, 'large'], [2, 'larger']] }, { k: 'calm', name: 'Camera sway', of: [[false, 'on'], [true, 'off']] }]],
   ['Controls', [pct('sensitivity', 'Look speed'), { k: 'invert', name: 'Invert look', of: [[false, 'no'], [true, 'yes']] }]],
+  ['Goals', [{ k: 'goals', name: 'Show on screen', of: [[true, 'yes'], [false, 'no']] }]],
   ['Companions', [{ k: 'talk', name: 'Talking', of: [[0, 'off'], [1, 'rare'], [2, 'normal'], [3, 'often']] }]],
 ];
 export class Pause {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Paused'); const h = el('header', 'top', r); el('h2', 'title', h, d.from === 'boot' ? 'The Sieve' : 'Paused'); const body = el('div', 'body pause', r); this.menu = el('nav', 'left', body); this.right = el('div', 'right', body); this.b = {}; const M = [['resume', d.from === 'boot' ? 'Back' : 'Resume'], ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits']]; if (d.onLeave) M.push(['leave', 'Quit to title']);
-    for (const [id, w] of M) { const b = this.b[id] = button(this.menu, 'big', w, () => { ui.pick(); if (id === 'resume') this.back(); else if (id === 'leave') d.onLeave(); else { this.show(id); if (!ui.touchscreen) this.right.querySelector('[tabindex="0"],button')?.focus(); } }); b.addEventListener('focus', () => { if (ui.root.classList.contains('bykeys') && ['settings', 'keys', 'credits'].includes(id)) this.show(id); }); }
+    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Paused'); const h = el('header', 'top', r); el('h2', 'title', h, d.from === 'boot' ? 'The Sieve' : 'Paused'); const body = el('div', 'body pause', r); this.menu = el('nav', 'left', body); this.right = el('div', 'right', body); this.b = {}; const M = [['resume', d.from === 'boot' ? 'Back' : 'Resume'], ...(d.goals ? [['goals', 'Goals']] : []), ['settings', 'Settings'], ['keys', 'Controls'], ['credits', 'Credits']]; if (d.onLeave) M.push(['leave', 'Quit to title']);
+    for (const [id, w] of M) { const b = this.b[id] = button(this.menu, 'big', w, () => { ui.pick(); if (id === 'resume') this.back(); else if (id === 'leave') d.onLeave(); else { this.show(id); if (!ui.touchscreen) this.right.querySelector('[tabindex="0"],button')?.focus(); } }); b.addEventListener('focus', () => { if (ui.root.classList.contains('bykeys') && ['goals', 'settings', 'keys', 'credits'].includes(id)) this.show(id); }); }
     (this.b[keep || d.page] || this.b.resume).setAttribute('data-first', ''); footing(ui, r, [['A D', 'change']], d.from === 'boot' ? 'back' : 'resume'); this.show(keep || d.page || 'settings');
   }
   dark = (x, y) => 0.8 + 0.12 * x + 0.05 * Math.abs(y - 0.5);
@@ -23,6 +24,7 @@ export class Pause {
   back() { const a = document.activeElement; if (this.right.contains(a) && this.ui.root.classList.contains('bykeys')) { this.b[this.at].focus(); return true; } const f = this.d.onResume; if (this.d.from === 'boot') f?.(); else { this.ui.close(); f?.(); } return true; }
   show(id) {
     this.at = id; this.root.dataset.page = id; for (const k in this.b) this.b[k].classList.toggle('here', k === id); const r = clear(this.right); if (id === 'credits') { credits(r); return; }
+    if (id === 'goals') { const g = el('div', 'goals', r), G = this.d.goals; for (const [name, L] of [['Goals', G.list], ['More to build', G.more]]) if (L.length) { const s = el('div', 'kgroup', g); el('h3', '', s, name); for (const q of L) { const p = el('div', `gline ${q.done ? 'done' : q.here ? 'here' : ''}`, s); el('i', '', p); el('span', '', p, q.text); p.setAttribute('aria-label', `${q.text}${q.done ? ', done' : q.here ? ', now' : ''}`); } } return; }
     if (id === 'keys') { const g = el('div', 'keys', r), pad = !!navigator.getGamepads?.()?.find?.((x) => x?.connected), cols = [el('div', '', g), el('div', '', g)]; const thumbs = this.ui.touchscreen && !pad; (thumbs ? THUMBS : CONTROLS).forEach(([t, l], i) => { const s = el('div', 'kgroup', cols[i ? 1 : 0]); el('h3', '', s, t); for (const [k, w, p] of thumbs ? l.map((x) => [[x[0]], x[1]]) : l) { const q = el('div', 'krow', s), c = el('span', 'caps', q); if (pad) key(c, p); else for (const x of k) key(c, x); el('span', '', q, w); } }); return; }
     const g = el('div', 'settings', r); for (const [t, l] of SET) { const s = el('div', 'sgroup', g); el('h3', '', s, t); for (const q of l) this.row(s, q); }
     if (this.d.onWipe) { const s = el('div', 'sgroup', g); el('h3', '', s, 'Save'); const b = holdButton(s, 'act slow', 'Delete save', 4, () => this.d.onWipe(), this.ui.bus); b.title = 'Hold'; el('p', 'aside', s, 'Hold. This cannot be undone.'); }

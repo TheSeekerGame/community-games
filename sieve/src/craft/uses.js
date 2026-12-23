@@ -16,6 +16,8 @@ export const ABOUT = {
   bike: 'Fast travel on land and over water. Press H anywhere to get on or off.', scooter: 'Pulls you through water. Hold Space while swimming.',
   drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.', hold: 'Makes the ship bigger: more room in the storage.',
 };
+// said once, when such a thing has been built for the first time and one is back outside the page
+export const NOW = { rod: 'Rod: stand by water and press E', lamp: 'Lamp: press G', scanner: 'Scanner: hold E on an animal', wing: 'Wing: jump, then hold Space', scooter: 'Sea scooter: hold Space while swimming', bike: 'Hoverbike: press H' };
 export const UPGRADE = 'Yours is the basic version. Better parts cut harder things.';      // said of the cutter one sets out with
 export const ROWS = {
   cutter: [{ key: 'band', label: 'Cuts', say: (v) => CUTS[v] || '', by: ['hard'] }, { key: 'speed', label: 'Cutting speed', say: (v) => more(v, 0.85), by: ['light', 'live'] }, { key: 'gain', label: 'Pieces', say: (v) => more(v), by: ['clear'] }],

@@ -130,6 +130,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `scanned` | `{ being, spec, ideas }` it is known now |
 | `idea` | `{ plan }` a new shape in the analyser |
 | `built` | `{ gear, was }` something was made |
+| `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `meal` | `{ meal, on }` eaten, or it has worn off |
 | `mix` | `{ kind, tone, step }` something goes into the still |
 | `other-tick` | `{ pos }` on the other side all the clocks tick once, because you stopped |

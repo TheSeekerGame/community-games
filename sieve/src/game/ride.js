@@ -8,13 +8,14 @@ import * as THREE from '../three.js';
 import { clamp, damp, smooth } from '../core/math.js';
 import { lit, cast, halo } from '../gfx/materials.js';
 import { SEAT } from '../craft/big-model.js';
+import { NOW } from '../craft/uses.js';
 
 const HOVER = 0.5, TURN = 2.9, up = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), f = new THREE.Vector3(), q = new THREE.Quaternion(), q1 = new THREE.Quaternion(), m = new THREE.Matrix4();
 export class Ride {
   constructor(game) { this.g = game; this.on = false; this.k = 0; this.v = 0; this.vy = 0; this.bank = 0; this.pitch = 0; this.q = new THREE.Quaternion(); this.at = [0, 0, 0]; this.sat = [0, 0, 0]; this.models = {}; this.air = false; }
   get gear() { return this.g.work.C.gear.bike || null; }
   can() { const g = this.g, w = g.walker; return !!this.gear && g.mode === 'foot' && !w.inside && !w.sitting && !g.scene && !g.gate.in && !g.acts.fish && !g.work.on && w.mode !== 'swim' && !w.under && w.surface !== 'metal'; }
-  toggle() { if (this.on) return this.stow(); if (!this.can()) { if (this.gear) this.g.bus.emit('ui-no', {}); return; } const g = this.g, w = g.walker; this.on = true; this.v = Math.min(8, w.speed); this.vy = 0; this.bank = this.pitch = 0; w.mode = 'foot'; this._pose(1); g.face.did('ride'); g.bus.emit('ride', { on: true, pos: w.pos }); g.fxs?.play?.('land', { pos: w.pos, speed: 5 }); }
+  toggle() { if (this.on) return this.stow(); if (!this.can()) { if (this.gear) this.g.bus.emit('ui-no', {}); else if (this.g.work.C.has('scooter')) this.g.bus.emit('notice', { text: NOW.scooter }); return; } const g = this.g, w = g.walker; this.on = true; this.v = Math.min(8, w.speed); this.vy = 0; this.bank = this.pitch = 0; w.mode = 'foot'; this._pose(1); g.face.did('ride'); g.bus.emit('ride', { on: true, pos: w.pos }); g.fxs?.play?.('land', { pos: w.pos, speed: 5 }); }
   stow() { if (!this.on) return; const g = this.g, w = g.walker; this.on = false; w.ground = false; w.air = 0; w.vy = this.air ? this.vy : 0; const s = w.vel.length(); if (s > 7) w.vel.multiplyScalar(7 / s); g.face.did('ride'); g.bus.emit('ride', { on: false, pos: w.pos }); }
   _model(id) {
     const gear = this.g.work.C.gear[id], M = this.models[id]; if (M && M.gear === gear) return M; if (M) { this.g.stage.remove(M.o); cast(M.mesh, false); M.mesh.geometry.dispose(); } if (!gear || !this.g.mods.toolmodel) return null;
@@ -44,6 +45,6 @@ export class Ride {
   }
   draw(dt) {                                                     // every frame, on or off
     const g = this.g, w = g.walker; this.k = damp(this.k, this.on ? 1 : 0, 9, dt); const M = this.on || this.k > 0.02 ? this._model('bike') : this.models.bike; if (M) { M.o.visible = this.k > 0.02; if (this.on) for (let i = 0; i < 3; i++) M.at[i] = this.at[i]; M.o.quaternion.copy(this.q); M.o.scale.setScalar(Math.max(0.02, this.k)); M.glow.material.uniforms.uPower.value = (0.05 + 0.007 * this.v) * this.k; }
-    const swim = g.mode === 'foot' && w.mode === 'swim' && g.work.C.has('scooter') && g.input.held('run') && w.speed > 1, S = swim ? this._model('scooter') : this.models.scooter; if (S) { S.o.visible = swim; if (swim) { a.copy(w.vel).normalize(); b.crossVectors(w.up, a).normalize(); c.crossVectors(a, b); m.makeBasis(b, c, a); S.o.quaternion.setFromRotationMatrix(m); for (let i = 0; i < 3; i++) S.at[i] = w.pos[i] + w.up.getComponent(i) * 1.62 + a.getComponent(i) * 0.82; } }
+    const swim = g.mode === 'foot' && w.mode === 'swim' && g.work.C.has('scooter') && g.input.held('run') && w.speed > 1, S = swim ? this._model('scooter') : this.models.scooter; this.pulled = swim; if (S) { S.o.visible = swim; if (swim) { a.copy(w.vel).normalize(); b.crossVectors(w.up, a).normalize(); c.crossVectors(a, b); m.makeBasis(b, c, a); S.o.quaternion.setFromRotationMatrix(m); for (let i = 0; i < 3; i++) S.at[i] = w.pos[i] + w.up.getComponent(i) * 1.62 + a.getComponent(i) * 0.82; } }
   }
 }

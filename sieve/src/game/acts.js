@@ -26,7 +26,7 @@ export class Acts {
       if (f.landed) { if (I.hit('use') || I.hit('back')) this.standUp(); else if (I.hit('jump') || (I.hit('land'))) { f.lift(); g.bus.emit('leave', { world: g.body.world }); g.ledger.add({ type: 'leave', n: g.body.world.n }); } }
       else {
         const own = !!f.course; if (I.hit('back')) this.standUp(); else if (I.hit('land')) { if (f.state === 'fly') { g.auto = false; this.landing(); } }
-        else if (I.hit('use')) { if (own) { g.letGo(); g.bus.emit('notice', { text: 'You have the helm.' }); } else if (this.aim) { g.auto = false; g.course = this.aim; g.face.did('go'); g.face.did('world'); } else if (this.aimSun) { g.face.did('go'); g.goTo(this.aimSun); } else if (g.toCourse && g.toCourse !== g.sys?.p && !(g.body && this._faces() && f.h < 900)) { g.face.did('go'); g.goTo(g.toCourse); } else if (g.body && f.h < 900) this.landing(); }
+        else if (I.hit('use')) { if (own) { g.letGo(); g.bus.emit('notice', { text: 'You have the helm.' }); } else if (this.aim) { g.auto = false; g.course = this.aim; g.face.did('go'); g.face.did('world'); } else if (this.aimSun) { g.face.did('go'); g.goTo(this.aimSun); } else if (g.toCourse && g.toCourse !== g.sys?.p && !(g.body && this._faces() && f.h < 900)) { g.face.did('go'); g.goTo(g.toCourse); } }      // never down to land: that is L alone, a click on the way up must not turn her back
         else if (own && (Math.abs(I.move[0]) > 0.5 || I.move[1] < -0.5)) { g.letGo(); g.bus.emit('notice', { text: 'You have the helm.' }); }
       }
       this._aim(); return;

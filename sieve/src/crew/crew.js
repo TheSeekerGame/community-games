@@ -109,7 +109,7 @@ export class Crew {
   _move(m, want, ctx) {
     const from = m.where; this._leave(m); m.where = want; m.vel[0] = m.vel[1] = m.vel[2] = 0; m.alt = null; m.path.length = 0; const S = this.ship, A = S?.anchors || {};
     if (want === 'out') {
-      m.bot.setInterior(false); const pal = (ctx.terra.world || ctx.place?.world)?.pal; if (pal?.fog) this.setTint(pal.fog); const p = this.player.pos; let d = 1e9; if (from === 'in' && S?.root) { this._shipToWorld(m.local, this._w, ctx); d = Math.hypot(this._w[0] - p[0], this._w[1] - p[1], this._w[2] - p[2]); if (d > 7) { const g = vec(A.ramp || A.rampFoot || A.door); if (g) { this._shipToWorld([g[0], Math.max(g[1], 0) + 1.2, g[2]], this._w, ctx); d = Math.hypot(this._w[0] - p[0], this._w[1] - p[1], this._w[2] - p[2]); } } }
+      m.bot.setInterior(false); const pal = (ctx.terra.world || ctx.place?.world)?.pal; if (pal?.fog) this.setTint(pal.fog); const p = this.player.pos; let d = 1e9; if (from === 'in' && S?.root) { this._shipToWorld(m.local, this._w, ctx); d = Math.hypot(this._w[0] - p[0], this._w[1] - p[1], this._w[2] - p[2]); if (d > 7) { const g = vec(A.ramp || A.rampFoot || A.door); if (g) { this._shipToWorld([g[0], g[1] + 1.2, g[2]], this._w, ctx); d = Math.hypot(this._w[0] - p[0], this._w[1] - p[1], this._w[2] - p[2]); } } }
       if (d < 40) for (let i = 0; i < 3; i++) m.pos[i] = this._w[i]; else { this._beside(m, ctx, this._w); for (let i = 0; i < 3; i++) m.pos[i] = this._w[i]; m.shown = 0; }
       this.stage.add(m.root, m.pos); m.head = null;
     } else {

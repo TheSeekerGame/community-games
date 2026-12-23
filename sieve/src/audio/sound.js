@@ -45,11 +45,11 @@ const USUAL = { master: 0.8, music: 0.7, world: 0.8 };              // where the
 const NONE = [];
 // what is a number, and must be one: a place that is not there yet has no wind and no height, and one bad value would stay in every glide after it
 const NUMBERS = { clock: { night: 0, day: 0.25 }, weather: { cloud: 0, fog: 0, storm: 0, wind: 0, rain: 0 }, player: { speed: 0, height: 0, indoor: 0, underwater: 0 }, ship: { throttle: 0, speed: 0, dist: 0, pan: 0 }, near: { water: 0, trees: 0, stream: 0 } };
-const LEVEL = { music: 1, world: 1, here: 1, fork: 1, face: 1 };
+const LEVEL = { music: 0.6, world: 1, here: 1, fork: 1, face: 1 };
 
 export class Sound {
   constructor({ bus = null, seed = (Date.now() & 0x7fffffff), context = null } = {}) {
-    this.bus = bus; this.seed = seed; this.given = context; this.ctx = null; this.vol = { ...USUAL }; this.held = 0; this.duck = { music: 1, world: 1 };
+    this.bus = bus; this.seed = seed; this.given = context; this.ctx = null; this.vol = { ...USUAL }; this.held = 0; this.duck = { music: 1, world: 1 }; this.tide = 1;
     // the state, without holes, reused every frame
     this.s = { mode: 'boot', world: null, self: null, clock: { hour: 'day', night: 0, day: 0.25 }, weather: { cloud: 0, fog: 0, storm: 0, wind: 0.2, falls: 'none', rain: 0, sky: 'clear' }, player: { speed: 0, height: 0, indoor: 0, underwater: 0 }, ship: { throttle: 0, speed: 0, dist: 0, landed: true, pan: 0 }, near: { water: 0, trees: 0, singular: null, answer: null, creatures: [] }, ring: null, sitting: false, aboard: false, high: false, falling: 'none', fallAmount: 0, gliding: false, other: 0, hold: null, ajar: false, lull: false }; this.dims = null; this.air = false;
     if (bus) this._listen(bus);
@@ -94,9 +94,16 @@ export class Sound {
     if (!this.begun) { this.begun = true; if (s.aboard && s.ship.run && s.world && !s.high && s.player.height > 150) { this.airAt = now + 40; this.hands.entry(); this.score._enter('low', now, 40); } }       // it begins on the way down: only the low things, until there is ground
     s.lull = now < (this.lullTo || 0); s.ajar = s.aboard && s.ship.landed && (s.ship.ramp >= 0 ? s.ship.ramp > 0.4 : !!this.ramp) && now > (this.ajarAt || 0); R.side(s.other, now); if (this.dims && (now > this.dims.until || (this.dims.land && s.mode === 'foot' && s.player.indoor < 0.6))) this.dims = null;
     // what gives way to what: the world to the music when you sit, both to the fork
-    const f = this.fork.on ? 1 : 0, D = this.duck, M = this.dims, cl = this.wonders.close || 0, rate = f ? 8 : M ? M.rate : 1.1; D.music = damp(D.music, (f ? 0.36 : 1) * (now < (this.hush || 0) ? 0.12 : 1) * (M ? M.music : 1) * (1 - 0.72 * cl), rate, d); D.world = damp(D.world, (f ? 0.5 : 1) * (s.sitting ? 0.62 : 1) * (M ? M.world : 1) * (1 - 0.75 * cl), rate, d); to(this.R.musicDuck.gain, D.music, now, 0.12); to(this.R.worldDuck.gain, D.world, now, 0.12);
+    const f = this.fork.on ? 1 : 0, D = this.duck, M = this.dims, cl = this.wonders.close || 0, rate = f ? 8 : M ? M.rate : 1.1; this._tide(d, s); D.music = damp(D.music, (f ? 0.36 : 1) * (now < (this.hush || 0) ? 0.12 : 1) * (M ? M.music : 1) * (1 - 0.72 * cl), rate, d); D.world = damp(D.world, (f ? 0.5 : 1) * (s.sitting ? 0.62 : 1) * (M ? M.world : 1) * (1 - 0.75 * cl), rate, d); to(this.R.musicDuck.gain, D.music * this.tide, now, 0.12); to(this.R.worldDuck.gain, D.world, now, 0.12);
     const u = s.player.underwater, dress = 9000 * Math.pow(1100 / 9000, u) * (s.mode === 'cabin' ? 0.42 : 1); to(this.R.dress.frequency, dress * (1 - 0.6 * cl), now, 0.4);
     this.score.update(d, s); this.outside.update(d, s, now); this.calls.update(s.near.creatures, now, s); this.guides.update(d, s, now); this.hands.update(d, s, now); this.gate.update(now); this.wonders.update(d, s, now); this.craft.update(now);
+  }
+  // The music comes and goes. It plays for a few minutes, sinks away over half a minute, leaves the world alone for a while, and
+  // comes back as slowly. Between the suns, at a door and on its other side it is needed: there it returns sooner
+  _tide(dt, s) {
+    const T = this._td || (this._td = { on: true, left: 100 + Math.random() * 60, x: 1 }), need = s.mode === 'fold' || s.other > 0.3 || !!this.gate?.on; if (need && !T.on) { T.on = true; T.left = 60; T.quick = true; }
+    if (T.x === (T.on ? 1 : 0) && (T.left -= dt) <= 0) { T.on = need || !T.on; T.quick = false; T.left = T.on ? 100 + Math.random() * 90 : 60 + Math.random() * 80; }
+    T.x = clamp(T.x + (T.on ? dt / (T.quick ? 8 : 35) : -dt / 30), 0, 1); this.tide = T.x * T.x * (3 - 2 * T.x);
   }
   // for so many seconds the music and the world stand back (0 .. 1 of themselves); rate: how fast
   dim(music, world, secs, rate = 1.4, land = false) { this.dims = { music, world, until: this.time + secs, rate, land }; }
@@ -143,7 +150,7 @@ export class Sound {
     // the body
     on('step', (d) => H().step(d, this.s)); on('jump', (d) => H().jump(!!d.again)); on('coil', () => H().coil()); on('soar', (d) => H().soar(d.on !== false)); on('breach', () => H().breach()); on('touch', (d) => H().touch(d.speed)); on('splash', (d) => H().splash(d.size)); on('stroke swim-stroke', () => H().stroke()); on('climb', () => H().climb()); on('glide', (d) => { this.s.gliding = !!d.on; H().glide(d.on); }); on('blink', () => H().blink());
     // cutting, taking, scanning, making
-    on('cut-start', (d) => C().cutStart(d)); on('cut', (d) => C().cut(d)); on('cut-stop', (d) => C().cutStop(d)); on('cut-glance', (d) => C().glance(d)); on('felled', (d) => C().felled(d)); on('picked', (d) => C().picked(d)); on('scan-out', (d) => C().scanOut(d)); on('scan-hold', (d) => C().scanHold(d)); on('scanned', (d) => C().scanned(d)); on('idea', (d) => C().idea(d)); on('built', (d) => C().built(d));
+    on('cut-start', (d) => C().cutStart(d)); on('cut', (d) => C().cut(d)); on('cut-stop', (d) => C().cutStop(d)); on('cut-glance', (d) => C().glance(d)); on('felled', (d) => C().felled(d)); on('chunk', (d) => C().chunk(d)); on('picked', (d) => C().picked(d)); on('scan-out', (d) => C().scanOut(d)); on('scan-hold', (d) => C().scanHold(d)); on('scanned', (d) => C().scanned(d)); on('idea', (d) => C().idea(d)); on('built', (d) => C().built(d));
     // taking, planting, fishing
     on('gather', (d) => { if (!C().took(d)) H().gather(d.item); }); on('found', (d) => S().say(chordOf(d) || this.s.self?.chord || [1, 0, 0, 0, 0, 0, 0, 0], { n: 5, lo: 108, hi: 900, a: 1.6, h: 2, r: 11, gain: 0.1, gap: 0.35, bright: 1900 }));
     on('plant', (d) => { this.play('step-soil', { gain: 0.12, lp: 900 }); this.play('cloth', { gain: 0.06 }); if (chordOf(d)) H().chime(chordOf(d), 3, 0.022, 0.4, { r: 1.8, hall: 1 }); }); on('tune-fork tune-heart', (d) => { const c = chordOf(d); if (c) S().say(c, { n: 4, a: 2, h: 1, r: 8, gain: 0.085, gap: 0.6 }); });

@@ -46,7 +46,7 @@ export const PLANS = {
   },
   drive: {
     name: 'engine', group: 'ship', idea: { made: 'bike' }, slots: [{ id: 'ring', needs: { hard: 4 }, n: 8 }, { id: 'core', needs: { live: 3 }, n: 5 }],
-    does(p) { return { speed: 1 + 0.15 * P(p, 'core').live + 0.05 * P(p, 'core').clear }; },
+    does(p) { return { speed: 1 + 0.35 * P(p, 'core').live + 0.1 * P(p, 'core').clear }; },
   },
   jets: {
     name: 'thrusters', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'nozzle', needs: { hard: 3 }, n: 8 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 6 }],

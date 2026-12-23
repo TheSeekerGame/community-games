@@ -61,7 +61,7 @@ function hullMesh() {
   for (const [x, z] of VENTS) { b.push().translate(x, bellyY(x, z), z).rotateX(Math.PI); b.paint(C.frame, m(KIND.METAL, 0.4)).lathe([[0.42, -0.06], [0.44, 0.04], [0.36, 0.06], [0.32, -0.02], [0, 0.02]], { sides: 12 }); b.pop(); }
   return b;
 }
-const LEGS = [[0, 5.35], [1.75, -3.3], [-1.75, -3.3]], VENTS = [[1.55, 2.4], [-1.55, 2.4], [0.0, -4.9]];
+export const LEGS = [[0, 5.35], [1.75, -3.3], [-1.75, -3.3]], VENTS = [[1.55, 2.4], [-1.55, 2.4], [0.0, -4.9]];
 export function bellyY(x, z) { const [, yc, w, h, , p] = section(z), u = Math.min(0.99, Math.abs(x) / w); return yc - Math.pow(1 - Math.pow(u, p), 1 / p) * h; }
 
 function roots() {
@@ -125,6 +125,8 @@ function fin(len, chord, sweep, rise, thick = 0.09, root = null) {
     return { geo: b.build({ crease: 50 }), tip: mid(1) };
 }
 
+// what slides out above a leg when the ground is lower there: one meter of it, downward
+function strut() { const b = new Mesher(); b.tube([[0, 0.05, 0], [0, -1, 0]], 0.085, { sides: 8, color: C.steel, mat: m(KIND.METAL, 0.6) }); return b.build({ crease: 45 }); }
 function leg(front) {
   const b = new Mesher(), H = front ? 1.12 : 1.18, out = front ? 0 : 0.28;
   b.paint(C.steel, m(KIND.METAL, 0.5)).push().rotateZ(Math.PI / 2).lathe([[0, -0.17], [0.13, -0.17], [0.13, 0.17], [0, 0.17]], { sides: 10 }).pop();
@@ -138,7 +140,7 @@ function leg(front) {
 }
 
 // the door, about its hinge at the sill: v goes up along it when shut; its inner face is the ramp
-export const RAMP = (() => { const x0 = halfWidth(DOOR.zm, DOOR.y0, 0.05), x1 = halfWidth(DOOR.zm, DOOR.y1, 0.05), L = Math.hypot(x1 - x0, DOOR.y1 - DOOR.y0), shut = Math.atan2(x1 - x0, DOOR.y1 - DOOR.y0), ext = 1.15, total = L + ext, down = Math.asin(Math.min(0.9, (FLOOR - 0.03) / total)); return { x0, L, shut, ext, total, down, foot: x0 + Math.cos(down) * total }; })();
+export const RAMP = (() => { const x0 = halfWidth(DOOR.zm, DOOR.y0, 0.05), x1 = halfWidth(DOOR.zm, DOOR.y1, 0.05), L = Math.hypot(x1 - x0, DOOR.y1 - DOOR.y0), shut = Math.atan2(x1 - x0, DOOR.y1 - DOOR.y0), ext = 1.15, total = L + ext, down = Math.asin(Math.min(0.9, (FLOOR - 0.03) / total)); return { x0, L, shut, ext, total, down, foot: x0 + Math.cos(down) * total, y: 0 }; })();      // as it lies on level ground; on any other: ramp.js
 function doorParts() {
   // frame: u across (z), v along, w out of the ship. drawn as (x: -w, y: v, z: u)
   const main = new Mesher(), slide = new Mesher(), W = DOOR.z1 - DOOR.z0 - 0.05, L = RAMP.L - 0.03, n = 6;
@@ -191,8 +193,8 @@ export class Exterior {
     for (const sd of [1, -1]) { const h = new THREE.Group(); h.position.set(sd * HINGE[0], HINGE[1], HINGE[2]); const o = add(sd > 0 ? f.geo : mirror(f.geo), h); this.root.add(h); this.fins.push(h); h.userData = { sd, tip: f.tip }; }
     { const h = new THREE.Group(); h.position.set(0, 4.62, -6.3); const o = add(g.geo, h); o.rotation.z = Math.PI / 2; o.updateMatrix(); this.root.add(h); this.fins.push(h); }
     // whiskers under the chin, and a mast
-    this.legs = LEGS.map(([x, z], i) => { const h = new THREE.Group(), front = i === 0, H = front ? 1.12 : 1.18; h.position.set(x, H, z); const ge = leg(front); add(x < 0 ? mirror(ge) : ge, h); this.root.add(h); return h; });
-    const [dm, ds] = doorParts(); this.door = new THREE.Group(); this.door.position.set(-RAMP.x0, DOOR.y0, DOOR.zm); add(dm, this.door); this.slide = add(ds, this.door); this.root.add(this.door);
+    this.legs = LEGS.map(([x, z], i) => { const h = new THREE.Group(), front = i === 0, H = front ? 1.12 : 1.18; h.position.set(x, H, z); const ge = leg(front); add(x < 0 ? mirror(ge) : ge, h); this.root.add(h); return h; }); this.struts = this.legs.map((h) => { const o = cast(new THREE.Mesh(strut(), this.mat)); o.position.set(h.position.x, 0, h.position.z); this.root.add(o); return o; }); this.stand = [0, 0, 0];      // how much lower (or higher) than drawn each foot has to reach
+    const [dm, ds] = doorParts(); this.door = new THREE.Group(); this.door.position.set(-RAMP.x0, DOOR.y0, DOOR.zm); add(dm, this.door); this.slides = Array.from({ length: 5 }, () => add(ds, this.door)); this.way = RAMP; this.root.add(this.door);
     this.blind = new THREE.Mesh(blinds(), this.mat); this.blind.visible = false; this.root.add(this.blind);
     // the light at the stern
     this.core = new THREE.Mesh(new Mesher().paint(INK.pale, { glow: 1 }).ball(0.4, { detail: 2 }).build({ crease: 80 }), outsideMaterial(S)); this.core.position.set(...CORE); this.root.add(this.core);
@@ -225,8 +227,8 @@ export class Exterior {
     const thr = st.throttle || 0, pw = st.power ?? 1, land = st.landed ?? 0, ramp = st.ramp ?? 0, fold = st.folding || 0;
     this.bank = damp(this.bank, st.bank || 0, 4, dt); const br = Math.sin(t * 0.9) * 0.012;
     this.fins.forEach((h, i) => { if (i < 2) { const sd = h.userData.sd; h.rotation.set(sd * this.bank * 0.22 + thr * 0.03, 0, sd * (0.02 + 0.12 * land + br - 0.16 * thr - 0.25 * fold) + this.bank * 0.25); } else h.rotation.set(0, 0, -this.bank * 0.25); const T = this.tips[i], v = this._v.set(i === 1 ? -T[0] : i ? 0 : T[0], i > 1 ? T[0] : T[1], T[2]); h.updateMatrix(); v.applyMatrix4(h.matrix); const a = this.lights.geometry.attributes.position; for (let j = 0; j < 4; j++) a.setXYZ(i * 4 + j, v.x, v.y, v.z); a.needsUpdate = true; });
-    const l = smooth(0, 1, land); this.legs.forEach((h, i) => { h.rotation.x = (1 - l) * -1.72; h.scale.setScalar(lerp(0.55, 1, smooth(0, 0.7, land))); h.position.y = (i ? 1.18 : 1.12) - 0.0 + (1 - l) * 0.16; h.visible = land > 0.01; });
-    const a = lerp(RAMP.shut, Math.PI / 2 + RAMP.down, smooth(0, 0.8, ramp)); this.door.rotation.z = a; this.slide.position.y = lerp(RAMP.L - RAMP.ext - 0.06, RAMP.L - 0.03, smooth(0.55, 1, ramp)); this.slide.visible = ramp > 0.02;
+    const l = smooth(0, 1, land); this.legs.forEach((h, i) => { h.rotation.x = (1 - l) * -1.72; h.scale.setScalar(lerp(0.55, 1, smooth(0, 0.7, land))); h.position.y = (i ? 1.18 : 1.12) - 0.0 + (1 - l) * 0.16; h.visible = land > 0.01; const k = this.stand[i] * smooth(0.45, 1, land), o = this.struts[i]; h.position.y += k; o.visible = k < -0.12; if (o.visible) { o.position.y = i ? 1.18 : 1.12; o.scale.y = -k + 0.05; } });
+    const a = lerp(RAMP.shut, Math.PI / 2 + this.way.down, smooth(0, 0.8, ramp)); this.door.rotation.z = a; const more = (this.way.total - RAMP.L) * smooth(0.55, 1, ramp); this.slides.forEach((o, i) => { o.position.set(-0.034 * i, RAMP.L - RAMP.ext - 0.04 + Math.min(more, (i + 1) * (RAMP.ext - 0.06)), 0); o.visible = i ? more > i * (RAMP.ext - 0.06) : ramp > 0.02; });      // one step out of the other, as many as the ground asks for
     const puls = 0.93 + 0.07 * Math.sin(t * 1.3), glow = pw * (0.55 + 1.5 * thr + 0.7 * fold) * puls; this.core.material.uniforms.uGlow.value = 0.5 + 2.2 * glow; this.halo.material.uniforms.uPower.value = (0.3 + 0.8 * glow) * (1 - 0.7 * fold); this.flare.material.uniforms.uPower.value = 0.16 * thr * pw * (1 - 0.6 * fold); this.jet.scale.set(1, 1, 0.4 + 5.0 * thr + 9 * fold); this.jet.material.uniforms.uPower.value = pw * (0.8 * thr + 0.25 * fold); this.jet.visible = thr + fold > 0.02;
     this.lights.material.uniforms.uNight.value = pw * lerp(0.25, 1, st.night ?? 0); this.lights.material.uniforms.uRamp.value = ramp;
     this.blind.visible = far;

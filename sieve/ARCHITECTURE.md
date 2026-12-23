@@ -122,6 +122,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `cut-start` `cut-stop` | `{ pos, spec, band, tool }`; `{ done }` the cutter's beam goes on, or off (see CRAFT.md for all of these) |
 | `cut` | `{ pos, seam, on, k, spec }` every frame while it runs |
 | `cut-glance` | `{ pos, band, tool }` too hard for the tool |
+| `chunk` | `{ kind, n }` one piece of what was cut has reached the hand; n: how many in a row |
 | `felled` | `{ pos, spec, size, item, n }` it is down, or apart |
 | `picked` | `{ pos, item }` taken by hand |
 | `scan-out` | `{ pos, far }` a wave from the scanner |

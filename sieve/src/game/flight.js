@@ -5,8 +5,10 @@
 import * as THREE from '../three.js';
 import { clamp, damp, lerp, smooth, norm, len } from '../core/math.js';
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4();
+const HAND = 2.2e5, SPOOL = 9;
 const NONE = [0, 0], ZERO = new THREE.Vector3();
 export class Flight {
+  // by hand, out where nothing is near: the speed she can reach (m/s), and the seconds it takes. A better engine (`fast`) raises it
   constructor() { this.pos = [0, 0, 0]; this.q = new THREE.Quaternion(); this.vel = new THREE.Vector3(); this.throttle = 0; this.speed = 0; this.bank = 0; this.state = 'fly'; this.k = 0; this.legs = 0; this.ramp = 0; this.alt = 1e9; this.max = 100; this.course = null; this.boost = 0; this.up = new THREE.Vector3(0, 1, 0); this.rise = 0; this.near = 1e9; this.want = new THREE.Quaternion(); this.held = false; this.dir = new THREE.Vector3(0, 0, 1); this.on = 0; this.arrived = null; this.fast = 1; this.jet = 1; }
   get landed() { return this.state === 'landed'; }
   // terra: the ground here or null; near: distance to the nearest surface of anything; air: 0..1 how thick the air is;
@@ -25,8 +27,8 @@ export class Flight {
     const f = v1.set(0, 0, 1);
     if (deep) { if (this.course) this._steer(dt); this.legs = damp(this.legs, 0, 2, dt); this.ramp = damp(this.ramp, 0, 3, dt); return; }
     // how fast "all the way" is here: more the further everything is
-    const top = clamp(near * (0.9 + 0.6 * smooth(6e3, 9e4, near)), 90 + 110 * smooth(20, 260, h), 5e6) * this.fast * (1 + this.boost * (this.course ? 1.4 : 0.3)) * (this.course && this.course.sun ? 2 : 1); let want = this.throttle * Math.sqrt(this.throttle) * top; if (this.course) want = Math.min(top, this._steer(dt)); this.max = top;
-    this.speed = damp(this.speed, want, want < this.speed ? 4 * this.jet : this.course ? 5 : 3, dt); if (this.speed < 0.05 && want === 0) this.speed = 0;
+    const own = !this.course, off = own && terra ? smooth(0.1, 0.7, v2.copy(f).applyQuaternion(this.q).dot(this.up)) : 0, top = clamp(near * (0.9 + 0.6 * smooth(6e3, 9e4, near)) * (1 + 5 * off * smooth(600, 4000, near)), 90 + 110 * smooth(20, 260, h), own ? HAND : 5e6) * (h < 2000 ? Math.sqrt(this.fast) : this.fast) * (1 + this.boost * (this.course ? 1.4 : 0.3)) * (this.course && this.course.sun ? 2 : 1); let want = this.throttle * Math.sqrt(this.throttle) * top; if (this.course) want = Math.min(top, this._steer(dt)); this.max = top;
+    const v0 = this.speed; this.speed = damp(this.speed, want, want < this.speed ? 4 * this.jet : this.course ? 5 : 3, dt); if (own && this.speed > v0) this.speed = Math.min(this.speed, v0 + (60 + HAND * this.fast * smooth(300, 3e4, near) / SPOOL) * dt); if (this.speed < 0.05 && want === 0) this.speed = 0;
     f.applyQuaternion(this.q); if (this.course && this.on > 0.8) f.copy(this.dir); this.vel.copy(f).multiplyScalar(this.speed); if (terra) this.vel.addScaledVector(this.up, this.rise * this.jet * clamp(h * 0.5, 14, 160) * (air > 0.02 ? 1 : 0.6));
     if (terra && h < 420 && !(this.course && this.course.land)) {   // the ground pushes back, softly, from what lies ahead, and lifts the nose
       const ahead = 1.4, a = [P[0] + this.vel.x * ahead, P[1] + this.vel.y * ahead, P[2] + this.vel.z * ahead], low = Math.min(h, len(a) - terra.R - Math.max(terra.altAt(a), terra.sea ?? -1e9)), floor = 9 + Math.min(34, this.speed * 0.12); if (low < floor) { this.vel.addScaledVector(this.up, (floor - low) * 1.7); const dip = -f.dot(this.up); if (dip > 0) this.q.premultiply(q1.setFromAxisAngle(v3.crossVectors(f, this.up).normalize(), dip * Math.min(1, 2.6 * dt))); }

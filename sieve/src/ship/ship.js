@@ -16,7 +16,8 @@ import { clamp, lerp } from '../core/math.js';
 import { TINT } from '../essence/tones.js';
 import { FLOOR, OPEN, DOOR, halfWidth, holeAt, normal } from './hull.js';
 import { shipUniforms, insideMaterial } from './skin.js';
-import { Exterior, RAMP, CORE } from './exterior.js';
+import { Exterior, RAMP, CORE, LEGS } from './exterior.js';
+import { wayDown } from './ramp.js';
 import { buildInterior, LAMP, MACHINE, STILL, FLASKS, WATER, GARDEN, SHELF, REAR, solids } from './interior.js';
 import { CoffeeMachine, Cup, CUP_REST, Liquid, glassware } from './coffee.js';
 import { panes, waterColumn, bubbles, heart, screen, cabinAir, motes } from './glass.js';
@@ -107,8 +108,10 @@ export class Ship {
   get shadowRadius() { return 15; }
 
   // ---- walking
+  // ground: the soil she stands on (ramp.js, groundBy), or null for a level place: the ramp goes down until it meets it
+  standOn(ground) { const w = this.ext.way = ground ? wayDown(ground) : RAMP; LEGS.forEach(([x, z], i) => { this.ext.stand[i] = ground?.at ? clamp(ground.at(-x - Math.sign(x) * 0.28, z), -4, 0.45) : 0; }); this.anchors.rampFoot.pos[0] = -w.foot - 0.5; this.anchors.rampFoot.pos[1] = w.y; return w; }
   floorAt(x, z) {
-    const r = this._st.ramp || 0, a = -x; if (z > DOOR.z0 + 0.12 && z < DOOR.z1 - 0.12 && a > halfWidth(z, F) - 0.3) { if (r < 0.9) return null; if (a <= RAMP.x0) return F + 0.012; if (a > RAMP.foot) return null; return Math.max(0, F - (a - RAMP.x0) * Math.tan(RAMP.down)); }
+    const r = this._st.ramp || 0, a = -x; if (z > DOOR.z0 + 0.12 && z < DOOR.z1 - 0.12 && a > halfWidth(z, F) - 0.3) { if (r < 0.9) return null; if (a <= RAMP.x0) return F + 0.012; if (a > this.ext.way.foot) return null; return Math.max(this.ext.way.y, F - (a - RAMP.x0) * Math.tan(this.ext.way.down)); }
     if (z < REAR + 0.35 || z > 6.7 || Math.abs(x) > halfWidth(z, F) - 0.12 || Math.abs(x) > halfWidth(z, F + 1.7) - 0.16) return null; return F;
   }
   get solids() { return this._solids || (this._solids = [...solids(), SOLID]); }

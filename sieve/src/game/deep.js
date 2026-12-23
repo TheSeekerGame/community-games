@@ -17,7 +17,7 @@ import { sunAt, latticeToScene, sceneToLattice, sunLum, starColor, setCam } from
 import { A } from '../gfx/composite.js';
 
 export const UNIT = 2e7;
-const LOW = 0.12, SPAN = Math.log(3500), CRUISE = 650;           // slowest and widest gear of the throttle; the ship's own best
+const LOW = 0.02, HAND = 34, BEND = 2.6, SPOOL = 13, CRUISE = 650;      // by hand: the slowest she goes, the fastest (a better engine: more), how gently it begins, the seconds until all of it. CRUISE: the ship's own best, when she takes one somewhere
 export const edgeOf = (tier) => (1.15e6 + Math.max(0, tier - 1) * 0.72e6 + 0.8e6) * 1.4 / UNIT;      // how far a system reaches
 const LONG = 9000;                                               // a way longer than this is flown faster, the longer it is
 const v = new THREE.Vector3(), Q = new THREE.Quaternion();
@@ -59,12 +59,12 @@ export class Deep {
   // ---- leaving and arriving
   check() {                                                      // every frame inside a system: past its edge?
     const g = this.g, S = g.sys; if (!S || g.body || g.flight.state !== 'fly') return; const p = g.flight.pos, r = len(p) / UNIT; if (r < edgeOf(S.tier) * 1.06) return;
-    const v0 = g.flight.speed / UNIT; this.where(this.pos); this.on = true; this.from = S.p; g.toSun = S.p; this.sys = S; { const L = this.lit, q = len(p), c = S.sun.color; for (let i = 0; i < 3; i++) { L.dir[i] = -p[i] / q; L.color[i] = c[i] * 7 / 5; } } this.near = S.p; this.nearD = r; this.speed = v0; this.gear = clamp(Math.log(Math.max(LOW, v0) / LOW) / SPAN, 0, 1); if (g.flight.throttle > 0.5) this.gear = Math.max(this.gear, 0.3); this.baked = 0;
+    const v0 = g.flight.speed / UNIT; this.where(this.pos); this.on = true; this.from = S.p; g.toSun = S.p; this.sys = S; { const L = this.lit, q = len(p), c = S.sun.color; for (let i = 0; i < 3; i++) { L.dir[i] = -p[i] / q; L.color[i] = c[i] * 7 / 5; } } this.near = S.p; this.nearD = r; this.speed = v0; this.grip(); this.baked = 0;
     g.known[`sun${S.p}`] = 1; g.sys = null; g.course = null; const f = g.flight; f.course = null; f.pos[0] = f.pos[1] = f.pos[2] = 0; f.vel.set(0, 0, 0); this.root.visible = true; if (g.skyBox) g.skyBox.hidden = true; this.lp[0] = 1e9; this.field.near.at[0] = 1e9; this.field.u.uSkip.value = 0;
     if (g.auto) this.begin(); g.bus.emit('fold', { from: S.p, to: g.auto ? g.toCourse : 0, duration: g.auto ? this.eta(g.toCourse) : 0 });
   }
   // the hand takes over at the speed she has
-  grip() { this.gear = this.speed > LOW ? clamp(Math.log(this.speed / LOW) / SPAN, 0, 1) : 0; }
+  grip() { this.gear = this.speed > LOW ? clamp(Math.pow((this.speed - LOW) / (HAND * this.g.flight.fast), 1 / BEND), 0, 1) : 0; }
   begin() { const g = this.g, p = g.toCourse; this.pull = this.distTo(p) <= g.face.reachOf(p) ? 2 : 1; }          // the heart helps, toward its own kind
   // there: into the system of p, from where the ship is
   arrive(p) {
@@ -83,7 +83,7 @@ export class Deep {
       const fast = CRUISE * f.fast * this.pull * (piloted && I.held('run') ? 2 : 1) * Math.max(1, D0 / LONG), brake = 1.9 * Math.max(0, D0 - e * 0.75) + 0.03, up = (this.speed + 0.05) * Math.exp(2.7 * dt); this.speed = Math.min(up, brake, fast, on > 0.985 ? 1e9 : 0.6 + 2 * smooth(0.9, 0.985, on)); if (on > 0.97) d = [x / D0, y / D0, z / D0];
       f.throttle = 0.4 + 0.6 * smooth(0, 6, Math.log(1 + this.speed));
     } else {
-      f.course = null; const m = piloted ? I.move[1] : 0; const go = piloted && I.held('run') ? 1 : 0.42 * Math.max(0, m); this.gear = piloted ? this.gear + clamp(go - this.gear, -dt * (m < 0 ? 1.6 : 0.8), dt * (this.gear < 0.42 ? 0.42 : 0.18)) : damp(this.gear, 0, 0.9, dt);      /* nobody at the helm: she drifts to a stop */ f.throttle = this.gear; const want = this.gear > 0.004 ? LOW * Math.exp(this.gear * SPAN) * (1 + f.boost * 0.6) * f.fast : 0; this.speed = damp(this.speed, want, want < this.speed ? 4 : 3, dt); if (!want && this.speed < 0.004) this.speed = 0;
+      f.course = null; const m = piloted ? I.move[1] : 0; const go = piloted && I.held('run') ? 1 : 0.42 * Math.max(0, m); this.gear = piloted ? this.gear + clamp(go - this.gear, -dt * (m < 0 ? 1.6 : 0.8), dt / SPOOL) : damp(this.gear, 0, 0.9, dt);      /* nobody at the helm: she drifts to a stop */ f.throttle = this.gear; const want = this.gear > 0.004 ? LOW + HAND * f.fast * Math.pow(this.gear, BEND) : 0; this.speed = damp(this.speed, want, want < this.speed ? 2.2 : 3, dt); if (!want && this.speed < 0.004) this.speed = 0;
     }
     for (let i = 0; i < 3; i++) w[i] += d[i] * Math.min(this.speed * dt, D0); w[2] = clamp(w[2], -6600, DEEPEST - 6e4); { const m = Math.max(0, w[2]) / 2 + 6600; w[0] = clamp(w[0], -m, m); w[1] = clamp(w[1], -m, m); }      // down it never ends; away from the walls there is nothing to go to
     // near enough to a sun, and slow enough to mean it: its night is painted, and then we are there

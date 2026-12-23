@@ -1,6 +1,7 @@
 // The ship from outside: a dark seed that something has grown over. Plated hull, roots that
 // come out of the tail and run forward over it, three leaf fins, a pale light held in the
 // roots at the stern, legs that fold into the belly, a door that lets itself down as a ramp.
+import { toolGeometry } from '../craft/tool-model.js';
 import * as THREE from '../three.js';
 import { Mesher, spline } from '../gfx/kit.js';
 import { halo, glowMat, fx, cast, U } from '../gfx/materials.js';
@@ -202,6 +203,15 @@ export class Exterior {
     this.lights = lightPoints([[...tipOf(f.tip, 1), 1, 0.35, 0.22, 0.5, 0], [...tipOf(f.tip, -1), 0.45, 0.9, 0.75, 0.5, 0], [0, 7.15, -8.6, 0.9, 0.95, 1, 0.45, 1], [...off(4.62, 12, 0.2), 1, 0.75, 0.45, 0.28, 2], ...[-5, -3, -1, 1, 3].flatMap((z) => [1, -1].map((s) => [s * 0.85, bellyY(0.85, z) - 0.03, z, 0.85, 0.7, 0.45, 0.16, 3])), [...off(4.34, 20.6, 0.12), 1, 0.72, 0.42, 0.3, 4], [...off(7.7, -6.5, 0.2), 0.8, 0.66, 0.46, 0.5, 5], [...off(7.7, 30.5, 0.2), 0.8, 0.66, 0.46, 0.5, 5]]); this.root.add(this.lights);
     // slow air under the lifting vents
     this._v = new THREE.Vector3(); this.growth = null; this._g = ''; this.bank = 0; this.leg = 1;
+  }
+  // what one made for her: a ring round the light at the stern, four nozzles underneath, two holds on her shoulders
+  fit(gear) {
+    const F = this.fitted || (this.fitted = {}), X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), M = new THREE.Matrix4();
+    for (const id of ['drive', 'jets', 'hold']) {
+      const g = gear?.[id] || null, was = F[id]; if ((was?.gear || null) === g) continue; if (was) { for (const m of was.L) { cast(m, false); this.root.remove(m); } was.geo.dispose(); delete F[id]; } if (!g) continue; const geo = toolGeometry(g).geometry, L = [];
+      const put = (p, y, z, k) => { const m = cast(new THREE.Mesh(geo, this.mat)); Y.set(...y).normalize(); X.crossVectors(Y, Z.set(...z)).normalize(); Z.crossVectors(X, Y); m.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z)); m.position.set(...p); m.scale.setScalar(k); this.root.add(m); L.push(m); };
+      if (id === 'drive') put([0, TY, -8.85], [0, 1, 0], [0, 0, 1], 1.15); else if (id === 'jets') for (const [s, k] of [[5.0, 29.5], [5.0, 42.5], [-5.2, 29.5], [-5.2, 42.5]]) { const n = normal(s, k); put(off(s, k, -0.04), [n[0], n[1] - 0.7, n[2]], [0, 0, 1], 1.25); } else for (const k of [7.6, 16.4]) put(off(0.5, k, -0.12), normal(0.5, k), [0, 0, 1], 1.15); F[id] = { gear: g, geo, L };
+    }
   }
   setGrowth(chord, depth) {
     const key = chord.map((v) => v.toFixed(2)).join() + '|' + depth; if (key === this._g) return; this._g = key;

@@ -1,7 +1,7 @@
 // The keys as the player is told them (core/input.js is where they are read), and which of
 // them open and close which window.
 export const CONTROLS = [
-  ['On foot', [[['W', 'A', 'S', 'D'], 'walk', 'left stick'], [['Mouse'], 'look', 'right stick'], [['E'], 'use, pick, hold to cut or scan', 'X'], [['F'], 'scan the area', 'Y'], [['Space'], 'hold to run, tap to jump', 'RB, A'], [['Space', 'X'], 'swim up, down', 'A, LT'], [['C'], 'sit', 'R3'], [['Tab'], 'compass, hold', 'LB'], [['G'], 'lamp', ''], [['V'], 'first or third person', 'L3']]],
+  ['On foot', [[['W', 'A', 'S', 'D'], 'walk', 'left stick'], [['Mouse'], 'look', 'right stick'], [['E'], 'use, pick, hold to cut or scan', 'X'], [['F'], 'scan the area', 'Y'], [['Space'], 'hold to run, tap to jump', 'RB, A'], [['Space', 'X'], 'swim up, down', 'A, LT'], [['C'], 'sit', 'R3'], [['Tab'], 'compass, hold', 'LB'], [['H'], 'hoverbike', 'left'], [['G'], 'lamp', ''], [['V'], 'first or third person', 'L3']]],
   ['In the ship', [[['W', 'S'], 'fly, brake', 'left stick, RT'], [['Mouse'], 'steer', 'right stick'], [['Space'], 'hold to fly faster', 'RB'], [['R', 'X'], 'up, down', 'A, LT'], [['E'], 'go to target', 'X'], [['L'], 'land, lift off', 'down'], [['M'], 'star chart', 'back'], [['V'], 'outside view', 'L3']]],
   ['Anywhere', [[['I'], 'satchel', 'up'], [['J'], 'worlds', 'right'], [['Q'], 'back', 'B'], [['Esc'], 'pause', 'start']]],
 ];

@@ -16,6 +16,7 @@ const goodFor = (slot, item) => { const p = propsOf(item); return Object.keys(sl
 export class Craft {
   constructor(d = null) {
     this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null;
+    this._think((i) => i?.made && this.gear[i.made]?.parts.length > 0);      // a journey begun before some of these were there
   }
   save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal }; }
   stat(id, k, no = 0) { return this.gear[id]?.stats?.[k] ?? no; }

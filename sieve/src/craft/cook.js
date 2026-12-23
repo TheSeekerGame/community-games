@@ -1,28 +1,31 @@
-// Cooking: up to three things in the pot, and what the meal does to whoever eats it. Pure rules.
-// The same five properties as in the analyser mean the same here: what makes a hard tool makes a strong arm.
+// Cooking: up to three things in the pot, and what the meal does to whoever eats it. Pure rules, and simple ones:
+// every ingredient has one effect, always the same; the same effect twice or three times is that much stronger; a fish makes it last longer.
 //
 //   edible(item)            plants, caps, kelp and fish go in; wood, stone, metal and crystal do not
-//   cook(items) -> { key, id, effects: [{ prop, k }], secs, name, tint }      k: 1..3, how strongly. The order does not matter
-//   effect(meal, prop) -> 0..3       SIGN: what each does      stats(meal) -> what the body and the tools get from it
+//   effectOf(item) -> prop  the one thing it does
+//   cook(items) -> { key, id, effects: [{ prop, k }], secs, name, tint }      k: 1..3. The order does not matter
+//   COFFEE                  a meal too: it can always be had and needs nothing
+//   effect(meal, prop) -> 0..3      gives(e) -> what one effect does, in words and numbers      stats(meal) -> what the body and the tools get from it
 import { PROPS, propsOf } from './matter.js';
 import { hash2, hashStr } from '../core/hash.js';
 
-const FOOD = new Set(['flower', 'fungus', 'fibre', 'kelp', 'fish', 'graft']);
+const FOOD = new Set(['flower', 'fungus', 'fibre', 'kelp', 'fish', 'graft']), MAX = 3;
 export const edible = (it) => !!it && FOOD.has(it.kind);
-export const DOES = { hard: 'Cutting power', light: 'Slow fall', springy: 'High jump', live: 'Speed', clear: 'Scan range' };
-const BASE = 150, FISH = 90, EACH = 30;                         // seconds of a meal; what a fish adds; what each further thing adds
+const BASE = 180, FISH = 90;                                    // seconds of a meal; what each fish adds
 //                 how much of a property there usually is in food: what counts is being more of it than that
 const USUAL = { hard: 0.35, light: 3.4, springy: 3.3, live: 0.8, clear: 0.7 }, WEIGHT = { hard: 1.9, light: 1.3, springy: 1.2, live: 2.0, clear: 1.6 };
+export function effectOf(it) { const q = propsOf(it); return PROPS.reduce((a, p) => ((q[p] - USUAL[p]) * WEIGHT[p] > (q[a] - USUAL[a]) * WEIGHT[a] ? p : a)); }
 export function cook(items) {
-  const L = items.filter(edible).slice(0, 3); if (!L.length) return null; const sum = Object.fromEntries(PROPS.map((p) => [p, 0])); for (const it of L) { const q = propsOf(it); for (const p of PROPS) sum[p] += (q[p] - USUAL[p]) * WEIGHT[p]; }
-  const kinds = new Set(L.map((x) => x.kind)).size, fish = L.filter((x) => x.kind === 'fish').length, n = L.length, order = PROPS.slice().sort((a, b) => sum[b] - sum[a] || PROPS.indexOf(a) - PROPS.indexOf(b)), top = order[0];
-  // one thing gives one effect; two kinds of thing together keep a second one; and variety makes it stronger
-  const effects = [{ prop: top, k: Math.max(1, Math.min(3, Math.round(sum[top] / n * 0.8 + (n - 1) * 0.45 + (kinds - 1) * 0.35))) }]; if (kinds > 1) effects.push({ prop: order[1], k: Math.max(1, Math.min(2, Math.round(sum[order[1]] / n * 0.7 + (kinds - 1) * 0.4))) });
-  const ids = L.map((x) => (x.species ?? x.seed) >>> 0).sort((a, b) => a - b), id = ids.reduce((h, x) => hash2(h, x), hashStr('meal')), tint = [0, 1, 2].map((i) => L.reduce((s, x) => s + (x.tint?.[i] ?? 0.4), 0) / n);
-  return { key: ids.join('.'), id, effects, secs: BASE + FISH * fish + EACH * (n - 1), fish, n, kinds, name: nameOf(L, fish, id), tint };
+  const L = items.filter(edible).slice(0, MAX); if (!L.length) return null; const n = {}; for (const it of L) { const p = effectOf(it); n[p] = (n[p] || 0) + 1; }
+  const effects = PROPS.filter((p) => n[p]).map((prop) => ({ prop, k: n[prop] })).sort((a, b) => b.k - a.k), fish = L.filter((x) => x.kind === 'fish').length, ids = L.map((x) => (x.species ?? x.seed) >>> 0).sort((a, b) => a - b), tint = [0, 1, 2].map((i) => L.reduce((s, x) => s + (x.tint?.[i] ?? 0.4), 0) / L.length);
+  return { key: ids.join('.'), id: ids.reduce((h, x) => hash2(h, x), hashStr('meal')), effects, secs: BASE + FISH * fish, fish, n: L.length, name: nameOf(L, fish), tint };
 }
+export const COFFEE = { key: 'coffee', id: hashStr('coffee'), effects: [{ prop: 'live', k: 1 }], secs: 120, fish: 0, n: 0, name: 'coffee', tint: [0.12, 0.07, 0.04] };
 const WET = ['broth', 'soup', 'stew'], DRY = ['tea', 'infusion', 'stew'];
-function nameOf(L, fish, id) { const first = (L.find((x) => x.kind === 'fish') || L[0]).name || 'plant', kind = (fish ? WET : DRY)[L.length - 1]; void id; return `${first} ${kind}`; }
+function nameOf(L, fish) { const first = (L.find((x) => x.kind === 'fish') || L[0]).name || 'plant'; return `${first} ${(fish ? WET : DRY)[L.length - 1]}`; }
 export const effect = (meal, prop) => meal?.effects?.find((e) => e.prop === prop)?.k || 0;
-// multipliers and additions, for the game to use as they are
-export function stats(meal) { const e = (p) => effect(meal, p); return { band: e('hard') >= 3 ? 1 : 0, speed: 1 + 0.3 * e('hard'), fall: e('light') ? 1 - 0.25 * e('light') : 1, leap: 1 + 0.35 * e('springy'), pace: 1 + 0.13 * e('live'), far: 1 + 0.4 * e('clear'), stay: 1 + 0.5 * e('clear') }; }
+export const DOES = { hard: 'Cut faster', light: 'Swim faster', springy: 'Jump higher', live: 'Run faster', clear: 'Scan further' };
+const STEP = { hard: 30, light: 25, springy: 35, live: 15, clear: 40 };      // percent for each
+export const gives = ({ prop, k }) => `${DOES[prop]} +${STEP[prop] * k}%`;
+// multipliers, for the game to use as they are
+export function stats(meal) { const e = (p) => 1 + STEP[p] / 100 * effect(meal, p); return { band: effect(meal, 'hard') >= 3 ? 1 : 0, speed: e('hard'), swim: e('light'), leap: e('springy'), pace: e('live'), far: e('clear'), stay: 1 + 0.5 * effect(meal, 'clear') }; }

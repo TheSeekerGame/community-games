@@ -4,7 +4,7 @@
 // or in water, it is `jump`. i.space says which of these the moment calls for: 'walk' | 'both' | 'fast' | 'jump'. Shift is `run` too.
 // Names: use jump run sit view ring back map bag inside land sense up down alt1..3. The touch layer calls i.touch(...).
 const KEYS = {
-  KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'bwd', ArrowDown: 'bwd', KeyA: 'lft', ArrowLeft: 'lft', KeyD: 'rgt', ArrowRight: 'rgt', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'use', Enter: 'use', KeyF: 'ring', KeyC: 'sit', KeyV: 'view', KeyQ: 'back', Escape: 'esc', KeyM: 'map', Tab: 'sense', KeyI: 'bag', KeyB: 'bag', KeyJ: 'codex', KeyL: 'land', KeyX: 'down', ControlLeft: 'down', KeyR: 'alt1', KeyT: 'alt2', KeyG: 'alt3', KeyZ: 'flask', KeyP: 'photo', KeyH: 'hud',
+  KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'bwd', ArrowDown: 'bwd', KeyA: 'lft', ArrowLeft: 'lft', KeyD: 'rgt', ArrowRight: 'rgt', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'use', Enter: 'use', KeyF: 'ring', KeyC: 'sit', KeyV: 'view', KeyQ: 'back', Escape: 'esc', KeyM: 'map', Tab: 'sense', KeyI: 'bag', KeyB: 'bag', KeyJ: 'codex', KeyL: 'land', KeyX: 'down', ControlLeft: 'down', KeyR: 'alt1', KeyT: 'alt2', KeyG: 'alt3', KeyZ: 'flask', KeyP: 'photo', KeyH: 'ride', KeyU: 'hud',
 };
 const PAD = { 0: 'jump', 1: 'back', 2: 'use', 3: 'ring', 4: 'sense', 5: 'run', 6: 'down', 7: 'fwdT', 8: 'map', 9: 'esc', 10: 'view', 11: 'sit', 12: 'bag', 13: 'land', 14: 'alt1', 15: 'codex' };
 export class Input {

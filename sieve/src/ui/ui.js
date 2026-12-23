@@ -24,10 +24,11 @@ import { Worlds, Life, Words, Elsewhere } from './codex.js';
 import { Still } from './still.js';
 import { Bench } from './bench.js';
 import { Cook } from './cook.js';
+import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { Pause } from './pause.js';
 
-const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, terminal: Terminal, pause: Pause };
+const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {

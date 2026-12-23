@@ -4,6 +4,7 @@
 //   PLANS[id] = { id, name, slots: [{ id, needs: { prop: least }, not?: [kinds], n }], idea, does(parts) -> stats }
 //     idea: what puts it into one's head. 'start' | { prop, least }: such a material was held | { scan: role }: such a creature was
 //     scanned | { made: id }: that was made. The first plan is there from the beginning
+//     group: 'vehicles' | 'ship', or a tool. What each is for, in words: uses.js
 //   GEAR0: what one sets out with
 const P = (parts, id) => parts.find((x) => x.slot === id)?.props || {};
 export const PLANS = {
@@ -34,6 +35,26 @@ export const PLANS = {
   wing: {
     name: 'wing', idea: { scan: 'flyer' }, slots: [{ id: 'spar', needs: { springy: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 4 }, { id: 'skin', needs: { light: 4 }, n: 6 }],
     does(p) { return { glide: 1 + 0.15 * (P(p, 'skin').light - 4) + 0.08 * (P(p, 'spar').springy - 3) }; },
+  },
+  bike: {
+    name: 'hoverbike', group: 'vehicles', idea: { made: 'cutter' }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 5 }, { id: 'engine', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 3 }, { id: 'seat', needs: { springy: 3 }, not: ['fish', 'fungus', 'kelp'], n: 3 }],
+    does(p) { return { speed: 17 + 2.4 * P(p, 'engine').live + 0.8 * P(p, 'frame').light, leap: 2 + 0.7 * (P(p, 'seat').springy - 3) + 0.2 * P(p, 'frame').springy }; },      // meters a second, meters
+  },
+  scooter: {
+    name: 'sea scooter', group: 'vehicles', idea: { made: 'rod' }, slots: [{ id: 'shell', needs: { hard: 3 }, n: 4 }, { id: 'motor', needs: { live: 2 }, n: 3 }],
+    does(p) { return { swim: 1.7 + 0.25 * P(p, 'motor').live + 0.05 * P(p, 'shell').live }; },
+  },
+  drive: {
+    name: 'engine', group: 'ship', idea: { made: 'bike' }, slots: [{ id: 'ring', needs: { hard: 4 }, n: 8 }, { id: 'core', needs: { live: 3 }, n: 5 }],
+    does(p) { return { speed: 1 + 0.15 * P(p, 'core').live + 0.05 * P(p, 'core').clear }; },
+  },
+  jets: {
+    name: 'thrusters', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'nozzle', needs: { hard: 3 }, n: 8 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 6 }],
+    does(p) { return { jet: 1 + 0.1 * P(p, 'nozzle').hard + 0.08 * P(p, 'vane').light }; },
+  },
+  hold: {
+    name: 'cargo hold', group: 'ship', idea: { made: 'cutter' }, slots: [{ id: 'rib', needs: { hard: 3 }, n: 8 }, { id: 'panel', needs: { springy: 2 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
+    does(p) { return { store: 14 + 2 * P(p, 'rib').hard + 2 * P(p, 'panel').light }; },
   },
 };
 for (const k in PLANS) PLANS[k].id = k;

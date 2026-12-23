@@ -18,7 +18,7 @@ import { A } from '../gfx/composite.js';
 
 export const UNIT = 2e7;
 const LOW = 0.12, SPAN = Math.log(3500), CRUISE = 650;           // slowest and widest gear of the throttle; the ship's own best
-export const edgeOf = (tier) => (1.15e6 + Math.max(0, tier - 1) * 0.72e6 + 0.8e6) / UNIT;      // how far a system reaches
+export const edgeOf = (tier) => (1.15e6 + Math.max(0, tier - 1) * 0.72e6 + 0.8e6) * 1.4 / UNIT;      // how far a system reaches
 const LONG = 9000;                                               // a way longer than this is flown faster, the longer it is
 const v = new THREE.Vector3(), Q = new THREE.Quaternion();
 
@@ -69,8 +69,8 @@ export class Deep {
   // there: into the system of p, from where the ship is
   arrive(p) {
     const g = this.g, s = sunAt(p, this.sun), f = g.flight, l = latticeToScene([this.pos[0] - s[0], this.pos[1] - s[1], this.pos[2] - s[2]]), auto = g.auto && g.toCourse === p, from = this.from;
-    this.on = false; this.root.visible = false; if (g.skyBox) g.skyBox.hidden = false; f.pos[0] = l[0] * UNIT; f.pos[1] = l[1] * UNIT; f.pos[2] = l[2] * UNIT; f.speed = Math.min(this.speed * UNIT, 2.5e6); f.throttle = auto ? 0.8 : 0.5; f.course = null; f.held = false; this.speed = 0; this.env = 0; g.pipe.look.uWarp.value = 0; this.lp[0] = 1e9;
-    g.enterSystem(p, this.sys); if (from && from !== p) g.ledger.add({ type: 'fold', from, to: p }); if (p === g.toCourse) { g.toCourse = null; g.auto = false; } if (auto) g.course = g.sys.bodies.find((b) => b.world.kind === 'land') || g.sys.bodies[0];
+    this.on = false; this.root.visible = false; if (g.skyBox) g.skyBox.hidden = false; f.pos[0] = l[0] * UNIT; f.pos[1] = l[1] * UNIT; f.pos[2] = l[2] * UNIT; f.speed = Math.min(this.speed * UNIT, 2.5e6); f.throttle = 0.5; f.course = null; f.held = false; this.speed = 0; this.env = 0; g.pipe.look.uWarp.value = 0; this.lp[0] = 1e9;
+    g.enterSystem(p, this.sys); if (from && from !== p) g.ledger.add({ type: 'fold', from, to: p }); if (p === g.toCourse) { g.toCourse = null; g.auto = false; } if (auto) f.overlook(1.75 * Math.max(...g.sys.bodies.map((b) => Math.hypot(b.pos[0], b.pos[1], b.pos[2]))));      // all of it before her: where to next is for the player to say
     g.bus.emit('arrive', { system: g.sys }); g.save();
   }
 
@@ -80,10 +80,10 @@ export class Deep {
     if (c) {
       const s = sunAt(c, this.sun), x = s[0] - w[0], y = s[1] - w[1], z = s[2] - w[2]; D0 = Math.hypot(x, y, z); tier = tierOf(c); const e = edgeOf(tier), to = latticeToScene([x / D0, y / D0, z / D0]);
       const C = this._c || (this._c = { pos: [0, 0, 0], radius: 0, hold: 0, way: null }); for (let i = 0; i < 3; i++) C.pos[i] = to[i] * 1e12; f.course = C; const on = f.on;
-      const fast = CRUISE * this.pull * (piloted && I.held('run') ? 2 : 1) * Math.max(1, D0 / LONG), brake = 1.9 * Math.max(0, D0 - e * 0.5) + 0.03, up = (this.speed + 0.05) * Math.exp(2.7 * dt); this.speed = Math.min(up, brake, fast, on > 0.985 ? 1e9 : 0.6 + 2 * smooth(0.9, 0.985, on)); if (on > 0.97) d = [x / D0, y / D0, z / D0];
+      const fast = CRUISE * f.fast * this.pull * (piloted && I.held('run') ? 2 : 1) * Math.max(1, D0 / LONG), brake = 1.9 * Math.max(0, D0 - e * 0.75) + 0.03, up = (this.speed + 0.05) * Math.exp(2.7 * dt); this.speed = Math.min(up, brake, fast, on > 0.985 ? 1e9 : 0.6 + 2 * smooth(0.9, 0.985, on)); if (on > 0.97) d = [x / D0, y / D0, z / D0];
       f.throttle = 0.4 + 0.6 * smooth(0, 6, Math.log(1 + this.speed));
     } else {
-      f.course = null; const m = piloted ? I.move[1] : 0; const go = piloted && I.held('run') ? 1 : 0.42 * Math.max(0, m); this.gear = piloted ? this.gear + clamp(go - this.gear, -dt * (m < 0 ? 1.6 : 0.8), dt * (this.gear < 0.42 ? 0.42 : 0.18)) : damp(this.gear, 0, 0.9, dt);      /* nobody at the helm: she drifts to a stop */ f.throttle = this.gear; const want = this.gear > 0.004 ? LOW * Math.exp(this.gear * SPAN) * (1 + f.boost * 0.6) : 0; this.speed = damp(this.speed, want, want < this.speed ? 4 : 3, dt); if (!want && this.speed < 0.004) this.speed = 0;
+      f.course = null; const m = piloted ? I.move[1] : 0; const go = piloted && I.held('run') ? 1 : 0.42 * Math.max(0, m); this.gear = piloted ? this.gear + clamp(go - this.gear, -dt * (m < 0 ? 1.6 : 0.8), dt * (this.gear < 0.42 ? 0.42 : 0.18)) : damp(this.gear, 0, 0.9, dt);      /* nobody at the helm: she drifts to a stop */ f.throttle = this.gear; const want = this.gear > 0.004 ? LOW * Math.exp(this.gear * SPAN) * (1 + f.boost * 0.6) * f.fast : 0; this.speed = damp(this.speed, want, want < this.speed ? 4 : 3, dt); if (!want && this.speed < 0.004) this.speed = 0;
     }
     for (let i = 0; i < 3; i++) w[i] += d[i] * Math.min(this.speed * dt, D0); w[2] = clamp(w[2], -6600, DEEPEST - 6e4); { const m = Math.max(0, w[2]) / 2 + 6600; w[0] = clamp(w[0], -m, m); w[1] = clamp(w[1], -m, m); }      // down it never ends; away from the walls there is nothing to go to
     // near enough to a sun, and slow enough to mean it: its night is painted, and then we are there

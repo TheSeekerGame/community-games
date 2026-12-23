@@ -35,14 +35,15 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | X | swim down |
 | C | sit |
 | Tab | hold for the compass; with E, back to the ship |
-| G, V | lamp; first or third person |
+| H | get on or off the hoverbike, once you have built one |
+| G, V, U | lamp; first or third person; hide the display |
 
 | In the ship | |
 |---|---|
 | Mouse, W, S | steer, fly, brake |
 | Space | hold to fly faster |
 | R, X | up, down |
-| E | go to what you point at |
+| E | go to the star or planet you point at. Between stars the ship stops where you can see the whole system |
 | L | land, lift off |
 | M | star chart |
 | V | outside view |

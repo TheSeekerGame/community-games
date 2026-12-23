@@ -114,6 +114,8 @@ export class Ship {
   get solids() { return this._solids || (this._solids = [...solids(), SOLID]); }
 
   // ---- what the player changes
+  fit(gear) { this.ext.fit(gear); }
+  simple(on) { this.flasks.visible = !on; for (const v of this.vials) v.mesh.visible = !on; }                     // the still's glass is put away until it is of use
   setGrowth(chord, depth) { this.ext.setGrowth(chord, depth); }
   setGlass({ rain, frost, fog } = {}) { const w = this.S.uWet.value; if (rain !== undefined) w.x = rain; if (frost !== undefined) w.y = frost; if (fog !== undefined) w.z = fog; }
   // garden: up to 8, shelf: up to 12: Object3D (its base at 0) or null. tank: Object3D[] (the game swims them inside slots.tankVolume). still: up to 4 { color, level, glow }

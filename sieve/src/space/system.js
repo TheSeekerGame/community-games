@@ -113,6 +113,10 @@ const DUMMY = (() => { const t = new THREE.DataTexture(new Uint8Array([128, 128,
 const quad = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
 let ringGeo = null; function annulus() { if (ringGeo) return ringGeo; const N = 160, p = [], ix = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; p.push(a, 0, 0, a, 1, 0); if (i < N) { const k = i * 2; ix.push(k, k + 1, k + 3, k, k + 3, k + 2); } } ringGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); ringGeo.setIndex(ix); return ringGeo; }
 
+// the way each world goes round its sun: a thin line, seen only from between the worlds, brighter near the world itself
+const LOOP = 240, circle = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: (LOOP + 1) * 3 }, (_, i) => (i % 3 ? 0 : i / 3 / LOOP * Math.PI * 2)), 3));
+const ORBIT_VERT = /* glsl */`uniform vec3 uC, uE, uF; uniform float uFarZ; varying float vA; varying vec3 vP; void main(){ vA = position.x; vP = uC + uE * cos(position.x) + uF * sin(position.x); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); if (uFarZ > 0.5) gl_Position.z = gl_Position.w - 0.1; }`;
+const ORBIT_FRAG = /* glsl */`precision highp float; uniform vec3 uCol; uniform float uShow, uLen; varying float vA; varying vec3 vP; void main(){ float k = 0.5 + 0.5 * cos(vA), near = smoothstep(0.02, 0.35, length(vP) / uLen); gl_FragColor = vec4(uCol * uShow * near * (0.10 + 0.34 * pow(k, 5.0)), 0.0); }`;
 let worker = null, jobs = new Map(), jobId = 0;
 function askMap(world, done) {
   if (!worker) { worker = new Worker(new URL('./bodymap.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const f = jobs.get(e.data.job); if (e.data.last) jobs.delete(e.data.job); f && f(e.data); }; worker.onerror = (e) => console.error('body map:', e.message, e.filename, e.lineno); }
@@ -130,7 +134,7 @@ export class SystemView {
     this.corona = mk(quad, new THREE.ShaderMaterial({ name: 'corona', side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...s, uGrow: { value: 5 } }, vertexShader: BALL_VERT, fragmentShader: CORONA_FRAG }), LAYER.FX, -20);
   }
   set(system) {
-    if (system && system === this.system) return this; for (const it of this.items) { this.root.remove(it.mesh); it.mesh.material.dispose(); if (it.ring) { this.root.remove(it.ring); it.ring.material.dispose(); } it.maps.forEach((m) => m.dispose()); it.dead = true; }
+    if (system && system === this.system) return this; for (const it of this.items) { this.root.remove(it.mesh); it.mesh.material.dispose(); if (it.ring) { this.root.remove(it.ring); it.ring.material.dispose(); } if (it.loop) { this.root.remove(it.loop); it.loop.material.dispose(); } it.maps.forEach((m) => m.dispose()); it.dead = true; }
     this.items = []; this.system = system; if (!system) return this;
     const sc = system.sun.color, k = 1 / Math.max(...sc); this.sunI = sc.map((v) => v * k); this.sunU.uCol.value.set(...scale(shift(sc, { c: 1.25 }), k)); this.sunU.uHot.value.set(...mix(sc, hex('#FFF4E6'), 0.62)); this.sunU.uTier.value = system.tier;
     for (const b of system.bodies) this.items.push(this._item(b)); return this;
@@ -144,6 +148,10 @@ export class SystemView {
     if (rings) {
       const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uR']) f[k] = U[k];
       it.ring = this.mk(annulus(), new THREE.ShaderMaterial({ name: 'ring', side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: f, vertexShader: RING_VERT, fragmentShader: RING_FRAG }), LAYER.FX, -10);
+    }
+    if (!body.parent) {                                         // the ring lies as flat as the place of the world allows
+      const P = new THREE.Vector3(...body.pos), side = new THREE.Vector3(0, 1, 0).cross(P).setLength(P.length()), o = it.loop = new THREE.Line(circle, new THREE.ShaderMaterial({ name: 'orbit', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { ...this.shared, uC: V3(), uE: { value: P }, uF: { value: side }, uLen: { value: P.length() }, uCol: V(mix(this.sunI, [0.7, 0.8, 0.9], 0.6)), uShow: { value: 0 } }, vertexShader: ORBIT_VERT, fragmentShader: ORBIT_FRAG }));
+      o.frustumCulled = false; o.matrixAutoUpdate = false; o.layers.set(LAYER.FX); o.renderOrder = -15; o.visible = false; this.root.add(o);
     }
     return it;
   }
@@ -165,6 +173,7 @@ export class SystemView {
     put(ZERO, SUN); const sx = SUN[0] - eye[0], sy = SUN[1] - eye[1], sz = SUN[2] - eye[2], sd = this.sunDist = Math.hypot(sx, sy, sz), sr = S.sun.radius, su = this.sunU; this.sunDir[0] = sx / sd; this.sunDir[1] = sy / sd; this.sunDir[2] = sz / sd; this.sunAngle = Math.asin(Math.min(1, sr / sd));
     su.uC.value.set(sx, sy, sz); su.uRd.value = sr; su.uClose.value = smooth(14, 90, sr / sd / px); su.uShow.value = 1 - smooth(0.05, 0.4, inAir); su.uRot.value.copy(F).transpose(); A.uSunDisc.value.multiplyScalar(1 - 0.985 * su.uClose.value * su.uShow.value); this.sun.visible = this.corona.visible = su.uShow.value > 0.01;
     // the worlds
+    this.loops = clamp((this.loops || 0) + (cur || frame.at ? -dt : dt) * 0.7, 0, 1); for (const it of this.items) if (it.loop) { const l = it.loop, u = l.material.uniforms; l.visible = !cur && !frame.at && this.loops > 0.01; u.uC.value.set(sx, sy, sz); u.uShow.value = this.loops; }
     for (const it of this.items) {
       const b = it.body, u = it.u, R = it.R; put(b.pos, it.at); const x = it.at[0] - eye[0], y = it.at[1] - eye[1], z = it.at[2] - eye[2], D = it.dist = Math.hypot(x, y, z), rp = R / D / px, op = it.opacity = b === cur ? Math.max(smooth(HAND[0], HAND[1], D / R), 1 - (it.hand = it.hand >= 1 || !frame.near ? it.hand || 0 : Math.min(1, (it.hand || 0) + dt * 1.6))) : (it.hand = 0, 1);      // painted until the near ground is there, then over to it
       it.mesh.visible = op > 0.004 && D > R * 1.2 && rp > 0.12; u.uC.value.set(x, y, z); u.uOpacity.value = op; u.uGain.value = 1 + 0.7 * inAir;

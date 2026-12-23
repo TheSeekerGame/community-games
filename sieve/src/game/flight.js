@@ -1,5 +1,5 @@
 // How the ship flies. She points where the hand points, at once. One throttle; the speed it means grows with the distance to the nearest
-// ground, so the same hand crosses a system and skims a treetop. The ship is never lost and
+// ground (`fast`: a better engine, `jet`: better thrusters, both made in the workshop), so the same hand crosses a system and skims a treetop. The ship is never lost and
 // never breaks: it slows before the ground, rights itself in air, holds still when left alone.
 // Frame: the body it is near (which does not turn, see universe/system.js) or the system.
 import * as THREE from '../three.js';
@@ -7,7 +7,7 @@ import { clamp, damp, lerp, smooth, norm, len } from '../core/math.js';
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m1 = new THREE.Matrix4();
 const NONE = [0, 0], ZERO = new THREE.Vector3();
 export class Flight {
-  constructor() { this.pos = [0, 0, 0]; this.q = new THREE.Quaternion(); this.vel = new THREE.Vector3(); this.throttle = 0; this.speed = 0; this.bank = 0; this.state = 'fly'; this.k = 0; this.legs = 0; this.ramp = 0; this.alt = 1e9; this.max = 100; this.course = null; this.boost = 0; this.up = new THREE.Vector3(0, 1, 0); this.rise = 0; this.near = 1e9; this.want = new THREE.Quaternion(); this.held = false; this.dir = new THREE.Vector3(0, 0, 1); this.on = 0; this.arrived = null; }
+  constructor() { this.pos = [0, 0, 0]; this.q = new THREE.Quaternion(); this.vel = new THREE.Vector3(); this.throttle = 0; this.speed = 0; this.bank = 0; this.state = 'fly'; this.k = 0; this.legs = 0; this.ramp = 0; this.alt = 1e9; this.max = 100; this.course = null; this.boost = 0; this.up = new THREE.Vector3(0, 1, 0); this.rise = 0; this.near = 1e9; this.want = new THREE.Quaternion(); this.held = false; this.dir = new THREE.Vector3(0, 0, 1); this.on = 0; this.arrived = null; this.fast = 1; this.jet = 1; }
   get landed() { return this.state === 'landed'; }
   // terra: the ground here or null; near: distance to the nearest surface of anything; air: 0..1 how thick the air is;
   // up: which way is up where there is no ground; deep: out among the suns (space/deep.js moves her, this only turns her)
@@ -18,16 +18,16 @@ export class Flight {
   }
   _fly(dt, input, { terra, near, air, piloted, up = null, deep = false }) {
     const P = this.pos; let h = 1e9; if (terra) { const l = len(P); this.up.set(P[0] / l, P[1] / l, P[2] / l); const g = terra.altAt(P); h = l - terra.R - Math.max(g, terra.sea ?? -1e9); this.alt = h; } else { this.alt = near; if (up) this.up.set(up[0], up[1], up[2]); } this.near = near; this.h = h;
-    if (this.state === 'guided') return; if (this.state === 'landing' || this.state === 'landed' || this.state === 'lifting') return this._ground(dt, terra);
+    if (this.state === 'guided') { if (this.view) this._toView(dt, piloted && input && (input.held('run') || Math.abs(input.move[1]) > 0.5)); return; } if (this.state === 'landing' || this.state === 'landed' || this.state === 'lifting') return this._ground(dt, terra);
     const on = piloted && input, m = on ? input.move : NONE, look = on && !this.course ? input.look : NONE; this.boost = damp(this.boost, on && input.held('run') ? 1 : 0, 4, dt); this.rise = damp(this.rise, on ? (input.held('jump') || input.held('alt1') ? 1 : 0) - (input.held('down') ? 1 : 0) : 0, 5, dt);
-    if (!deep && !this.course) { if (on) { const go = input.held('run') ? 1 : 0.5 * Math.max(0, m[1]), d = go - this.throttle; this.throttle += clamp(d, -dt * (m[1] < 0 ? 2.4 : 0.8), dt * (this.throttle < 0.5 ? 0.7 : 0.3)); }      /* as on foot: she goes while the key is held, faster with Space, and slows by herself */ else this.throttle = damp(this.throttle, terra && air > 0.2 ? 0.1 : 0, 0.5, dt); }
+    if (!deep && !this.course) { if (on) { const go = input.held('run') ? 1 : 0.5 * Math.max(0, m[1]), d = go - this.throttle; this.throttle += clamp(d, -dt * (m[1] < 0 ? 2.4 : 0.8) * this.jet, dt * (this.throttle < 0.5 ? 0.7 : 0.3)); }      /* as on foot: she goes while the key is held, faster with Space, and slows by herself */ else this.throttle = damp(this.throttle, terra && air > 0.2 ? 0.1 : 0, 0.5, dt); }
     this._turn(dt, look, this.course ? 0 : m[0], terra, air, h);
     const f = v1.set(0, 0, 1);
     if (deep) { if (this.course) this._steer(dt); this.legs = damp(this.legs, 0, 2, dt); this.ramp = damp(this.ramp, 0, 3, dt); return; }
     // how fast "all the way" is here: more the further everything is
-    const top = clamp(near * (0.9 + 0.6 * smooth(6e3, 9e4, near)), 90 + 110 * smooth(20, 260, h), 5e6) * (1 + this.boost * (this.course ? 1.4 : 0.3)) * (this.course && this.course.sun ? 2 : 1); let want = this.throttle * Math.sqrt(this.throttle) * top; if (this.course) want = Math.min(top, this._steer(dt)); this.max = top;
-    this.speed = damp(this.speed, want, want < this.speed ? 4 : this.course ? 5 : 3, dt); if (this.speed < 0.05 && want === 0) this.speed = 0;
-    f.applyQuaternion(this.q); if (this.course && this.on > 0.8) f.copy(this.dir); this.vel.copy(f).multiplyScalar(this.speed); if (terra) this.vel.addScaledVector(this.up, this.rise * clamp(h * 0.5, 14, 160) * (air > 0.02 ? 1 : 0.6));
+    const top = clamp(near * (0.9 + 0.6 * smooth(6e3, 9e4, near)), 90 + 110 * smooth(20, 260, h), 5e6) * this.fast * (1 + this.boost * (this.course ? 1.4 : 0.3)) * (this.course && this.course.sun ? 2 : 1); let want = this.throttle * Math.sqrt(this.throttle) * top; if (this.course) want = Math.min(top, this._steer(dt)); this.max = top;
+    this.speed = damp(this.speed, want, want < this.speed ? 4 * this.jet : this.course ? 5 : 3, dt); if (this.speed < 0.05 && want === 0) this.speed = 0;
+    f.applyQuaternion(this.q); if (this.course && this.on > 0.8) f.copy(this.dir); this.vel.copy(f).multiplyScalar(this.speed); if (terra) this.vel.addScaledVector(this.up, this.rise * this.jet * clamp(h * 0.5, 14, 160) * (air > 0.02 ? 1 : 0.6));
     if (terra && h < 420 && !(this.course && this.course.land)) {   // the ground pushes back, softly, from what lies ahead, and lifts the nose
       const ahead = 1.4, a = [P[0] + this.vel.x * ahead, P[1] + this.vel.y * ahead, P[2] + this.vel.z * ahead], low = Math.min(h, len(a) - terra.R - Math.max(terra.altAt(a), terra.sea ?? -1e9)), floor = 9 + Math.min(34, this.speed * 0.12); if (low < floor) { this.vel.addScaledVector(this.up, (floor - low) * 1.7); const dip = -f.dot(this.up); if (dip > 0) this.q.premultiply(q1.setFromAxisAngle(v3.crossVectors(f, this.up).normalize(), dip * Math.min(1, 2.6 * dt))); }
     }
@@ -38,7 +38,7 @@ export class Flight {
   // a second: nothing carries on after the hand has stopped. Then the horizon comes back by itself.
   _turn(dt, look, side, terra, air, h) {
     const w = this.want; if (!this.held) { w.copy(this.q); this.held = true; }
-    this.yaw = damp(this.yaw || 0, side * 1.05, 6, dt); const dy = look[0] + this.yaw * dt; let dx = look[1];
+    this.yaw = damp(this.yaw || 0, side * 1.05 * this.jet, 6, dt); const dy = look[0] + this.yaw * dt; let dx = look[1];
     if (terra && air > 0.3) { const p = v2.set(0, 0, 1).applyQuaternion(w).dot(this.up); if ((p > 0.97 && dx < 0) || (p < -0.97 && dx > 0)) dx = 0; }      // no loops in air
     if (dy) w.multiply(q1.setFromAxisAngle(v2.set(0, 1, 0), -dy)); if (dx) w.multiply(q2.setFromAxisAngle(v3.set(1, 0, 0), dx));
     const near = terra ? 1 - smooth(0.25, 1.6, h / terra.R) : 0, k = terra ? near * (0.7 + 1.6 * air) : 0.4;
@@ -49,13 +49,23 @@ export class Flight {
   _steer(dt) {
     const c = this.course, P = this.pos, d = this.dir.set(c.pos[0] - P[0], c.pos[1] - P[1], c.pos[2] - P[2]), l = d.length() || 1, left = l - c.radius - c.hold; d.divideScalar(l); if (c.way) this._round(d, l, c.way);
     const face = v2.copy(d); if (c.land && left < 1500) { v3.set(0, 0, 1).applyQuaternion(this.q); face.copy(d).addScaledVector(this.up, -d.dot(this.up)); if (face.lengthSq() < 0.02) face.copy(v3).addScaledVector(this.up, -v3.dot(this.up)); face.normalize().addScaledVector(this.up, -0.22 * smooth(100, 1500, left)).normalize(); }
-    v3.copy(this.up); if (Math.abs(face.dot(v3)) > 0.985) v3.set(0, 1, 0).applyQuaternion(this.q); m1.lookAt(face, ZERO, v3); q1.setFromRotationMatrix(m1); const off = this.q.angleTo(q1); this.turn = Math.min(off * 3.6, 2.3, (this.turn || 0) + dt * 14); if (off > 1e-5) this.q.rotateTowards(q1, off * (1 - Math.exp(-dt * this.turn / off))); this.held = false; this.on = c.land && left < 1500 ? 1 : v3.set(0, 0, 1).applyQuaternion(this.q).dot(d); this.throttle = damp(this.throttle, left < 0 ? 0 : 0.8, 2, dt);
+    v3.copy(this.up); if (Math.abs(face.dot(v3)) > 0.985) v3.set(0, 1, 0).applyQuaternion(this.q); m1.lookAt(face, ZERO, v3); q1.setFromRotationMatrix(m1); const off = this.q.angleTo(q1); this.turn = Math.min(off * 2.4 + 0.02, 0.8 * this.jet, (this.turn || 0) + dt * 0.9 * this.jet); if (off > 1e-5) this.q.rotateTowards(q1, off * (1 - Math.exp(-dt * this.turn / off))); this.held = false; this.on = c.land && left < 1500 ? 1 : v3.set(0, 0, 1).applyQuaternion(this.q).dot(d); this.throttle = damp(this.throttle, left < 0 ? 0 : 0.8, 2, dt);
     if (left < (c.land ? 70 : Math.max(4, c.radius * 0.03))) { this.arrived = c; this.course = null; this.throttle = 0; return 0; } return (left * 1.1 + 12) * smooth(0.1, 0.8, this.on);
   }
   _round(d, l, way) {                                           // the nearest thing in the way: aim past its shoulder instead
     let best = 1e18, B = null; for (const s of way) { const x = s.pos[0] - this.pos[0], y = s.pos[1] - this.pos[1], z = s.pos[2] - this.pos[2], t = x * d.x + y * d.y + z * d.z, q = x * x + y * y + z * z, r2 = s.r * s.r; if (q > r2 && (t < 0 || t > l)) continue; if (q - t * t >= r2 || (q <= r2 && t < -0.35 * Math.sqrt(q))) continue; if (t < best) { best = t; B = s; } } if (!B) return;
     const x = B.pos[0] - this.pos[0], y = B.pos[1] - this.pos[1], z = B.pos[2] - this.pos[2], q = Math.sqrt(x * x + y * y + z * z); v3.set(d.x * best - x, d.y * best - y, d.z * best - z); if (v3.lengthSq() < q * q * 1e-6) { v3.set(0, 1, 0).applyQuaternion(this.q); v3.addScaledVector(d, -v3.dot(d)); } v3.normalize();
     if (q <= B.r) d.set(-x / q, -y / q, -z / q).addScaledVector(v3, 0.8).normalize(); else d.set(x + v3.x * B.r * 1.12, y + v3.y * B.r * 1.12, z + v3.z * B.r * 1.12).normalize();
+  }
+  // ---- the end of a way between suns: she comes to rest where the whole system can be seen, a little above it, her nose on its sun
+  overlook(reach) {
+    const P = this.pos, l = len(P), y = P[1] / l, s = Math.sin(0.42), flat = Math.hypot(P[0], P[2]) / l || 1e-6, Y = Math.abs(y) < s ? (y < 0 ? -s : s) : clamp(y, -0.8, 0.8), k = Math.sqrt(1 - Y * Y) / flat, R = Math.min(l * 0.92, reach), T = 3.4;
+    const to = [P[0] / l * k * R, Y * R, P[2] / l * k * R], way = Math.hypot(to[0] - P[0], to[1] - P[1], to[2] - P[2]), v0 = Math.min(this.speed, way * 2.2 / T); this.state = 'guided'; this.view = { k: 0, T, from: P.slice(), to, m: [0, 1, 2].map((i) => -P[i] / l * v0 * T) }; this.course = null; this.held = false;
+  }
+  _toView(dt, skip) {
+    const V = this.view, P = this.pos; V.k = Math.min(1, V.k + dt / V.T); const t = V.k, a = 2 * t * t * t - 3 * t * t + 1, b = t * t * t - 2 * t * t + t, c = 1 - a, was = [P[0], P[1], P[2]]; for (let i = 0; i < 3; i++) P[i] = a * V.from[i] + b * V.m[i] + c * V.to[i];
+    if (dt > 0) this.vel.set((P[0] - was[0]) / dt, (P[1] - was[1]) / dt, (P[2] - was[2]) / dt); this.speed = this.vel.length(); this.throttle = damp(this.throttle, 0, 1.6, dt); m1.lookAt(v3.set(-P[0], -P[1], -P[2]).normalize(), ZERO, v2.set(0, 1, 0)); q1.setFromRotationMatrix(m1); const off = this.q.angleTo(q1); if (off > 1e-5) this.q.rotateTowards(q1, Math.min(1.1 * dt * smooth(0, 0.12, t), off * (1 - Math.exp(-dt * 3.4)))).normalize();
+    if (t >= 1 || (skip && t > 0.25)) { this.view = null; this.state = 'fly'; this.held = false; if (t >= 1) { this.speed = this.throttle = 0; this.vel.set(0, 0, 0); } }
   }
   // ---- coming down and going up. spot: { pos, normal } already chosen. away: [{ pos, radius }] not there
   findSpot(terra, R0 = 0, away = null) {
@@ -71,9 +81,9 @@ export class Flight {
     if (this.state === 'landed') { this.legs = damp(this.legs, 1, 2, dt); this.ramp = damp(this.ramp, this.hold ? 0 : 1, 1.6, dt); this.vel.set(0, 0, 0); return; }
     const S = this.spot, u = v2.set(S.dir[0], S.dir[1], S.dir[2]), L = terra.R + S.alt, was = [P[0], P[1], P[2]];
     if (this.state === 'landing') {
-      const d0 = Math.hypot(this.from[0] - S.dir[0] * L, this.from[1] - S.dir[1] * L, this.from[2] - S.dir[2] * L), T = clamp(3.6 + d0 / 26, 4.5, 11); this.k = Math.min(1, this.k + dt / T); const k = this.k, a = smooth(0, 0.62, k), b = Math.pow(smooth(0.25, 1, k), 0.85), hov = clamp(d0 * 0.35, 9, 60);
+      const d0 = Math.hypot(this.from[0] - S.dir[0] * L, this.from[1] - S.dir[1] * L, this.from[2] - S.dir[2] * L), T = clamp(3.6 + d0 / 26, 4.5, 11); this.k = Math.min(1, this.k + dt / T * this.jet); const k = this.k, a = smooth(0, 0.62, k), b = Math.pow(smooth(0.25, 1, k), 0.85), hov = clamp(d0 * 0.35, 9, 60);
       for (let i = 0; i < 3; i++) P[i] = lerp(this.from[i], S.dir[i] * (L + hov * (1 - b)), a); const f = v1.set(0, 0, 1).applyQuaternion(this.fromQ); f.addScaledVector(u, -f.dot(u)); if (f.lengthSq() < 0.01) { f.set(0, 1, 0).applyQuaternion(this.fromQ); f.addScaledVector(u, -f.dot(u)); } f.normalize(); m1.makeBasis(v3.crossVectors(u, f).normalize(), u, f); q1.setFromRotationMatrix(m1); this.q.slerpQuaternions(this.fromQ, q1, smooth(0, 0.7, k)); this.legs = smooth(0.3, 0.75, k); if (k >= 1) { this.state = 'landed'; this.touched = true; }
-    } else { this.k = Math.min(1, this.k + dt / 3.8); const k = this.k, h = 34 * k * k * (3 - 2 * k); for (let i = 0; i < 3; i++) P[i] = this.from[i] + S.dir[i] * h; this.legs = 1 - smooth(0.35, 0.8, k); this.ramp = 1 - smooth(0, 0.3, k); if (k >= 1) { this.state = 'fly'; this.throttle = 0.3; this.lifted = true; } }
+    } else { this.k = Math.min(1, this.k + dt / 3.8 * this.jet); const k = this.k, h = 34 * k * k * (3 - 2 * k); for (let i = 0; i < 3; i++) P[i] = this.from[i] + S.dir[i] * h; this.legs = 1 - smooth(0.35, 0.8, k); this.ramp = 1 - smooth(0, 0.3, k); if (k >= 1) { this.state = 'fly'; this.throttle = 0.3; this.lifted = true; } }
     if (dt > 0) this.vel.set((P[0] - was[0]) / dt, (P[1] - was[1]) / dt, (P[2] - was[2]) / dt);
   }
 }

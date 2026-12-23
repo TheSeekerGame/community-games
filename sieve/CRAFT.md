@@ -18,16 +18,27 @@ tools open what could not be taken before; everything shown, not told; it all lo
   dark with the sign of what they want (hard, light, springy, live, clear) and how much. What it is made of decides what it can do, and how it looks.
 - **The sign**: small, at the foot of the screen: the shape nearest to being made, its places filling up as you gather. When it is whole it glows,
   and a small ship beside it says: aboard.
-- **Nobody explains.** No line of text says what can be seen, or what a button does.
+- **Said plainly.** (Changed 2026-12-23, after a playtest: signs alone were not understood.) The machine is called the Workshop and has three pages, Tools, Vehicles
+  and Ship. Every thing says in one line what it is for, every number has a name, a value now and after, and the signs of what raises it; every place says what it
+  wants and where that usually comes from. All those words are in `src/craft/uses.js`, and `dev/bench.test.mjs` checks that each number shown can really be raised that way.
+  The world itself is still not explained: only one's own gear is.
+- **Nothing without a use.** What does nothing for the player yet (the still, the empty trays) cannot be touched and the still's glass is put away. The glass at the back
+  is the engine: E there opens the ship's page.
 
 ## Rules, done: `src/craft/matter.js` `plans.js` `bench.js` (read their headers), `dev/craft.test.mjs`
 Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear.
-Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, bag, scanner, boots, wing.
+Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, bag, scanner, boots, wing; vehicles `bike`, `scooter`;
+parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands faster), `hold` (more room in the storage). A plan may come from another: `idea: { made }`.
+What is in the storage can be built with too, from the workshop.
 An item: as in `essence/self.js`, and `species` (id of the plant or stone), `count`, `tint` (linear colour), `name`.
 
 ## Cooking, rules done: `src/craft/cook.js`, `dev/cook.test.mjs`
-Up to three plants, caps, kelp or fish. The five properties mean the same as in the analyser: hard cuts better, light falls slower, springy jumps higher,
-live runs faster, clear scans further. Different kinds of things together give a second effect; a fish makes it last longer. A meal is unknown until eaten once.
+Up to three plants, caps, kelp or fish. Every ingredient has one effect, always the same and always shown; the same one twice or three times adds up; a fish makes the
+meal last longer. Hard cuts faster, light swims faster, springy jumps higher, live runs faster, clear scans further. Coffee needs nothing and is a small one of these.
+
+## Riding: `src/game/ride.js`, `dev/ride.test.mjs`
+H anywhere on foot: the hoverbike is there, H again: gone. It moves the walker, so everything else (compass, animals, weather) goes on as on foot. Water is a road.
+The sea scooter comes by itself when Space is held under water.
 
 ## Events on the bus
 | event | data |

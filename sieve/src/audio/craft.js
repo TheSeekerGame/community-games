@@ -40,9 +40,9 @@ const spread = (list, least) => { const o = []; for (const f of list) if (!o.som
 export function rungs(chord, hz) {
   const T = ranked(chord), f = near(T[0] ?? STILL, hz), all = [...new Set([...T.slice(0, 3), STILL, TIDE, EMBER])].flatMap((t) => inBand(t, f * 1.05, f * 1.9)).sort((a, b) => a - b), o = [f]; for (const x of all) if (o.length < 5 && x / o[o.length - 1] > 1.1) o.push(x); o.push(f * 2); return o;
 }
-// three notes that belong to a plan, as harmonics of the root; the last is one of those that rest (the salt: so that the first seven plans differ most)
+// three notes that belong to a plan, as harmonics of the root; the last is one of those that rest (the salt: so that no two of the twelve plans share a tune)
 const TUNES = []; for (const a of [8, 9, 10, 12]) for (const b of [9, 10, 12, 15, 16]) for (const c of [10, 12, 16, 20]) if (a !== b && b !== c && a !== c && Math.max(rough(a * ROOT, c * ROOT), rough(b * ROOT, c * ROOT)) < 0.3 && Math.abs(Math.log2(b / a)) < 0.8 && rough(a * ROOT / 2, b * ROOT / 2) < 0.5) TUNES.push([a, b, c]);
-export const motif = (plan) => TUNES[hash2(hashStr(String(plan || 'thing')), 2331) % TUNES.length].map((h) => h * ROOT);
+export const motif = (plan) => TUNES[hash2(hashStr(String(plan || 'thing')), 58) % TUNES.length].map((h) => h * ROOT);
 // 0 .. 1: how much of a tool it is
 export function heft(gear) { const s = gear?.stats || {}, P = Array.isArray(gear?.parts) ? gear.parts : []; const x = s.band ? (s.band - 1) / 3 : s.level ? (s.level - 1) / 3 : P.length ? P.reduce((n, p) => n + (p.props?.hard || 0), 0) / P.length / 6 : 0.2; return Number.isFinite(x) ? clamp(x, 0, 1) : 0.2; }
 

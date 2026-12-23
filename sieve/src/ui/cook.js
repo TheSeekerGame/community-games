@@ -1,35 +1,36 @@
-// The cooker. ui.open('cook', { items (what can go in), known(meal) -> has it been eaten before, meal: at work now or null, onCook(items), onCoffee() })
-// Left what one carries, each with the sign of what it does; in the middle the pressure glass; right the meal: unknown until it has been tried once.
+// The cooker. ui.open('cook', { items (what can go in), meal: at work now or null, onCook(items), onCoffee() })
+// Left what one carries, each with the sign of the one thing it does; in the middle the pressure glass; right what the meal will do, in words and numbers.
 import { el, clear, button } from './dom.js';
 import { footing } from './frame.js';
 import { Grid } from './grid.js';
 import { Pix, canvas, srgb, size } from './pix.js';
-import { propMark, PROP_INK } from './signs.js';
+import { propMark } from './signs.js';
 import { nameOfItem, cap } from './text.js';
-import { cook, DOES } from '../craft/cook.js';
+import { cook, effectOf, gives, COFFEE } from '../craft/cook.js';
 import { clamp, smooth } from '../core/math.js';
 import { hash2, unit } from '../core/hash.js';
 
 const W = 57, H = 71, MAX = 3, BARE = [34, 60, 72], RIM = [150, 160, 172], DARK = [58, 66, 78], LOW = [30, 36, 46];
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const lift = (c) => srgb(c.map((x) => Math.min(1, x * 1.2 + 0.05)));
-function bars(k, c) { const P = new Pix(17, 9); for (let i = 0; i < 3; i++) for (let y = 0; y < 7; y++) for (let x = 0; x < 3; x++) if (i < k || y === 6) P.set(i * 6 + x, y + 1, i < k ? c : DARK); return P.canvas(); }
 export class Cook {
   constructor(ui, d, keep) {
     this.ui = ui; this.d = d; this.in = (keep?.in || []).filter((x) => d.items.includes(x)); this.k = 0; this.busy = 0; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Cooker'); const h = el('header', 'top', r); el('h2', 'title', h, 'Cooker'); const body = el('div', 'body cooker', r), left = el('div', 'cleft', body), mid = el('div', 'cmid', body); this.right = el('div', 'cright', body);
-    const cols = ui.tall ? Math.floor((ui.W - 24) / 34) : ui.W < 620 ? 4 : 5; this.grid = new Grid(ui, left, { cols, rows: Math.min(ui.tall ? 3 : Math.min(6, Math.floor((ui.H - 96) / 34)), Math.max(1, Math.ceil(d.items.length / cols))), cell: 34, quick: true, items: d.items, draw: (it) => { const s = el('span', 'withmark'), e = cook([it]); s.append(ui.icon(it)); if (e) s.append(propMark(e.effects[0].prop)); return s; }, label: nameOfItem, count: (it) => (it.count || 1) - this.used(it), dim: (it) => (it.count || 1) <= this.used(it), onSelect: (it) => this.about(it), onChoose: (it) => this.put(it) }); if (!d.items.length) el('p', 'empty', left, 'Empty');
+    const cols = ui.tall ? Math.floor((ui.W - 24) / 34) : ui.W < 620 ? 4 : 5; this.grid = new Grid(ui, left, { cols, rows: Math.min(ui.tall ? 3 : Math.min(6, Math.floor((ui.H - 96) / 34)), Math.max(1, Math.ceil(d.items.length / cols))), cell: 34, quick: true, items: d.items, draw: (it) => { const s = el('span', 'withmark'); s.append(ui.icon(it), propMark(effectOf(it))); return s; }, label: nameOfItem, count: (it) => (it.count || 1) - this.used(it), dim: (it) => (it.count || 1) <= this.used(it), onSelect: (it) => this.about(it), onChoose: (it) => this.put(it) }); if (!d.items.length) el('p', 'empty', left, 'Pick plants or catch fish to cook them');
     this.line = el('div', 'about', left); this.cv = size(canvas(W, H), ui.tall || ui.H < 330 ? 1 : 2); mid.append(this.cv); this.P = new Pix(W, H); this.slots = el('div', 'cslots', mid); footing(ui, r, d.items.length ? [['E', 'add']] : []); this.change(); this.about(this.grid.item);
   }
   dark = (x, y) => 0.9 - 0.18 * Math.max(0, 1 - Math.hypot((x - 0.5) * 2.2, (y - 0.5) * 1.3) * 2) + 0.05 * Math.abs(y - 0.5);
   keep() { return { in: this.in }; } move(d) { return this.grid.move(d); }
   used(it) { return this.in.filter((x) => x === it).length; }
-  about(it) { clear(this.line); if (it) el('b', '', this.line, cap(nameOfItem(it))); }
+  about(it) { clear(this.line); if (!it) return; el('b', '', this.line, cap(nameOfItem(it))); el('span', '', this.line, gives({ prop: effectOf(it), k: 1 })); if (it.kind === 'fish') el('span', '', this.line, 'Meal lasts longer'); }
   put(it) { if (this.busy || !it) return; if (this.in.length >= MAX || (it.count || 1) <= this.used(it)) { this.ui.bus.emit('ui-no', {}); return; } this.in.push(it); this.k = 0; this.ui.bus.emit('mix', { kind: it.kind, tone: it.tone, step: this.in.length }); this.change(); }
   take(i) { if (this.busy) return; this.in.splice(i, 1); this.ui.pick(); this.change(); }
   change() {
     const ui = this.ui, m = this.meal = cook(this.in), r = clear(this.right); for (const c of this.grid.cells) { const it = this.grid.o.items[c._i], n = (it.count || 1) - this.used(it); c.classList.toggle('dim', n <= 0); const q = c.querySelector('.n'); if (q) q.textContent = n > 1 ? String(n) : ''; }
     clear(this.slots); for (let i = 0; i < MAX; i++) { const it = this.in[i], b = button(this.slots, `slot ${it ? 'full' : ''}`, null, () => this.take(i)); b.disabled = !it; el('i', '', b); if (it) b.append(ui.icon(it)); b.setAttribute('aria-label', it ? `take out ${nameOfItem(it)}` : 'empty'); }
-    if (m) { const known = !!this.d.known?.(m); el('h3', '', r, cap(m.name)); const l = el('ul', 'does', r); for (const e of m.effects) { const li = el('li', '', l); if (known) { li.append(propMark(e.prop, 18)); el('span', '', li, DOES[e.prop]); li.append(bars(e.k, PROP_INK[e.prop])); } else el('b', 'ask', li, '?'); } if (known) el('div', 'from', r, `${Math.floor(m.secs / 60)}:${String(m.secs % 60).padStart(2, '0')}`); }
-    const a = el('div', 'acts', r); if (m) this.go = button(a, 'act main', 'Cook', () => this.start()); button(a, 'act', 'Coffee', () => { ui.pick(); this.d.onCoffee?.(); }); this.tint = m ? lift(m.tint) : BARE;
+    const does = (parent, x) => { const l = el('ul', 'does', parent); for (const e of x.effects) { const li = el('li', '', l); li.append(propMark(e.prop, 18)); el('span', '', li, gives(e)); } return l; };
+    if (m) { el('h3', '', r, cap(m.name)); does(r, m); el('div', 'from', r, `Lasts ${clock(m.secs)}`); } else el('p', 'from', r, 'Up to three things. The same effect twice is twice as strong.');
+    const now = this.d.meal; if (now) el('p', 'from', r, `Replaces ${now.name}, ${clock(now.left)} left`); const a = el('div', 'acts', r); if (m) this.go = button(a, 'act main', 'Cook and eat', () => this.start()); button(a, 'act', `Coffee: ${gives(COFFEE.effects[0]).toLowerCase()}, ${clock(COFFEE.secs)}`, () => { ui.pick(); this.d.onCoffee?.(); }); this.tint = m ? lift(m.tint) : BARE;
   }
   start() { if (this.busy || !this.meal) return; this.busy = 0.001; this.ui.pick(); for (const b of this.right.querySelectorAll('button')) b.disabled = true; }
   update(dt, t) {

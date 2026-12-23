@@ -7,11 +7,13 @@
 //       lamp                 hangs from its ring at the origin; `tip` is its core
 //       bag                  hangs from its strap at the origin        boots  stand on y = 0, a pair, toes to +z
 //       wing                 spread upright as worn on the back, about two meters across, its harness at the origin, its back to +z
+//       bike scooter drive jets hold      see big-model.js
 //   A cutter carries its bands as rungs of light between its two rails: as many as it has.
 import { Mesher, bezier } from '../gfx/kit.js';
 import { Rng, hashStr } from '../core/hash.js';
 import { INK, mix, shift, toLab } from '../core/color.js';
 import { clamp, lerp, TAU } from '../core/math.js';
+import { bigs } from './big-model.js';
 
 // ---- materials: how each kind takes the light, and what a rod, a splinter and a sheet of it look like
 const FEEL = { wood: { gloss: 0.22, sides: 7 }, heart: { gloss: 0.45, sides: 7, vein: 1.5 }, stone: { gloss: 0.12, sides: 5 }, metal: { gloss: 0.72, sides: 10 }, crystal: { gloss: 0.95, sides: 6, lit: 0.42 }, fibre: { gloss: 0.12, twist: true }, kelp: { gloss: 0.6, twist: true }, fish: { gloss: 0.75, sides: 8 }, flower: { gloss: 0.15, twist: true, lit: 0.18 }, fungus: { gloss: 0.1, twist: true, lit: 0.12 } };
@@ -115,6 +117,7 @@ const MAKE = {
   },
 };
 
+Object.assign(MAKE, bigs({ stuff, ring }));
 export function toolGeometry(gear) {
   const id = MAKE[gear?.id] ? gear.id : 'cutter', parts = gear?.parts || [], g = { ...gear, id, parts }, m = new Mesher(), r = new Rng(parts.length ? gear.seed >>> 0 : hashStr(`old ${id}`), 'tool'), o = MAKE[id](m, g, r, (slot) => parts.find((p) => p.slot === slot) || null);
   return { geometry: m.build({ crease: 38 }), tip: o.tip, grip: [0, 0, 0], length: o.y1 - o.y0 };

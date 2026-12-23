@@ -253,3 +253,20 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .plansign { transform-origin: 100% 100%; } .plansign.anew { animation: anew 1.6s cubic-bezier(.3, 0, .2, 1) both; } @keyframes anew { 0%, 45% { transform: scale(2); } 100% { transform: none; } } .calm .plansign.anew { animation: none; }
 .whose { display: inline-flex; gap: 1.4rem; margin-left: 2.4rem; pointer-events: auto; } .whose .sel2 { box-shadow: 0 .2rem 0 -.1rem var(--text); } .asks[hidden] { display: none; }
 .purse { position: absolute; left: 0; bottom: 3.6rem; display: flex; gap: 1.2rem; } .purse:empty { display: none; } .connect { width: 24rem; padding-top: 1.2rem; } .connect .acts { margin: 0 0 1.4rem; } .connect p { min-height: 1.6rem; margin: .4rem 0; } .connect a.act { display: block; text-decoration: none; pointer-events: auto; } .ui .connect .addr { width: 22rem; }
+
+/* ---- the workshop: what can be made by name, what it is for, its numbers */
+.making .form { display: flex; align-items: center; gap: .6rem; margin-bottom: .2rem !important; color: var(--muted); } .ui .form.here, .ui .form:hover, .ui .form:focus { color: var(--text); } .form > canvas { flex: none; opacity: .75; } .form.here > canvas, .form:hover > canvas { opacity: 1; }
+.fname { display: grid; line-height: 1.1rem; white-space: nowrap; } .fname i { font-style: normal; color: var(--faint); } .fname i.can { color: var(--warm); }
+.form.here { box-shadow: -.4rem 0 0 -.3rem var(--text); } /* .place is large elsewhere */ .making .slotwant { font: 1rem/1rem 'Seeker Pixel', 'Tektur', ui-monospace, monospace; position: absolute; left: -2rem; right: -2rem; top: 7rem; text-align: center; color: var(--soft); white-space: nowrap; line-height: 1rem; } .slotwant > * { display: block; } .slotwant i { font-style: normal; color: var(--muted); }
+.making .use { margin: 0 0 .8rem; min-height: 2.4rem; color: var(--soft); } .making .rows { display: grid; gap: .3rem; margin-bottom: 1rem; }
+.stat { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: .8rem; } .stat .what { display: flex; gap: .4rem; align-items: center; color: var(--muted); } .stat .val { display: flex; gap: .5rem; margin-left: auto; } .stat .val.long { width: 100%; justify-content: flex-start; margin: 0; }
+.stat b { font-weight: normal; color: var(--text); } .stat i { font-style: normal; color: var(--faint); } .stat .up { color: var(--good); } .stat .dn { color: #e0705c; }
+.making .of { margin-top: .8rem; } .has { display: flex; flex-wrap: wrap; gap: .2rem 1rem; margin-top: .3rem; } .has > span { display: flex; gap: .3rem; align-items: center; color: var(--faint); } .has > .on { color: var(--text); } .has > span:not(.on) canvas { opacity: .4; }
+.finished .right { opacity: 1; } .finished .right .grid, .finished .right .of { visibility: hidden; } .tall .making .right { overflow-y: auto; bottom: 0; }
+
+/* the storage */
+.stores { display: flex; gap: 4rem; justify-content: center; } .tall .stores { flex-direction: column; gap: 1.4rem; justify-content: flex-start; } .sname { display: flex; justify-content: space-between; margin-bottom: .8rem; color: var(--soft); } .sname > :last-child { color: var(--muted); } .sname .full { color: var(--warm); } .stores > .about { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: var(--text); }
+.cleft .about { display: grid; gap: .2rem; min-height: 4rem; } .cleft .about span { color: var(--soft); } .cright .from { color: var(--muted); margin: .4rem 0; }
+
+/* the worlds of a system, named from between them */
+.hud > .world { position: absolute; left: 0; top: 0; padding: .6rem 0 0 .9rem; color: var(--soft); white-space: nowrap; } .world::before { content: ''; position: absolute; left: -.2rem; top: -.2rem; width: .4rem; height: .4rem; box-shadow: 0 0 0 .1rem var(--muted); border-radius: 50%; }

@@ -83,7 +83,7 @@ The rules behind the late game (doors, lamps, the other side):
 
 - **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, making, cooking. `early` (scanner below level 4) hides doors, ringing
   and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `cook.js`
-  (meals); looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`. See CRAFT.md.
+  (meals); looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
 - **core/input.js**: Space is one key for faster (`run`, on foot and at the helm) and, tapped or pressed while standing, `jump`; `i.space` says which the moment calls for.
 - **crew/wallet.js** `Wallet`: which seekers are yours. Asks a wallet for its address and for nothing else; `chain.holdings(address)` reads the rest.
 - **space/far.js**, `far-worker.js`: suns past the list of the first million, worked out in workers as one flies, exact to 2^53. A world out there is
@@ -106,7 +106,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 |---|---|
 | `arrive` | `{ system }` came to a sun from between the stars; `orbit` `{ world }` near a world from space; `enter-air` `{ world }`; `land` `{ world, first }` ship settled; `leave` `{ world }` |
 | `fold` | `{ from, to, duration }` the ship has left a system and is between the stars (to is 0 when flown by hand); ends with `arrive`. See `src/game/deep.js`: systems and the wall of suns are one space, 2e7 m to a lattice unit |
-| `step` | `{ surface:'soil'|'rock'|'snow'|'sand'|'water'|'grass'|'metal'|'glass', speed, left }`; `jump`, `touch` `{ speed }`, `splash` `{ size }`, `glide` `{ on }`, `blink` |
+| `step` | `{ surface:'soil'|'rock'|'snow'|'sand'|'water'|'grass'|'metal'|'glass', speed, left }`; `jump`, `touch` `{ speed }`, `splash` `{ size }`, `glide` `{ on }`, `ride` `{ on }`, `blink` |
 | `ring-start` `ring-hold` | `{ target, near 0..1, beat }` the fork is ringing; `ring` `{ target, clean 0..1, ok }` let go; `ring-out` `{}` a push with no target |
 | `thin-air` `echo-seen` `echo-recorded` | `{ pos }` something unseen is close; `{ site, dist }` a ring has shown a thing from elsewhere; `{ echo, first, world }` it is in the book |
 | `cache-seen` `unearth` `cache-open` | `{ pos }`; `{ pos }` a buried case is coming up; `{ item, from, world }` what was in it, and the world that grew there |

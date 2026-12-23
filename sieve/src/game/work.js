@@ -7,14 +7,14 @@
 //   scan()                      F: a wave runs out, and what can be taken near by shows its mark
 //   hud(state)                  the signs: mark, found, plan          bench() opens the analyser
 import { Craft, fits } from '../craft/bench.js';
-import { cook, edible, stats as mealStats } from '../craft/cook.js';
+import { cook, edible, stats as mealStats, COFFEE } from '../craft/cook.js';
 import { PLANS } from '../craft/plans.js';
 import { bandOf, kindOf, lootOf, propsOf, tintOf } from '../craft/matter.js';
 import { clamp, damp, norm, len, dot, cross } from '../core/math.js';
 import { hash3, hash2, unit } from '../core/hash.js';
 import { ranked } from '../essence/essence.js';
 
-const ROOM = 10, REACH = 3.4, SEE = 13, HARD = new Set(['tree', 'giant', 'stone', 'crystal']);      // kinds of things without a better bag; how far the beam goes, how close a creature must be
+const ROOM = 10, STORE = 12, REACH = 3.4, SEE = 13, HARD = new Set(['tree', 'giant', 'stone', 'crystal']);      // kinds of things without a better bag; how far the beam goes, how close a creature must be
 const LONG = 9, RINGS = 38;                                    // seconds a mark stays after a scan; how fast the wave runs, m/s
 const PLAIN = new Set(['wood', 'heart', 'stone', 'metal', 'crystal', 'fibre']);      // said beside the name of the kind it came from
 const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -23,9 +23,12 @@ export class Work {
   get early() { return this.C.stat('scanner', 'level', 1) < 4; }
   save() { return { ...this.C.save(), meal: this.meal }; }
   get band() { return Math.min(4, this.C.stat('cutter', 'band', 1) + this.fed.band); }
+  get store() { return this.C.stat('hold', 'store', STORE); }
+  // everything one has, here and in the storage, a heap for each kind: for the signs, which only look
+  get all() { const M = new Map(); for (const x of [...this.g.satchel, ...this.g.shelf]) { const k = `${x.kind}${x.species ?? x.seed}`, o = M.get(k); if (o) o.count += x.count || 1; else M.set(k, { ...x, count: x.count || 1 }); } return [...M.values()]; }
   get room() { return this.C.stat('bag', 'room', ROOM); }
   // a thing made is a thing one has: what it does to the body
-  apply() { const w = this.g.walker, C = this.C, m = this.fed = mealStats(this.meal); if (w) w.gear = { leap: C.stat('boots', 'leap', 1) * m.leap, pace: C.stat('boots', 'pace', 1) * m.pace, glide: C.stat('wing', 'glide', 0), fall: m.fall }; this.lamp = C.stat('lamp', 'light', 1); this.view?.setTool?.(C.gear.cutter); this.changed = true; }
+  apply() { const w = this.g.walker, C = this.C, m = this.fed = mealStats(this.meal); if (w) w.gear = { leap: C.stat('boots', 'leap', 1) * m.leap, pace: C.stat('boots', 'pace', 1) * m.pace, glide: C.stat('wing', 'glide', 0), swim: m.swim, tow: C.stat('scooter', 'swim', 1) }; const f = this.g.flight; if (f) { f.fast = C.stat('drive', 'speed', 1); f.jet = C.stat('jets', 'jet', 1); } this.g.ship?.fit?.(C.gear); this.g.ship?.simple?.(this.early); this.lamp = C.stat('lamp', 'light', 1); this.view?.setTool?.(C.gear.cutter); this.changed = true; }
   enter(P) { this.leave(); const M = this.g.mods.cutview; if (!M) return; try { this.view = new M.CutView({ stage: this.g.stage, bus: this.g.bus, planet: P.planet, body: this.g.body3 }); this.view.setTool(this.C.gear.cutter); } catch (e) { console.error('cutter:', e); this.view = null; } }
   leave() { this.stop(); this.view?.dispose(); this.view = null; this.half.clear(); this.found.length = 0; this.late.length = 0; }
 
@@ -44,10 +47,15 @@ export class Work {
   take(T) { const P = this.g.place, m = P.memory; P.planet.take(T.hit); m.taken.push(T.hit.id); if (m.taken.length > 3000) m.taken.shift(); }
   full(spec) { const S = this.g.satchel, k = kindOf(spec); if (S.length < this.room || S.some((x) => x.species === spec.id && x.kind === k)) return false; this.g.face.tell('Satchel full'); return true; }
   // ---- a meal: what it is made of decides what it does, for a few minutes. One at a time
-  eat(items) { const g = this.g, m = cook(items); if (!m) return null; for (const it of items) { it.count = (it.count || 1) - 1; if (it.count <= 0) { const i = g.satchel.indexOf(it); if (i >= 0) g.satchel.splice(i, 1); } } this.meal = { ...m, left: m.secs }; const first = !g.known[`m${m.key}`]; g.known[`m${m.key}`] = 1; this.apply(); g.ledger.add({ type: 'meal', key: m.key }); g.bus.emit('meal', { meal: m, on: true, first }); g.save(); return m; }
+  // coffee is a small one that needs nothing
+  eat(items) { const g = this.g, m = items ? cook(items) : COFFEE; if (!m) return null; for (const it of items || []) { it.count = (it.count || 1) - 1; if (it.count <= 0) { const i = g.satchel.indexOf(it); if (i >= 0) g.satchel.splice(i, 1); } } this.meal = { ...m, left: m.secs }; const first = !g.known[`m${m.key}`]; g.known[`m${m.key}`] = 1; this.apply(); g.ledger.add({ type: 'meal', key: m.key }); g.bus.emit('meal', { meal: m, on: true, first }); g.save(); return m; }
   kitchen() {
-    const g = this.g, L = g.satchel.filter(edible); if (!L.length || !g.ui) return g.acts.coffee(null); g.ui.open('cook', { items: L, meal: this.meal, known: (m) => !!g.known[`m${m.key}`], onCook: (items) => { g.ui.close(); g.acts.coffee(null, () => this.eat(items)); }, onCoffee: () => { g.ui.close(); g.acts.coffee(null); } });
+    const g = this.g; if (!g.ui) return g.acts.coffee(null); g.ui.open('cook', { items: g.satchel.filter(edible), meal: this.meal, onCook: (items) => { g.ui.close(); g.acts.coffee(null, () => this.eat(items)); }, onCoffee: () => { g.ui.close(); g.acts.coffee(null, () => this.eat(null)); } });
   }
+  // ---- the storage aboard: a heap at a time, joined to one of its own kind if there is one
+  storage() { const g = this.g; g.ui?.open('storage', this._stores()); }
+  _stores() { const g = this.g; g.ui.source('storage', () => this._stores()); return { mine: g.satchel, kept: g.shelf, room: this.room, store: this.store, onMove: (it, toShip) => this.stow(it, toShip) }; }
+  stow(it, toShip) { const g = this.g, A = toShip ? g.satchel : g.shelf, B = toShip ? g.shelf : g.satchel, i = A.indexOf(it), same = B.find((x) => x.kind === it.kind && (x.species ?? x.seed) === (it.species ?? it.seed)); if (i < 0 || (!same && B.length >= (toShip ? this.store : this.room))) return false; A.splice(i, 1); if (same) same.count = (same.count || 1) + (it.count || 1); else B.push(it); this.changed = true; g.face.contents(); g.save(); return true; }
   _digest(dt) { const m = this.meal; if (!m) return; m.left -= dt; if (m.left <= 0) { this.meal = null; this.apply(); this.g.bus.emit('meal', { meal: m, on: false }); } }
   stop(done = false) { const o = this.on; if (!o) return; this.on = null; if (o.what === 'cut') { if (!o.dull) { this.half.set(o.T.hit.id, done ? 0 : o.k); this.g.bus.emit('cut-stop', { done }); } this.view?.beam?.(null); } else this.view?.setTool?.(this.C.gear.cutter); if (this.g.acts.gesture?.name === 'cut') this.g.acts.gesture = null; }
 
@@ -80,7 +88,7 @@ export class Work {
     const g = this.g, S = g.satchel, k = kindOf(spec); let it = S.find((x) => x.species === spec.id && x.kind === k); const first = !g.known[`s${spec.id}`]; g.known[`s${spec.id}`] = 1; if (it) it.count += n; else { it = this.matter(spec, n); S.push(it); } this.changed = true; if (first) g.ledger.add({ type: 'gather', n: g.body.world.n, kind: k, species: spec.id, seed: spec.seed, depth: 1, self: g.self.seed }); const ideas = this.C.meet(it); this.later(wait, () => { g.face.tell(`${it.name}${PLAIN.has(k) ? `, ${k}` : ''} +${n}`); this.shown = 7; g.bus.emit('gather', { item: it, spec, world: g.body?.world, first }); }); this.ideas(ideas, wait + 1.1); g.save(); return it;
   }
   later(s, f) { this.late.push({ s, f }); }
-  ideas(L, wait) { L.forEach((plan, i) => this.later(wait + i * 0.8, () => { this.glint = 12; this.shown = 12; this.changed = true; this.g.bus.emit('idea', { plan }); })); }
+  ideas(L, wait) { if (L.length) this.later(wait, () => { this.glint = 12; this.shown = 12; this.changed = true; for (const plan of L) this.g.bus.emit('idea', { plan }); this.g.bus.emit('notice', { text: `New in the workshop: ${L.map((p) => PLANS[p].name).join(', ')}` }); }); }
 
   // ---- the scanner
   scan() {
@@ -92,10 +100,11 @@ export class Work {
   scanned(dt) { const F = this.found; for (let i = F.length - 1; i >= 0; i--) { F[i].t += dt; if (F[i].t > LONG * this.fed.stay + F[i].d / RINGS || this.g.place?.planet.taken.has(F[i].id)) F.splice(i, 1); } }
 
   // ---- the analyser
-  next() { if (this.changed) { this.changed = false; this._goal = this.C.sign(this.g.satchel); const n = this._next = this.C.wants(this.g.satchel); this.g.ship?.analyser?.set?.(n && { plan: n.plan, ready: n.ready, fresh: n.fresh, slots: n.slots }); } return this._next; }
+  next() { if (this.changed) { this.changed = false; const all = this.all; this._goal = this.C.sign(all); const n = this._next = this.C.wants(all); this.g.ship?.analyser?.set?.(n && { plan: n.plan, ready: n.ready, fresh: n.fresh, slots: n.slots }); } return this._next; }
   goal() { this.next(); return this._goal; }
-  bench() {
-    const g = this.g, C = this.C; let open = null; if (!g.ui) return; g.ui.open('bench', { craft: C, items: g.satchel, model: (gear) => g.mods.toolmodel?.toolGeometry(gear), onPlan: (plan) => { open = plan; }, onMake: (plan, picks) => { const r = C.make(plan, picks, g.satchel); if (!r) return null; g.ledger.add({ type: 'built', plan, seed: r.gear.seed }); g.known.built = (g.known.built || 0) + 1; open = null; this.apply(); g.bus.emit('built', { gear: r.gear, was: r.was }); this.ideas(r.ideas || [], 1.2); g.save(); return r; }, onClose: () => { C.left(g.satchel, open); for (const id of C.ideas) C.seen.add(id); this.glint = 0; this.changed = true; g.save(); } });
+  bench(plan = null) {
+    const g = this.g, C = this.C; let open = null; if (!g.ui) return; for (const x of g.satchel) { const i = g.shelf.findIndex((y) => y.kind === x.kind && y.species === x.species); if (i >= 0) x.count = (x.count || 1) + (g.shelf.splice(i, 1)[0].count || 1); } const items = [...g.satchel, ...g.shelf], used = () => { for (const L of [g.satchel, g.shelf]) for (let i = L.length - 1; i >= 0; i--) if ((L[i].count ?? 1) <= 0) L.splice(i, 1); g.face.contents(); };      /* what is in the storage can be used too */
+    g.ui.open('bench', { craft: C, items, plan, model: (gear) => g.mods.toolmodel?.toolGeometry(gear), onPlan: (plan) => { open = plan; }, onMake: (plan, picks) => { const r = C.make(plan, picks, items); if (!r) return null; used(); g.ledger.add({ type: 'built', plan, seed: r.gear.seed }); g.known.built = (g.known.built || 0) + 1; open = null; this.apply(); g.bus.emit('built', { gear: r.gear, was: r.was }); this.ideas(r.ideas || [], 1.2); g.save(); return r; }, onClose: () => { C.left(this.all, open); for (const id of C.ideas) C.seen.add(id); this.glint = 0; this.changed = true; g.save(); } });
   }
 
   // ---- signs

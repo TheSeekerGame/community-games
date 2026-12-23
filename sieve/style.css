@@ -68,6 +68,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .fhint { bottom: 21%; white-space: nowrap; color: var(--text); display: flex; gap: .5rem; }
 .found { left: 0; top: 0; white-space: nowrap; color: var(--muted); padding-left: .7rem; margin-top: -.45rem; } .found i { position: absolute; left: -.15rem; top: .35rem; width: .3rem; height: .3rem; background: currentColor; } .found.fresh { color: var(--text); } .found.fresh i { left: -.25rem; top: .25rem; width: .5rem; height: .5rem; }
 .fhint.no { color: var(--muted); }
+.tip .more { display: flex; gap: .5rem; margin-left: 1.4rem; }
 .target { left: 0; top: 0; white-space: nowrap; padding: 0 0 0 1.2rem; }
 .target i { position: absolute; left: -.6rem; top: -.6rem; width: 1.3rem; height: 1.3rem; --g: linear-gradient(var(--text) 0 0); background: var(--g) 0 0 / .3rem .1rem, var(--g) 0 0 / .1rem .3rem, var(--g) 100% 0 / .3rem .1rem, var(--g) 100% 0 / .1rem .3rem, var(--g) 0 100% / .3rem .1rem, var(--g) 0 100% / .1rem .3rem, var(--g) 100% 100% / .3rem .1rem, var(--g) 100% 100% / .1rem .3rem; background-repeat: no-repeat; }
 .target .tn { color: var(--text); margin-top: -.6rem; } .target .td { color: var(--muted); } .target .tk { display: flex; gap: .4rem; color: var(--soft); margin-top: .15rem; } .target .tk:empty { display: none; }

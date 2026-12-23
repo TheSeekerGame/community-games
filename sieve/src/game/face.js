@@ -28,7 +28,7 @@ export class Face {
   constructor(game) {
     const g = this.g = game, M = g.mods; this.names = M.names || null; this.words = M.words || null; this.voices = new Map(); this.st = {}; this.tk = {}; this.last = null; this.hintsSeen = new Set(kept('sieve.hints.v3', []));
     this.art = M.art || null; if (M.ui) { try { g.ui = new M.ui.UI({ root: g.uiRoot, bus: g.bus, words: M.words || null, art: M.art || null, chain: g.chain }); } catch (e) { console.error('ui:', e); } } const UI = g.ui; if (UI) { UI.input = g.input; this.sources(UI); this.settings(UI); }
-    g.bus.on('setting', ({ key, value }) => this.setting(key, value)); g.bus.on('*', (type, data) => this.heard(type, data)); 
+    g.bus.on('setting', ({ key, value }) => this.setting(key, value)); g.bus.on('jump', () => { if (!g.ride.on && !this._learnt().jump) this.did('jump'); }); g.bus.on('*', (type, data) => this.heard(type, data)); 
   }
   // ---- names
   nameThing(it, spec, w) { try { return this.names?.nameThing?.(it, spec, w) || it.kind; } catch { return it.kind; } }
@@ -138,7 +138,7 @@ export class Face {
   byDoor() { const g = this.g; return g.toCourse && g.toCourse !== g.sys?.p && g.letter && (this._learnt().star || 0) < 2 ? g.toCourse : 0; }
   // the one line of advice that matters now: { text, key, hold } or null
   _tip() {
-    const g = this.g, w = g.walker, A = g.acts, F = A.fish, R = g.ring, L = this._learnt(), pad = g.input.last === 'pad', touch = g.ui?.touchscreen, T = this._tp || (this._tp = {}), say = (text, key = '', hold = false) => { T.text = text; T.key = touch ? '' : key; T.hold = hold && !touch; return T; }, E = pad ? 'X' : 'E';
+    const g = this.g, w = g.walker, A = g.acts, F = A.fish, R = g.ring, L = this._learnt(), pad = g.input.last === 'pad', touch = g.ui?.touchscreen, T = this._tp || (this._tp = {}), say = (text, key = '', hold = false) => { T.more = null; T.text = text; T.key = touch ? '' : key; T.hold = touch ? false : hold; return T; }, E = pad ? 'X' : 'E';
     if (g.input.loose > 60 && !touch) return say('Click to look around');
     if (g.input.down.has('sense') && A.faraway() && !R.on && !F) return say(touch ? 'Press ship to go back aboard' : 'takes you back to the ship', E);
     if (F) { if (F.state === 'wait') return (L.fish || 0) < 3 ? say(F.nib ? 'Something is nibbling. Not yet' : 'Wait until the float goes under') : null; if (F.state === 'bite') return say(touch ? 'A bite! Press ring and keep holding' : 'A bite! Press now and keep holding', E); return R.near > 0.72 ? say('Let go!') : say(touch ? 'Hold ring until the circle closes' : 'until the ring closes', E, true); }
@@ -148,14 +148,16 @@ export class Face {
     if (!w.inside && !w.sitting && !A.target && g.gate.feels(w.pos) && this.g.gate.doors < 4) return say(touch ? 'Something is here. Press call' : 'rings. Something is here', pad ? 'Y' : 'F');
     if (!w.inside && !w.sitting && !A.target && !g.gate.in && g.gate.doors < 2 && g.gate.m?.seen && !g.gate.m.open && g.t - (g.gate.rang || 0) > 30) return say(touch ? 'Press call. The lights know the way' : 'rings. The lights know the way', pad ? 'Y' : 'F');
     if (!w.inside && !w.sitting && !A.target && !g.gate.in && (L.sense || 0) < 1.5) { if (g.input.down.has('sense')) L.sense = (L.sense || 0) + (this.dt || 0.016); if (len(sub(g.flight.pos, w.pos)) > 130 && (g.sky.clock.night > 0.4 || g.gate.m?.done || w.mode === 'swim' || len(sub(g.flight.pos, w.pos)) > 260)) return say(touch ? 'Hold way to find the ship, or go back to it' : 'to find the ship, or go back to it', pad ? 'LB' : 'Tab', true); }
-    if (!touch && !(L.sprint >= 0.7) && (L.walk || 0) > 2 && g.mode === 'foot' && !w.inside && !w.sitting && w.ground && w.mode !== 'swim' && !g.work.on) return say('to run', pad ? 'RB' : 'Space', true);
+    // one key, two things: held it runs, tapped it jumps. Said side by side, each half until it has been done; after a while anything else goes first
+    const legs = !touch && g.mode === 'foot' && !w.inside && !w.sitting && w.mode !== 'swim' && !g.ride.on && !g.work.on; if (legs && !g.ui?.busy) this.outT = (this.outT || 0) + (this.dt || 0.016);
+    const moves = legs && this.outT > 10 && (L.walk || 0) > 2 && (w.ground || w.air < 0.5) && !(L.sprint >= 0.7 && L.jump) ? () => { this.movesT = (this.movesT || 0) + (this.dt || 0.016); const jump = pad ? 'A' : 'Space'; if (L.sprint >= 0.7) return say('to jump', jump, 'tap'); say('to run', pad ? 'RB' : 'Space', true); if (!L.jump) T.more = { text: 'to jump', key: jump, hold: 'tap' }; return T; } : null; if (moves && (this.movesT || 0) < 20) return moves();
     if ((L.ride || 0) < 1 && g.ride.can() && !g.work.on) return say('to get on the hoverbike', pad ? 'left' : 'H'); if ((L.ride || 0) < 2 && g.ride.on) return say('to get off', pad ? 'left' : 'H');
-    if (g.early) return (L.call || 0) < 2 && (L.walk || 0) > 2 && !w.inside && !w.sitting && w.ground ? say('scan', pad ? 'Y' : 'F') : this._swimTip(L, say, touch, pad);
-    if (g.gate.quiet || g.gate.in) return null;
+    if (g.early) return (L.call || 0) < 2 && (L.walk || 0) > 2 && !w.inside && !w.sitting && w.ground ? say('scan', pad ? 'Y' : 'F') : this._swimTip(L, say, touch, pad) || moves?.() || null;
+    if (g.gate.quiet || g.gate.in) return moves?.() || null;
     if (g.place?.parts.elsewhere?.thin && !w.inside && !w.sitting && !A.target && !g.gate.m?.open && (L.thin || 0) < 3 && (this.thinT = (this.thinT || 0) + (this.dt || 0.016)) % 40 < 7) return say(touch ? 'Something is hidden here. Press call' : 'rings out. Something is hidden here', pad ? 'Y' : 'F');
     const deep = this._swimTip(L, say, touch, pad); if (deep || w.mode === 'swim') return deep;
     if (A.target?.type === 'water' && (L.water || 0) < 1 && !touch) return say('fills a cup with this water, for the still', pad ? 'down' : 'L');
-    if ((L.call || 0) < 2 && (L.walk || 0) > 3 && w.ground && !w.inside && !w.sitting && !A.target && g.place) return say(touch ? '' : 'rings out, and shows what is hidden', pad ? 'Y' : 'F'); return null;
+    if ((L.call || 0) < 2 && (L.walk || 0) > 3 && w.ground && !w.inside && !w.sitting && !A.target && g.place) return say(touch ? '' : 'rings out, and shows what is hidden', pad ? 'Y' : 'F'); return moves?.() || null;
   }
   _swimTip(L, say, touch, pad) { const w = this.g.walker; if (w.mode === 'swim') { if (w.under) { L.deep = (L.deep || 0) + 1 / 60; return L.deep < 25 ? say(touch ? 'You swim where you look, or hold up and down' : pad ? 'You swim where you look. A goes up, LT goes down' : 'You swim where you look. Space goes up, X goes down') : null; } L.swim = (L.swim || 0) + 1 / 60; return (L.deep || 0) < 12 && L.swim < 20 ? say(touch ? 'Hold down, or look down and swim, to dive' : 'or look down and swim, to dive', pad ? 'LT' : 'X', true) : null; } return null; }
   // walked up to one and stopped: it goes on with its story if there is more, or thinks aloud

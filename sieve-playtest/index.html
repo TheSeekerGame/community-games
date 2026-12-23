@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-version="20261223.2008">
+<head>
+<meta charset="utf-8">
+<base href="../sieve/">
+<!-- Only the game's own files may run, and it may only talk to the public RPCs of Robinhood Chain and to six Nostr relays. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; worker-src 'self'; connect-src 'self' https://rpc.mainnet.chain.robinhood.com https://robinhood.drpc.org wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://relay.nostr.net wss://relay.damus.io wss://offchain.pub; base-uri 'self'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>The Sieve: playtest</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Explore a foggy, endless universe in a small ship: land, gather, build better tools, fish, cook and scan strange animals.">
+<meta name="theme-color" content="#07080c">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="The Sieve">
+<meta property="og:description" content="Explore a foggy, endless universe in a small ship.">
+<meta property="og:image" content="assets/cover.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%2307080c' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23c2c9c9' d='M7 2h2v4H7z'/%3E%3Cpath fill='%23cf7b5f' d='M10 7h3v1h1v1h-1v1h-3z'/%3E%3Cpath fill='%2391cbde' d='M3 11h1v-1h1V9h1v1h1v1H6v1H5v1H3z'/%3E%3Cpath fill='%238aa05c' d='M2 7h3v1h1v1H2z'/%3E%3Cpath fill='%23f0f2e8' d='M7 7h2v2H7z'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/SeekerPixel.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/TekturPixel30.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../sieve-playtest/playtest.css">
+</head>
+<body>
+<div id="game"><canvas id="view" tabindex="-1" aria-label="The world. Everything you need to know is also said in words."></canvas></div>
+<div id="ui"></div>
+<button id="stop" type="button" hidden>Stop sharing data</button>
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="askt" hidden><div>
+<h1 id="askt">The Sieve: playtest</h1>
+<p>This version sends us what happens while you play, so we can see where the game is boring, confusing or broken.</p>
+<p><b>Sent:</b> what you do in the game and when, errors and frame rate, your device type, system, browser, window size, graphics card, processor cores and memory, and a random player number.</p>
+<p><b>Never sent:</b> your name, email, location, wallet, or anything you type.</p>
+<p>It goes out encrypted, about every 20 seconds, through public Nostr relays. Only we can read it. A relay sees your IP address, like any website; we do not get it. We delete our copy after 90 days.</p>
+<p>You can stop at any time in the pause menu. Then we delete your data and ask the relays to do the same.</p>
+<div class="go"><button id="yes" type="button">Agree and play</button><a href="./">Play without sending</a></div>
+<p><small>Under 16? Please choose the version without sending. The game is made by the community of The Seeker. Questions: <a href="https://github.com/TheSeekerGame/community-games/issues">github.com/TheSeekerGame/community-games</a></small></p>
+</div></div>
+<p class="quietly" id="quietly" role="status"></p>
+<noscript><p class="quietly">The Sieve needs JavaScript.</p></noscript>
+<script src="../sieve-playtest/shelf.js"></script>
+<script src="src/before.js"></script>
+<script type="module" src="../sieve-playtest/start.js"></script>
+</body>
+</html>

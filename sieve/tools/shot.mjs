@@ -36,7 +36,7 @@ for (const t0 = Date.now(); !lock;) {
   if (!lock) { if (Date.now() - t0 > 240000) { console.error('shot: waited 4 minutes for a turn'); process.exit(3); } await sleep(250 + Math.random() * 300); }
 }
 const server = await serve(0);
-const base = `http://127.0.0.1:${server.address().port}/`;
+const base = opt.base || `http://127.0.0.1:${server.address().port}/`;      // --base url: a page served by somebody else
 const profile = await mkdtemp(join(tmpdir(), 'sieve-shot-'));
 const chrome = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, `--window-size=${W},${H}`,
   '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--mute-audio', '--hide-scrollbars',

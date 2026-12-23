@@ -1,0 +1,14 @@
+#ask { position: fixed; inset: 0; z-index: 90; overflow: auto; display: grid; place-items: safe center; padding: 24px; background: #07080c; color: #c2c9c9; font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+#ask[hidden], #stop[hidden] { display: none; }
+#ask > div { max-width: 620px; }
+#ask h1 { margin: 0 0 12px; color: #f0f2e8; font: 30px/1.1 'Tektur', ui-monospace, monospace; }
+#ask b { color: #f0f2e8; }
+#ask p { margin: 0 0 12px; }
+#ask a { color: #91cbde; }
+#ask .go { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 12px; }
+#ask button, #ask .go a { font: inherit; padding: 10px 18px; border: 1px solid #91cbde; background: none; color: #c2c9c9; text-decoration: none; cursor: pointer; }
+#ask button { background: #91cbde; color: #07080c; }
+#ask button:focus-visible, #ask a:focus-visible { outline: 2px solid #cf7b5f; outline-offset: 2px; }
+#ask small { color: #8a919e; font-size: 13px; }
+#stop { position: fixed; right: 12px; bottom: 10px; z-index: 80; font: 12px ui-monospace, Menlo, monospace; padding: 5px 9px; border: 1px solid #3a4150; background: #07080c; color: #8a919e; cursor: pointer; }
+#stop:hover, #stop:focus-visible { color: #f0f2e8; border-color: #8a919e; }

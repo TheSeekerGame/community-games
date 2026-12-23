@@ -151,3 +151,10 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `door` `ramp` `engine` `sit-helm` `stand-helm` | the ship |
 | `invite` `dismiss` `say` | `{ token }`; `say` `{ token, lines }` a companion speaks |
 | `ui-open` `ui-close` `ui-move` `ui-pick` `notice` | the interface; `notice` `{ text }` |
+
+## The ship on the ground, its engines, the music
+
+- `ship/ramp.js`: `wayDown(ground)` finds where the ramp meets the ground (at most 43 degrees, five sliding parts); `ship.standOn(ground|null)` sets ramp and legs once per landing. `floorAt` walks on the same line. Test: `dev/ramp.test.mjs`.
+- `game/flight.js` `HAND`, `SPOOL` and `game/deep.js` `LOW`, `HAND`, `BEND`, `SPOOL`: how fast it goes by hand and how long it takes to get there. The drive built in the Workshop multiplies the limit (`craft/plans.js`).
+- `audio/sound.js` `_tide`: the music plays for two or three minutes, fades out over 30 s, is silent for one or two, and comes back over 35 s.
+

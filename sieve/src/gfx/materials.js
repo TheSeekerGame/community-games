@@ -9,7 +9,9 @@
 //      interior: true    inside the ship: cabin light, no fog. Sun still falls through windows.
 //      grain: 0..1       bark and stone: fine mottling fixed to the world (still things only)
 //      doubleSide, tint: [r,g,b], glow: number (multiplies glow), wrap: 0..1 (soft light through leaves)
-//      fade: [near0, near1, far0, far1]   dithers in between near0..near1, out between far0..far1 (LODs)
+//      fade: [near0, near1, far0, far1]   dithers in between near0..near1, out between far0..far1
+//      morph: [a, b]     between a and b meters the thing slides into its next, simpler self (posB norB colB matB, life/slide.js)
+//      reach: true       iVar.w is how far this one is seen (dithers out before that); iVar.y above 2: it has just arrived, and dithers in
 //   glowMat({...}) -> additive light: halos, beams, motes. Drawn after the fog, depth-tested.
 //   glassMat({...}) -> see-through panes, drawn after the fog.
 // Skinned meshes work with lit() as they are (THREE.SkinnedMesh).
@@ -138,19 +140,24 @@ attribute vec4 mat;
 #ifdef INST
 attribute vec4 iPos, iVar;
 #endif
-#ifdef INTERIOR
+#ifdef MORPH
+attribute vec3 posB, norB, colB; attribute vec4 matB; uniform vec2 uMorph;
+#endif
+#ifdef REACH
+uniform float uClock;
 #endif
 uniform vec3 uPlanet; uniform vec4 uWind; uniform float uTime; uniform vec4 uFade;
-#ifdef USE_VCOLOR
-#endif
 attribute vec3 color;
 varying vec3 vCol, vN, vP; varying vec4 vMat; varying float vFade; varying vec4 vInst;
 #ifdef EXTRA_PARS_V
 EXTRA_PARS_V
 #endif
 void main(){
-  vec3 transformed = position, objectNormal = normal;
-  vMat = vec4(mat.x * 3.984, mat.y, mat.z, mat.w); vCol = color; vInst = vec4(0.0); vFade = 1.0;
+  vec3 transformed = position, objectNormal = normal; vMat = mat; vCol = color; vInst = vec4(0.0); vFade = 1.0;
+#ifdef MORPH
+  { float k = smoothstep(uMorph.x, uMorph.y, length((modelMatrix * vec4(iPos.xyz, 1.0)).xyz)); transformed = mix(position, posB, k); objectNormal = mix(normal, norB, k); vCol = mix(color, colB, k); vMat = mix(mat, matB, k); }
+#endif
+  vec3 rest = transformed; vMat.x *= 3.984;
   #include <skinbase_vertex>
   #include <skinnormal_vertex>
   #include <skinning_vertex>
@@ -162,11 +169,15 @@ void main(){
 ${PLACE_GLSL}  float ph = dot(base, vec3(0.071, 0.053, 0.083)) + iVar.z * 6.0;
   float d = length(base);
   vFade = min(smoothstep(uFade.x, uFade.y, d), 1.0 - smoothstep(uFade.z, uFade.w, d));
+#ifdef REACH
+  vFade = 1.0 - smoothstep(iVar.w * 0.82, iVar.w, d);
+  if (iVar.y >= 2.0) { float b = floor(iVar.y * 0.5) - 1.0; vInst.y = iVar.y - (b + 1.0) * 2.0; vFade *= smoothstep(0.0, 1.0, mod(uClock * 32.0 - b, 4096.0) / 32.0); }
+#endif
 #else
   vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz; vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
   float ph = dot((modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, vec3(0.071, 0.053, 0.083));
 #endif
-  if (vMat.y > 0.001) { float g = sin(uTime * 0.9 + ph) * 0.6 + sin(uTime * 2.3 + ph * 2.7 + position.y * 0.6) * 0.3 + sin(uTime * 5.1 + ph * 5.0 + position.x * 3.0) * 0.12; wp += uWind.xyz * (vMat.y * uWind.w * (0.45 + 0.75 * g)) * length(transformed) * 0.16; }
+  if (vMat.y > 0.001) { float g = sin(uTime * 0.9 + ph) * 0.6 + sin(uTime * 2.3 + ph * 2.7 + rest.y * 0.6) * 0.3 + sin(uTime * 5.1 + ph * 5.0 + rest.x * 3.0) * 0.12; wp += uWind.xyz * (vMat.y * uWind.w * (0.45 + 0.75 * g)) * length(transformed) * 0.16; }
   vP = wp; vN = wn;
 #ifdef EXTRA_END_V
   EXTRA_END_V
@@ -189,11 +200,7 @@ EXTRA_PARS_F
 #endif
 void main(){
   float by = bayer4(gl_FragCoord.xy);
-#ifdef FADE_IN_COMPLEMENT
-  if (vFade <= 1.0 - by) discard;
-#else
   if (vFade <= by) discard;
-#endif
   if (uDissolve < 1.0 && uDissolve <= bayer8(gl_FragCoord.xy)) discard;
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
   vec3 alb = vCol * uTint; float glow = vMat.x * uGlow, gloss = vMat.z, ao = vMat.w, wrap = uWrap;
@@ -201,7 +208,7 @@ void main(){
   alb *= 0.82 + 0.36 * vInst.y;
 #endif
 #ifdef GRAIN
-  { vec3 gu = normalize(vP - uPlanet), gq = vP + uTile - gu * (altitudeOf(vP) * 0.7); float gd = length(vP), g1 = texture(tNoise, gq * 41.0 / 512.0).g - 0.5, g2 = texture(tNoise, gq * 149.0 / 512.0).g - 0.5; alb *= max(0.0, 1.0 + GRAIN * (g1 * 1.1 * (1.0 - smoothstep(40.0, 140.0, gd)) + g2 * 0.9 * (1.0 - smoothstep(8.0, 34.0, gd)))); }
+  { vec3 gu = normalize(vP - uPlanet), gq = vP + uTile - gu * (altitudeOf(vP) * 0.7); float gd = length(vP); if (gd < 140.0) { float g1 = texture(tNoise, gq * 41.0 / 512.0).g - 0.5, g2 = texture(tNoise, gq * 149.0 / 512.0).g - 0.5; alb *= max(0.0, 1.0 + GRAIN * (g1 * 1.1 * (1.0 - smoothstep(40.0, 140.0, gd)) + g2 * 0.9 * (1.0 - smoothstep(8.0, 34.0, gd)))); } }
 #endif
 #ifdef EXTRA_F
   EXTRA_F
@@ -232,14 +239,15 @@ export function lit(o = {}) {
   const defines = {};
   if (o.instanced) defines.INST = 1;
   if (o.interior) defines.INTERIOR = 1;
-  if (o.complement) defines.FADE_IN_COMPLEMENT = 1;
+  if (o.morph) defines.MORPH = 1;
+  if (o.reach) defines.REACH = 1;
   if (o.grain) defines.GRAIN = Number(o.grain).toFixed(2);
   // small shader additions: GLSL statements run at that point (see the names in scope above)
   const ex = o.extra || {};
   for (const [k, d] of [['parsV', 'EXTRA_PARS_V'], ['vert', 'EXTRA_V'], ['vertEnd', 'EXTRA_END_V'], ['parsF', 'EXTRA_PARS_F'], ['frag', 'EXTRA_F'], ['out', 'EXTRA_OUT_F']]) if (ex[k]) defines[d] = 1;
   const inject = (src) => src.replace(/^\s*(EXTRA_[A-Z_]+)\s*$/gm, (_, n) => ({ EXTRA_PARS_V: ex.parsV, EXTRA_V: ex.vert, EXTRA_END_V: ex.vertEnd, EXTRA_PARS_F: ex.parsF, EXTRA_F: ex.frag, EXTRA_OUT_F: ex.out }[n] || ''));
   const fade = o.fade || [-2, -1, 1e9, 2e9];
-  const uniforms = { ...U, uTint: { value: new THREE.Vector3(...(o.tint || [1, 1, 1])) }, uGlow: { value: o.glow ?? 1 }, uWrap: { value: o.wrap ?? 0.12 }, uFade: { value: new THREE.Vector4(...fade) }, uDissolve: { value: 1 }, ...(o.uniforms || {}) };
+  const uniforms = { ...U, uTint: { value: new THREE.Vector3(...(o.tint || [1, 1, 1])) }, uGlow: { value: o.glow ?? 1 }, uWrap: { value: o.wrap ?? 0.12 }, uFade: { value: new THREE.Vector4(...fade) }, uDissolve: { value: 1 }, ...(o.morph ? { uMorph: { value: new THREE.Vector2(...o.morph) } } : {}), ...(o.uniforms || {}) };
   const m = new THREE.ShaderMaterial({ name: o.name || 'lit', defines, uniforms, vertexShader: inject(VERT), fragmentShader: inject(FRAG), side: o.doubleSide ? THREE.DoubleSide : THREE.FrontSide });
   m.userData.shadow = () => {
     if (!m.userData.sm) { const s = new THREE.ShaderMaterial({ name: 'shadow', defines, uniforms, vertexShader: inject(VERT), fragmentShader: SHADOW_FRAG, side: o.doubleSide ? THREE.DoubleSide : THREE.BackSide, colorWrite: false }); m.userData.sm = s; }

@@ -11,5 +11,6 @@ onmessage = async (e) => {
   else if (m.type === 'scatter') { r = B.scatter(m.face, m.level, m.ix, m.iy, m.species); t = r.sets.map((s) => s.buffer); }
   else if (m.type === 'map') { r = B.map(m.org, m.E, m.N, m.span, m.res, m.near); t = [r.map.buffer]; }
   else if (m.type === 'plant') { try { const W = B.world, [buildFlora, buildMineral] = await makers, p = (m.mineral ? buildMineral : buildFlora)(m.spec, W); r = { ...p, lods: p.lods.map(raw) }; for (const l of r.lods) { t.push(l.index.buffer); for (const k in l.attrs) t.push(l.attrs[k].array.buffer); } } catch (err) { r = { error: String(err && err.stack || err) }; } }
+  else if (m.type === 'skin') { try { const W = B.world, { skins } = await import('../life/creature-lay.js'); r = skins(m.spec, W).map((g) => { const o = raw(g), b = g.boundingBox; o.lo = [b.min.x, b.min.y, b.min.z]; o.hi = [b.max.x, b.max.y, b.max.z]; t.push(o.index.buffer); for (const k in o.attrs) t.push(o.attrs[k].array.buffer); return o; }); } catch { r = null; } }
   postMessage({ job: m.job, id: m.id, r }, [...new Set(t)]);
 };

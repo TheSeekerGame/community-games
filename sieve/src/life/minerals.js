@@ -9,6 +9,7 @@ import { Rng } from '../core/hash.js';
 import { mix, shift } from '../core/color.js';
 import { clamp, lerp, TAU, cross, norm, dot } from '../core/math.js';
 import { Loom, GOLD, UP, mad, mad2, ray, across, mix3, ramp, curve, limb, shard, spend } from './plantkit.js';
+import { slides } from './slide.js';
 
 export const MINERAL = { crystal: [260, 70, 16], stone: [260, 70, 16] };
 //            Still Tide Ember Haze Gale Glass Loam Spark, how common
@@ -111,6 +112,6 @@ export function buildMineral(spec, world) {
   const found = spec.ore ? 'lode' : spec.loose ? 'scree' : null; if (spec.ore) { x.C = ramp([shift(pal.rock, { l: -0.2, c: 0.7 }), shift(pal.rock, { l: -0.12, c: 0.8 }), shift(pal.rock, { l: -0.05, c: 0.9 })]); x.metalC = ramp([shift(glow, { l: -0.24, c: 1.1 }), shift(glow, { l: -0.06, c: 1.15 }), shift(glow, { l: 0.08 })]); x.shine = 1.15; } else if (spec.loose) x.C = ramp([pal.rock, shift(pal.rock, { l: 0.06 }), shift(mix(pal.rock, pal.sand || pal.rock, 0.4), { l: 0.1 })]);
   if (found) FOUND[found](x); else FORMS[form](x);
   const B = MINERAL[spec.role], looms = B.map((n) => { return spend(new Loom({ bend: 0, low: 0.55 }), x.parts, n); }), [h, w] = looms[0].extent(), s = spec.size / h, radius = x.r0 * s;
-  return { lods: looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.06 * radius)), height: spec.size, radius, reach: w * s, doubleSide: gem || !!found, wrap: gem ? 0.35 : 0.06, swept: x.swept, hollow: !!x.hollow, stance: found || form, organ: spec.role };
+  return { lods: slides(looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.06 * radius))), height: spec.size, radius, reach: w * s, doubleSide: gem || !!found, wrap: gem ? 0.35 : 0.06, swept: x.swept, hollow: !!x.hollow, stance: found || form, organ: spec.role };
 }
 const i0 = (T, k, t) => T[k][t] ?? 0;

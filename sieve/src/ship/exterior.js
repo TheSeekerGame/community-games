@@ -183,7 +183,7 @@ export class Exterior {
   constructor(S) {
     this.root = new THREE.Group(); this.mat = outsideMaterial(S); this.uPower = S.uPower;
     const b = hullMesh(); b.add(roots()); b.add(engine()); const geo = b.build({ crease: 42 });
-    const cells = new Cells([-6, -0.4, -10.6], [6, 5.6, 9.2], 0.08).fill(geo); bake(geo, cells, null, { reach: 0.7, strength: 0.9 });
+    const cells = new Cells([-6, -0.4, -10.6], [6, 5.6, 9.2], 0.08).fill(geo); this.ready = bake(geo, cells, null, { reach: 0.7, strength: 0.9 });
     const add = (g, parent = this.root) => { const o = cast(new THREE.Mesh(g, this.mat)); parent.add(o); return o; };
     this.hull = add(geo); this.triangles = b.triangles;
     // fins: left, right (mirrored), top

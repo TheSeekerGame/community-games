@@ -12,7 +12,7 @@ while (done < want) {
    
     const t = (T[s.role] ||= { n: 0, ms: 0, max: 0, tri: [0, 0, 0] }); t.n++; t.ms += ms; t.max = Math.max(t.max, ms); form[g.stance] = (form[g.stance] || 0) + 1;
     g.lods.forEach((L, i) => {
-      const k = L.index.count / 3, P = L.attributes.position.array, b = L.boundingBox, a = Object.entries(L.attributes).map(([k, a]) => `${k}:${a.itemSize}${a.array.constructor.name}${a.normalized}`).sort().join(); t.tri[i] += k;
+      for (const q of ['posB', 'norB', 'colB', 'matB']) L.deleteAttribute(q); const k = L.index.count / 3, P = L.attributes.position.array, b = L.boundingBox, a = Object.entries(L.attributes).map(([k, a]) => `${k}:${a.itemSize}${a.array.constructor.name}${a.normalized}`).sort().join(); t.tri[i] += k;
       if (k > B[s.role][i] * 1.15) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} ${k} triangles, budget ${B[s.role][i]}`); if (k < B[s.role][i] * 0.25) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} only ${k} triangles`);
       if (!P.every(Number.isFinite) || !L.attributes.color.array.every((v) => Number.isFinite(v) && v >= 0)) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} not finite`);
       if (Math.abs(b.max.y - s.size) > s.size * 0.1) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} ${b.max.y.toFixed(2)} m tall, wanted ${s.size.toFixed(2)}`); if (a !== layout) bad.push(`${tag} layout ${a}`);

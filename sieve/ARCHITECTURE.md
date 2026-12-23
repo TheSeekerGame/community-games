@@ -66,9 +66,13 @@ terra.wet(dir)          0..1 how damp the place is
 Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt, t, ...)`.
 
 - **life/flora.js** `buildFlora(spec, world)` -> `{ lods: [geo0, geo1, geo2], height, radius, reach, swept, hollow, doubleSide, wrap }` (kit attributes,
-  no DOM: also runs in a worker). Budgets in triangles for lods: tree 700/160/28, giant 2600/600/90, shrub 220/60/10, flower/fungus 160/40/8, tuft 24/9/4, reed 30/10/4, kelp 120/30/8.
+  no DOM: also runs in a worker). Budgets in triangles for lods: tree 700/180/48, giant 2600/600/130, shrub 220/64/16, flower/fungus 160/40/8, tuft 24/9/4, reed 30/10/4, kelp 120/30/8.
 - **life/minerals.js** `buildMineral(spec, world)` same shape, 260/70/16.
+- **life/slide.js** `slides(lods, kinds)`: near turns into far without a seam. Every corner of a level also knows its place in the next (`posB norB colB matB`); the shader
+  slides it there by distance (`lit({ morph })`), and at the end the two are the same picture, so `planet._fill` can put each plant in one list only. Dithering is for what is far
+  (`lit({ reach })`, each plant's own distance in `iVar.w`) and for a cell that has just arrived. Tests: `dev/slide.test.mjs`, and `dev/pops.js` in the running game: nothing near may ever blink.
 - **life/fauna.js** `makeCreature(spec, world)` -> `Creature { root, height, length, radius, setPose({ speed, turn, alert 0..1, look:[x,y,z]|null, state }), update(dt, t), dispose() }`.
+- **life/creature-lay.js** a species as shapes only (plan and skin), so that the workers can make it: `place.foresee()` asks for everyone who lives here ahead of time, `fauna.grown(spec)` says if it is there.
 - **life/herd.js** `class Herd { constructor({ stage, terra, world, eco, bus }) ; update(dt, t, player, clock, weather); near(pos, radius) -> [being]; ring(being, clean) ; dispose() }`.
 - **life/singular.js, life/counters.js** as in the fauna brief.
 - **ship/** `class Ship { root, interior, exterior, update(dt, t, state), anchors, floorAt(x, z), solids }` in the ship's local frame.
@@ -92,7 +96,7 @@ The rules behind the late game (doors, lamps, the other side):
   opens on, which star it points to. Kept as `memory(world).gate`. `gate.quiet` is true until the first door is open: nothing else asks
   for attention then. `game.path` lists the doors gone through, `game.letter` the pages found, `count.doors` how many were opened.
 - **game/ready.js** `Ready`: the flask, the buttons, hard places, and how far a ring can close (`cap(need)`).
-- **game/opening.js** `Opening`: the first thirteen seconds, and the one place (`SITE`) where every journey starts.
+- **game/opening.js** `Opening`: the first thirteen seconds, and the one place (`SITE`) where every journey starts. `STONES`: twelve loose stones laid there by hand (`planet.sow(id, dirs)`), so that the first cutter head is at hand.
 - **essence/pairs.js** the twenty-eight pair gifts; `acts.mods` holds what the held ones change, read where it happens.
 - How it looks: `ruins/gate.js`, `ruins/otherside.js`, `ruins/holds.js`, `ship/string.js`, `planet.ghosts/find/grow`. The letter: `story/letter.js`.
 

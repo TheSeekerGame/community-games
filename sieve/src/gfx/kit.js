@@ -150,23 +150,25 @@ export class Mesher {
 
   // -> THREE.BufferGeometry, indexed. crease: degrees; faces meeting flatter than this share a smooth normal.
   build({ crease = 40 } = {}) {
-    const n = this.count, pos = this.pos, faceN = new Float32Array(n), cosC = Math.cos(crease * Math.PI / 180) - 1e-6;
-    const groups = new Map(), key = (i) => `${Math.round(pos[i * 3] * 2048)},${Math.round(pos[i * 3 + 1] * 2048)},${Math.round(pos[i * 3 + 2] * 2048)}`;
-    const keys = new Array(n);
-    for (let f = 0; f < n; f += 3) {
-      const a = [pos[f * 3], pos[f * 3 + 1], pos[f * 3 + 2]], b = [pos[f * 3 + 3], pos[f * 3 + 4], pos[f * 3 + 5]], c = [pos[f * 3 + 6], pos[f * 3 + 7], pos[f * 3 + 8]];
-      const N = cross(sub(b, a), sub(c, a));                    // length = twice the area: larger faces weigh more
-      faceN[f] = N[0]; faceN[f + 1] = N[1]; faceN[f + 2] = N[2];
-      for (let k = 0; k < 3; k++) { const q = keys[f + k] = key(f + k); let g = groups.get(q); if (!g) groups.set(q, g = []); g.push(f); }
+    const n = this.count, pos = this.pos, col = this.col, mat = this.mat, bone = this.bone, faceN = new Float32Array(n), cosC = Math.cos(crease * Math.PI / 180) - 1e-6;
+    // corners that share a place (to 1/2048), found in a table of whole numbers: at[i] is the first corner there, next[] chains the faces in order
+    let size = 1024; while (size < n * 2) size *= 2; const T = new Int32Array(size).fill(-1), mask = size - 1, at = new Int32Array(n), head = new Int32Array(n).fill(-1), last = new Int32Array(n), next = new Int32Array(n).fill(-1), Q = new Int32Array(n * 3), R = Math.round;
+    for (let i = 0; i < n; i++) {
+      const x = Q[i * 3] = R(pos[i * 3] * 2048), y = Q[i * 3 + 1] = R(pos[i * 3 + 1] * 2048), z = Q[i * 3 + 2] = R(pos[i * 3 + 2] * 2048); let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791); h = (h ^ h >>> 15) & mask;
+      for (;; h = (h + 1) & mask) { const q = T[h]; if (q < 0) { T[h] = at[i] = i; head[i] = last[i] = i; break; } if (Q[q * 3] === x && Q[q * 3 + 1] === y && Q[q * 3 + 2] === z) { at[i] = q; next[last[q]] = i; last[q] = i; break; } }
     }
-    const P = [], Nn = [], C = [], M = [], B = this.bone ? [] : null, idx = new Uint32Array(n), seen = new Map(); let out = 0;
+    for (let f = 0; f < n; f += 3) {
+      const o = f * 3, ax = pos[o], ay = pos[o + 1], az = pos[o + 2], ux = pos[o + 3] - ax, uy = pos[o + 4] - ay, uz = pos[o + 5] - az, vx = pos[o + 6] - ax, vy = pos[o + 7] - ay, vz = pos[o + 8] - az;
+      faceN[f] = uy * vz - uz * vy; faceN[f + 1] = uz * vx - ux * vz; faceN[f + 2] = ux * vy - uy * vx;      // length = twice the area: larger faces weigh more
+    }
+    const P = [], Nn = [], C = [], M = [], B = bone ? [] : null, idx = new Uint32Array(n), K = 11, W = new Int32Array(n * K), k = new Int32Array(K); T.fill(-1); let out = 0;
     for (let i = 0; i < n; i++) {
       const f = i - i % 3, fx = faceN[f], fy = faceN[f + 1], fz = faceN[f + 2], fl = Math.hypot(fx, fy, fz) || 1; let x = 0, y = 0, z = 0;
-      for (const g of groups.get(keys[i])) { const gx = faceN[g], gy = faceN[g + 1], gz = faceN[g + 2], gl = Math.hypot(gx, gy, gz) || 1; if ((gx * fx + gy * fy + gz * fz) / (gl * fl) >= cosC) { x += gx; y += gy; z += gz; } }
+      for (let e = head[at[i]]; e >= 0; e = next[e]) { const g = e - e % 3, gx = faceN[g], gy = faceN[g + 1], gz = faceN[g + 2], gl = Math.hypot(gx, gy, gz) || 1; if ((gx * fx + gy * fy + gz * fz) / (gl * fl) >= cosC) { x += gx; y += gy; z += gz; } }
       const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
-      const k = `${keys[i]}|${Math.round(x * 100)},${Math.round(y * 100)},${Math.round(z * 100)}|${this.col[i * 3].toFixed(3)},${this.col[i * 3 + 1].toFixed(3)},${this.col[i * 3 + 2].toFixed(3)}|${this.mat[i * 4].toFixed(2)},${this.mat[i * 4 + 1].toFixed(2)},${this.mat[i * 4 + 2].toFixed(2)},${this.mat[i * 4 + 3].toFixed(2)}|${B ? this.bone[i] : 0}`;
-      let q = seen.get(k);
-      if (q === undefined) { q = out++; seen.set(k, q); P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); Nn.push(x, y, z); C.push(this.col[i * 3], this.col[i * 3 + 1], this.col[i * 3 + 2]); M.push(this.mat[i * 4], this.mat[i * 4 + 1], this.mat[i * 4 + 2], this.mat[i * 4 + 3]); if (B) B.push(this.bone[i]); }
+      k[0] = at[i]; k[1] = R(x * 100); k[2] = R(y * 100); k[3] = R(z * 100); k[4] = R(col[i * 3] * 1000); k[5] = R(col[i * 3 + 1] * 1000); k[6] = R(col[i * 3 + 2] * 1000); k[7] = R(mat[i * 4] * 100); k[8] = R(mat[i * 4 + 1] * 100); k[9] = R(mat[i * 4 + 2] * 100); k[10] = R(mat[i * 4 + 3] * 100) * 65536 + (B ? bone[i] : 0);
+      let h = 7; for (let j = 0; j < K; j++) h = Math.imul(h ^ k[j], 16777619); h = (h ^ h >>> 15) & mask; let q;
+      for (;; h = (h + 1) & mask) { q = T[h]; if (q < 0) { q = T[h] = out++; for (let j = 0; j < K; j++) W[q * K + j] = k[j]; P.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); Nn.push(x, y, z); C.push(col[i * 3], col[i * 3 + 1], col[i * 3 + 2]); M.push(mat[i * 4], mat[i * 4 + 1], mat[i * 4 + 2], mat[i * 4 + 3]); if (B) B.push(bone[i]); break; } let same = true; for (let j = 0; j < K; j++) if (W[q * K + j] !== k[j]) { same = false; break; } if (same) break; }
       idx[i] = q;
     }
     const g = new THREE.BufferGeometry();

@@ -11,7 +11,7 @@ import * as THREE from '../three.js';
 import { Rng, hash4 } from '../core/hash.js';
 import { clamp, lerp, norm, TAU } from '../core/math.js';
 import { lit } from '../gfx/materials.js';
-import { makeCreature, speciesOf, release } from './fauna.js';
+import { makeCreature, speciesOf, release, grown } from './fauna.js';
 import { makeFishMat } from './creature-mat.js';
 import { bearing, flat, far } from './creature-move.js';
 import { Cells } from './herd.js';
@@ -35,10 +35,10 @@ export class Shoal {
   }
   fishAt(pos) { let best = null, d = 60; for (const s of this.schools) { const k = far(s.pos, pos); if (k < d && !s.gone) { d = k; best = s.spec; } } return best; }
   _people(player) {
-    const P = player.pos, self = player.self, sees = (s) => s.veil < 0 || !self || self.sees(s.veil), T = this.terra; for (const s of this.schools) s.gone = !sees(s.spec) || far(s.home, P) > 105;
+    const P = player.pos, self = player.self, sees = (s) => s.veil < 0 || !self || self.sees(s.veil), T = this.terra; for (const s of this.schools) s.gone = !sees(s.spec) || far(s.home, P) > 125; if ((player.speed || 0) > 60) return;
     if (this.kinds.length) for (const key of this.cells.around(P, 78)) {
       if (this.schools.length >= 5) break; if (this.schools.some((s) => s.key === key)) continue; const r = new Rng(hash4(this.world.seed, key, 0xf15, 4), 'fish'); if (!r.chance(.62)) continue; const s = r.pick(this.kinds); if (!sees(s)) continue; let at = null;
-      for (let k = 0; k < 4 && !at; k++) { const d = this.cells.center(key, r.next(), r.next(), [0, 0, 0]), deep = T.sea - T.alt(d); if (deep > .35 + s.size * .4 && deep < 60) at = [d, deep]; } if (!at) continue; this._school(key, s, at, r);
+      for (let k = 0; k < 4 && !at; k++) { const d = this.cells.center(key, r.next(), r.next(), [0, 0, 0]), deep = T.sea - T.alt(d); if (deep > .35 + s.size * .4 && deep < 60) at = [d, deep]; } if (!at) continue; if (!grown(s)) { this.look = .3; return; } this._school(key, s, at, r);
     }
   }
   _school(key, spec, [d, deep], r) {

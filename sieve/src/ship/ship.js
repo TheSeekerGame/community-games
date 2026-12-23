@@ -54,7 +54,7 @@ export class Ship {
     this.ext = new Exterior(S); this.exterior = this.ext.root; this.root.add(this.exterior);
     const I = this.interior = new THREE.Group(); this.root.add(I); this.lampAt = [LAMP.galley, LAMP.table, LAMP.bunk, LAMP.heart, LAMP.garden, LAMP.helm, LAMP.tank, LAMP.terminal, LAMP.shelf];
     const b = buildInterior(), g = b.build({ crease: 38 }); this.triangles = { interior: b.triangles, exterior: this.ext.triangles };
-    if (bakeLight) { const c = new Cells([-3.7, 0.8, -7.2], [3.7, 5.1, 9.1], 0.065, (y, z) => (z > 8.75 ? 0 : z < -6.95 ? 9 : halfWidth(z, y, 0.1))).fill(g); bake(g, c, this.lampAt, { reach: 0.9, strength: 0.9 }); }
+    if (bakeLight) { const c = new Cells([-3.7, 0.8, -7.2], [3.7, 5.1, 9.1], 0.065, (y, z) => (z > 8.75 ? 0 : z < -6.95 ? 9 : halfWidth(z, y, 0.1))).fill(g); this.ready = Promise.all([this.ext.ready, bake(g, c, this.lampAt, { reach: 0.9, strength: 0.9 })]); } else this.ready = this.ext.ready;      // the light in it, worked out in workers
     this.inMat = insideMaterial(S); this.cabin = cast(new THREE.Mesh(g, this.inMat)); I.add(this.cabin);
     this.lampAt.forEach((l, i) => S.uLampP.value[i].set(l[0], l[1], l[2], l[3]));
     this.coffee = new CoffeeMachine(); this.coffee.root.position.set(...MACHINE); this.coffee.root.rotation.y = Math.PI / 2; I.add(this.coffee.root);

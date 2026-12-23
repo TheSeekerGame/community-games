@@ -15,22 +15,28 @@ import * as THREE from '../three.js';
 import { cast, LAYER } from '../gfx/materials.js';
 import { clamp, TAU } from '../core/math.js';
 import { hash2, unit } from '../core/hash.js';
-import { Skin } from './creature-mesh.js';
 import { Pose, Walk, solveLeg } from './gait.js';
-import { groundPlan } from './creature-plan.js';
-import { growParts, skinGround } from './creature-parts.js';
-import { drifterPlan, flyerPlan, fishPlan } from './creature-float.js';
+import { planOf, lay } from './creature-lay.js';
 import { skinMat, lightMat, lightGeometry } from './creature-mat.js';
 
 const kinds = new Map();                                       // species in use, by spec.id
-const planOf = (spec, world) => (spec.role === 'drifter' ? drifterPlan : spec.role === 'flyer' ? flyerPlan : spec.role === 'fish' || spec.role === 'leviathan' ? fishPlan : (s, w) => growParts(groundPlan(s, w)))(spec, world);
-const lay = (X, low) => { const S = new Skin(low ? (X.crit ? .36 : .5) : X.crit ? .52 : X.kind === 'fish' ? .7 : 1, low); if (X.kind === 'drift' || X.kind === 'fly' || X.kind === 'fish' || X.kind === 'leviathan') for (const f of X.parts) f(S); else skinGround(X, S); return S.build(); };
+const keyOf = (s) => `${s.id}:${s.size.toFixed(3)}`;
+// skins made ahead of time in the workers: by key, when it was asked for, or what came back. One world's at a time.
+const laid = new Map(); let whose = null;
+// owner: any object that stands for the world; ask(spec, done): done([{ index, attrs, lo, hi } x 2]) or done(null)
+export function foresee(owner, list, ask) {
+  if (whose !== owner) { laid.clear(); whose = owner; }
+  for (const s of list) { const k = keyOf(s); if (laid.has(k) || kinds.has(k)) continue; laid.set(k, performance.now()); ask(s, (r) => { if (whose === owner) r ? laid.set(k, r) : laid.delete(k); }); }
+}
+// can one of these be made without holding the game up? (No answer in four seconds: then it is made here after all)
+export const grown = (spec) => { const l = laid.get(keyOf(spec)); return typeof l !== 'number' || performance.now() - l > 4000; };
+const sewn = (r) => { const g = new THREE.BufferGeometry(); for (const k in r.attrs) { const a = r.attrs[k]; g.setAttribute(k, new THREE.BufferAttribute(a.array, a.size, a.norm)); } g.setIndex(new THREE.BufferAttribute(r.index, 1)); g.boundingBox = new THREE.Box3(new THREE.Vector3(...r.lo), new THREE.Vector3(...r.hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); return g; };
 
 // a species: one plan, two skins, its lights. Counted, and let go when the last of its kind leaves.
 export function speciesOf(spec, world) {
-  const key = `${spec.id}:${spec.size.toFixed(3)}`; let s = kinds.get(key);
+  const key = keyOf(spec); let s = kinds.get(key);
   if (!s) {
-    const plan = planOf(spec, world); s = { key, plan, refs: 0, geo: [lay(plan, false), lay(plan, true)], glow: plan.lights.length ? lightGeometry(plan.lights, plan.C.glow) : null };
+    const plan = planOf(spec, world), made = laid.get(key); s = { key, plan, refs: 0, geo: Array.isArray(made) ? made.map(sewn) : [lay(plan, false), lay(plan, true)], glow: plan.lights.length ? lightGeometry(plan.lights, plan.C.glow) : null };
     if (plan.legs.length || plan.kind === 'coil' || plan.kind === 'foot') s.bow = bowOf(plan);
     kinds.set(key, s);
   }

@@ -21,6 +21,7 @@ export class Craft {
   save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal }; }
   stat(id, k, no = 0) { return this.gear[id]?.stats?.[k] ?? no; }
   has(id) { return !!this.gear[id]; }
+  get basic() { return !this.gear.cutter?.parts?.length; }      // still the cutter one set out with: the first thing to do something about
   _think(test) { const out = []; for (const p of Object.values(PLANS)) if (!this.ideas.includes(p.id) && test(p.idea)) { this.ideas.push(p.id); out.push(p.id); } return out; }
   meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
   scanned(role) { return this._think((i) => i?.scan === role); }
@@ -29,7 +30,7 @@ export class Craft {
       const plan = PLANS[id], used = new Map(), slots = plan.slots.map((slot) => { const F = items.filter((x) => fits(slot, x)).sort((a, b) => goodFor(slot, b) - goodFor(slot, a)), left = (x) => (x.count || 1) - (used.get(x) || 0), best = F.find((x) => left(x) >= slot.n) || F.reduce((a, x) => (!a || left(x) > left(a) ? x : a), null), have = best ? Math.max(0, Math.min(slot.n, left(best))) : 0; if (best) used.set(best, (used.get(best) || 0) + have); return { slot: slot.id, needs: slot.needs, n: slot.n, fits: F, best, have, full: have >= slot.n }; });
       const ready = slots.every((s) => s.full), picks = Object.fromEntries(slots.map((s) => [s.slot, s.best])), now = this.gear[id]?.stats, then = ready ? this.preview(id, picks) : null, better = !now ? true : ready ? Object.keys(then).some((k) => then[k] > now[k] + 1e-6) : false; return { plan: id, fresh: !this.seen.has(id), slots, ready, better, owned: !!this.gear[id] };
     });
-    const at = (s) => (s.ready && s.better ? 0 : s.ready ? 3 : 1) + (s.owned && !s.ready ? 0.5 : 0) - s.slots.reduce((a, q) => a + q.have / q.n, 0) / s.slots.length * 0.9; return L.sort((a, b) => at(a) - at(b));
+    const at = (s) => (s.plan === 'cutter' && this.basic ? -9 : 0) + (s.ready && s.better ? 0 : s.ready ? 3 : 1) + (s.owned && !s.ready ? 0.5 : 0) - s.slots.reduce((a, q) => a + q.have / q.n, 0) / s.slots.length * 0.9; return L.sort((a, b) => at(a) - at(b));
   }
   parts(id, picks) { return PLANS[id].slots.map((s) => { const x = picks[s.id]; return { slot: s.id, kind: x.kind, species: x.species ?? x.seed, name: x.name || '', props: propsOf(x), tint: x.tint || null, n: s.n }; }); }
   preview(id, picks) { return PLANS[id].does(this.parts(id, picks)); }

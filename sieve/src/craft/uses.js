@@ -16,6 +16,7 @@ export const ABOUT = {
   bike: 'Fast travel on land and over water. Press H anywhere to get on or off.', scooter: 'Pulls you through water. Hold Space while swimming.',
   drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.', hold: 'Makes the ship bigger: more room in the storage.',
 };
+export const UPGRADE = 'Yours is the basic version. Better parts cut harder things.';      // said of the cutter one sets out with
 export const ROWS = {
   cutter: [{ key: 'band', label: 'Cuts', say: (v) => CUTS[v] || '', by: ['hard'] }, { key: 'speed', label: 'Cutting speed', say: (v) => more(v, 0.85), by: ['light', 'live'] }, { key: 'gain', label: 'Pieces', say: (v) => more(v), by: ['clear'] }],
   rod: [{ key: 'far', label: 'Bigger fish', say: (v) => more(v), by: ['light'] }, { key: 'lure', label: 'Wait for a bite', say: (v) => more(1 - v), by: ['live'] }, { key: 'ease', label: 'Easier to pull in', say: (v) => more(1 + v * 2), by: ['springy'] }],
@@ -33,6 +34,6 @@ export const ROWS = {
 const BARE = { room: 10, store: 12, glide: 0, lure: 0, ease: 0, speed: 1, light: 1, far: 1 };
 export const none = (plan, key) => (plan === 'bike' ? { speed: 6.8, leap: 0 }[key] : BARE[key] ?? 1);
 // where such matter usually comes from
-export const fromWhat = (prop, n) => ({ hard: n > 3 ? 'metal' : 'stone', light: 'plants', springy: 'wood, reeds', live: 'metal, crystal', clear: 'crystal' }[prop]);
+export const fromWhat = (prop, n) => ({ hard: n > 3 ? 'metal' : 'loose stone', light: 'plants', springy: 'wood, reeds', live: 'metal, crystal', clear: 'crystal' }[prop]);
 export const GROUPS = [['tools', 'Tools'], ['vehicles', 'Vehicles'], ['ship', 'Ship']];
 export const groupOf = (plan) => PLANS[plan]?.group || 'tools';

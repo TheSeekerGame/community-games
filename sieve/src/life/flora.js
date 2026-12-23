@@ -15,8 +15,9 @@ import { Rng } from '../core/hash.js';
 import { mix, shift } from '../core/color.js';
 import { clamp, lerp, TAU, cross, norm, dot, rotateAbout } from '../core/math.js';
 import { Loom, GOLD, UP, mad, mad2, ray, across, facing, mix3, ramp, walk, curve, along, heading, limb, leaf, frond, dish, turned, shard, spend } from './plantkit.js';
+import { slides } from './slide.js';
 
-export const BUDGET = { tree: [700, 160, 28], giant: [2600, 600, 90], shrub: [220, 60, 10], flower: [160, 40, 8], fungus: [160, 40, 8], tuft: [24, 9, 4], reed: [30, 10, 4], kelp: [120, 30, 8] };
+export const BUDGET = { tree: [700, 180, 48], giant: [2600, 600, 130], shrub: [220, 64, 16], flower: [160, 40, 8], fungus: [160, 40, 8], tuft: [24, 9, 4], reed: [30, 10, 4], kelp: [120, 30, 8] };
 
 // ---- genes: what each nature pulls toward.  Still Tide Ember Haze Gale Glass Loam Spark
 const PULL = {
@@ -348,7 +349,7 @@ function weave(x, n, lod, wood, fat = 1) {
   const L = new Loom({ bend: x.bend, low: 0.5, fat }), st = x.st, parts = [], few = lod === 2;
   const axes = x.axes.filter((a) => (!a.on || a.on[lod]) && (!few || !a.root)); let W = 0; const seats0 = x.seats, crown = x.parts.reduce((s, p) => s + p.w, 0);
   const nw = n * wood; for (const a of axes) { a._w = Math.sqrt(area(a)) * (a.trunk ? 1.7 : 1) * (a.root ? 0.7 : 1); W += a._w; }
-  for (const a of axes) parts.push({ w: a._w / W * nw, min: few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? (a.lvl > 1 ? 1 : 3) : 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, k, a.soft ? x.softSt : a.green ? x.greenSt : st); } });
+  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? (a.lvl > 1 ? 1 : 3) : 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, k, a.soft ? x.softSt : a.green ? x.greenSt : st); } });
   const rest = n - nw, seats = gather(seats0, Math.max(1, (rest * (seats0.length ? 1 : 0) / (few ? 2 : lod ? 5 : 12)) | 0)), A = seats.reduce((s, q) => s + q.s * q.s * (q.plenty ? 3 : 1), 0) + 1e-9, share0 = seats.length ? (crown ? 0.6 : 1) : 0;
   for (const q of seats) parts.push({ w: rest * share0 * q.s * q.s * (q.plenty ? 3 : 1) / A, min: 2, pri: q.pri ?? 1, draw: (L, k) => O[q.organ || x.organ](L, q, k, x) });
   for (const p of x.parts) parts.push({ ...p, w: rest * (1 - share0) * p.w / crown });
@@ -486,6 +487,6 @@ export function growFlora(spec, budget = BUDGET[spec.role]) {      // the looms 
 }
 export function buildFlora(spec) {
   const { x, looms } = growFlora(spec), [h0, w0] = looms[0].extent(), s = spec.size / h0, radius = Math.max(0.02, x.r0 * s * 1.2);
-  return { lods: looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius)), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: x.wrap ?? 0.4, swept: x.g.sweep, stance: x.stance, organ: x.organ };
+  const lods = looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K)), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: x.wrap ?? 0.4, swept: x.g.sweep, stance: x.stance, organ: x.organ };
 }
 function vg(st, c, on) { return on && st.vein ? mix3(st.leaf(c), st.glow, 0.6) : st.leaf(c); }

@@ -6,21 +6,25 @@ import { ecologyOf } from '../essence/ecology.js';
 import { graft, gather, water as waterOf, nearness } from '../essence/self.js';
 import { hash2 } from '../core/hash.js';
 import { len, clamp } from '../core/math.js';
+import { foresee } from '../life/fauna.js';
+import { STONES } from './opening.js';
 import * as THREE from '../three.js';
 
 const TAKE = { flower: 'ring', fungus: 'ring', shrub: 'ring', crystal: 'ring', kelp: 'ring', reed: 'ring' };
 export class Place {
   constructor(game, body) {
     const { stage, bus } = game; this.game = game; this.body = body; this.world = body.world; this.eco = ecologyOf(this.world); this.air = airOf(this.world); this.planet = new Planet({ stage, world: this.world, eco: this.eco, quality: game.quality.ground }); this.terra = this.planet.terra; this.planet.sees = (v) => game.self.sees(v);
-    this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; this.hits = []; this.seen = new Set(); this.alive = true; void bus;
+    this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; if (this.world.seed === STONES.seed && this.world.kind === STONES.kind) { const s = this.eco.minerals.find((m) => m.loose); if (s) this.planet.sow(s.id, STONES.at); } this.hits = []; this.seen = new Set(); this.alive = true; void bus;
   }
   // the parts that only matter near the ground are made when you get there
   wake(from) {
-    if (this.living) return; this.living = true; const G = this.game, M = G.mods, o = { stage: G.stage, terra: this.terra, world: this.world, eco: this.eco, bus: G.bus, self: G.self, planet: this.planet, from }; const make = (name, f) => { try { const x = f(); if (x) this.parts[name] = x; } catch (e) { console.error(`${name}:`, e); } };
+    if (this.living) return; this.living = true; this.foresee(); const G = this.game, M = G.mods, o = { stage: G.stage, terra: this.terra, world: this.world, eco: this.eco, bus: G.bus, self: G.self, planet: this.planet, from }; const make = (name, f) => { try { const x = f(); if (x) this.parts[name] = x; } catch (e) { console.error(`${name}:`, e); } };
     if (M.herd) make('herd', () => new M.herd.Herd({ ...o, known: this.memory.friends || (this.memory.friends = []) })); if (M.fish && this.terra.sea !== null) make('shoal', () => new M.fish.Shoal(o));
     if (M.singular && this.eco.singular && !G.gate.quiet) make('singular', () => new M.singular.Singular({ ...o, spec: this.eco.singular, taken: this.memory.note === 'taken', left: this.memory.note === 'left' })); if (M.counters && this.world.kind === 'land' && !G.gate.quiet) make('counters', () => new M.counters.Counters(o));
     if (M.remainders) make('ruins', () => { const x = new M.remainders.Remainders(o); x.pointTo = () => (this.parts.answer?.pos && !this.parts.answer.taken ? this.parts.answer.pos : this.parts.singular?.pos || null); return x; }); if (M.landmarks?.Landmarks) make('marks', () => new M.landmarks.Landmarks(o)); if (M.elsewhere && !G.early) make('elsewhere', () => new M.elsewhere.Elsewhere({ ...o, kept: this.memory.echoes, opened: this.memory.opened })); if (M.holds && !G.gate.quiet) make('holds', () => new M.holds.Holds({ ...o, taken: this.memory.holds || [] })); if (this.parts.herd) this.parts.herd.goal = (b) => G.gate.goal(b.pos); if (!M.otherside && !G.early) this.answer(from);
   }
+  // who lives here is drawn in the workers before anybody is needed, once the ground is there
+  foresee() { if (this.foreseen) return; this.foreseen = true; const e = this.eco; foresee(this, [...e.fauna, ...(this.terra.sea === null ? [] : e.fish || []), ...(e.singular ? [e.singular] : [])], (s, done) => this.planet.skin(s, done)); }
   // the one thing here that grew for who you are now. It stays: when you change it notices and grows again.
   answer(from) {
     const G = this.game, M = G.mods, p = this.parts, key = p.answerKey = `${G.self.rings.length}:${G.self.seed}`; if (!M.answer || !['land', 'dark'].includes(this.world.kind) || p.answer || !this.living) return;
@@ -28,7 +32,7 @@ export class Place {
   }
   sleep() { if (!this.living) return; this.living = false; for (const k in this.parts) { try { this.parts[k]?.dispose?.(); } catch (e) { console.error(e); } } this.parts = {}; }
   update(dt, t, eye, look, o) {
-    const G = this.game, c = G.sky.clock, w = G.sky.weather; this.planet.update(dt, t, eye, look, o); if (!this.living) return; const P = G.person(), p = this.parts;
+    const G = this.game, c = G.sky.clock, w = G.sky.weather; this.planet.update(dt, t, eye, look, o); if (!this.foreseen && this.planet.ready) this.foresee(); if (!this.living) return; const P = G.person(), p = this.parts;
     const run = (k, f) => { if (p[k]) try { f(p[k]); } catch (e) { if (!this.seen.has(k)) { this.seen.add(k); console.error(`${k}:`, e); } } };
     const M = G.acts.mods; if (this.still > 0) this.still -= dt; run('herd', (x) => x.update(this.still > 0 ? 0 : dt, t, P, c, w)); if (p.elsewhere) { p.elsewhere.glimmer = M?.glimmer || 0; p.elsewhere.bare = M?.thin || 0; } run('shoal', (x) => x.update(dt, t, P, c, w)); run('singular', (x) => x.update(dt, t, P, c, w)); run('counters', (x) => x.update(dt, t, P, c, w, this.memory.taken.length)); run('ruins', (x) => x.update(dt, t, P, c)); run('marks', (x) => x.update(dt, t, P, c)); run('answer', (x) => x.update(dt, t, P)); run('holds', (x) => x.update(dt, t, P)); run('elsewhere', (x) => x.update(dt, t, P, this._seats || (this._seats = () => this.parts.ruins?.near?.(G.person().pos, 120))));
   }

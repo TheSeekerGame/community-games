@@ -40,11 +40,12 @@ export class Planet {
     const face = Math.PI / 2 * this.R; this.face = face; this.maxLevel = Math.max(4, Math.round(Math.log2(face / 42))); this.index = new THREE.BufferAttribute(indices().index, 1);
     this.K = 1.3 * quality; this.coverShare = 1; this.roots = []; for (let f = 0; f < 6; f++) this.roots.push(this._node(f, 0, 0, 0));
     this.classes = CLASS.map((c) => ({ ...c, level: Math.max(1, Math.round(Math.log2(face / c.cell))), cells: new Map(), list: [], at: null, species: [], thick: [], large: [] }));
-    this.species = []; this.taken = new Set(); this.clears = []; this.holes = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }; this._f = [0, 0, 0]; this._d = [0, 0, 0]; this._v = new THREE.Vector3();
+    this.species = []; this.taken = new Set(); this.clears = []; this.sown = []; this.holes = { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }; this._f = [0, 0, 0]; this._d = [0, 0, 0]; this._v = new THREE.Vector3();
     for (const s of [...eco.flora, ...eco.minerals]) if (s.role !== 'tuft') this._species(s, eco.minerals.includes(s));
-    this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.stats = {};
+    this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.clock = { value: 0 }; this.lead = 4; this.coverAt = { F: null, k: 0, half: 0, e: [0, 0, 0], d: new THREE.Vector3(), m: 0 }; this.stats = {};
   }
   _ask(msg, done, transfer) { const P = this.pool; let b = 0; for (let i = 1; i < P.w.length; i++) if (P.load[i] < P.load[b]) b = i; msg.job = P.job++; msg.id = this.id; P.load[b]++; P.open.set(msg.job, (r) => { if (this.alive && r) done(r); else if (this.alive) done(null); }); P.w[b].postMessage(msg, transfer || []); }
+  skin(spec, done) { this._ask({ type: 'skin', spec }, done); }      // the skin of a creature (life/fauna.js foresee)
   get busy() { let n = 0; for (const l of this.pool.load) n += l; return n; }
 
   // ---- ground
@@ -53,16 +54,22 @@ export class Planet {
     return { face, level, ix, iy, size, c: [d[0] * r, d[1] * r, d[2] * r], rad: size * 0.74 + Math.min(500, size * 0.5), hi: 900, mesh: null, kids: null, asked: false, used: 0, key: keyOf(face, level, ix, iy) };
   }
   _kids(n) { if (!n.kids) n.kids = [0, 1, 2, 3].map((k) => this._node(n.face, n.level + 1, n.ix * 2 + (k & 1), n.iy * 2 + (k >> 1))); return n.kids; }
-  _dist(n, e) { return Math.max(0, Math.hypot(n.c[0] - e[0], n.c[1] - e[1], n.c[2] - e[2]) - n.rad); }
+  _dist(n, e) { const x = n.c[0] - e[0], y = n.c[1] - e[1], z = n.c[2] - e[2]; return Math.max(0, Math.sqrt(x * x + y * y + z * z) - n.rad); }
   _build(n) {
     n.asked = true;
     this._ask({ type: 'chunk', face: n.face, level: n.level, ix: n.ix, iy: n.iy }, (r) => {
       if (!r) { n.asked = false; return; }
       const g = new THREE.BufferGeometry(); g.setAttribute('aPos', new THREE.BufferAttribute(r.pos, 4)); g.setAttribute('aNor', new THREE.BufferAttribute(r.nor, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(r.col, 4, true)); g.setIndex(this.index); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), r.radius);
-      const m = new THREE.Mesh(g, this.mat); m.matrixAutoUpdate = true; const par = this.K * n.size * 2, a = par * 0.62, b = par * 0.94; m.onBeforeRender = () => { this.mat.uniforms.uMorph.value.set(n.level ? a : 1e9, n.level ? b : 2e9); this.mat.uniformsNeedUpdate = true; };
-      n.c = r.center; n.rad = r.radius; n.hi = r.hi; n.mesh = m; n.used = this.tick; m.visible = false; this.stage.add(m, r.center); this.nodes.set(n.key, n);
+      const m = new THREE.Mesh(g, this._mat(n.level)); m.renderOrder = 1;      /* after all that stands on it or in front of it: what is covered is not lit */
+      n.c = r.center; n.rad = r.radius; n.hi = r.hi; n.mesh = m; n.used = this.tick; m.userData.at = r.center; this.nodes.set(n.key, n); this.came = true;
     });
   }
+  // one material for each size of piece: the same program and the same uniforms but for where it melts into the next size
+  _mat(l) {
+    const M = this.mats || (this.mats = []); if (!M.length) for (let i = this.maxLevel; i >= 0; i--) { M[i] = new THREE.ShaderMaterial({ name: 'ground', vertexShader: this.mat.vertexShader, fragmentShader: this.mat.fragmentShader, uniforms: { ...this.mat.uniforms, uMorph: { value: new THREE.Vector2(1e9, 2e9) } } }); }
+    return M[l];
+  }
+  _melt() { if (this.K === this._mk || !this.mats) return; this._mk = this.K; for (let l = 1; l < this.mats.length; l++) { const par = this.K * this.face / 2 ** l * 2; this.mats[l].uniforms.uMorph.value.set(par * 0.62, par * 0.94); } }
   _visit(n, e) {
     const d = this._dist(n, e); if (d > this.horizon + Math.sqrt(2 * this.R * Math.max(0, n.hi + 200)) || d > this.fogFar) return true;
     let split = n.level < this.maxLevel && d < n.size * this.K && n.level < this.capLevel;
@@ -70,9 +77,12 @@ export class Planet {
     if (n.mesh) { n.used = this.tick; this.show.push(n); } else if (!n.asked) this.want.push([-1, n]);
   }
   _ground(e, speed) {
+    // a step of less than 0.3 m changes nothing here, if nothing has come and nothing is missing; looked at again three times a second all the same
+    const G = this._ge || (this._ge = [1e9, 0, 0, 0, 0]); if (!this.came && this.show && this.want.length === 0 && this.tick - G[3] < 20 && G[4] === this.K && (this.tick & 63) !== 0 && Math.abs(G[0] - e[0]) + Math.abs(G[1] - e[1]) + Math.abs(G[2] - e[2]) < 0.3) return;
+    this.came = false; G[0] = e[0]; G[1] = e[1]; G[2] = e[2]; G[3] = this.tick; G[4] = this.K;
     const alt = Math.hypot(e[0], e[1], e[2]) - this.R; this.horizon = Math.sqrt(Math.max(0, 2 * this.R * Math.max(2, alt) + alt * alt)); const q = this.fast ? 0.8 : 1; this.fast = speed > 700 * q ? (speed > 3000 * q ? 3 : 1) : 0; this.capLevel = this.fast ? this.maxLevel - this.fast : 99;
     this.show = this.show || []; this.show.length = 0; this.want.length = 0; for (const r of this.roots) this._visit(r, e);
-    for (const n of this.drawn) if (n.mesh) n.mesh.visible = false; this.drawn.clear(); for (const n of this.show) { n.mesh.visible = true; this.drawn.add(n); }
+    this._melt(); for (const n of this.show) { n.shown = this.tick; if (!this.drawn.has(n)) { this.drawn.add(n); this.stage.add(n.mesh, n.mesh.userData.at); } } for (const n of this.drawn) if (n.shown !== this.tick) { this.drawn.delete(n); if (n.mesh) this.stage.remove(n.mesh); }
     this.want.sort((a, b) => a[0] - b[0]); let room = this.pool.w.length * 3 - this.busy; for (const [, n] of this.want) { if (room-- <= 0) break; this._build(n); }
     if ((this.tick & 63) === 0 && this.nodes.size > this.keep) for (const [k, n] of this.nodes) if (n.level > 0 && this.tick - n.used > 400) { this.stage.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; n.asked = false; this.nodes.delete(k); if (this.nodes.size < this.keep * 0.8) break; }
   }
@@ -84,10 +94,10 @@ export class Planet {
     this._ask({ type: 'plant', spec, mineral }, (r) => { if (!r || r.error) { if (r) console.error('plant', spec.role, spec.id, r.error); return; } this._models(sp, r); });
   }
   _models(sp, r) {
-    const s = sp.spec, tall = s.size * larger(s), far = sp.cls.far * (s.role === 'tree' ? clamp(s.size / 13, 0.6, 1.15) : s.role === 'giant' ? 1 : clamp(0.55 + tall * 0.35, 0.5, 1.3)), d1 = Math.min(far * 0.3, clamp(tall * 2.3, 8, 70)), d2 = Math.min(far * 0.62, clamp(tall * 8.5, 24, 300)); sp.d = [d1, d2, far]; sp.height = r.height; sp.radius = r.radius; sp.hollow = !!r.hollow; sp.swept = r.swept > 0.4;      // swept: all lean downwind
+    const s = sp.spec, tall = s.size * larger(s), far = sp.cls.far * (s.role === 'tree' ? clamp(s.size / 13, 0.6, 1) : s.role === 'giant' ? 1 : clamp(0.55 + tall * 0.35, 0.5, 1)), d1 = Math.min(far * 0.3, clamp(tall * 2.3, 8, 70)), d2 = Math.min(far * 0.62, clamp(tall * 8.5, 24, 300)); sp.d = [d1, d2, far]; const slide = [[d1 * 0.45, d1], [Math.min(d1 * 1.2 + 4, d2 * 0.7), d2], null]; sp.height = r.height; sp.radius = r.radius; sp.hollow = !!r.hollow; sp.swept = r.swept > 0.4;      // swept: all lean downwind
     sp.lods = r.lods.map((g, i) => {
       const G = new THREE.InstancedBufferGeometry(); for (const k in g.attrs) G.setAttribute(k, new THREE.BufferAttribute(g.attrs[k].array, g.attrs[k].size, g.attrs[k].norm)); G.setIndex(new THREE.BufferAttribute(g.index, 1)); G.instanceCount = 0;
-      const fade = [[-2, -1, d1 * 0.86, d1], [d1 * 0.86, d1, d2 * 0.86, d2], [d2 * 0.86, d2, far * 0.82, far]][i], mat = lit({ name: 'plant', instanced: true, glow: sp.spec.niche?.under && sp.spec.glows ? 5 : 1, grain: i < 2 ? 0.75 : 0, doubleSide: r.doubleSide, wrap: r.wrap ?? 0.35, fade, complement: i === 1, extra: GROW, uniforms: { uBirth: sp.birth, uRise: { value: sp.rise }, uVeil: { value: LIFTED[s.veil] || LIFTED[0] } } });
+      const mat = lit({ name: 'plant', instanced: true, glow: sp.spec.niche?.under && sp.spec.glows ? 5 : 1, grain: 0.75, doubleSide: r.doubleSide, wrap: r.wrap ?? 0.35, morph: g.attrs.posB ? slide[i] : null, reach: true, extra: GROW, uniforms: { uClock: this.clock, uBirth: sp.birth, uRise: { value: sp.rise }, uVeil: { value: LIFTED[s.veil] || LIFTED[0] } } });
       const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.visible = false; this.stage.add(m, this.anchor); if (i < 2 && s.role !== 'kelp') cast(m); return { m, G, mat, cap: 0, n: 0, buf: null, arr: null, cold: true };
     }); this.lastFill = -9; if (s.veil >= 0) this._ghostModel(sp);
   }
@@ -96,24 +106,27 @@ export class Planet {
   }
   _cells(C, e, speed) {
     if (!C.species.length) return; const n = 2 ** C.level, size = this.face / n, el = Math.hypot(e[0], e[1], e[2]), alt = el - this.R; if (C.at && Math.hypot(C.at[0] - e[0], C.at[1] - e[1], C.at[2] - e[2]) < size * 0.3 && !C.dirty) return; if (speed > (C.far > 500 ? 700 : 60) || alt > C.far * 1.5 + 700) { if (alt > C.far * 1.5 + 900) { C.list.length = 0; } return; }
-    C.at = [e[0], e[1], e[2]]; C.dirty = false; C.list.length = 0; const reach = C.far * 1.08, seen = new Set(), want = [];
+    C.at = [e[0], e[1], e[2]]; C.dirty = false; C.list.length = 0; const reach = C.far * 1.12, seen = new Set(), want = [];
     // walk a grid on the tangent plane and collect the nodes under it: exact across cube edges
     const u = [e[0] / el, e[1] / el, e[2] / el], [E, N] = this._axes(u), st = size * 0.62, k = Math.ceil(reach / st), p = this._d;
     for (let j = -k; j <= k; j++) for (let i = -k; i <= k; i++) { const a = i * st, b = j * st; if (a * a + b * b > (reach + size) ** 2) continue; for (let q = 0; q < 3; q++) p[q] = u[q] * this.R + E[q] * a + N[q] * b; faceOf(p, this._f); const f = this._f[0], x = clamp(Math.floor((this._f[1] + 1) / 2 * n), 0, n - 1), y = clamp(Math.floor((this._f[2] + 1) / 2 * n), 0, n - 1), key = keyOf(f, C.level, x, y); if (seen.has(key)) continue; seen.add(key); let c = C.cells.get(key); if (!c) { c = { key, sets: null, center: null, radius: size, f, x, y, asked: false }; C.cells.set(key, c); } c.used = this.tick; C.list.push(c); if (!c.asked) want.push([a * a + b * b, c]); }
-    want.sort((a, b) => a[0] - b[0]); for (const [, c] of want) { c.asked = true; this._ask({ type: 'scatter', face: c.f, level: C.level, ix: c.x, iy: c.y, species: C.thick }, (r) => { if (!r) { c.asked = false; return; } c.sets = r.sets; c.center = r.center; c.radius = r.radius; C.large.forEach((m, j) => { if (m > 1) for (let S = c.sets[j], i = 3; i < S.length; i += 8) S[i] *= m; }); for (const k of this.clears) this._clear(c, C, k); this._gone(c, C); this.lastFill = Math.min(this.lastFill, this.now - 0.22); }); }
+    want.sort((a, b) => a[0] - b[0]); for (const [, c] of want) { c.asked = true; this._ask({ type: 'scatter', face: c.f, level: C.level, ix: c.x, iy: c.y, species: C.thick }, (r) => { if (!r) { c.asked = false; return; } c.sets = r.sets; c.born = this.now; c.center = r.center; c.radius = r.radius; this._sow(c, C); C.large.forEach((m, j) => { if (m > 1) for (let S = c.sets[j], i = 3; i < S.length; i += 8) S[i] *= m; }); for (const k of this.clears) this._clear(c, C, k); this._gone(c, C); this.lastFill = Math.min(this.lastFill, this.now - 0.22); }); }
     if (C.cells.size > C.list.length * 3 + 60) for (const [k2, c] of C.cells) if (c.sets && this.tick - c.used > 900) C.cells.delete(k2);
   }
   _axes(u) { const t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; let x = t[1] * u[2] - t[2] * u[1], y = t[2] * u[0] - t[0] * u[2], z = t[0] * u[1] - t[1] * u[0]; const l = Math.hypot(x, y, z); x /= l; y /= l; z /= l; return [[x, y, z], [u[1] * z - u[2] * y, u[2] * x - u[0] * z, u[0] * y - u[1] * x]]; }
-  // which plants, in which detail, are worth drawing from here: sorted into buffers a few times a second
+  // which plants, in which detail, are worth drawing from here: sorted into buffers a few times a second, each into one.
+  // What is a little too far for a level gets the finer one (lead: as far as one gets before the next time), which by then looks
+  // the same as the coarser: so nothing is ever caught between two levels, however fast one runs past it
   _fill(e, look, cosHalf) {
-    this.lastFill = this.now; this.fillEye[0] = e[0]; this.fillEye[1] = e[1]; this.fillEye[2] = e[2]; this.fillDir.copy(look); this.anchor[0] = e[0]; this.anchor[1] = e[1]; this.anchor[2] = e[2]; const lx = look.x, ly = look.y, lz = look.z, sinHalf = Math.sqrt(1 - cosHalf * cosHalf); let total = 0;
-    for (const sp of this.species) { if (!sp.lods) continue; const [L0, L1, L2] = sp.lods, [d1, d2, d3] = sp.d, a2 = (d1 * 0.86) ** 2, b2 = d1 * d1, c2 = (d2 * 0.86) ** 2, e2 = d2 * d2, f2 = d3 * d3, tall = sp.height * 1.3 + 3; L0.n = L1.n = L2.n = 0; if (sp.k <= 0) { for (const L of sp.lods) { L.G.instanceCount = 0; L.m.visible = false; } continue; }
+    this.lastFill = this.now; this.fillEye[0] = e[0]; this.fillEye[1] = e[1]; this.fillEye[2] = e[2]; this.fillDir.copy(look); this.anchor[0] = e[0]; this.anchor[1] = e[1]; this.anchor[2] = e[2]; const lx = look.x, ly = look.y, lz = look.z, sinHalf = Math.sqrt(1 - cosHalf * cosHalf); const lead = this.lead, swept = this.world.air.windDir; let total = 0;
+    for (const sp of this.species) { if (!sp.lods) continue; const [L0, L1, L2] = sp.lods, [d1, d2, d3] = sp.d, b2 = (d1 + lead) ** 2, e2 = (d2 + lead) ** 2, f2 = (d3 + lead) ** 2, tall = sp.height * 1.3 + 3; L0.n = L1.n = L2.n = 0; if (sp.k <= 0) { for (const L of sp.lods) { L.G.instanceCount = 0; L.m.visible = false; } continue; }
       const thin = sp.spec.role === 'tree' ? d3 * 0.5 : 1e9, id = sp.i;
-      for (const c of sp.cls.list) { if (!c.sets) continue; const S = c.sets[sp.slot]; if (!S || !S.length) continue; const cx = c.center[0] - e[0], cy = c.center[1] - e[1], cz = c.center[2] - e[2], cr = c.radius + tall, cd = Math.hypot(cx, cy, cz); if (cd - cr > d3) continue; if (cd > cr) { const along = cx * lx + cy * ly + cz * lz, across = Math.sqrt(Math.max(0, cd * cd - along * along)); if (across * cosHalf - along * sinHalf > cr) continue; }
-        const near = cd < cr + 30, n = S.length;
+      for (const c of sp.cls.list) { if (!c.sets) continue; const S = c.sets[sp.slot]; if (!S || !S.length) continue; const cx = c.center[0] - e[0], cy = c.center[1] - e[1], cz = c.center[2] - e[2], cr = c.radius + tall, cd = Math.hypot(cx, cy, cz); if (cd - cr > d3 + lead) continue; if (cd > cr) { const along = cx * lx + cy * ly + cz * lz, across = Math.sqrt(Math.max(0, cd * cd - along * along)); if (across * cosHalf - along * sinHalf > cr) continue; }
+        const n = S.length, age = this.now - c.born, young = age < 1.5 && this.now > 1 ? 2 + 2 * Math.floor((c.born * 32) % 4096) : 0;
         for (let i = 0; i < n; i += 8) {
-          const s = S[i + 3]; if (s === 0) continue; const x = S[i] + cx, y = S[i + 1] + cy, z = S[i + 2] + cz, q = x * x + y * y + z * z; if (q > f2) continue; if (q > 900) { const along = x * lx + y * ly + z * lz; if (Math.sqrt(q - along * along + 1e-3) * cosHalf - along * sinHalf > tall * 1.2 + 4) continue; } if (q > thin * thin && S[i + 6] > 1.35 - 0.85 * (Math.sqrt(q) - thin) / (d3 - thin)) continue;
-          for (let l = 0; l < 3; l++) { if (l === 0 ? q > b2 : l === 1 ? q < a2 || q > e2 : q < c2) continue; const L = sp.lods[l]; if (L.n >= L.cap) this._room(L, L.n + 1); const o = L.n++ * 8, A = L.arr; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = s; A[o + 4] = sp.swept ? this.world.air.windDir + (S[i + 4] - 3.14) * 0.12 : S[i + 4]; A[o + 5] = S[i + 5]; A[o + 6] = S[i + 6]; A[o + 7] = 0; }
+          const s = S[i + 3]; if (s === 0) continue; const x = S[i] + cx, y = S[i + 1] + cy, z = S[i + 2] + cz, q = x * x + y * y + z * z; if (q > f2) continue; if (q > 900) { const along = x * lx + y * ly + z * lz; if (Math.sqrt(q - along * along + 1e-3) * cosHalf - along * sinHalf > tall * 1.2 + 4) continue; }
+          const far = thin > 1e8 ? d3 : Math.min(d3, thin + (1.35 - S[i + 6]) / 0.85 * (d3 - thin)); if (q > thin * thin && q > (far + lead) * (far + lead)) continue;      // a far forest is thinner: each tree of it has its own distance to be seen from
+          const L = q < b2 ? L0 : q < e2 ? L1 : L2; if (L.n >= L.cap) this._room(L, L.n + 1); const o = L.n++ * 8, A = L.arr; A[o] = x; A[o + 1] = y; A[o + 2] = z; A[o + 3] = s; A[o + 4] = sp.swept ? swept + (S[i + 4] - 3.14) * 0.12 : S[i + 4]; A[o + 5] = young ? young + Math.min(0.999, S[i + 5]) : S[i + 5]; A[o + 6] = S[i + 6]; A[o + 7] = far;
         } }
       for (const L of sp.lods) { L.G.instanceCount = L.n; L.m.visible = L.n > 0; if (L.n) { L.buf.clearUpdateRanges(); L.buf.addUpdateRange(0, L.n * 8); L.buf.needsUpdate = true; } total += L.n; } }
     this.stats.plants = total;
@@ -141,18 +154,31 @@ export class Planet {
         const mat = lit({ name: 'cover', doubleSide: true, wrap: 0.5, uniforms: { ...u, uCE: E, uCN: N }, extra: {
           parsV: 'attribute vec4 aCell; uniform sampler2D tNear; uniform vec3 uOrg, uCE, uCN; uniform vec2 uEye2, uShift; uniform vec4 uHoles[6]; uniform float uOrgAlt, uSpan, uWrapL, uReach, uInner, uR; varying float vTone;',
           vertEnd: `vec2 c = mod(aCell.xy - uShift, uWrapL) - uWrapL * 0.5, ab = c; vec2 uvN = ab / uSpan + 0.5 + uEye2 / uSpan; float dd = length(c);
-            vec4 mp = texture2D(tNear, uvN); float want = smoothstep(0.12, 0.7, mp.g + (mp.a - 0.5) * 0.5); float keep = step(aCell.z, want) * step(uInner, dd) * step(0.02, uvN.x) * step(uvN.x, 0.98) * step(0.02, uvN.y) * step(uvN.y, 0.98);
-            float sc = keep * (0.55 + 0.75 * aCell.w) * (0.55 + 0.6 * want) * (1.0 - smoothstep(uReach * 0.72, uReach, dd)) * ${scale.toFixed(2)};
+            vec4 mp = texture2D(tNear, uvN); float want = smoothstep(0.12, 0.7, mp.g + (mp.a - 0.5) * 0.5); float keep = step(aCell.z, want) * step(0.02, uvN.x) * step(uvN.x, 0.98) * step(0.02, uvN.y) * step(uvN.y, 0.98);
+            float sc = keep * (0.55 + 0.75 * aCell.w) * (0.55 + 0.6 * want) * (1.0 - smoothstep(uReach * 0.72, uReach, dd)) * (uInner > 0.0 ? smoothstep(uInner * 0.72, uInner, dd) : 1.0) * ${scale.toFixed(2)};
             vec3 pl = uOrg + uCE * (ab.x + uEye2.x) + uCN * (ab.y + uEye2.y), upC = normalize(pl - uPlanet); float r1 = length(uPlanet), qq = 2.0 * dot(-uPlanet, pl) + dot(pl, pl), h = (r1 - uR) + qq / (sqrt(r1 * r1 + qq) + r1);
             vec3 b0 = pl + upC * (uOrgAlt + mp.r - h - 0.02); sc *= smoothstep(0.7, 2.6, length(b0)); for (int i = 0; i < 6; i++) if (uHoles[i].w > 0.0) sc *= smoothstep(max(uHoles[i].w * 0.8, uHoles[i].w - 1.5), min(uHoles[i].w * 1.05, uHoles[i].w + 1.0), length(b0 - uHoles[i].xyz)); float yaw = aCell.w * 6.2832 + aCell.z * 9.0, cy = cos(yaw), sy = sin(yaw); vec3 X = uCE * cy + uCN * sy, Z = uCN * cy - uCE * sy; vec3 tp = transformed; float bend = 0.18 + 0.55 * uWind.w * (0.6 + 0.4 * sin(uTime * 1.7 + dot(pl.xz, vec2(0.21, 0.17)) + aCell.z * 2.0) + 0.25 * sin(uTime * 4.3 + aCell.z * 17.0));
             wp = b0 + (X * tp.x + upC * tp.y + Z * tp.z) * sc + uWind.xyz * (bend * mat.y * tp.y * sc * 0.6); wn = normalize(mix(X * objectNormal.x + upC * objectNormal.y + Z * objectNormal.z, upC, 0.65)); vP = wp; vN = wn; vTone = mp.a * 0.6 + aCell.z * 0.4; if (sc < 0.01) wp = vec3(0.0, 0.0, 0.0) - uPlanet * 9.0;`,
           parsF: 'varying float vTone;', frag: 'alb *= 0.72 + 0.62 * vTone;' } });
         const m = new THREE.Mesh(G, mat); m.frustumCulled = false; m.visible = false; this.stage.scene.add(m); return { m, u, G, all: n * n };
       };
-      const q = this.quality; this.cover = [mk(r.lods[0], 8.5, 0.4 / Math.sqrt(q), 0.7, 0), mk(r.lods[1], 20, 0.5 / Math.sqrt(q), 0.78, 8), mk(r.lods[2], 56, 1.1 / Math.sqrt(q), 1.15, 18.5)]; for (const c of this.cover) scatterCells(c.G); this.thinCover(this.coverShare);
+      const q = this.quality; this.cover = [mk(r.lods[0], 8.5, 0.4 / Math.sqrt(q), 0.7, 0), mk(r.lods[1], 20, 0.5 / Math.sqrt(q), 0.78, 8), mk(r.lods[2], 56, 1.1 / Math.sqrt(q), 1.15, 18.5)]; for (const c of this.cover) { scatterCells(c.G); const q = c.G.attributes.aCell; c.cells = q.array.slice(); q.setUsage(THREE.DynamicDrawUsage); } this.thinCover(this.coverShare);
     });
   }
-  thinCover(k) { this.coverShare = k; if (this.cover) for (const c of this.cover) c.G.instanceCount = Math.floor(c.all * k); }
+  thinCover(k) { this.coverShare = k; }
+  // only the tufts that may be in the picture before the next time: not behind the eye, not past where they end. Seen from above, so that hills do not matter:
+  // half: how far to the side the picture reaches; m: how far one may get until then. Cells wrap, so one near the rim counts on both sides
+  _coverFill(e, look, half) {
+    const M = this.maps.near, Z = this.coverAt; if (!this.cover || !M || !this.cover[2].m.visible) return; if (Z.F === M.F && Z.k === this.coverShare && half < Z.half + 0.02 && Math.hypot(e[0] - Z.e[0], e[1] - Z.e[1], e[2] - Z.e[2]) < Z.m * 0.8 && look.dot(Z.d) > 0.975) return;
+    Z.F = M.F; Z.k = this.coverShare; Z.half = half; Z.e[0] = e[0]; Z.e[1] = e[1]; Z.e[2] = e[2]; Z.d.copy(look); Z.m = this.lead; const F = M.F, m = this.lead + 0.6, le = look.x * F.E[0] + look.y * F.E[1] + look.z * F.E[2], ln = look.x * F.N[0] + look.y * F.N[1] + look.z * F.N[2], lh = Math.hypot(le, ln), sf = Math.sin(half) / Math.max(lh, 1e-6), all = half > 1.45 || sf >= 0.99, x = le / lh, y = ln / lh, cf = all ? 0 : Math.sqrt(1 - sf * sf);
+    const ra = [e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]], pa = M.a + ra[0] * F.E[0] + ra[1] * F.E[1] + ra[2] * F.E[2], pb = M.b + ra[0] * F.N[0] + ra[1] * F.N[1] + ra[2] * F.N[2];
+    for (const c of this.cover) {
+      const A = c.cells, q = c.G.attributes.aCell, B = q.array, L = c.u.uWrapL.value, iL = 1 / L, h = L / 2, r1 = (c.u.uReach.value + m) ** 2, r0 = Math.max(0, c.u.uInner.value * 0.72 - m) ** 2, end = Math.floor(c.all * this.coverShare) * 4; let o = 0;
+      const sees = (u, v) => { const d = u * u + v * v; if (d > r1 || d < r0) return false; if (all) return true; const f = u * x + v * y, s = Math.abs(u * y - v * x); return s * cf - f * sf <= m; };
+      for (let i = 0; i < end; i += 4) { let u = A[i] - pa, v = A[i + 1] - pb; u -= Math.floor(u * iL) * L + h; v -= Math.floor(v * iL) * L + h; const u2 = u > h - m ? u - L : u < m - h ? u + L : u, v2 = v > h - m ? v - L : v < m - h ? v + L : v; if (!(sees(u, v) || (u2 !== u && sees(u2, v)) || (v2 !== v && (sees(u, v2) || (u2 !== u && sees(u2, v2)))))) continue; B[o] = A[i]; B[o + 1] = A[i + 1]; B[o + 2] = A[i + 2]; B[o + 3] = A[i + 3]; o += 4; }
+      c.G.instanceCount = o / 4; if (o) { q.clearUpdateRanges(); q.addUpdateRange(0, o); q.needsUpdate = true; }
+    }
+  }
   _coverUpdate(e) {
     { const H = this.holes.value; let n = 0; for (let i = this.clears.length - 1; i >= 0 && n < 6; i--) { const k = this.clears[i], x = k.pos[0] - e[0], y = k.pos[1] - e[1], z = k.pos[2] - e[2]; if (x * x + y * y + z * z < (70 + k.r) ** 2) H[n++].set(x, y, z, k.r > 20 ? k.r : k.r * 0.85); } for (; n < 6; n++) H[n].w = 0; }
     const M = this.maps.near; if (!this.cover) return; const off = !M || Math.hypot(e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]) > 90; for (const c of this.cover) { c.m.visible = !off && M.F === this.frame0; if (!c.m.visible) continue; const F = M.F, u = c.u, ra = [e[0] - M.org[0], e[1] - M.org[1], e[2] - M.org[2]]; u.tNear.value = M.tex; u.uOrg.value.set(-ra[0], -ra[1], -ra[2]); u.uOrgAlt.value = M.alt; u.uSpan.value = M.span;
@@ -161,11 +187,11 @@ export class Planet {
   }
 
   update(dt, t, eye, look, { speed = 0, fov = 62, aspect = 1.6, fogFar = 1e9, wet = 0, snow = 0 } = {}) {
-    this.tick++; this.now = t; this.fogFar = fogFar; this._ground(eye, speed); const half = Math.atan(Math.tan(fov * Math.PI / 360) * Math.hypot(1, aspect)) + 0.16;
+    this.tick++; this.now = t; this.fogFar = fogFar; this._ground(eye, speed); const half = Math.atan(Math.tan(fov * Math.PI / 360) * Math.hypot(1, aspect)) + 0.24;
     const C = this.classes[this.tick % this.classes.length]; this._cells(C, eye, speed); this._maps(eye, speed);
     let ch = false; for (const sp of this.species) { const to = this.sees(sp.spec.veil) ? 1 : 0; if (sp.k !== to) { sp.k = to > sp.k ? Math.min(1, sp.k + dt / 5) : Math.max(0, sp.k - dt / 3); if (sp.lods) for (const L of sp.lods) L.mat.uniforms.uDissolve.value = sp.k; ch = ch || sp.k === 0 || sp.k <= dt; } if (sp.wave) this._wave(sp, eye); }
-    const mv = Math.hypot(eye[0] - this.fillEye[0], eye[1] - this.fillEye[1], eye[2] - this.fillEye[2]); if (ch || t - this.lastFill > 0.2 && (mv > 2.5 || look.dot(this.fillDir) < 0.994 || t - this.lastFill > 1.5)) this._fill(eye, look, Math.cos(Math.min(1.5, half)));
-    this._warm(speed); this._ghostUpdate(eye); this._coverUpdate(eye); this.mat.uniforms.uWetness.value = wet; this.mat.uniforms.uSnowFall.value = snow;
+    const mv = Math.hypot(eye[0] - this.fillEye[0], eye[1] - this.fillEye[1], eye[2] - this.fillEye[2]); const since = t - this.lastFill, to = look.dot(this.fillDir); this.clock.value = t; this.lead = clamp(3 + speed * 0.35, 3, 40); if (ch || since > 0.2 && (mv > this.lead * 0.5 || to < 0.994 || since > 1.5) || mv > this.lead * 0.8 || to < 0.975) this._fill(eye, look, Math.cos(Math.min(1.5, half)));
+    this._warm(speed); this._ghostUpdate(eye); this._coverUpdate(eye); this._coverFill(eye, look, half); this.mat.uniforms.uWetness.value = wet; this.mat.uniforms.uSnowFall.value = snow;
   }
   // the plants within r of pos that can be gathered (or, solid: trunks and rocks): fills out with { sp, spec, pos, scale, id, cell, i, d }
   near(pos, r, out, solid = false) {
@@ -253,20 +279,28 @@ export class Planet {
   _warm(speed) {
     for (const x of this.warm) { x.m.visible = x.n > 0; x.G.instanceCount = x.n; } this.warm.length = 0; this.ghostWarm = false; if (speed > 60 || (this.tick & 1) || !this.species.length) return;
     const sp = this.species[(this.tick >> 1) % this.species.length]; if (!sp.lods || sp.spec.veil < 0) return;
-    if (sp.k <= 0) { const [d1, d2, d3] = sp.d, e = this.fillEye, a = d1 * d1, b = (d1 * 0.86) ** 2, c2 = d2 * d2, f = (d2 * 0.86) ** 2, g = d3 * d3; let n0 = 0, n1 = 0, n2 = 0; for (const c of sp.cls.list) { const S = c.sets && c.sets[sp.slot]; if (!S) continue; const x = c.center[0] - e[0], y = c.center[1] - e[1], z = c.center[2] - e[2]; for (let i = 0; i < S.length; i += 8) { const q = (S[i] + x) ** 2 + (S[i + 1] + y) ** 2 + (S[i + 2] + z) ** 2; if (q > g) continue; if (q < a) n0++; if (q > b && q < c2) n1++; if (q > f) n2++; } } this._room(sp.lods[0], n0 + 1); this._room(sp.lods[1], n1 + 1); this._room(sp.lods[2], n2 + 1); }
+    if (sp.k <= 0) { const [d1, d2, d3] = sp.d, e = this.fillEye, a = (d1 + 12) ** 2, b = d1 * d1, c2 = (d2 + 12) ** 2, f = d2 * d2, g = d3 * d3; let n0 = 0, n1 = 0, n2 = 0; for (const c of sp.cls.list) { const S = c.sets && c.sets[sp.slot]; if (!S) continue; const x = c.center[0] - e[0], y = c.center[1] - e[1], z = c.center[2] - e[2]; for (let i = 0; i < S.length; i += 8) { const q = (S[i] + x) ** 2 + (S[i + 1] + y) ** 2 + (S[i + 2] + z) ** 2; if (q > g) continue; if (q < a) n0++; if (q > b && q < c2) n1++; if (q > f) n2++; } } this._room(sp.lods[0], n0 + 1); this._room(sp.lods[1], n1 + 1); this._room(sp.lods[2], n2 + 1); }
     for (const L of sp.lods) if (L.cold && L.n === 0 && sp.k <= 0) { L.cold = false; L.arr.fill(0, 0, 8); L.buf.needsUpdate = true; this._once(L); return; }
     if (!this.slots.length) { if (this.glow.cold) { this.glow.cold = false; this._once(this.glow); this.ghostWarm = true; return; } for (const L of sp.ghost) if (L.cold) { L.cold = false; this._once(L); this.ghostWarm = true; return; } }
   }
   _once(L) { L.G.instanceCount = 1; L.m.visible = true; this.warm.push(L); }
   _gone(c, C) { if (this.taken.size) C.species.forEach((s, j) => { const S = c.sets[j], pre = `${s.id}:${c.key}:`; for (let i = 0; i < S.length; i += 8) if (this.taken.has(pre + S[i + 7])) S[i + 3] = 0; }); }
+  // some of a kind by hand, at these directions from the world's centre. To be said before anything has grown. They are taken, and stay taken, like all the others
+  sow(id, dirs) { dirs.forEach((d, i) => this.sown.push({ id, d, i })); }
+  _sow(c, C) {
+    const n = 2 ** C.level; for (const s of this.sown) {
+      const j = C.species.findIndex((x) => x.id === s.id); if (j < 0) continue; faceOf(s.d, this._f); const at = (v) => clamp(Math.floor((v + 1) / 2 * n), 0, n - 1); if (this._f[0] !== c.f || at(this._f[1]) !== c.x || at(this._f[2]) !== c.y) continue;
+      const h = (k) => { const v = Math.sin((s.i + 1) * k) * 43758.5453; return v - Math.floor(v); }, r = this.R + this.terra.alt(s.d) - 0.05, S = new Float32Array(c.sets[j].length + 8); S.set(c.sets[j]); S.set([s.d[0] * r - c.center[0], s.d[1] * r - c.center[1], s.d[2] * r - c.center[2], 1.15 + 0.4 * h(12.99), h(78.23) * 6.283, h(37.72), h(93.98), 9000 + s.i], S.length - 8); c.sets[j] = S;
+    }
+  }
   take(hit) { hit.cell.sets[hit.sp.slot][hit.i + 3] = 0; this.taken.add(hit.id); this.lastFill = -9; }
   // nothing grows here (the ship's landing place, the floor of a ruin). The last 24 are kept.
   keepClear(pos, r) { const K = this.clears; if (K.some((k) => Math.hypot(k.pos[0] - pos[0], k.pos[1] - pos[1], k.pos[2] - pos[2]) < 1 && k.r >= r)) return; const k = { pos: [pos[0], pos[1], pos[2]], r }; K.push(k); if (K.length > 24) K.shift(); for (const C of this.classes) for (const c of C.cells.values()) this._clear(c, C, k); this.lastFill = -9; }
   clear(pos, r) { this.keepClear(pos, r); }
-  _clear(c, C, k) { if (!c.sets) return; const cx = c.center[0] - k.pos[0], cy = c.center[1] - k.pos[1], cz = c.center[2] - k.pos[2]; if (Math.hypot(cx, cy, cz) > c.radius + k.r + 12) return; C.species.forEach((s, j) => { const S = c.sets[j], R = k.r + (s.role === 'tree' ? s.size * 0.28 : s.role === 'giant' ? s.size * 0.2 : 0); for (let i = 0; i < S.length; i += 8) if (Math.hypot(S[i] + cx, S[i + 1] + cy, S[i + 2] + cz) < R) S[i + 3] = 0; }); }
+  _clear(c, C, k) { if (!c.sets) return; const cx = c.center[0] - k.pos[0], cy = c.center[1] - k.pos[1], cz = c.center[2] - k.pos[2]; if (Math.hypot(cx, cy, cz) > c.radius + k.r + 12) return; C.species.forEach((s, j) => { const S = c.sets[j], R = k.r + (s.role === 'tree' ? s.size * 0.28 : s.role === 'giant' ? s.size * 0.2 : 0); for (let i = 0; i < S.length; i += 8) if (Math.hypot(S[i] + cx, S[i + 1] + cy, S[i + 2] + cz) < (S[i + 7] >= 9000 ? k.r * 0.6 : R)) S[i + 3] = 0; }); }      // what was laid by hand may lie nearer
   dispose() {
     if (this.ghostView) { this.stage.scene.remove(this.ghostView); this.stage.scene.remove(this.glow.m); this.glow.G.dispose(); this.glow.m.material.dispose(); this.ghostView.geometry.dispose(); this.ghostView.material.dispose(); this.ghostMat.dispose(); this.ghostRT?.dispose(); for (const sp of this.species) if (sp.ghost) for (const G of sp.ghost) G.G.dispose(); }
-    this.alive = false; for (const n of this.nodes.values()) if (n.mesh) { this.stage.remove(n.mesh); n.mesh.geometry.dispose(); } this.mat.dispose();
+    this.alive = false; for (const n of this.nodes.values()) if (n.mesh) { this.stage.remove(n.mesh); n.mesh.geometry.dispose(); } this.mat.dispose(); for (const m of this.mats || []) m.dispose();
     for (const sp of this.species) if (sp.lods) for (const L of sp.lods) { cast(L.m, false); this.stage.remove(L.m); L.G.dispose(); L.mat.dispose(); L.mat.userData.sm?.dispose(); } if (this.cover) for (const c of this.cover) { this.stage.scene.remove(c.m); c.G.dispose(); c.m.material.dispose(); } for (const k of ['far', 'near']) this.maps[k]?.tex.dispose(); U.uLocalOn.value = 0;
   }
 }

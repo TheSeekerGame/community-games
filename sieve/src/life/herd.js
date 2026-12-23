@@ -27,7 +27,7 @@ import { Rng, hash4, hash2 } from '../core/hash.js';
 import { clamp, lerp, norm, smooth, TAU } from '../core/math.js';
 import { TINT } from '../essence/tones.js';
 import { halo } from '../gfx/materials.js';
-import { makeCreature, speciesOf, release } from './fauna.js';
+import { makeCreature, speciesOf, release, grown } from './fauna.js';
 import { makeFlockMat } from './creature-mat.js';
 import { Mover, Pools, bearing, onGround, flat, far, into, needOf } from './creature-move.js';
 
@@ -82,7 +82,7 @@ export class Herd {
     if (aboard) { if (!this.ship) this.ship = [0, 0, 0]; for (let i = 0; i < 3; i++) this.ship[i] = P[i]; } else this.afoot += dt;
     this.look -= dt; if (this.look <= 0 || !this.last || (this.look < 1.1 && far(this.last, P) > 30)) { this.look = 1.5; const l = this.last || (this.last = [0, 0, 0]); for (let i = 0; i < 3; i++) l[i] = P[i]; this._people(player); this._hunter(t); }
     // births are spread over frames: a few milliseconds each, one new species at most
-    if (this.queue.length) { const t0 = performance.now(), room = this.age++ < 3 ? 14 : 3.5; do { this.queue.shift()(); } while (this.queue.length && performance.now() - t0 < room); }
+    if (this.queue.length) { const t0 = performance.now(), room = this.age++ < 3 ? 14 : 3.5; do { const i = this.queue.findIndex((f) => grown(f.spec)); if (i < 0) break; this.queue.splice(i, 1)[0](); } while (this.queue.length && performance.now() - t0 < room); }
     this.dips = 0; this.lights.length = 0; for (let i = this.beings.length - 1; i >= 0; i--) {
       const b = this.beings[i]; b.dist = far(b.pos, P); b.wait += dt; const every = b.dist < 45 || b.role === 'stalker' || b.dip || b.giant && b.dist < 500 ? 1 : b.dist < 130 ? 2 : 4;
       if ((this.frame + b.n) % every && b.dissolve >= 1) continue; const d = Math.min(b.wait, .12); b.wait = 0; this._live(b, d, t, player);
@@ -127,7 +127,7 @@ export class Herd {
       const d = far(at, p); if (d > reach(s) || d < (open ? 30 : NEAR) || (!open && d < 150 && this.fog < 1.5 && this._watched(at, player))) continue; { const n = this._gather(key, s, at, Math.min(r.int(s.herd[0], s.herd[1]), MAX - count, MOST[s.role] - have[s.role], s.role === 'critter' ? 6 : 7), r); count += n; have[s.role] += n; }
     }
     if (this.flock && (!sees(this.flock.spec) || far(this.flock.pos, p) > 900)) this.flock.gone = true;
-    if (!this.flock && this.birds.length) for (const key of this.fields.around(p, 700)) { const r = new Rng(hash4(this.world.seed, key, 0xb12d, 3), 'b'), s = r.pick(this.birds); if (!sees(s) || !r.chance(.7)) continue; const at = this._spot(this.fields, key, r, s); if (!at) continue; this.flock = new Flock(this, s, at, r); break; }
+    if (!this.flock && this.birds.length) for (const key of this.fields.around(p, 700)) { const r = new Rng(hash4(this.world.seed, key, 0xb12d, 3), 'b'), s = r.pick(this.birds); if (!sees(s) || !r.chance(.7)) continue; const at = this._spot(this.fields, key, r, s); if (!at || far(at, p) > 760) continue; if (!grown(s)) break; this.flock = new Flock(this, s, at, r); break; }
   }
   _watched(at) { return this._seen(at, .35); }
   // is this place in what the eye sees? least: how far to the side still counts (.55: a little more than the picture shows)
@@ -139,7 +139,7 @@ export class Herd {
   }
   _gather(key, spec, at, count, r, giant = false) {
     const g = { key, spec, giant, at: at.slice(), home: at.slice(), goal: at.slice(), members: [], due: count, fear: 0, from: [0, 0, 0], calm: 0, next: 0, water: null, r, mood: 'down', moodAt: 0, until: 0, rest: -1, fill: 0, grace: 0, nigh: far(at, this.last || at), other: null, sinkAt: 0, turn: 0 }, up = norm(at), wide = spec.size * (spec.role === 'critter' ? 6 : giant ? 2.2 : 3.2) + 2, need = needOf(spec);
-    for (let i = 0; i < count; i++) this.queue.push(() => {
+    for (let i = 0; i < count; i++) this.queue.push(Object.assign(() => {
       g.due--; if (this.groups.get(key) !== g) return; const rs = new Rng(hash2(spec.seed, hash2(typeof key === 'number' ? key | 0 : parseInt(key.slice(1), 10) | 0, i)), 'one'), young = i > 1 && rs.chance(.3), scale = young ? rs.range(.45, .65) : rs.range(.86, 1.14), c = makeCreature(spec, this.world, { scale, phase: rs.range(0, TAU), tint: rs.range(-1, 1) }), hover = spec.medium === 'air' ? 8.6 + spec.size * .45 + (i % 3) * 1.6 : null;
       const p = i || !giant ? onGround(this.terra, at, bearing(up, i * 2.4 + rs.range(0, .8)), i ? wide * Math.sqrt(i) * rs.range(.6, 1.1) : 0, 0, [0, 0, 0], hover === null) : at, m = new Mover(this.stage, this.terra, c, p, bearing(up, rs.range(0, TAU)), { hover, quick: spec.role === 'critter' ? 2.6 : 1 }), id = hash2(rs.seed, i + 1), rung = this.known.includes(id);
       const b = { id, spec, role: spec.role, need, creature: c, body: m, pos: m.pos, facing: m.f, up: m.up, group: g, n: this.beings.length * 7 + i, i, giant, hover, r: rs, state: 'idle', until: 0, think: rs.range(0, .3), dist: far(p, this.last || p), wait: 0, dissolve: 0, gone: false, hidden: false, calm: 0, rung, met: false, height: c.height, goal: null, dir: [0, 0, 0], bored: 0, turn: rs.sign(), go: 0, offset: bearing(up, rs.range(0, TAU)), spread: wide * Math.sqrt(i + .3) * rs.range(.7, 1.3),
@@ -148,7 +148,7 @@ export class Herd {
       if (b.low) { const h = b.lamp = halo(spec.colors.glow, 0, spec.size * .75, { fogged: .5 }); h.visible = false; c.root.add(h); }
       if (need) { const col = TINT[need.tone], h = b.lamp = halo(col, 0, giant ? spec.size * .17 : .5 + spec.size * .12, { fogged: giant ? .45 : .6 }); c.root.add(h); } if (giant) b.feet = Array.from({ length: 4 }, () => [0, 0, 0]);
       c.fade = 0; this.beings.push(b); g.members.push(b);
-    });
+    }, { spec }));
     this.groups.set(key, g); return count;
   }
   _remove(b, i) { this.beings.splice(i, 1); const g = b.group; g.members.splice(g.members.indexOf(b), 1); if (!g.members.length && !g.due) this.groups.delete(g.key); if (this.hunt === b) this.hunt = null; if (b.lamp) { b.creature.root.remove(b.lamp); b.lamp.material.dispose(); } b.body.dispose(); }

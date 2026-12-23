@@ -64,7 +64,7 @@ export class UI {
     this.root.style.setProperty('--pad', `${Math.max(0, Math.floor((W - 700) / 2)) / 10}rem`);          // on a very wide screen a window keeps together
     this._cursor(); this.hud.resize(); this.touch.resize(); if (this.win) this.reopen();
   }
-  get calm() { return !!this.settings.calm || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; }
+  get calm() { return !!this.settings.calm || !!(this._rm ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || {}).matches; }
   _cursor() {                                                   // a small pale pointer of the same pixels
     const P = new Pix(9, 13), A = ['x........', 'xx.......', 'xox......', 'xoox.....', 'xooox....', 'xoooox...', 'xooooox..', 'xoooooox.', 'xoooxxxxx', 'xooxx....', 'xox......', 'xx.......', 'x........']; P.ascii(A, { x: [7, 8, 12], o: [226, 230, 224] });
     const dpr = globalThis.devicePixelRatio || 1, k = Math.min(9, Math.round(this.u * dpr)), s = P.into(document.createElement('canvas')), c = document.createElement('canvas'); c.width = 9 * k; c.height = 13 * k; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s, 0, 0, c.width, c.height);

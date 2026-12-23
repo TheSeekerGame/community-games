@@ -29,7 +29,7 @@ export function ramp(stops, N = 24) {
 
 export class Loom {
   constructor(o = {}) {
-    this.P = []; this.C = []; this.M = []; this.S = []; this.I = []; this.n = 0;
+    this.P = []; this.C = []; this.M = []; this.S = []; this.I = []; this.K = []; this.n = 0;
     this.bend = 0.3; this.low = 0.5; this.dark = 1; this.core = null; this.soft = 0; this.under = 0.3; this.fat = 1; this.tint = null; Object.assign(this, o);
   }
   get tris() { return this.I.length / 3; }
@@ -209,6 +209,6 @@ export function spend(L, parts, n) {
   const on = parts.filter((p) => p.w > 0).sort((a, b) => (b.pri ?? 1) - (a.pri ?? 1) || b.w - a.w); let base = 0, W = 0, left = n; for (const p of on) base += p.min || 1;
   while (on.length > 1 && base > n) base -= on.pop().min || 1;
   on.sort((a, b) => (a.max || 1e9) / a.w - (b.max || 1e9) / b.w || a.w - b.w); for (const p of on) W += p.w;
-  for (const p of on) { const m = p.min || 1, t = L.tris; base -= m; p.draw(L, Math.max(m, Math.min(p.max || 1e9, left - base, Math.floor(left * p.w / W)))); left -= L.tris - t; W -= p.w; }
+  for (const p of on) { const m = p.min || 1, t = L.tris; base -= m; p.draw(L, Math.max(m, Math.min(p.max || 1e9, left - base, Math.floor(left * p.w / W)))); left -= L.tris - t; W -= p.w; while (L.K.length < L.n) L.K.push(p.wood ? 1 : 0); }
   return L;
 }

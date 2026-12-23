@@ -26,9 +26,10 @@ import { Bench } from './bench.js';
 import { Cook } from './cook.js';
 import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
+import { PlanetMap } from './map.js';
 import { Pause } from './pause.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause };
+export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {

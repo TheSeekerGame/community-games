@@ -1,7 +1,7 @@
 // What your hands can do, and what comes of it. Finds the one thing worth touching, runs the
 // fork, the line, the cup, the soil, the helm; writes the ledger; tells the bus.
 import * as THREE from '../three.js';
-import { clamp, damp, smooth, len, sub, norm } from '../core/math.js';
+import { clamp, damp, smooth, len, sub, norm, mul, add, dot } from '../core/math.js';
 import { hash2, hash3, unit, Rng } from '../core/hash.js';
 import { gather, brew, graft, water as waterOf, catchOf, nearness, colorsOf } from '../essence/self.js';
 import { TINT, SPARK, NAME } from '../essence/tones.js';
@@ -22,7 +22,7 @@ export class Acts {
     const g = this.g, I = g.input, UI = g.ui, f = g.flight, w = g.walker; if (UI?.busy) return; if (g.first.on) { if (I.hit('esc')) UI?.open('pause'); return; } if (g.charting) { g.face.chartKeys(dt); return; } if (g.scene) { if (I.raw('use') || I.raw('jump') || I.raw('esc') || I.raw('back')) g.scene.skip = true; return; }
     if (I.hit('esc')) { UI?.open('pause'); return; } if (I.hit('bag')) { UI?.open('satchel'); return; } if (I.hit('codex')) { UI?.open('worlds'); return; } if (I.hit('photo')) this.photo(); if (I.hit('hud')) { g.bare = !g.bare; }
     if (g.mode === 'helm') {
-      if (I.hit('view')) { g.view = g.view === 'in' ? 'out' : 'in'; } if (I.hit('map')) { g.face.openChart(); return; }
+      if (I.hit('view')) { g.view = g.view === 'in' ? 'out' : 'in'; } if (I.hit('map')) { if (!(g.body && f.h < g.body.world.radius * 0.6 && g.face.openMap())) g.face.openChart(); return; }
       if (f.landed) { if (I.hit('use') || I.hit('back')) this.standUp(); else if (I.hit('jump') || (I.hit('land'))) { f.lift(); g.bus.emit('leave', { world: g.body.world }); g.ledger.add({ type: 'leave', n: g.body.world.n }); } }
       else {
         const own = !!f.course; if (I.hit('back')) this.standUp(); else if (I.hit('land')) { if (f.state === 'fly') { g.auto = false; this.landing(); } }
@@ -31,7 +31,7 @@ export class Acts {
       }
       this._aim(); return;
     }
-    if (I.hit('view') && g.mode === 'foot') g.fp = !g.fp; if (I.hit('sit')) this.sit(!w.sitting); this.zoom = I.held('alt2') ; if (g.mode === 'foot' && (I.hit('ride') || (g.early && I.last === 'pad' && I.hit('alt1')))) g.ride.toggle(); if (I.hit('alt1') && g.mode === 'foot' && !g.ride.on) w.gift(g.self, g.env); if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); if (I.hit('map') && (g.mode === 'cabin' || (g.mode === 'foot' && w.inside))) g.face.openChart();
+    if (I.hit('map') && g.mode === 'foot' && !this.fish && g.face.openMap()) return; if (I.hit('view') && g.mode === 'foot') g.fp = !g.fp; if (I.hit('sit')) this.sit(!w.sitting); this.zoom = I.held('alt2') ; if (g.mode === 'foot' && (I.hit('ride') || (g.early && I.last === 'pad' && I.hit('alt1')))) g.ride.toggle(); if (I.hit('alt1') && g.mode === 'foot' && !g.ride.on) w.gift(g.self, g.env); if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); if (I.hit('map') && (g.mode === 'cabin' || (g.mode === 'foot' && w.inside))) g.face.openChart();
     if (I.hit('ring') && !g.ring.on) { if (g.early) g.work.scan(); else this.push(); } if (I.hit('flask') && !this.gesture && !w.sitting) g.ready.sip();
   }
   // which world the nose points at, or else which sun
@@ -45,6 +45,11 @@ export class Acts {
   // L: down, from anywhere near a world. High up the ship goes down by itself, to what the nose points at
   landing() {
     const g = this.g, f = g.flight; if (!g.body || !g.place) { if (this.aim) { g.course = this.aim; return; } g.bus.emit('notice', { text: 'No world to land on' }); return; } if (f.h < 420) return this.tryLand(); const d = this._dry(this._faces() || norm(f.pos)); g.course = { dir: d, body: g.body, world: g.body.world, pos: g.body.pos }; g.face.did('land'); }
+  // on the way to a place on the map: along the ground, not through it. Where to steer for now, or null when it is close and she can go down
+  over(d) {
+    const f = this.g.flight, T = this.g.place?.terra; if (!T) return null; const R = T.R, u = norm(f.pos), a = Math.acos(clamp(dot(u, d), -1, 1)), left = a * R; if (left < 2600) return null; let t = sub(d, mul(u, dot(d, u))); if (len(t) < 1e-6) t = Math.abs(u[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; t = norm(sub(t, mul(u, dot(t, u))));
+    const at = (m) => add(mul(u, Math.cos(m / R)), mul(t, Math.sin(m / R))), step = Math.min(left, clamp(left * 0.4, 2600, R * 0.35)); let top = T.sea ?? -1e9; for (const m of [400, 1000, 1800, 2600, 4000, 6000]) if (m < left) top = Math.max(top, T.sample(...at(m), 60).alt); return mul(at(step), R + top + clamp(left * 0.09, 380, 5200) + step * step / R * 0.5);
+  }
   // where the nose points there may be only sea: then the nearest ground, if there is any within sight
   _dry(d) {
     const T = this.g.place.terra; if (T.sea === null || T.alt(d) > T.sea + 2) return d; const t = Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e = norm([t[1] * d[2] - t[2] * d[1], t[2] * d[0] - t[0] * d[2], t[0] * d[1] - t[1] * d[0]]), n = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]];

@@ -20,7 +20,7 @@ export const GOALS = [
   { id: 'grip', text: 'Collect wood or reeds, one kind', of: (g) => slot(g, 1), has: (g) => built(g, 'cutter'), how: () => [{ ...E, hold: true, text: 'cut trees' }, { ...E, text: 'pick reeds' }] },
   { id: 'cutter', text: 'Build a better cutter', plan: 'cutter' },
   { id: 'tow', text: 'Swim with the sea scooter', when: (g) => built(g, 'scooter'), has: (g) => (g.face?._learnt().scoot || 0) >= 0.7, how: () => [{ ...SPACE, hold: true, text: 'in water' }] },
-  { id: 'metal', text: 'Cut metal', has: (g) => knew(g, (x) => x.kind === 'metal'), how: () => [{ ...F, text: 'find it' }, { ...E, hold: true, text: 'cut' }] },
+  { id: 'metal', text: 'Cut metal', has: (g) => knew(g, (x) => x.kind === 'metal'), how: () => [{ ...F, text: 'find it' }, { ...E, hold: true, text: 'cut' }, { ...M, text: 'map: most is in the mountains' }] },
   { id: 'rod', text: 'Build a fishing rod', plan: 'rod' },
   { id: 'fish', text: 'Catch a fish', on: 'catch', has: (g) => knew(g, (x) => x.kind === 'fish') || [...g.satchel, ...g.shelf].some((x) => x.kind === 'fish'), how: () => [{ ...E, text: 'stand by water' }] },
   { id: 'meal', text: 'Cook a meal', on: 'meal', ok: (d) => d.on && d.meal?.key !== 'coffee', how: (g) => [{ text: g.satchel.some(edible) ? 'Cooker, in the ship' : 'Bring fish or plants to the ship' }] },
@@ -31,7 +31,7 @@ export const GOALS = [
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
   { id: 'drive', text: 'Build a better engine', plan: 'drive' },
   { id: 'scanner', text: 'Build a better scanner', plan: 'scanner' },
-  { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...M, text: 'star chart' }]) },
+  { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star chart' }] : [{ ...M, text: 'star chart' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
 ];
 const named = (id) => (['lamp', 'scanner', 'drive'].includes(id) ? `Build a better ${PLANS[id].name}` : `Build the ${PLANS[id].name}`);

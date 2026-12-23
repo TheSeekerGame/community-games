@@ -1,5 +1,5 @@
 // What the workers do: ground meshes, the plants that stand on them, and height maps.
-import { Terrain } from './terrain.js';
+import { Terrain, rocky, steepRock } from './terrain.js';
 import { dirOf } from './cube.js';
 import { hash2, hash4, unit } from '../core/hash.js';
 
@@ -58,19 +58,19 @@ export class Builder {
     dirOf(face, (ix + 0.5) / n * 2 - 1, (iy + 0.5) / n * 2 - 1, d); const a0 = T.sample(d[0], d[1], d[2]).alt; for (let i = 0; i < 3; i++) C[i] = d[i] * (R + a0);
     const seed = hash4(this.world.seed, face * 32 + level, ix, iy);
     species.forEach((s) => {
-      const h0 = hash2(seed, s.id), N = s.niche; let want = s.per * ha; let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); const buf = new Float32Array(count * 8); let m = 0;
+      const h0 = hash2(seed, s.id), N = s.niche; const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; let want = s.per * ha * (geo ? geo[1] : 1); let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); const buf = new Float32Array(count * 8); let m = 0;
       for (let i = 0; i < count; i++) {
         const h = hash2(h0, i + 1), hb = hash2(h, 77), u = ((ix + unit(h)) / n) * 2 - 1, v = ((iy + unit(hb)) / n) * 2 - 1; dirOf(face, u, v, d); const o = T.sample(d[0], d[1], d[2]), alt = o.alt, above = sea === null ? 50 : alt - sea;
         if (N.under ? above > -0.8 - s.size * 0.7 || above < -(N.deep || 26) : N.shore ? above < -0.7 || above > 1.6 : above < 0.7) continue;
-        const pick = unit(hash2(h, 5));
+        const pick = unit(hash2(h, 5)); let dens = 1, rock = 0;
         if (!N.under && !N.shore) {
           if (o.moist < N.wet[0] - 0.08 || o.moist > N.wet[1] || o.high > N.high[1] || o.high < N.high[0] - 0.01) continue;
-          const pt = T.M.fbm(d[0] * R + (s.id % 9973), d[1] * R, d[2] * R + (s.id % 7919), N.scale, 2) * 0.9 + 0.5, k = S(N.patch - 0.16, N.patch + 0.2, pt), lush = s.role === 'stone' || s.role === 'crystal' ? 1 : s.veil >= 0 ? 0.75 : 0.25 + 0.75 * o.veg; if (pick > k * lush) continue;
+          const pt = T.M.fbm(d[0] * R + (s.id % 9973), d[1] * R, d[2] * R + (s.id % 7919), N.scale, 2) * 0.9 + 0.5, k = S(N.patch - 0.16, N.patch + 0.2, pt), lush = s.role === 'stone' || s.role === 'crystal' ? 1 : s.veil >= 0 ? 0.75 : 0.25 + 0.75 * o.veg; if (pick > k * lush || (geo && pick > k * lush * (geo[0] + (geo[1] - geo[0]) * rocky(o, this.world.kind, 1)) / geo[1])) continue; dens = k * lush; rock = geo ? rocky(o, this.world.kind) : 0;
         }
         // slope from two more samples, kept cheap by only asking plants that got this far
         const k = 1.6 / R, l = Math.abs(d[1]) < 0.9 ? Math.hypot(d[2], d[0]) : Math.hypot(d[2], d[1]); if (Math.abs(d[1]) < 0.9) { e[0] = d[2] / l; e[1] = 0; e[2] = -d[0] / l; } else { e[0] = 0; e[1] = -d[2] / l; e[2] = d[1] / l; }
         const a1 = T.sample(d[0] + e[0] * k, d[1] + e[1] * k, d[2] + e[2] * k).alt, fx = d[1] * e[2] - d[2] * e[1], fy = d[2] * e[0] - d[0] * e[2], fz = d[0] * e[1] - d[1] * e[0], a2 = T.sample(d[0] + fx * k, d[1] + fy * k, d[2] + fz * k).alt, sl = Math.hypot(a1 - alt, a2 - alt) / 1.6;
-        if (sl > N.slope * 1.25) continue;
+        if (sl > N.slope * 1.25) continue; if (geo && pick > dens * (geo[0] + (geo[1] - geo[0]) * Math.max(rock, steepRock(sl))) / geo[1]) continue;
         const r = R + alt - Math.min(0.5, sl * s.size * 0.03), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; buf[b + 3] = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 4] = unit(hash2(h, 11)) * 6.2832; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
       }
       out.push(buf.slice(0, m * 8));

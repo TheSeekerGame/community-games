@@ -10,6 +10,12 @@ import { STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/t
 const S = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
 const terrace = (h, step, sharp) => { const k = h / step, f = Math.floor(k), t = k - f; return (f + S(sharp, 1, t) * 0.92 + t * 0.08) * step; };
 
+// where the ground is bare rock: 0 on the plains, 1 in the ranges and on high ground, and something of it on any steep side. What the
+// hammer wants lies there (build.js), and the map shows it (mapper.js). A moon is the same all over: null
+export const rocky = (o, kind, steep = 0) => (kind === 'land' || kind === 'dark' ? Math.max(S(0.12, 0.5, o.mount), S(0.4, 0.62, o.high), steepRock(steep)) : null);
+
+export const steepRock = (sl) => 0.6 * S(0.3, 0.65, sl);
+
 export class Terrain {
   constructor(world) {
     this.world = world; this.R = world.radius; this.land = world.land; this.sea = world.land.sea; this.N = new Noise(world.land.seed); this.M = new Noise(world.land.seed ^ 0x5bd1e9);

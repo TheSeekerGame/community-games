@@ -13,6 +13,9 @@ const ROLE = {
   reed: { size: [1.2, 3.2], per: [200, 500] }, kelp: { size: [1.5, 9], per: [60, 200] }, crystal: { size: [0.5, 4.5], per: [3, 16] }, stone: { size: [0.4, 5], per: [8, 40] },
 };
 
+// how much of it lies on the plains, and how much in the mountains, beside what `per` says (terrain.js rocky). Loose stone is never far
+export const GEO = { stone: [0.4, 2.2], crystal: [0.35, 2.4], ore: [0.3, 3.2], loose: [0.7, 1.6] };
+
 // One must be able to see them: those that graze in the open stand apart from the ground and the leaves around them (what stalks does not)
 function apart(body, p) {
   const around = [p.g0, p.g1, p.f0, p.f1, p.f2, p.sand].filter(Boolean).map(toLab), far = (c) => { const a = toLab(c); return Math.min(...around.map((b) => Math.hypot(a[0] - b[0], 2.2 * (a[1] - b[1]), 2.2 * (a[2] - b[2])))); };      // another hue tells more than another lightness
@@ -37,7 +40,7 @@ export function ecologyOf(w) {
       take: o.take ?? ['flower', 'fungus', 'shrub', 'crystal', 'kelp'].includes(role), glows: o.glows ?? (veil >= 0 ? 1 : q.chance(0.22) ? 0.6 : 0),      // glow at night, 0..1
       colors: { a, b, bark: shift(p.bark, jit()), glow },
       // where it is happy: wetness and height bands (0..1 of the world's own range), steepest slope, how patchy, which patches
-      niche: { wet: o.wet ?? [clamp(q.range(-0.2, 0.5), 0, 1), q.range(0.6, 1.2)], high: o.high ?? [0, q.range(0.45, 0.9)], slope: o.slope ?? q.range(0.35, 0.7), patch: o.patch ?? q.range(0.25, 0.75), scale: q.range(120, 520), shore: !!o.shore, under: !!o.under, deep: o.deep || 26 } };
+      niche: { wet: o.wet ?? [clamp(q.range(-0.2, 0.5), 0, 1), q.range(0.6, 1.2)], high: o.high ?? [0, q.range(0.45, 0.9)], slope: o.slope ?? q.range(0.35, 0.7), patch: o.patch ?? q.range(0.25, 0.75), scale: q.range(120, 520), shore: !!o.shore, under: !!o.under, deep: o.deep || 26, ...(o.geo ? { geo: o.geo } : {}) } };
   };
   if (!moon) {
     const F = out.flora;
@@ -51,7 +54,7 @@ export function ecologyOf(w) {
     // the veils: each nature here has life of its own, seen only by someone who has it too; and one more, made of the first two
     const veils = [...new Set([...nat.slice(0, 4), MUL[t0][t1]])]; out.veils = veils;
     for (const v of veils) F.push(spec('flower', v, { veil: v, per: 0.55, wet: [0, 1.3], high: [0, 1.1] }), spec(r.pick(['giant', 'tree', 'fungus', 'tree']), v, { veil: v, per: 0.4, patch: 0.7, wet: [0, 1.3], high: [0, 0.95] }));
-    out.minerals.push(spec('stone', t0, { wet: [0, 1.3], high: [0, 1.3], slope: 1.1 }), spec('crystal', t1, { wet: [0, 1.3], high: [0, 1.3], slope: 1.0, patch: 0.75 }));
+    out.minerals.push(spec('stone', t0, { wet: [0, 1.3], high: [0, 1.3], slope: 1.1, geo: GEO.stone }), spec('crystal', t1, { wet: [0, 1.3], high: [0, 1.3], slope: 1.0, patch: 0.75, geo: GEO.crystal }));
     if (veils.length) out.minerals.push(spec('crystal', veils[veils.length - 1], { veil: veils[veils.length - 1], wet: [0, 1.3], high: [0, 1.3], slope: 1.0, patch: 0.7 }));
   } else out.minerals.push(spec('stone', STILL, { wet: [0, 2], high: [0, 2], slope: 1.2 }), spec('crystal', t0, { wet: [0, 2], high: [0, 2], slope: 1.2, patch: 0.8 }));
 
@@ -81,6 +84,6 @@ export function ecologyOf(w) {
     }
   }
   // something for the hands: loose stones, and veins of metal. After everything else, so that nothing else changes its name
-  const bare = { wet: [0, 2], high: [0, 2], slope: 1.1 }; out.minerals.push(spec('stone', t0, { ...bare, size: [0.45, 0.95], per: 1.1, patch: 0.3, loose: true }), spec('stone', t1, { ...bare, size: [1.2, 2.2], per: 0.32, patch: 0.55, ore: true }));
+  const bare = { wet: [0, 2], high: [0, 2], slope: 1.1 }; out.minerals.push(spec('stone', t0, { ...bare, size: [0.45, 0.95], per: 1.1, patch: 0.3, loose: true, geo: GEO.loose }), spec('stone', t1, { ...bare, size: [1.2, 2.2], per: 0.32, patch: 0.55, ore: true, geo: GEO.ore }));
   return out;
 }

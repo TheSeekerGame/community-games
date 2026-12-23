@@ -116,7 +116,8 @@ export class Game {
     if (deep) { f.update(dt, I, { terra: null, near: 1e9, air: 0, piloted: hands, up: UP, deep: true }); this.deep.update(dt, I, hands); if (!this.deep.on) { S = this.sys; this.sun = norm(mul(f.pos, -1)); } }      /* just came in */
     else {
       const go = this.course || (this.auto && this.toCourse); if (go && f.state === 'fly') { const C = f.course || (f.course = { pos: null, radius: 0, hold: 0, way: null }), cb = this.course; C.land = !!cb?.dir; C.sun = !cb; C.way = this._way();
-        if (cb?.dir) { const h = cb.body.world.radius + Math.max(terra?.altAt(cb.dir.map((x) => x * cb.body.world.radius)) ?? 0, terra?.sea ?? -1e9) + 110; C.pos = cb.dir.map((x) => x * h); C.radius = C.hold = 0; C.way = NOWAY; }
+        const via = cb?.map ? this.acts.over(cb.dir) : null; if (via) { C.land = false; C.pos = via; C.radius = C.hold = 0; C.way = NOWAY; }
+        else if (cb?.dir) { const h = cb.body.world.radius + Math.max(terra?.altAt(cb.dir.map((x) => x * cb.body.world.radius)) ?? 0, terra?.sea ?? -1e9) + 110; C.pos = cb.dir.map((x) => x * h); C.radius = C.hold = 0; C.way = NOWAY; }
         else if (cb) { C.pos = this.inFrame(cb.pos); C.radius = cb.world.radius; C.hold = cb.world.radius * 0.9; } else { C.pos = this.deep.toward(this.toCourse); C.radius = C.hold = 0; } } else f.course = null;
       f.update(dt, I, { terra: terra && alt < b.world.radius * 5 ? terra : null, near: Math.max(5, terra ? Math.min(near, alt - Math.max(terra.sea ?? -1e9, terra.altAt(f.pos))) : near), air: thick, piloted: hands, up: up0 });
     }

@@ -8,7 +8,7 @@ import { el, clear } from './dom.js';
 export class Touch {
   constructor(ui) {
     this.ui = ui; this.root = el('div', 'touch', ui.root); this.pad = el('div', 'tpad', this.root); this.stick = el('div', 'tstick', this.root); this.nub = el('i', '', this.stick); this.btns = el('div', 'tbtns', this.root); this.more = el('div', 'tmore', this.root); this.f = new Map(); this.k = '';
-    for (const [id, w] of [['esc', 'pause'], ['bag', 'satchel'], ['sense', 'way']]) { const b = this._btn(this.more, id, w); if (id === 'esc') this.esc = b; else b.classList.add('walk'); } const p = this.pad; p.addEventListener('pointerdown', (e) => this._down(e)); p.addEventListener('pointermove', (e) => this._move(e)); for (const t of ['pointerup', 'pointercancel']) p.addEventListener(t, (e) => this._up(e));
+    for (const [id, w] of [['esc', 'pause'], ['bag', 'satchel'], ['map', 'map'], ['sense', 'way']]) { const b = this._btn(this.more, id, w); if (id === 'esc') this.esc = b; else b.classList.add('walk'); } const p = this.pad; p.addEventListener('pointerdown', (e) => this._down(e)); p.addEventListener('pointermove', (e) => this._move(e)); for (const t of ['pointerup', 'pointercancel']) p.addEventListener(t, (e) => this._up(e));
   }
   _say(o) { this.ui.input?.touch?.(o); this.ui.bus.emit('ui-touch', o); }
   _btn(parent, id, label) { const b = el('button', 'tb', parent); b.type = 'button'; el('span', '', b, label); b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); this._say({ press: id }); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { if (b.classList.contains('down')) { b.classList.remove('down'); this._say({ release: id }); } }); return b; }

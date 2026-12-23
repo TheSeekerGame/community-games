@@ -6,6 +6,7 @@
 //   Eye    how much a creature minds you              Flask  the one you carry
 //   Letter a page of the letter, in the hand
 import { DOES } from '../craft/cook.js';
+import { PLANS } from '../craft/plans.js';
 import { el, centre, clear, key } from './dom.js';
 import { Pix, bayer, srgb, canvas, ramp, size as sized } from './pix.js';
 import { drawMark } from './glyph.js';
@@ -237,13 +238,14 @@ export function drawPlan(P, plan, x, y, size = 16, slots = [], { a = 1, halo = f
   } return P;
 }
 
-// ---- the shape nearest to being made, at the foot of the screen: its parts fill as one gathers, and beside it what each still wants.
+// ---- what can be built now, or what one chose in the analyser, at the foot of the screen: its parts fill as one gathers, and beside
+// it what each still wants.
 // Whole, it shines, and beside it stands the ship: that is where
 const PW = 74, PH = 38;
 export class PlanSign {
   constructor(hud) { this.cv = canvas(PW, PH); this.cv.classList.add('plansign'); this.cv.setAttribute('role', 'img'); hud.root.append(this.cv); this.hud = hud; this.P = new Pix(PW, PH); this.k = ''; this.had = []; this.pop = 9; this.name = document.createElement('div'); this.name.className = 'planname'; this.name.setAttribute('aria-hidden', 'true'); hud.root.append(this.name); }
   update(dt, t, s, calm) {
-    const on = !!s && s.a > 0.02; fade(this.cv, on); fade(this.name, on); if (!on) return; const u = this.hud.ui.u; if (u !== this.u) { this.u = u; const z = Math.max(1, Math.round(u * 1.5)); this.cv.style.width = `${PW * z}px`; this.cv.style.height = `${PH * z}px`; } if (this.plan !== s.plan) { this.name.textContent = s.plan[0].toUpperCase() + s.plan.slice(1); this.cv.classList.remove('anew'); if (this.plan || s.fresh) { void this.cv.offsetWidth; this.cv.classList.add('anew'); this.pop = 0; } } const got = s.slots.map((q) => Math.min(q.have || 0, q.n)); if (this.plan === s.plan && got.some((v, i) => v > (this.had[i] || 0))) this.pop = 0; this.plan = s.plan; this.had = got; this.pop += dt;
+    const on = !!s && s.a > 0.02; fade(this.cv, on); fade(this.name, on); if (!on) return; const u = this.hud.ui.u; if (u !== this.u) { this.u = u; const z = Math.max(1, Math.round(u * 1.5)); this.cv.style.width = `${PW * z}px`; this.cv.style.height = `${PH * z}px`; } const said = `${s.ready ? 'Can be built' : 'To build'}: ${PLANS[s.plan]?.name || s.plan}`; if (said !== this.said) this.name.textContent = this.said = said; if (this.plan !== s.plan) { this.cv.classList.remove('anew'); if (this.plan || s.fresh) { void this.cv.offsetWidth; this.cv.classList.add('anew'); this.pop = 0; } } const got = s.slots.map((q) => Math.min(q.have || 0, q.n)); if (this.plan === s.plan && got.some((v, i) => v > (this.had[i] || 0))) this.pop = 0; this.plan = s.plan; this.had = got; this.pop += dt;
     const f = calm ? 0 : this.pop < 0.6 || s.ready ? Math.floor(t * 10) : 0, k = `${s.plan}|${s.slots.map((q) => `${q.have}/${q.n}${q.tint}`).join()}|${s.ready}|${f}`; if (k !== this.k) { this.k = k; this._draw(s, calm ? 0 : t); this.P.into(this.cv); this.cv.setAttribute('aria-label', `${s.plan}: ${s.ready ? 'ready, aboard' : s.slots.map((q) => `${Math.min(q.have, q.n)} of ${q.n}`).join(', ')}`); } const o = Math.min(1, s.a).toFixed(2); if (o !== this.o) this.cv.style.opacity = this.name.style.opacity = this.o = o;
   }
   _draw(s, t) {

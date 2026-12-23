@@ -95,6 +95,7 @@ class Speech {
     if (s.token) this.hud.ui.headOf(s.token).then((c) => { if (c && this.cur === s) clear(this.head).append(c); }); this._line();
   }
   _line() { this.i++; const l = this.cur.lines[this.i]; if (l === undefined) { this._next(); return; } this.full = l; this.root._h = 0; this.n = 0; this.wait = 0; this.k = 0; this.a.textContent = ''; this.b.textContent = l; if (this.cur.stone) centre(this.root, this.hud.ui.W / 2); else this.root.style.left = ''; fade(this.root, true); }
+  leave() { this.q = this.q.filter((s) => !s.stone); if (this.cur?.stone) this._next(); }          // only what was carved: a companion may go on
   hush() { if (!this.cur) return false; this.q.length = 0; this.cur = null; fade(this.root, false); return true; }
   update(dt) {
     if (!this.cur) return; const L = this.full;
@@ -169,7 +170,7 @@ export class Hud {
     // flying
     const f = quiet || s.sit ? null : s.flight; fade(this.fl, !!f); if (this._hm !== !!s.flight) { this._hm = !!s.flight; } fade(this.fhint, !!(f && (f.land?.ok || (!noted && (f.land || f.hint))))); if (f) {
       const a = f.deep ? drift(f.speed || 0) : pace(f.speed || 0), b = f.height === undefined || f.height === null ? '' : `${far(Math.max(0, f.height))} above`; if (a !== this.fs.textContent) this.fs.textContent = a; if (b !== this.fh.textContent) this.fh.textContent = b;
-      const h = f.land ? f.land.text : f.hint || '', hk = `${h}|${f.land?.ok}|${f.land?.key}`; if (hk !== this._h) { this._h = hk; clear(this.fhint); if (f.land?.ok && !ui.touchscreen) key(this.fhint, f.land.key || 'L'); el('span', '', this.fhint, h); this.fhint.classList.toggle('no', !!(f.land && !f.land.ok)); centre(this.fhint, W / 2); this.fhint._h = 0; }
+      const h = f.land ? f.land.text : f.hint || '', hk = `${h}|${f.land?.ok}|${f.land?.key}|${ui.touchscreen}`; if (hk !== this._h) { this._h = hk; clear(this.fhint); if (f.land?.hold && !ui.touchscreen) el('span', '', this.fhint, 'hold'); if (f.land?.ok && !ui.touchscreen) key(this.fhint, f.land.key || 'L'); el('span', '', this.fhint, h); this.fhint.classList.toggle('no', !!(f.land && !f.land.ok)); centre(this.fhint, W / 2); this.fhint._h = 0; }
     }
     // what to do now, and what answered the fork
     const p = noted && !hot ? null : tipped; fade(this.tip, !!p); if (p) { const k = `${p.key}|${p.hold}|${p.text}`; if (k !== this._tk) { this._tk = k; clear(this.tip); if (p.hold) el('span', '', this.tip, 'hold'); if (p.key) key(this.tip, p.key); el('span', '', this.tip, p.text); centre(this.tip, W / 2); this.tip._h = 0; } }

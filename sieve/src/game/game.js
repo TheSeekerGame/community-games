@@ -96,7 +96,7 @@ export class Game {
   }
   step(dt) {
     this.t += dt; const t = this.t, I = this.input, f = this.flight, w = this.walker, clockT = this.sky.now(), UI = this.ui, busy = !this.started || !!UI?.busy || !!this.scene || !!this.charting; U.uTime.value = t; U.uFrame.value++;
-    I.enabled = !busy; I.begin(dt); if (this.started) this.acts.keys(dt);
+    I.enabled = !busy; I.space = busy ? 'jump' : this.mode === 'helm' ? (f.landed || this.first.on ? 'jump' : 'fast') : w.sitting || w.mode === 'swim' || !w.ground ? 'both' : 'walk'; I.begin(dt); if (this.started) this.acts.keys(dt);
     if (this.charting && this.chart) {                          // out among the suns: no world, no air, only them
       const L = this.pipe.look; light(null, { alt: 1e7, up: UP, sun: UP, sunColor: DARK, weather: null }); A.uSunDisc.value.set(0, 0, 0); A.uStarPow.value = 0; A.uSpace.value = 1; for (const l of U.uLightPos.value) l.w = 0; L.uExp.value = damp(L.uExp.value, 0.95, 4, dt); this.pipe.shadows = false; this.chart.render(); this.pipe.shadows = true; this.face.update(dt, t); this.sound?.update(dt, t, this.acts.hear()); I.end(); return;
     }

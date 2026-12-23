@@ -1,6 +1,6 @@
 // The analyser: what could come of what one has found. Shapes of light, turning, with places in them. A place shows the sign of
 // what it wants and how much of it; matter put there gives the shape its colour, and changes what the thing will do.
-//   ui.open('bench', { craft, items, model: toolGeometry, onMake(plan, picks), onClose })      craft: craft/bench.js. onMake makes it and
+//   ui.open('bench', { craft, items, model: toolGeometry, onMake(plan, picks), onPlan(plan), onClose })      craft: craft/bench.js. onMake makes it and
 //     may hand back what craft.make() does; without it the page makes it itself. picks: { slotId: item }
 // Hardly a word: names, and the key to hold. Says `bench-put` { kind, slot }, `bench-make` { plan }, `ui-no` {} on the bus.
 import { el, clear, button, holdButton, key as cap1 } from './dom.js';
@@ -108,7 +108,7 @@ export class Bench {
   main() { if (this.done) this.next(); else if (this.can) this.go.focus({ preventScroll: true }); else this._refuse(); }
   _refuse() { this.no = 0.9; this.ui.bus.emit('ui-no', {}); }
   select(plan, first = false) {
-    if (!first && plan === this.plan) return; this.plan = plan; this.look = 0; this.born = first ? 1 : 0; this.flash = null; for (const b of this.fb) { b.classList.toggle('sel2', b._plan === plan); b.setAttribute('aria-pressed', String(b._plan === plan)); } clear(this.places); const S = this.slots, rows = Math.ceil(S.length / 2);
+    if (!first && plan === this.plan) return; this.plan = plan; if (!first) this.d.onPlan?.(plan); this.look = 0; this.born = first ? 1 : 0; this.flash = null; for (const b of this.fb) { b.classList.toggle('sel2', b._plan === plan); b.setAttribute('aria-pressed', String(b._plan === plan)); } clear(this.places); const S = this.slots, rows = Math.ceil(S.length / 2);
     this.pb = S.map((s, i) => { const b = button(this.places, 'place', null, () => { this.ui.pick(); this.swap(i); }); b._cv = canvas(46, 70); b._P = new Pix(46, 70); b.append(b._cv); b._ic = el('div', 'in', b); b._x = clamp(Math.round(this.mw / 2 + (i % 2 ? 1 : -1) * (this.S / 2 + 29)) - 23, 0, this.mw - 46); b._y = Math.round(this.mh * ((i >> 1) + 0.5) / rows - 35); b.style.left = `${b._x / 10}rem`; b.style.top = `${b._y / 10}rem`; return b; }); this.label.textContent = cap(PLANS[plan].name); this.change();
   }
   // into a place it fits: one that still lacks something comes first
@@ -132,7 +132,7 @@ export class Bench {
   next() { if (!this.done) return; this.done = null; this.ui.pick(); this.all[this.plan] = {}; this.ui.reopen(); }
   refresh(d) { this.d = d; if (!this.done) this.ui.reopen(); }
   update(dt, t) {
-    if (!this.plan) return; const calm = this.ui.calm; this.k = this.done ? 1 : (parseFloat(this.bar.style.width) || 0) / 100; if (!calm) this.turn += dt * (this.done ? 0.8 : 0.45 + this.k * 3); this.no = Math.max(0, this.no - dt); this.look += dt; this.born = Math.min(1, this.born + dt * 2.5); if (this.done) this.done.t += dt; if (this.flash && (this.flash[1] += dt * 2.2) > 1) this.flash = null; if (this.look > 0.9 && this.fresh.delete(this.plan)) this.craft.seen.add(this.plan);
+    if (!this.plan) return; const calm = this.ui.calm; this.k = this.done ? 1 : (parseFloat(this.bar.style.width) || 0) / 100; if (!calm) this.turn += dt * (this.done ? 0.8 : 0.45 + this.k * 3); this.no = Math.max(0, this.no - dt); if (this.look < 1.5 && this.look + dt >= 1.5 && !this.done) this.d.onPlan?.(this.plan); this.look += dt; this.born = Math.min(1, this.born + dt * 2.5); if (this.done) this.done.t += dt; if (this.flash && (this.flash[1] += dt * 2.2) > 1) this.flash = null; if (this.look > 0.9 && this.fresh.delete(this.plan)) this.craft.seen.add(this.plan);
     const f = Math.floor(t * 24); if (f === this.frame) return; this.frame = f; this._field(calm ? 0 : t); if (f % 2 === 0 || !this.drawn) { this.drawn = true; this._places(t); this._small(calm ? 0 : t); }
   }
   get near() { return this.over || (this.grid.root.contains(document.activeElement) ? this.it : null); }          // what the hand is on

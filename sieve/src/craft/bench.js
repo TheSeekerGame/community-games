@@ -5,7 +5,8 @@
 //   C.scanned(role)   a creature scanned -> the same       C.gear[id] -> { id, parts, stats, seed, name }       C.stat('cutter', 'band')
 //   C.shapes(items)   what the analyser shows, in order: [{ plan, fresh, slots: [{ slot, needs, n, fits: [items that would do], best: item | null, have, full }], ready, better }]
 //   C.preview(plan, picks) -> stats     picks: { slotId: item }      C.make(plan, picks) -> { gear, was, used: [{ item, n }] } | null, and takes the matter out of the items
-//   C.wants(items)    the shape that is nearest to being made: for the small sign at the edge of sight -> one of shapes() | null
+//   C.sign(items)     what the small sign at the edge of sight is about, or null      C.left(items, plan)   the analyser was closed
+//   C.wants(items)    the shape that is nearest to being made: for the analyser itself -> one of shapes() | null
 import { PLANS, GEAR0 } from './plans.js';
 import { PROPS, propsOf } from './matter.js';
 import { hash2, hashStr } from '../core/hash.js';
@@ -14,9 +15,9 @@ export const fits = (slot, item) => { if (!item || item.kind === 'water' || item
 const goodFor = (slot, item) => { const p = propsOf(item); return Object.keys(slot.needs).reduce((s, k) => s + p[k] * 10, 0) + PROPS.reduce((s, k) => s + p[k], 0); };
 export class Craft {
   constructor(d = null) {
-    this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []);
+    this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null;
   }
-  save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen] }; }
+  save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal }; }
   stat(id, k, no = 0) { return this.gear[id]?.stats?.[k] ?? no; }
   has(id) { return !!this.gear[id]; }
   _think(test) { const out = []; for (const p of Object.values(PLANS)) if (!this.ideas.includes(p.id) && test(p.idea)) { this.ideas.push(p.id); out.push(p.id); } return out; }
@@ -33,9 +34,15 @@ export class Craft {
   preview(id, picks) { return PLANS[id].does(this.parts(id, picks)); }
   can(id, picks) { const need = new Map(); for (const s of PLANS[id].slots) { const x = picks?.[s.id]; if (!x || !fits(s, x)) return false; need.set(x, (need.get(x) || 0) + s.n); } return [...need].every(([x, n]) => (x.count || 1) >= n); }
   make(id, picks, items) {
-    if (!this.can(id, picks)) return null; const parts = this.parts(id, picks), gear = { id, parts, stats: PLANS[id].does(parts), seed: parts.reduce((h, p) => hash2(h, p.species), hashStr(id)) }, was = this.gear[id] || null, used = [];
+    if (!this.can(id, picks)) return null; const parts = this.parts(id, picks), gear = { id, parts, stats: PLANS[id].does(parts), seed: parts.reduce((h, p) => hash2(h, p.species), hashStr(id)) }, was = this.gear[id] || null, used = []; if (this.goal === id) this.goal = null;
     for (const s of PLANS[id].slots) { const x = picks[s.id]; x.count = (x.count || 1) - s.n; used.push({ item: x, n: s.n }); } if (items) for (let i = items.length - 1; i >= 0; i--) if ((items[i].count ?? 1) <= 0) items.splice(i, 1);
     if (was?.parts?.length) this.rack.push(was); this.gear[id] = gear; this.seen.add(id); const ideas = this._think((i) => i?.made === id); return { gear, was, used, ideas };
   }
+  // what the sign at the edge of sight is about: something that can be made now, or the shape one looked at last in the analyser. Nothing
+  // else, so it never changes by itself into something nobody asked for. What was ready and left unmade is not pointed at again
+  sign(items) {
+    const L = this.shapes(items), R = L.filter((s) => s.ready && s.better); for (const p of this.passed) if (!R.some((s) => s.plan === p)) this.passed.delete(p); const N = R.filter((s) => s.plan === this.goal || !this.passed.has(s.plan)), s = N.find((x) => x.plan === this.goal) || N.find((x) => x.plan === this.up) || N[0] || L.find((x) => x.plan === this.goal && !x.ready) || null; this.up = s?.plan || null; return s;
+  }
+  left(items, plan) { if (PLANS[plan]) this.goal = plan; for (const s of this.shapes(items)) if (s.ready) this.passed.add(s.plan); }          // the analyser was closed with this one open
   wants(items) { return this.shapes(items).find((s) => !(s.owned && s.ready && !s.better)) || null; }
 }

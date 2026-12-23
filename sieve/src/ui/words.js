@@ -7,9 +7,9 @@ import { NAME } from '../essence/tones.js';
 
 export const HINT = {
   ring: 'Hold E to gather. Let go as the ring closes.', steep: 'The closer your timing, the better the quality.', mix: 'Two things in one brew make a third.', cast: 'Cast, and wait until the float goes under.',
-  drink: 'Look out of the window.', ringed: 'What you drink changes what you see and can do.', invite: 'Companions can come outside with you.', companion: 'Companions can come outside with you.', fold: 'Hold Shift to travel faster.', chart: 'Pick any star on the chart to go there.',
+  drink: 'Look out of the window.', ringed: 'What you drink changes what you see and can do.', invite: 'Companions can come outside with you.', companion: 'Companions can come outside with you.', fold: 'Hold Space to travel faster.', chart: 'Pick any star on the chart to go there.',
   space: 'Point at any star and press E to go there.', cabin: 'What you find is used here, aboard.', back: 'The door is still open.',
-  glide: 'You can glide now. Jump, and hold Space.', run: 'You can run now. Hold Shift.', swim: 'You swim faster now.', climb: 'You can climb now. Walk straight up the rock.', step: 'You can jump ahead now. Press R.', machine: 'Old machines work for you now.',
+  glide: 'You can glide now. Jump, and hold Space.', run: 'You run faster now.', swim: 'You swim faster now.', climb: 'You can climb now. Walk straight up the rock.', step: 'You can jump ahead now. Press R.', machine: 'Old machines work for you now.',
   gate: 'Three lamps, three things to find.', ghost: 'Drink its colour to reach it.', otherside: 'One thing in here can be taken.', star: 'The door points to another star.', string: 'One bulb for every door opened.',
   hold: 'You need more of this colour to go in.', flask: 'A flask works for three minutes, anywhere.', short: 'You need more of the missing colour.',
 };

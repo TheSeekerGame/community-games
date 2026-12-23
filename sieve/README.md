@@ -31,7 +31,7 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | WASD, mouse | walk, look |
 | E | use, pick; hold to cut or scan |
 | F | scan the area |
-| Space, Shift | jump or swim up; run |
+| Space | hold to run, tap to jump; swim up |
 | X | swim down |
 | C | sit |
 | Tab | hold for the compass; with E, back to the ship |
@@ -39,8 +39,9 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 
 | In the ship | |
 |---|---|
-| Mouse, W, S | steer, faster, slower |
-| Shift, Space, X | boost, up, down |
+| Mouse, W, S | steer, fly, brake |
+| Space | hold to fly faster |
+| R, X | up, down |
 | E | go to what you point at |
 | L | land, lift off |
 | M | star chart |

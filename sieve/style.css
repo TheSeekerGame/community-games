@@ -249,7 +249,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 
 /* ---- after the first newcomer: signs one can read, and nothing on top of anything else */
 .meal { bottom: 5rem; } .mealname { left: 4.8rem; bottom: 5rem; white-space: nowrap; color: var(--soft); line-height: 1.3rem; } .tall .mealname { left: 3.6rem; } .tall .meal { bottom: 5rem; }
-.planname { right: 2.4rem; bottom: 7.6rem; width: 11.1rem; color: var(--text); letter-spacing: .1rem; white-space: nowrap; } .tall .planname { right: 1.2rem; } .glass .planname { right: calc(190px + .4rem); bottom: 6.8rem; }
+.planname { right: 2.4rem; bottom: 7.6rem; text-align: right; color: var(--text); letter-spacing: .1rem; white-space: nowrap; } .tall .planname { right: 1.2rem; } .glass .planname { right: calc(190px + .4rem); bottom: 6.8rem; }
 .plansign { transform-origin: 100% 100%; } .plansign.anew { animation: anew 1.6s cubic-bezier(.3, 0, .2, 1) both; } @keyframes anew { 0%, 45% { transform: scale(2); } 100% { transform: none; } } .calm .plansign.anew { animation: none; }
 .whose { display: inline-flex; gap: 1.4rem; margin-left: 2.4rem; pointer-events: auto; } .whose .sel2 { box-shadow: 0 .2rem 0 -.1rem var(--text); } .asks[hidden] { display: none; }
 .purse { position: absolute; left: 0; bottom: 3.6rem; display: flex; gap: 1.2rem; } .purse:empty { display: none; } .connect { width: 24rem; padding-top: 1.2rem; } .connect .acts { margin: 0 0 1.4rem; } .connect p { min-height: 1.6rem; margin: .4rem 0; } .connect a.act { display: block; text-decoration: none; pointer-events: auto; } .ui .connect .addr { width: 22rem; }

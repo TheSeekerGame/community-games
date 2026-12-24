@@ -5,7 +5,7 @@ import { el, clear, button, holdButton, Grain, centre } from './dom.js';
 import { smooth } from '../core/math.js';
 import { words } from './text.js';
 
-const CREDITS = [['Set in the universe of', 'The Seeker, by The Seeker contributors. CC BY 4.0'], ['Seekers aboard', 'SEEKER NET, from TheSeekerGame/collections. MIT or Apache-2.0'], ['Letters', 'Seeker Pixel and Seeker Display, CC BY 4.0. Tektur, SIL OFL 1.1'], ['Drawn with', 'three.js, MIT'], ['After', 'Low Pass, community games'], ['', 'A compatible extension. Not an official release of The Seeker.']];
+const CREDITS = [['Set in the universe of', 'The Seeker, by The Seeker contributors. CC BY 4.0'], ['Seekers aboard', 'SEEKER NET, from TheSeekerGame/collections. MIT or Apache-2.0'], ['Letters', 'Seeker Pixel and Seeker Display, CC BY 4.0. Tektur, SIL OFL 1.1'], ['Drawn with', 'three.js, MIT'], ['Guild messages', 'noble-secp256k1, MIT'], ['After', 'Low Pass, community games'], ['', 'A compatible extension. Not an official release of The Seeker.']];
 export function credits(parent) { const l = el('dl', 'credits', parent), W = words()?.CREDITS; if (W) { for (const c of W) { el('dt', '', l, c.title); el('dd', '', l, c.lines.join(' ')); } return l; } for (const [a, b] of CREDITS) { el('dt', '', l, a); el('dd', '', l, b); } return l; }
 export class Boot {
   constructor(ui, d, keep) {

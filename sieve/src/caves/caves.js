@@ -48,6 +48,8 @@ export class Caves {
   push(p, r, eye) { const H = this.held ? null : this.of(p); if (H && H.push(p, r, eye)) this.hit = true; }
   bump() { const h = this.hit; this.hit = false; return h; }
   free(a, b, more) { const H = this.held ? null : this.of(a); return H ? H.free(a, b, more) : 1; }
+  // may somebody at a step to b (the middle of the body)? From inside only to where there is air of the same cave, and never into its rock
+  clear(a, b) { if (this.held) return false; const H = this.of(a), Q = this.of(b); if (H && H.way(a) > 1.5 && Q !== H) return false; return !Q || Q.room(b) > 0.45; }
   room(p) { const H = this.held ? null : this.of(p); return H ? Math.max(0.05, H.room(p)) : 1e9; }
 
   // ---- coming and going

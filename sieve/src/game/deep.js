@@ -15,12 +15,15 @@ import { clamp, damp, smooth, len, sub, add } from '../core/math.js';
 import { toBody, fromBody, makeSystem } from '../universe/system.js';
 import { sunAt, latticeToScene, sceneToLattice, sunLum, starColor, setCam } from '../space/lattice.js';
 import { A } from '../gfx/composite.js';
+import { artefacts, season } from '../guild/rules.js';
 
 export const UNIT = 2e7;
 const LOW = 0.02, HAND = 34, BEND = 2.6, SPOOL = 13, CRUISE = 650;      // by hand: the slowest she goes, the fastest (a better engine: more), how gently it begins, the seconds until all of it. CRUISE: the ship's own best, when she takes one somewhere
 export const edgeOf = (tier) => (1.15e6 + Math.max(0, tier - 1) * 0.72e6 + 0.8e6) * 1.4 / UNIT;      // how far a system reaches
-const LONG = 9000;                                               // a way longer than this is flown faster, the longer it is
+const TOUCH = 1.1, LONG = 9000;                                               // a way longer than this is flown faster, the longer it is
 const v = new THREE.Vector3(), Q = new THREE.Quaternion();
+// a course is a sun's number, or -1, -2, -3: one of the three artefacts of this season
+const artOf = (p) => artefacts(season(Date.now() / 1000).n)[-1 - p], spotAt = (p, out) => { if (p >= 0) return sunAt(p, out); const a = artOf(p).at; out[0] = a[0]; out[1] = a[1]; out[2] = a[2]; return out; }, stopAt = (p) => artOf(p).r * 1.55;
 
 export class Deep {
   constructor(game) {
@@ -34,11 +37,11 @@ export class Deep {
   where(out = this.w) { if (this.on) { out[0] = this.pos[0]; out[1] = this.pos[1]; out[2] = this.pos[2]; return out; } if (!this.g.sys) return out; sunAt(this.g.sys.p, out); const l = sceneToLattice(this.local()); for (let i = 0; i < 3; i++) out[i] += l[i] / UNIT; return out; }
   // which way the nose points, lattice axes
   nose(out = this.dir) { const g = this.g; v.set(0, 0, 1).applyQuaternion(g.flight.q); let d = [v.x, v.y, v.z]; if (g.body) d = fromBody(g.body, d, g.sky.now()); const l = sceneToLattice(d); out[0] = l[0]; out[1] = l[1]; out[2] = l[2]; return out; }
-  distTo(p) { const w = this.where(), s = sunAt(p, this.q); return Math.hypot(s[0] - w[0], s[1] - w[1], s[2] - w[2]); }
+  distTo(p) { const w = this.where(), s = spotAt(p, this.q); return Math.hypot(s[0] - w[0], s[1] - w[1], s[2] - w[2]); }
   // a place in the scene that lies toward sun p, for a mark on the glass
-  toward(p) { const g = this.g, w = this.where(), s = sunAt(p, this.q), d = latticeToScene([s[0] - w[0], s[1] - w[1], s[2] - w[2]]), l = len(d) || 1; let o = [d[0] / l, d[1] / l, d[2] / l]; if (g.body) o = toBody(g.body, o, g.sky.now()); const E = g.stage.eye; return [E[0] + o[0] * 1e9, E[1] + o[1] * 1e9, E[2] + o[2] * 1e9]; }
+  toward(p) { const g = this.g, w = this.where(), s = spotAt(p, this.q), d = latticeToScene([s[0] - w[0], s[1] - w[1], s[2] - w[2]]), l = len(d) || 1; let o = [d[0] / l, d[1] / l, d[2] / l]; if (g.body) o = toBody(g.body, o, g.sky.now()); const E = g.stage.eye; return [E[0] + o[0] * 1e9, E[1] + o[1] * 1e9, E[2] + o[2] * 1e9]; }
   // seconds until there, about
-  eta(p) { const d = this.distTo(p), c = CRUISE * this.pull, far = d > LONG ? LONG / c * Math.log(d / LONG) : 0; return this.on ? Math.log(1 + d / 0.05) / 1.9 + Math.max(0, Math.min(d, LONG) / c - 1) + far : 6 + Math.log(1 + Math.min(d, LONG)) * 1.1 + far; }
+  eta(p) { const d = this.distTo(p), c = CRUISE * this.pull * (this.g.guild?.bonus('engine') ? 2 : 1), far = d > LONG ? LONG / c * Math.log(d / LONG) : 0; return this.on ? Math.log(1 + d / 0.05) / 1.9 + Math.max(0, Math.min(d, LONG) / c - 1) + far : 6 + Math.log(1 + Math.min(d, LONG)) * 1.1 + far; }
 
   // ---- the sun under the nose
   look(dt) {
@@ -48,6 +51,7 @@ export class Deep {
     const scan = (L, n) => { const P = L.at; for (let i = 0; i < n; i++) { const p = L.n[i]; if (p === here) continue; const x = P[i * 3] - w[0], y = P[i * 3 + 1] - w[1], z = P[i * 3 + 2] - w[2], l = Math.sqrt(x * x + y * y + z * z); if (l < nd) { nd = l; near = p; } const c = (x * d[0] + y * d[1] + z * d[2]) / l; if (c < 0.996) continue; const s = Math.acos(Math.min(1, c)) / 0.07 + Math.log(1 + l) * 0.10 - L.t[i] * 0.05 - (p === this.aim ? 0.18 : 0) - (p === g.toCourse ? 0.4 : 0); if (s < bs) { bs = s; best = p; bd = l; } } };
     scan(this.list, this.n); if (w[2] < 12000) scan(this.big, this.big.c); else if (!near) { near = this.near; nd = this.tick % 30 && near ? this.nearD : this._shore(w); near = this.near || near; }
     const t = this._wall(w, d); if (t > 40) { const q = this.q; for (let i = 0; i < 3; i++) q[i] = w[i] + d[i] * t; const F = this.far, r = clamp(t * 0.035, 5, 34); g.stars.gather(q, r, F); if (F.wants) g.stars.far.wish(q, r); scan(F, F.c); }
+    for (const a of artefacts(season(Date.now() / 1000).n)) { const x = a.at[0] - w[0], y = a.at[1] - w[1], z = a.at[2] - w[2], l = Math.hypot(x, y, z); if (l > a.r * 1.9 && Math.acos(clamp((x * d[0] + y * d[1] + z * d[2]) / l, -1, 1)) < Math.max(0.035, Math.atan(a.r * 0.8 / l))) { best = -1 - a.i; bd = l; } }      // nothing out here is as large
     this.aim = best; this.aimD = bd; this.near = near; this.nearD = nd; if (this.on && near) g.toSun = near;      // where a new visit would begin
   }
 
@@ -61,33 +65,35 @@ export class Deep {
     const g = this.g, S = g.sys; if (!S || g.body || g.flight.state !== 'fly') return; const p = g.flight.pos, r = len(p) / UNIT; if (r < edgeOf(S.tier) * 1.06) return;
     const v0 = g.flight.speed / UNIT; this.where(this.pos); this.on = true; this.from = S.p; g.toSun = S.p; this.sys = S; { const L = this.lit, q = len(p), c = S.sun.color; for (let i = 0; i < 3; i++) { L.dir[i] = -p[i] / q; L.color[i] = c[i] * 7 / 5; } } this.near = S.p; this.nearD = r; this.speed = v0; this.grip(); this.baked = 0;
     g.known[`sun${S.p}`] = 1; g.sys = null; g.course = null; const f = g.flight; f.course = null; f.pos[0] = f.pos[1] = f.pos[2] = 0; f.vel.set(0, 0, 0); this.root.visible = true; if (g.skyBox) g.skyBox.hidden = true; this.lp[0] = 1e9; this.field.near.at[0] = 1e9; this.field.u.uSkip.value = 0;
-    if (g.auto) this.begin(); g.bus.emit('fold', { from: S.p, to: g.auto ? g.toCourse : 0, duration: g.auto ? this.eta(g.toCourse) : 0 });
+    if (g.auto) this.begin(); g.bus.emit('fold', { from: S.p, to: g.auto ? Math.max(0, g.toCourse) : 0, duration: g.auto ? this.eta(g.toCourse) : 0 });
   }
   // the hand takes over at the speed she has
   grip() { this.gear = this.speed > LOW ? clamp(Math.pow((this.speed - LOW) / (HAND * this.g.flight.fast), 1 / BEND), 0, 1) : 0; }
-  begin() { const g = this.g, p = g.toCourse; this.pull = this.distTo(p) <= g.face.reachOf(p) ? 2 : 1; }          // the heart helps, toward its own kind
+  begin() { const g = this.g, p = g.toCourse; this.pull = p > 0 && this.distTo(p) <= g.face.reachOf(p) ? 2 : 1; }          // the heart helps, toward its own kind
   // there: into the system of p, from where the ship is
   arrive(p) {
     const g = this.g, s = sunAt(p, this.sun), f = g.flight, l = latticeToScene([this.pos[0] - s[0], this.pos[1] - s[1], this.pos[2] - s[2]]), auto = g.auto && g.toCourse === p, from = this.from;
-    this.on = false; this.root.visible = false; if (g.skyBox) g.skyBox.hidden = false; f.pos[0] = l[0] * UNIT; f.pos[1] = l[1] * UNIT; f.pos[2] = l[2] * UNIT; f.speed = Math.min(this.speed * UNIT, 2.5e6); f.throttle = 0.5; f.course = null; f.held = false; this.speed = 0; this.env = 0; g.pipe.look.uWarp.value = 0; this.lp[0] = 1e9;
+    this.on = false; this.root.visible = false; g.artefacts?.update(0, 0, { on: false, pos: this.pos, light: this.lit }); if (g.skyBox) g.skyBox.hidden = false; f.pos[0] = l[0] * UNIT; f.pos[1] = l[1] * UNIT; f.pos[2] = l[2] * UNIT; f.speed = Math.min(this.speed * UNIT, 2.5e6); f.throttle = 0.5; f.course = null; f.held = false; this.speed = 0; this.env = 0; g.pipe.look.uWarp.value = 0; this.lp[0] = 1e9;
     g.enterSystem(p, this.sys); if (from && from !== p) g.ledger.add({ type: 'fold', from, to: p }); if (p === g.toCourse) { g.toCourse = null; g.auto = false; } if (auto) f.overlook(1.75 * Math.max(...g.sys.bodies.map((b) => Math.hypot(b.pos[0], b.pos[1], b.pos[2]))));      // all of it before her: where to next is for the player to say
     g.bus.emit('arrive', { system: g.sys }); g.save();
   }
 
   // ---- every frame between suns
   update(dt, I, piloted) {
-    const g = this.g, f = g.flight, w = this.pos, c = g.auto ? g.toCourse : 0; let D0 = 1e9, tier = 0, d = this.nose();
+    const g = this.g, f = g.flight, w = this.pos, c = g.auto ? g.toCourse || 0 : 0, swift = g.guild?.bonus('engine') ? 2 : 1; let D0 = 1e9, tier = 0, d = this.nose();
     if (c) {
-      const s = sunAt(c, this.sun), x = s[0] - w[0], y = s[1] - w[1], z = s[2] - w[2]; D0 = Math.hypot(x, y, z); tier = tierOf(c); const e = edgeOf(tier), to = latticeToScene([x / D0, y / D0, z / D0]);
+      const s = spotAt(c, this.sun), x = s[0] - w[0], y = s[1] - w[1], z = s[2] - w[2]; D0 = Math.hypot(x, y, z); if (c > 0) tier = tierOf(c); const e = c > 0 ? edgeOf(tier) : stopAt(c) / 0.75, to = latticeToScene([x / D0, y / D0, z / D0]);
       const C = this._c || (this._c = { pos: [0, 0, 0], radius: 0, hold: 0, way: null }); for (let i = 0; i < 3; i++) C.pos[i] = to[i] * 1e12; f.course = C; const on = f.on;
-      const fast = CRUISE * f.fast * this.pull * (piloted && I.held('run') ? 2 : 1) * Math.max(1, D0 / LONG), brake = 1.9 * Math.max(0, D0 - e * 0.75) + 0.03, up = (this.speed + 0.05) * Math.exp(2.7 * dt); this.speed = Math.min(up, brake, fast, on > 0.985 ? 1e9 : 0.6 + 2 * smooth(0.9, 0.985, on)); if (on > 0.97) d = [x / D0, y / D0, z / D0];
+      const fast = CRUISE * f.fast * this.pull * swift * (piloted && I.held('run') ? 2 : 1) * Math.max(1, D0 / LONG), brake = 1.9 * Math.max(0, D0 - e * 0.75) + 0.03, up = (this.speed + 0.05) * Math.exp(2.7 * dt); this.speed = Math.min(up, brake, fast, on > 0.985 ? 1e9 : 0.6 + 2 * smooth(0.9, 0.985, on)); if (on > 0.97) d = [x / D0, y / D0, z / D0];
       f.throttle = 0.4 + 0.6 * smooth(0, 6, Math.log(1 + this.speed));
     } else {
-      f.course = null; const m = piloted ? I.move[1] : 0; const go = piloted && I.held('run') ? 1 : 0.42 * Math.max(0, m); this.gear = piloted ? this.gear + clamp(go - this.gear, -dt * (m < 0 ? 1.6 : 0.8), dt / SPOOL) : damp(this.gear, 0, 0.9, dt);      /* nobody at the helm: she drifts to a stop */ f.throttle = this.gear; const want = this.gear > 0.004 ? LOW + HAND * f.fast * Math.pow(this.gear, BEND) : 0; this.speed = damp(this.speed, want, want < this.speed ? 2.2 : 3, dt); if (!want && this.speed < 0.004) this.speed = 0;
+      f.course = null; const m = piloted ? I.move[1] : 0; const go = piloted && I.held('run') ? 1 : 0.42 * Math.max(0, m); this.gear = piloted ? this.gear + clamp(go - this.gear, -dt * (m < 0 ? 1.6 : 0.8), dt / SPOOL) : damp(this.gear, 0, 0.9, dt);      /* nobody at the helm: she drifts to a stop */ f.throttle = this.gear; const want = this.gear > 0.004 ? Math.min(LOW + HAND * f.fast * swift * Math.pow(this.gear, BEND), this._near(w)) : 0; this.speed = damp(this.speed, want, want < this.speed ? 2.2 : 3, dt); if (!want && this.speed < 0.004) this.speed = 0;
     }
-    for (let i = 0; i < 3; i++) w[i] += d[i] * Math.min(this.speed * dt, D0); w[2] = clamp(w[2], -6600, DEEPEST - 6e4); { const m = Math.max(0, w[2]) / 2 + 6600; w[0] = clamp(w[0], -m, m); w[1] = clamp(w[1], -m, m); }      // down it never ends; away from the walls there is nothing to go to
+    const by = !c && g.guild?.near ? g.artefacts?.near(w)?.d ?? 9 : 9; for (let i = 0; i < 3; i++) w[i] += d[i] * Math.min(this.speed * dt, D0); if (by < TOUCH && this.speed > 0 && g.artefacts.near(w).d < by) { const k = Math.min(this.speed * dt, D0); for (let i = 0; i < 3; i++) w[i] -= d[i] * k; this.speed = this.gear = 0; }      // an artefact is as solid as it looks: up to it, not into it
+    w[2] = clamp(w[2], -6600, DEEPEST - 6e4); { const m = Math.max(0, w[2]) / 2 + 6600; w[0] = clamp(w[0], -m, m); w[1] = clamp(w[1], -m, m); }      // down it never ends; away from the walls there is nothing to go to
     // near enough to a sun, and slow enough to mean it: its night is painted, and then we are there
-    const p = c && D0 < Math.max(4, this.speed) ? c : this.speed < 3 && this.nearD < 2 ? this.near : 0; if (p) {
+    if (c < 0 && D0 < stopAt(c) + 0.6) { g.auto = false; g.toCourse = null; f.course = null; this.gear = 0; this.speed = Math.min(this.speed, 0.3); }
+    const p = c > 0 && D0 < Math.max(4, this.speed) ? c : this.speed < 3 && this.nearD < 2 ? this.near : 0; if (p) {
       const s = sunAt(p, this.sun), x = w[0] - s[0], y = w[1] - s[1], z = w[2] - s[2], r = Math.hypot(x, y, z), e = edgeOf(tierOf(p)); if (p !== c) this.nearD = r;
       if (g.skyBox && r < Math.max(e * 5, this.speed * 0.5)) { if (this.baked !== p) { this.baked = p; g.skyBox.bake([s[0] + x / r * e, s[1] + y / r * e, s[2] + z / r * e]); } else if (!g.skyBox.ready) g.skyBox.step(); }
       if (r < e && x * d[0] + y * d[1] + z * d[2] < 0) { if (!g.skyBox || (this.baked === p && g.skyBox.ready)) { this._draw(dt, d); return this.arrive(p); } const k = e / r; w[0] = s[0] + x * k; w[1] = s[1] + y * k; w[2] = s[2] + z * k; }
@@ -96,11 +102,11 @@ export class Deep {
   }
   _draw(dt, d) {
     const f = this.field, p = this.pos, sp = this.speed; this.env = damp(this.env, clamp(Math.log(Math.max(1, sp / 4)) / Math.log(100), 0, 1), 5, dt); const env = this.env;
-    f.pos[0] = p[0]; f.pos[1] = p[1]; f.pos[2] = p[2]; f.frame.identity(); const st = this.g.calm ? 0 : Math.min(sp * 0.04, 5); f.streak[0] = d[0] * st; f.streak[1] = d[1] * st; f.streak[2] = d[2] * st; f.u.uBeta.value.set(d[0], d[1], d[2], this.g.calm ? 0 : 0.3 * env); f.nearR = 90; f.near.follow(p, 90, clamp(sp * 0.05, 3, 20)); this._close(); this._light(dt); this.g.folding = env > 0.2 ? this : null;
+    f.pos[0] = p[0]; f.pos[1] = p[1]; f.pos[2] = p[2]; f.frame.identity(); const st = this.g.calm ? 0 : Math.min(sp * 0.04, 5); f.streak[0] = d[0] * st; f.streak[1] = d[1] * st; f.streak[2] = d[2] * st; f.u.uBeta.value.set(d[0], d[1], d[2], this.g.calm ? 0 : 0.3 * env); f.nearR = 90; f.near.follow(p, 90, clamp(sp * 0.05, 3, 20)); this._close(); this._light(dt); this.g.artefacts?.update(dt, this.g.time || performance.now() / 1000, { on: true, pos: p, light: this.lit }); this.g.folding = env > 0.2 ? this : null;
   }
   // the sun we are coming to (or have just left) is not a dot but itself, with its worlds, long before its edge
   _close() {
-    const g = this.g, w = this.pos, c = g.auto ? g.toCourse : 0, o = this.off || (this.off = [0, 0, 0]); let p = this.sys?.sun.p || 0; const far = (q) => { const s = sunAt(q, this.sun); return Math.hypot(s[0] - w[0], s[1] - w[1], s[2] - w[2]); };
+    const g = this.g, w = this.pos, c = g.auto && g.toCourse > 0 ? g.toCourse : 0, o = this.off || (this.off = [0, 0, 0]); let p = this.sys?.sun.p || 0; const far = (q) => { const s = sunAt(q, this.sun); return Math.hypot(s[0] - w[0], s[1] - w[1], s[2] - w[2]); };
     let r = p ? far(p) : 1e9; if (r > 9) { p = 0; const q = c || (this.speed < 30 ? this.near : 0); if (q && q !== this.sys?.sun.p && (r = far(q)) < 7) { this.sys = makeSystem(q); this.sys.p = q; g.sysView?.set(this.sys); p = q; } else if (this.sys && !p) { this.sys = null; g.sysView?.set(null); } } else if (c && c !== p && r > 0.5 && far(c) < 7) { this.sys = makeSystem(c); this.sys.p = c; g.sysView?.set(this.sys); p = c; r = far(c); }
     const u = this.field.u.uSkip; if (!p) { u.value = 0; return; } const s = sunAt(p, this.sun), l = latticeToScene([w[0] - s[0], w[1] - s[1], w[2] - s[2]]); for (let i = 0; i < 3; i++) o[i] = l[i] * UNIT; u.value = r * UNIT < this.sys.sun.radius * 330 ? seedOf(p) | 0 : 0;      // its disc is wider than its dot
   }
@@ -112,6 +118,8 @@ export class Deep {
   // inside a system the suns around keep moving as you do
   sky() { const k = this.g.skyBox, L = this.g.pipe.look.uLift.value; this.black = damp(this.black || 0, this.on ? 1 : 0, 2, 1 / 60); L.set(0.012, 0.016, 0.026).multiplyScalar(1 - 0.7 * this.black);      /* between suns the dark is darker */
      if (this.on) A.uStarPow.value = 0; else if (k?.ready && this.g.sys) { setCam(k.u, this.where()); k.u.uSkip.value = seedOf(this.g.sys.p) | 0; } }
-  name(p) { return nameOf(p); }
+  name(p) { return p < 0 ? artOf(p).name : nameOf(p); }
+  // by hand beside an artefact she goes no faster than one can look
+  _near(w) { let most = 1e9; for (const a of artefacts(season(Date.now() / 1000).n)) { const d = Math.hypot(w[0] - a.at[0], w[1] - a.at[1], w[2] - a.at[2]) - a.r * 1.2; most = Math.min(most, 1.6 + Math.max(0, d) * 0.6); } if (most < 9 && this.g.artefacts) most = Math.min(most, 0.25 + 0.6 * Math.max(0, (this.g.artefacts.near(w)?.d ?? 9) - TOUCH * 0.8)); return most; }
 }
 void Q; void sub;

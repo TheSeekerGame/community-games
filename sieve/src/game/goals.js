@@ -37,6 +37,7 @@ export const GOALS = [
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star chart' }] : [{ ...M, text: 'star chart' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
   { id: 'drive', text: 'Build a better engine', plan: 'drive' },
+  { id: 'artefact', text: 'Fly to an artefact', has: (g) => !!g.known.artefact, how: (g) => away(g, [{ ...M, text: 'open the star map' }, { key: '1', pad: 'Y', text: 'choose one' }]) },
   { id: 'machine', text: 'Help an old machine', has: (g) => helped(g) > 0, how: (g) => [{ text: g.work.asked ? 'Bring what it asks for' : 'They stand by ruins' }, { ...F, text: 'find one' }] },
   { id: 'fallen', text: 'Cut a fallen star', has: (g) => g.hunt.count('S') > 0, how: (g) => (g.hunt.at?.star ? [{ ...M, text: 'map: fallen star' }, { ...E, hold: true, text: 'cut' }] : [{ text: 'Walk outside, one will fall soon' }]) },
   { id: 'strong', text: 'Build a stronger cutter', has: (g) => g.work.C.stat('cutter', 'band', 1) >= 4, how: () => [{ text: 'Workshop, in the ship: a head of hard 5' }] },
@@ -76,6 +77,7 @@ export const MORE = [
   { id: 'high', text: (n) => `Stand ${n} m above the sea`, steps: [300, 600, 900], of: (g) => Math.min(9999, g.known.tally?.high || 0) },
   { id: 'deep', text: (n) => `Dive ${n} m deep`, steps: [20, 50, 100], of: (g) => g.known.tally?.deep || 0 },
   { id: 'pieces', text: (n) => `Build ${n} pieces with the builder`, steps: [40, 150, 500], of: (g) => g.known.pieces?.all || 0, when: (g) => built(g, 'builder') },
+  { id: 'loads', text: (n) => (n === 1 ? 'Give materials to an artefact' : `Give ${n} loads to artefacts`), steps: [1, 7, 30], of: (g) => g.known.loads || 0, when: (g) => !!g.guild?.can },
   { id: 'works', text: (n) => `Have ${n} machines`, steps: [5, 15], of: (g) => made(g, ['collector', 'refiner', 'box'], 99)[0], when: (g) => built(g, 'builder') },
 ];
 const named = (id) => (['lamp', 'scanner', 'drive'].includes(id) ? `Build a better ${PLANS[id].name}` : `Build the ${PLANS[id].name}`);

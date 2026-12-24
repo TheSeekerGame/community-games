@@ -121,6 +121,7 @@ export class Ship {
 
   // ---- what the player changes
   fit(gear) { this.ext.fit(gear); }
+  wear(tint, badge) { this.ext.wear(tint, badge); }
   simple(on) { this.flasks.visible = !on; for (const v of this.vials) v.mesh.visible = !on; }                     // the still's glass is put away until it is of use
   setGrowth(chord, depth) { this.ext.setGrowth(chord, depth); }
   setGlass({ rain, frost, fog } = {}) { const w = this.S.uWet.value; if (rain !== undefined) w.x = rain; if (frost !== undefined) w.y = frost; if (fog !== undefined) w.z = fog; }

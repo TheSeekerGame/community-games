@@ -215,6 +215,18 @@ export class Exterior {
       if (id === 'drive') put([0, TY, -8.85], [0, 1, 0], [0, 0, 1], 1.15); else if (id === 'jets') for (const [s, k] of [[5.0, 29.5], [5.0, 42.5], [-5.2, 29.5], [-5.2, 42.5]]) { const n = normal(s, k); put(off(s, k, -0.04), [n[0], n[1] - 0.7, n[2]], [0, 0, 1], 1.25); } else for (const k of [7.6, 16.4]) put(off(0.5, k, -0.12), normal(0.5, k), [0, 0, 1], 1.15); F[id] = { gear: g, geo, L };
     }
   }
+  // the colour of one's guild as thin lines of light along her sides, and the sign of a season won, a grid of small lights behind the wing. null: none
+  wear(tint, badge) {
+    const key = JSON.stringify([tint, badge]); if (key === this._w) return; this._w = key; if (this.worn) { this.worn.geometry.dispose(); this.worn.material.dispose(); this.root.remove(this.worn); this.worn = null; } if (!tint && !badge) return; const P = [], C3 = [], N = [], I = [];
+    const quad = (a, b, c, d, n, col) => { const i = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let j = 0; j < 4; j++) { N.push(...n); C3.push(...col); } I.push(i, i + 1, i + 2, i + 2, i + 1, i + 3); };
+    for (const side of [-1, 1]) {
+      const K = (k) => 12 + side * k; if (tint) for (const [k, s0, s1] of [[5.6, -6.6, 5.2], [10.6, -7.2, 6.2]]) for (let s = s0; s < s1; s += 0.22) { const e = s + 0.2, a = K(k), b = K(k + 0.2); if (inHole(s, a, 0.12) || inHole(e, a, 0.12)) continue; quad(off(s, a, 0.03), off(e, a, 0.03), off(s, b, 0.03), off(e, b, 0.03), normal(s, a), tint); }
+      const clear = ([s0, k0]) => { for (let x = 0; x < 8; x++) for (let y = 0; y < 8; y++) if (inHole(s0 + x * 0.17, K(k0 + y * 0.44), 0.1)) return false; return true; }, [s0, k0] = [7, 5.4, 3.8, 9.4, 11].flatMap((k) => [-3.05, -5.3, -0.2, 0.7, 1.6].map((s) => [s, k])).find(clear) || [-3.05, 7];
+      if (badge) badge.rows.forEach((r, y) => r.forEach((v, x) => { if (!v) return; const s = s0 + x * 0.17, k = K(k0 + y * 0.44), k2 = K(k0 + y * 0.44 + 0.36), e = s + 0.14; quad(off(s, k, 0.03), off(e, k, 0.03), off(s, k2, 0.03), off(e, k2, 0.03), normal(s, k), badge.tint.map((c) => c * 0.8)); }));
+    }
+    const g = new THREE.BufferGeometry(); for (const [k, a] of [['position', P], ['normal', N], ['color', C3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.setIndex(I);
+    this.worn = new THREE.Mesh(g, glowMat({ vertexColors: true, kind: 'flat', power: 1, fogged: 0.6, frag: 'a *= 0.8 + 0.2 * sin(uTime * 0.7 + vP.z * 0.3);' })); fx(this.worn, 5); this.root.add(this.worn);
+  }
   setGrowth(chord, depth) {
     const key = chord.map((v) => v.toFixed(2)).join() + '|' + depth; if (key === this._g) return; this._g = key;
     if (this.growth) { this.growth.geometry.dispose(); cast(this.growth, false); this.root.remove(this.growth); this.growth = null; }

@@ -33,6 +33,7 @@ export class Watch {
   row(name, what = null) { const k = `${name}|${what}`, was = this.by.get(k); if (was) { was[3] = (was[3] || 1) + 1; return; } if (this.rows.length > 80) return; const r = what === null ? [name, this.t] : [name, this.t, what]; if (what === null) r[2] = 0; this.by.set(k, r); this.rows.push(r); }
   add(name, n = 1) { this.sums[name] = (this.sums[name] || 0) + n; }
   event(type, d = {}) {
+    if (type === 'guild' || (type === 'notice' && d?.guild)) return;      // who somebody is among the guilds is not ours to know here
     if (this.off || SKIP.has(type)) return; if (COUNT.has(type)) { this.add(type); return; } const s = d.spec || d.being?.spec, w = d.world || d.system;
     const what = type === 'notice' ? clean(d.text) : type === 'setting' ? `${clean(d.key, 14)} ${clean(d.value, 8)}` : type === 'ui-open' || type === 'ui-close' ? clean(d.name || this.g.ui?.name, 14) : d.plan || d.gear?.id || (s ? (s.ore ? 'ore' : s.loose ? 'loose stone' : s.role) : null) || (typeof d.item === 'object' && d.item?.kind) || (type === 'invite' || type === 'dismiss' ? null : d.kind) || (w ? w.n || w.p || w.sun?.p || null : null) || (d.on === false ? 'off' : d.ok === false ? 'no' : null);
     this.row(type, typeof what === 'string' || typeof what === 'number' ? what : null);

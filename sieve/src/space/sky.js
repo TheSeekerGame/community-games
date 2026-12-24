@@ -5,6 +5,7 @@
 //   const sky = new Sky(renderer, stars); stage.add(sky.root)
 //   sky.bake(sunAt(p))            begin; then sky.step() once a frame until it returns true (6 frames; more where no list reaches)
 //   sky.bakeNow(sunAt(p))         or all at once
+//   sky.things = artefacts         what else hangs out there (artefacts.js): painted over the stars, and again when it has changed
 //   sky.update({ frame, night, space })   each frame, after light(): frame = frameOf(body, t) or null in open space
 import * as THREE from '../three.js';
 import { U, LAYER, SUN_GLSL } from '../gfx/materials.js';
@@ -42,7 +43,7 @@ export const AIR_EXTRA = {
 
 export class Sky {
   constructor(renderer, stars, { size = 1024, near = 90 } = {}) {
-    this.renderer = renderer; this.stars = stars; this.size = size; this.face = 6; this.hidden = false; this.pos = [0, 0, 100]; this.ms = 0;
+    this.renderer = renderer; this.stars = stars; this.size = size; this.face = 6; this.hidden = false; this.pos = [0, 0, 100]; this.ms = 0; this.things = null; this.seen = -1; this.over = 6;
     this.rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }); this.texture = this.rt.texture;
     const f = this.field = stars.field({ near, hand: [1500, 2400], maxNear: 4 }); f.thin = 1e9; f.u.uWide.value = 1; f.u.uFarPow.value = 0.8; f.glow.onBeforeRender = () => {};
     f.u.uSpot.value = 3 * 0.003 / (2 / size); f.points.renderOrder = -50; f.near.mesh.visible = false; this.scene = new THREE.Scene(); this.scene.add(f.root); this.cam = new THREE.PerspectiveCamera(90, 1, 0.1, 10); this.cam.layers.set(LAYER.FX);
@@ -56,13 +57,14 @@ export class Sky {
   step() {
     if (this.face > 5) return true; const far = this.stars.far, all = this.field.hand[1]; if (this.face === 0 && far.follow(this.pos, Math.min(all, 1500)) < 1500 && performance.now() - this.since < 5000) return false;      // past the list its suns have to be found first
     const t0 = performance.now(), r = this.renderer, was = r.getRenderTarget(), ac = r.autoClear, m = this._m || (this._m = new THREE.Matrix3()); r.autoClear = false;
-    this.field.look(m.copy(FACES[this.face]).multiply(L2S), 1, 1, this.size, this.size); r.setRenderTarget(this.rt, this.face); r.setClearColor(0, 1); r.clear(true, false, false); r.render(this.scene, this.cam);
+    this.field.look(m.copy(FACES[this.face]).multiply(L2S), 1, 1, this.size, this.size); r.setRenderTarget(this.rt, this.face); r.setClearColor(0, 1); r.clear(true, false, false); r.render(this.scene, this.cam); if (this.things) { if (this.face === 0) { this.seen = this.things.version; this.over = 6; } this.things.paint(r, this.rt, this.face, this.cam, this.pos); }
     r.setRenderTarget(was); r.autoClear = ac; if (++this.face === 6) this.points.follow(this.pos, this.field.nearR, 0.001); this.ms += performance.now() - t0; return this.face > 5;
   }
   bakeNow(pos) { this.bake(pos); this.stars.far.fill(pos, 1500); while (!this.step()); return this; }
   get ready() { return this.face > 5; }
   // night 0..1 (1 dark), space: outside any air. The eye opens as it gets dark.
   update({ frame = null, night = 1, space = false, power = 1 } = {}) {
+    if (this.things && this.ready && !this.hidden) { if (this.seen !== this.things.version) { this.seen = this.things.version; this.over = 0; } if (this.over < 6) this.things.paint(this.renderer, this.rt, this.over++, this.cam, this.pos); }
     const f = frame || ID, p = this.hidden ? 0 : power * (space ? 2.2 : 0.05 + 0.95 * night * night);
     if (space) A.uVeil.value.set(1, 0); else A.uVeil.value.set(0.55 - 0.2 * night, 0.9 * night);
     A.tStars.value = this.texture; A.uStarRot.value.copy(f).transpose(); A.uStarPow.value = p; this.u.uPower.value = p; this.u.uToScene.value.copy(f).multiply(L2S); this.root.visible = p > 0.002 && this.ready && !this.hidden;

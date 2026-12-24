@@ -117,5 +117,7 @@ export class Chart {
     o.x = bx; o.y = by; o.zoom = this.Z; o.whole = this.whole;
   }
   pick() { return this.out; }
+  // where a place of the lattice is on the picture, 0..1 from the top left; null behind the eye
+  spot(a) { const c = this.cam, t = Math.tan(c.fov * Math.PI / 360), e = this.eye, m = c.matrixWorld.elements, x = a[0] - e[0], y = a[1] - e[1], z = a[2] - e[2], vz = -(x * m[8] + y * m[9] + z * m[10]); return vz < 0.05 ? null : [(x * m[0] + y * m[1] + z * m[2]) / vz / (t * c.aspect) * 0.5 + 0.5, 0.5 - (x * m[4] + y * m[5] + z * m[6]) / vz / t * 0.5]; }
   render() { this.pipe.render(this.scene); }
 }

@@ -139,6 +139,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `built` | `{ gear, was }` something was made |
 | `machine-fed` | `{ kind, left, pos }` an old machine was given something; left 0: all it wants |
 | `refined` | `{ item, prop }` three pieces and one became two better ones |
+| `guild` | `{ kind }` join, give or news of one's own guild (game/guild.js). Its notices carry `guild: 1`, so the playtest leaves their names out |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |
 | `meal` | `{ meal, on }` eaten, or it has worn off |
@@ -168,4 +169,18 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 - `ship/ramp.js`: `wayDown(ground)` finds where the ramp meets the ground (at most 43 degrees, five sliding parts); `ship.standOn(ground|null)` sets ramp and legs once per landing. `floorAt` walks on the same line. Test: `dev/ramp.test.mjs`.
 - `game/flight.js` `HAND`, `SPOOL` and `game/deep.js` `LOW`, `HAND`, `BEND`, `SPOOL`: how fast it goes by hand and how long it takes to get there. The drive built in the Workshop multiplies the limit (`craft/plans.js`).
 - `audio/sound.js` `_tide`: the music plays for two or three minutes, fades out over 30 s, is silent for one or two, and comes back over 35 s.
+
+## Guilds
+
+Three artefacts hang in the empty inside of the pyramid, new ones every 14 days. Guilds of up to five give them materials; who has given the most holds one. There is no server:
+players' games send each other small signed messages over public Nostr relays, and every game counts them by itself (`src/guild/rules.js`, pure, the same result for all, whatever the order).
+Rules, dates and the places of the artefacts must therefore not change while a season runs. `src/net/post.js` is the worker that talks to the relays: it signs, checks signatures, asks page by page,
+sends again what a relay lacks. `src/game/guild.js` is the player's part, `src/ui/guild.js` the page, `src/space/artefacts.js` what one sees.
+
+- Nothing is loaded or sent before the player says yes on the page. The key is made then, is used for nothing else and stays in the browser (`sieve.guild`), also when the journey is wiped.
+- A guild's code gives a key; whoever has the code can sign that they belong. The code itself is never sent.
+- Names are put together from lists, so there is nothing to moderate. Text from others is never shown.
+- A course may be a sun's number or -1, -2, -3: the artefacts (deep.js `spotAt`). Anything that takes `toCourse` for a prime must ask whether it is above 0.
+- `space/artefact-shapes.js` (pure) grows a body, `artefact-worker.js` runs it off the main thread, `artefacts.js` draws it; `sky.things` paints them into the night of a system. Look: `dev/viewer.html?scene=artefact&ground=0&air=0&kind=hopf&seed=1&view=3,0.4,0.3&color=1,0.4,0.2`.
+- To try it alone: `node dev/relay.mjs` and `index.html?relays=ws://127.0.0.1:8161` (only on localhost). Never test on the public relays.
 

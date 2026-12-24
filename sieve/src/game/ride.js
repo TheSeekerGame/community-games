@@ -14,7 +14,7 @@ const HOVER = 0.5, TURN = 2.9, up = new THREE.Vector3(), a = new THREE.Vector3()
 export class Ride {
   constructor(game) { this.g = game; this.on = false; this.k = 0; this.v = 0; this.vy = 0; this.bank = 0; this.pitch = 0; this.q = new THREE.Quaternion(); this.at = [0, 0, 0]; this.sat = [0, 0, 0]; this.models = {}; this.air = false; }
   get gear() { return this.g.work.C.gear.bike || null; }
-  can() { const g = this.g, w = g.walker; return !!this.gear && g.mode === 'foot' && !w.inside && !w.sitting && !g.scene && !g.gate.in && !g.acts.fish && !g.work.on && w.mode !== 'swim' && !w.under && w.surface !== 'metal'; }
+  can() { const g = this.g, w = g.walker; return !!this.gear && g.mode === 'foot' && !w.inside && !w.sitting && !g.scene && !g.gate.in && !g.acts.fish && !g.work.on && w.mode !== 'swim' && !w.under && w.surface !== 'metal' && !g.place?.parts.caves?.inside; }
   toggle() { if (this.on) return this.stow(); if (!this.can()) { if (this.gear && !(this.g.walker.mode === 'swim' && this.g.work.C.has('scooter'))) this.g.bus.emit('ui-no', {}); else if (this.g.work.C.has('scooter')) this.g.bus.emit('notice', { text: NOW.scooter }); return; } const g = this.g, w = g.walker; this.on = true; this.v = Math.min(8, w.speed); this.vy = 0; this.bank = this.pitch = 0; w.mode = 'foot'; this._pose(1); g.face.did('ride'); g.bus.emit('ride', { on: true, pos: w.pos }); g.fxs?.play?.('land', { pos: w.pos, speed: 5 }); }
   stow() { if (!this.on) return; const g = this.g, w = g.walker; this.on = false; w.ground = false; w.air = 0; w.vy = this.air ? this.vy : 0; const s = w.vel.length(); if (s > 7) w.vel.multiplyScalar(7 / s); g.face.did('ride'); g.bus.emit('ride', { on: false, pos: w.pos }); }
   _model(id) {

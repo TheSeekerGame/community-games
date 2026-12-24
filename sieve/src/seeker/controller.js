@@ -9,13 +9,13 @@ import { modsOf } from '../essence/pairs.js';
 
 export class WorldEnv {
   constructor(terra, ship, planet) { this.terra = terra; this.ship = ship; this.planet = planet; this.g = terra.world.gravity; this.sea = terra.sea === null ? null : terra.R + terra.sea; this.f = { h: 0, normal: [0, 1, 0], surface: 'soil', inside: false }; this.v = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.trunks = []; this.tick = 0; this.foot = [0, 0, 0]; }
-  things() { const T = this._th || (this._th = [null, null, null]), P = this.place?.parts; T[0] = P?.marks || null; T[1] = P?.ruins || null; T[2] = this.place?.game?.gate || null; T[3] = P?.holds || null; return T; }      // the door only pushes
+  things() { const T = this._th || (this._th = [null, null, null]), P = this.place?.parts; T[0] = P?.marks || null; T[1] = P?.ruins || null; T[2] = this.place?.game?.gate || null; T[3] = P?.holds || null; T[4] = P?.build || null; return T; }      // the door only pushes
   up(p, o) { const l = len(p) || 1; o.set(p[0] / l, p[1] / l, p[2] / l); return o; }
   level(p) { return len(p); }
   local(p) { const s = this.ship; return this.v.set(p[0] - s.pos[0], p[1] - s.pos[1], p[2] - s.pos[2]).applyQuaternion(this.q.copy(s.q).invert()); }
   floor(p, eye = false) {      // eye: the ramp counts, the cabin's floor over its head does not
     const T = this.terra, g = T.ground(p), f = this.f, l = len(p); f.h = T.R + g.alt; f.normal[0] = g.normal[0]; f.normal[1] = g.normal[1]; f.normal[2] = g.normal[2]; f.inside = false; const o = T.o, up = (g.normal[0] * p[0] + g.normal[1] * p[1] + g.normal[2] * p[2]) / l;
-    f.surface = T.sea !== null && g.alt < T.sea + 0.6 ? 'sand' : up < 0.86 ? 'rock' : T.kind === 'silent' ? 'glass' : T.kind === 'moon' ? 'sand' : g.alt - (T.sea ?? 0) > T.land.snow + 40 ? 'snow' : o.veg > 0.45 ? 'grass' : 'soil';
+    f.surface = g.cave ? 'rock' : T.sea !== null && g.alt < T.sea + 0.6 ? 'sand' : up < 0.86 ? 'rock' : T.kind === 'silent' ? 'glass' : T.kind === 'moon' ? 'sand' : g.alt - (T.sea ?? 0) > T.land.snow + 40 ? 'snow' : o.veg > 0.45 ? 'grass' : 'soil';
     for (const x of this.things()) { const h = x?.floor?.(p, 0.7); if (h !== null && h !== undefined && h > f.h - 0.02 && h < l + 0.75) { f.h = h; for (let i = 0; i < 3; i++) f.normal[i] = p[i] / l; f.surface = 'rock'; } }
     const s = this.ship; if (s && s.landed && s.model) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16) { let h = s.model.floorAt(q.x, q.z); const K = this.foot; if (eye) { if (h > 1.5) h = null; } else if ((h === null || h === undefined) && K[2] && q.y > 0.55 && Math.hypot(q.x - K[0], q.z - K[1]) < 0.12) h = s.model.floorAt(K[0], K[1]);      /* on the very edge: still standing */ if (h !== null && h !== undefined && q.y > h - (s.spot?.water && h < 0.6 && this.aboard ? 1.5 : 0.75)) {      /* swimming at her, one climbs the ramp */ const w = l + (h - q.y); if (w > f.h - 0.05) { f.h = w; f.normal[0] = p[0] / l; f.normal[1] = p[1] / l; f.normal[2] = p[2] / l; f.surface = 'metal'; f.inside = q.y > 0.9 || h > 0.9; } } } }
     return f;
@@ -23,12 +23,15 @@ export class WorldEnv {
   // does somebody here, moving along d, swim at the ship?
   homing(p, d) { const s = this.ship; if (!s?.landed || !s.spot?.water) return false; const x = s.pos[0] - p[0], y = s.pos[1] - p[1], z = s.pos[2] - p[2], l = Math.hypot(x, y, z) || 1, m = d.length(); return m > 0.3 && l < 16 && (x * d.x + y * d.y + z * d.z) / l / m > 0.35; }
   // is this point inside the hull? (for the eye)
-  sight(a, b) { return this.place?.game?.gate?.sight?.(a, b) ?? 1; }      // how much of the way from a to b is free, 0..1
+  sight(a, b) { return Math.min(this.place?.game?.gate?.sight?.(a, b) ?? 1, this.place?.parts?.build?.sight(a, b) ?? 1); }      // how much of the way from a to b is free, 0..1
   hull(p, more = 0) { const s = this.ship; if (!s?.landed) return false; const q = this.local(p); return (q.x / (4.1 + more)) ** 2 + ((q.y - 4) / (3.1 + more)) ** 2 + (q.z / (10.4 + more)) ** 2 < 1; }
   // about how far from the hull, never more than it is; below 0 inside
-  gap(p) { const s = this.ship; if (!s?.landed) return 1e9; const q = this.local(p); return (Math.hypot(q.x / 4.1, (q.y - 4) / 3.1, q.z / 10.4) - 1) * 3.1; }
+  gap(p) { const c = this.caves?.room(p) ?? 1e9; return c < 1e8 ? Math.min(c, this._gap(p)) : this._gap(p); }      // or from the rock of a cave
+  get caves() { return this.place?.parts?.caves || null; }
+  _gap(p) { const s = this.ship; if (!s?.landed) return 1e9; const q = this.local(p); return (Math.hypot(q.x / 4.1, (q.y - 4) / 3.1, q.z / 10.4) - 1) * 3.1; }
   // where the way from a to b meets the hull (`more` meters thicker), 0..1: going in (1: never), or with `out`, a being inside, coming out
-  meet(a, b, more, out = false) { const s = this.ship; if (!s?.landed) return out ? 0 : 1; const q = this.local(a), x = q.x / (4.1 + more), y = (q.y - 4) / (3.1 + more), z = q.z / (10.4 + more); this.local(b); return through(x, y, z, q.x / (4.1 + more) - x, (q.y - 4) / (3.1 + more) - y, q.z / (10.4 + more) - z, out); }
+  meet(a, b, more, out = false) { const c = out ? 1 : this.caves?.free(a, b, more) ?? 1; return c < 1 ? Math.min(c, this._meet(a, b, more, out)) : this._meet(a, b, more, out); }
+  _meet(a, b, more, out) { const s = this.ship; if (!s?.landed) return out ? 0 : 1; const q = this.local(a), x = q.x / (4.1 + more), y = (q.y - 4) / (3.1 + more), z = q.z / (10.4 + more); this.local(b); return through(x, y, z, q.x / (4.1 + more) - x, (q.y - 4) / (3.1 + more) - y, q.z / (10.4 + more) - z, out); }
   push(p, r, eye = false) {      // eye: under the ship what stands in the cabin is not in its way, and it has no footing of its own to lose
     const s = this.ship; if (s && s.landed && s.model && !eye) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16 && q.y > -1 && q.y < 6) { const x = q.x, z = q.z; if (q.y > 0.8) pushSolids(s.model.solids, q, r, q.y); else duck(s.model, q);
       // no floor there: the hull's side, or off the high part of the ramp. Keep to the last good footing, sliding along it
@@ -36,7 +39,7 @@ export class WorldEnv {
       if (q.x !== x || q.z !== z) { q.applyQuaternion(s.q); p[0] = s.pos[0] + q.x; p[1] = s.pos[1] + q.y; p[2] = s.pos[2] + q.z; } } }
     if (this.planet && (this.tick++ & 7) === 0) this.planet.near(p, 6, this.trunks, true);
     for (const t of this.trunks) { const R = Math.min(5, (t.sp.radius || 0.2) * t.scale) + r * 0.7; const dx = p[0] - t.pos[0], dy = p[1] - t.pos[1], dz = p[2] - t.pos[2], l = len(p), u = (dx * p[0] + dy * p[1] + dz * p[2]) / l; if (u > t.spec.size * t.scale || u < -2) continue; const ax = dx - p[0] / l * u, ay = dy - p[1] / l * u, az = dz - p[2] / l * u, d = Math.hypot(ax, ay, az); if (d < R && d > 1e-4) { const k = (R - d) / d; p[0] += ax * k; p[1] += ay * k; p[2] += az * k; } }
-    for (const x of this.things()) x?.push?.(p, r);
+    for (const x of this.things()) x?.push?.(p, r); this.caves?.push(p, r, eye);
   }
 }
 // a way from p along d, and the unit ball: how far along it goes in (0 from inside, 1 if never), or comes out (0 from outside)
@@ -103,7 +106,7 @@ export class Walker {
       if (!this.ground) { const slow = M.fall < 1 && !down && !this.under && !F.inside && this.vy < 0; if (this.sail > 0) this.vy = damp(this.vy, this.drop + (1.5 - h) * 2.2, 6, dt); else this.vy -= g * (slow ? 0.4 : 1) * dt; this.air += dt; const gl = (L(GALE) >= 1 || this.gear?.glide) && input.held('jump') && this.air > 0.28 && this.vy < 1.5; if (gl) { if (this.mode !== 'glide') { this.mode = 'glide'; this.bus.emit('glide', { on: true }); } const rise = L(GALE) >= 2 && this.lift > 0; this.vy = damp(this.vy, rise ? 4.4 : -1.5 / (this.gear?.glide || 1) * (1 - (this.ease?.glide || 0) * 1.5), 3, dt); if (rise) this.lift -= dt / 5; } else if (this.mode === 'glide') { this.mode = 'foot'; this.bus.emit('glide', { on: false }); } this.vy = Math.max(this.vy, slow ? -16 * M.fall : -16); }
       if (this.ground && h > 0.55) { this.ground = false; this.air = 0; this.vy = 0; }
     }
-    const P = this.pos, mv = dt; P[0] += this.vel.x * mv + up.x * this.vy * dt; P[1] += this.vel.y * mv + up.y * this.vy * dt; P[2] += this.vel.z * mv + up.z * this.vy * dt; if (this.mist <= 0) env.push(P, 0.34);
+    const P = this.pos, mv = dt; P[0] += this.vel.x * mv + up.x * this.vy * dt; P[1] += this.vel.y * mv + up.y * this.vy * dt; P[2] += this.vel.z * mv + up.z * this.vy * dt; if (this.mist <= 0) env.push(P, 0.34); if (env.caves?.bump() && this.vy > 0) this.vy = 0;
     const F2 = env.floor(P); let fl = F2.h; if (walkOn && sea !== null && sea > fl && env.level(P) > sea - 0.6) fl = sea; h = env.level(P) - fl;
     if (!swim) { if (this.ground && h > 0.55) { this.ground = false; this.air = 0; this.vy = 0; } else if (this.ground) { const k = -h * (h > 0 ? 1 : Math.min(1, dt * 16)); move(P, up, k); this.vy = 0; } else if (h <= 0 && this.vy <= 0.5) { move(P, up, -h); this.ground = true; this.lift = 1; if (this.mode === 'glide') { this.mode = 'foot'; this.bus.emit('glide', { on: false }); } this.bus.emit('touch', { speed: -this.vy, surface: this.surface }); if (this.vy < -13 && !this.sprung) this.stun = 0.35; this.sprung = false; this.vy = 0; } } else if (h < 0.3) move(P, up, 0.3 - h);
     // facing, stride, quiet

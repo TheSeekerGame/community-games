@@ -59,6 +59,7 @@ const join = (a, b) => (b[0] === '+' ? (a.slice(-1) === b[1] || /[aeiou]$/.test(
 const kindOf = (s) => (s.medium && s.role === 'giant' ? 'behemoth' : s.role === 'giant' ? 'tall' : TAIL[s.role] ? s.role : 'flower');
 
 export function nameSpecies(spec, world) {
+  if (spec.find && spec.name) return spec.name;                 // the rare things have names of their own (craft/finds.js, caves/species.js)
   const r = new Rng(hash2(spec.id ?? spec.seed ?? 1, 0x4a3e), 'name'), kind = kindOf(spec), beast = !!spec.medium || kind === 'fish', tails = TAIL[kind], t = spec.veil >= 0 && r.chance(0.5) ? spec.veil : spec.tone ?? 0;
   const head = r.pick(HEAD[t]); let tail = r.pick(tails); while (tail.replace('+', '') === head) tail = r.pick(tails);
   const plain = tail.replace('+', ''), core = join(head, tail), growing = ['flower', 'shrub', 'fungus', 'kelp', 'reed'].includes(kind), u = r.next();

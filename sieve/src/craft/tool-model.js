@@ -19,7 +19,7 @@ import { bigs } from './big-model.js';
 const FEEL = { wood: { gloss: 0.22, sides: 7 }, heart: { gloss: 0.45, sides: 7, vein: 1.5 }, stone: { gloss: 0.12, sides: 5 }, metal: { gloss: 0.72, sides: 10 }, crystal: { gloss: 0.95, sides: 6, lit: 0.42 }, fibre: { gloss: 0.12, twist: true }, kelp: { gloss: 0.6, twist: true }, fish: { gloss: 0.75, sides: 8 }, flower: { gloss: 0.15, twist: true, lit: 0.18 }, fungus: { gloss: 0.1, twist: true, lit: 0.12 } };
 const calm = (c, k) => { const q = toLab(c), l = Math.hypot(q[1], q[2]); return l > k ? shift(c, { c: k / l }) : c; };      // colours of a dim world, not of a toy
 const between = (c, a, b) => { const l = toLab(c)[0]; return l < a ? shift(c, { l: a - l }) : l > b ? shift(c, { l: b - l }) : c; };      // never lost in the dark, never plain white
-function stuff(p, worn) {
+export function stuff(p, worn) {
   if (!p) return { kind: 'old', c: worn, dark: mix(worn, INK.void, 0.45), pale: mix(worn, INK.bone, 0.35), glow: INK.core, gloss: 0.3, sides: 7 };
   const f = FEEL[p.kind] || FEEL.wood, c = calm(between(p.tint || worn, 0.36, f.lit > 0.3 ? 0.74 : 0.62), f.lit > 0.3 ? 0.11 : 0.07); return { kind: p.kind, c, dark: between(shift(c, { l: -0.17, c: 0.9 }), 0.2, 0.5), pale: shift(c, { l: 0.12, c: 0.85 }), glow: between(shift(c, { l: 0.18, c: 1.35 }), 0.72, 0.86), ...f };
 }

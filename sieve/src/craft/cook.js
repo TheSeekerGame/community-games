@@ -26,6 +26,6 @@ function nameOf(L, fish) { const first = (L.find((x) => x.kind === 'fish') || L[
 export const effect = (meal, prop) => meal?.effects?.find((e) => e.prop === prop)?.k || 0;
 export const DOES = { hard: 'Cut faster', light: 'Swim faster', springy: 'Jump higher', live: 'Run faster', clear: 'Scan further' };
 const STEP = { hard: 30, light: 25, springy: 35, live: 15, clear: 40 };      // percent for each
-export const gives = ({ prop, k }) => `${DOES[prop]} +${STEP[prop] * k}%`;
+export const gives = ({ prop, k }, rich = 1) => `${DOES[prop]} +${Math.round(STEP[prop] * k * rich)}%`;
 // multipliers, for the game to use as they are
-export function stats(meal) { const e = (p) => 1 + STEP[p] / 100 * effect(meal, p); return { band: effect(meal, 'hard') >= 3 ? 1 : 0, speed: e('hard'), swim: e('light'), leap: e('springy'), pace: e('live'), far: e('clear'), stay: 1 + 0.5 * effect(meal, 'clear') }; }
+export function stats(meal) { const e = (p) => 1 + STEP[p] / 100 * effect(meal, p) * (meal?.rich || 1); return { band: effect(meal, 'hard') >= 3 ? 1 : 0, speed: e('hard'), swim: e('light'), leap: e('springy'), pace: e('live'), far: e('clear'), stay: 1 + 0.5 * effect(meal, 'clear') }; }

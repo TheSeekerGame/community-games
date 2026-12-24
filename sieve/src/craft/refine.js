@@ -20,9 +20,9 @@ const idOf = (x) => (x.species ?? x.id ?? x.seed) >>> 0;
 export function gives(base, add) {
   if (!refinable(base) || !helps(add) || base === add || idOf(base) === idOf(add) || (base.refined || 0) >= MOST) return null; const a = propsOf(base), b = propsOf(add); let best = null; for (const p of ORDER) if (b[p] > a[p] && (!best || b[p] > b[best])) best = p; return best;
 }
-export function refine(base, add) {
+export function refine(base, add, makes = MAKES) {
   const p = gives(base, add); if (!p) return null; const props = { ...propsOf(base) }, plain = base.plain || base.name || base.kind, id = hash3(idOf(base), idOf(add), 0x5ef1); props[p]++;
-  return { ...base, uid: hash2(id, 7), species: id, seed: id, props, plain, name: `${WORD[p]} ${plain}`, refined: (base.refined || 0) + 1, count: MAKES, tint: base.tint && add.tint ? mix(base.tint, add.tint, 0.3) : base.tint || add.tint || null, of: [base.name || base.kind, add.name || add.kind], gave: p };
+  return { ...base, uid: hash2(id, 7), species: id, seed: id, props, plain, name: `${WORD[p]} ${plain}`, refined: (base.refined || 0) + 1, count: makes, tint: base.tint && add.tint ? mix(base.tint, add.tint, 0.3) : base.tint || add.tint || null, of: [base.name || base.kind, add.name || add.kind], gave: p };
 }
 export const canRefine = (base, add) => !!gives(base, add) && (base.count || 1) >= NEEDS && (add.count || 1) >= ADDS;
 export function recipeFor(items, ok) { for (const base of items) if (refinable(base) && (base.count || 1) >= NEEDS) for (const add of items) if (canRefine(base, add)) { const item = refine(base, add); if (ok(item)) return { base, add, item }; } return null; }

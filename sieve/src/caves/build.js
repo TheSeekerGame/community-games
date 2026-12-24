@@ -1,0 +1,105 @@
+// One cave, made whole: how far it is to the nearest rock at every point (a grid of whole numbers, which the feet and the eye ask too, so that
+// what one sees is what one walks on), the way back to daylight from everywhere, the skin over it, and what stands and hangs in it. Runs in worker.js.
+//
+//   buildCave(world, site) -> null | { site, plan (what the game needs of it), grid, way, land, chunks, decor, spots, stars, solids }
+//     grid { x0 y0 z0 nx ny nz s, d: Int16Array }     air is above 0, in 1/FINE m      way: the same at STEP times the size: meters to the open sky, on foot
+//     land { x0 z0 nx nz s, h }    the ground above it          chunks [{ at, r, pos, nor, col, lit, index }]     spots: where things can stand, by kind
+import { Terra } from '../planet/terrain.js';
+import { Builder } from '../planet/build.js';
+import { Noise } from '../core/noise.js';
+import { mix } from '../core/color.js';
+import { clamp, lerp, smooth } from '../core/math.js';
+import { planOf, frameOf, ZONE, ZONE_Z } from './plan.js';
+import { decorOf } from './decor.js';
+import { huesOf } from './species.js';
+
+export const S = 0.65, FINE = 2000, STEP = 2, B = 8, CH = 16, RIM = 2.6;      // size of a cell; how fine a distance is kept; blocks worked out at once; cells to a piece of skin; how far the skin goes on under the ground outside
+const smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)); return Math.max(a, b) + h * h / (4 * k); }, smin = (a, b, k) => -smax(-a, -b, k);
+
+export function buildCave(world, site) {
+  const T = new Terra(world), plan = planOf(site, T); if (!plan) return null; const fr = frameOf(site, T.R), F = fieldOf(world, site, plan, T, fr), way = wayOf(F, plan), hues = huesOf(world, plan), D = decorOf(world, site, plan, F, way, hues), chunks = skin(world, plan, F, way, fr, D.glows, hues);
+  const { rooms, ways, lip, mood, hall, end, first } = plan, pt = (q) => ({ x: q.x, y: q.y, z: q.z, r: q.r, h: q.h, k: q.k });
+  return { site, glows: D.glows, plan: { mood, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, solids: D.solids, hues };
+}
+
+export function fieldOf(world, site, plan, T, fr) {
+  const N = new Noise(site.seed), { rooms, ways, pillars, rocks, lip, raise, lift, fall, mood } = plan; let x0 = -ZONE - 4, x1 = ZONE + 4, y0 = 1e9, y1 = 0, z0 = ZONE_Z - ZONE - 4, z1 = ZONE_Z + ZONE + 4;
+  const blobs = []; for (const q of rooms) { blobs.push({ x: q.x, z: q.z, y: q.y, r: q.r, h: q.h }); for (const l of q.lobes) blobs.push({ x: l.x, z: l.z, y: q.y, r: l.r, h: l.h }); } for (const q of blobs) { x0 = Math.min(x0, q.x - q.r - 4); x1 = Math.max(x1, q.x + q.r + 4); z0 = Math.min(z0, q.z - q.r - 4); z1 = Math.max(z1, q.z + q.r + 4); y0 = Math.min(y0, q.y - 3.5); y1 = Math.max(y1, q.y + q.h + 4); }
+  const nx = Math.ceil((x1 - x0) / S / B) * B + 1, nz = Math.ceil((z1 - z0) / S / B) * B + 1;
+  // the ground: roughly everywhere, finely about the mouth
+  const LS = S * 4, lx = Math.ceil(nx / 4) + 2, lz = Math.ceil(nz / 4) + 2, h = new Float32Array(lx * lz), d = [0, 0, 0]; for (let j = 0; j < lz; j++) for (let i = 0; i < lx; i++) h[j * lx + i] = T.alt(fr.dir(x0 + i * LS, z0 + j * LS, d)) - site.alt; const land = { x0, z0, nx: lx, nz: lz, s: LS, h };
+  const inZone = (x, z) => Math.hypot(x, z - ZONE_Z) < ZONE + RIM + 1.5, near = new Float32Array(nx * nz).fill(NaN); for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + k * S; if (inZone(x, z)) { near[k * nx + i] = T.alt(fr.dir(x, z, d)) - site.alt + raise * lift(x, z); y1 = Math.max(y1, near[k * nx + i] + 2.5); y0 = Math.min(y0, near[k * nx + i] - 2); } }
+  for (const o of rocks) y1 = Math.max(y1, o.y + o.ry + 1.5); const ny = Math.ceil((y1 - y0) / S / B) * B + 1, G = new Float32Array(nx * ny * nz).fill(-8), under = (x, z) => { const u = clamp((x - x0) / LS, 0, lx - 1.01), v = clamp((z - z0) / LS, 0, lz - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * lx + i; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + lx] * (1 - a) + h[k + lx + 1] * a) * b; };
+  // every shape and the box it is in
+  const box = (o, ax, bx, ay, by, az, bz, m) => { o.b = [ax - m, bx + m, ay - m, by + m, az - m, bz + m]; return o; }, shapes = [...ways.map((w) => box({ w }, Math.min(w.a.x, w.b.x) - w.r, Math.max(w.a.x, w.b.x) + w.r, Math.min(w.a.y, w.b.y), Math.max(w.a.y, w.b.y) + w.h, Math.min(w.a.z, w.b.z) - w.r, Math.max(w.a.z, w.b.z) + w.r, 2.6)), ...blobs.map((q) => box({ q }, q.x - q.r, q.x + q.r, q.y, q.y + q.h, q.z - q.r, q.z + q.r, 2.6))];
+  const rough = mood === 'glass' ? 0.8 : mood === 'drops' ? 1.15 : 1, ledge = mood === 'ribs' ? 0.42 : mood === 'drops' ? 0.12 : 0.24, live = [];
+  const at = (x, y, z, L, hg, zone) => {
+    let D = -8, core = -8, ramp = 99; const n1 = N.n(x / 6.3, y / 5.2, z / 6.3), n2 = N.n(x / 2.4 + 9, y / 2.1, z / 2.4), bump = N.n(x / 4.6, 31, z / 4.6) * 0.24 + N.n(x / 1.9, 57, z / 1.9) * 0.08, out = (n1 * 1.05 + n2 * 0.38) * rough + Math.sin(y * 2.5 + n1 * 3) * ledge;
+    for (const s of L) {
+      if (s.w) {
+        const { a, b, r, h: hh, mouth } = s.w, dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1), q = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), f = lerp(a.y, b.y, s.w.t1 === undefined ? t : clamp((t - s.w.t0) / Math.max(0.01, s.w.t1 - s.w.t0), 0, 1)), over = y - f, e = Math.hypot(q / r, (over - hh * 0.4) / (hh * 0.6)), k = mouth ? 0.35 : 0.85, wall = (1 - e) * Math.min(r, hh * 0.6) * 1.05 + out * k;
+        D = smax(D, smin(wall, over - bump, 0.6), 1.1); const c = Math.min(1.25 - q, 2.6 - over); if (c > core - 1 && c > -2) core = Math.max(core, Math.min(c, over - bump)); if (over > -4) ramp = Math.min(ramp, over - bump + Math.max(0, q - r * 0.75) * 1.3);      // the way lies on rock, also where a deeper room comes under it
+      } else { const q = s.q, u = Math.hypot(x - q.x, z - q.z), over = y - q.y, e = Math.hypot(u / q.r, (over - q.h * 0.36) / (q.h * 0.64)), wall = (1 - e) * Math.min(q.r, q.h * 0.64) + out * 1.25; D = smax(D, smin(wall, over - bump * 1.3, 0.8), 1.3); }
+    }
+    for (const p of pillars) { const u = Math.hypot(x - p.x, z - p.z); if (u > p.r + 5 || y < p.y - 3 || y > p.y + p.h + 3) continue; const v = clamp((y - p.y) / p.h, 0, 1), w = p.whole ? p.r * (0.62 + 1.7 * (v - 0.42) ** 2 * (v < 0.42 ? 2 : 1.6)) : p.r * 1.25 * (1 - clamp((y - p.y) / p.top, 0, 1.4)); D = smin(D, u - w - n2 * 0.22 - Math.sin(y * 3.1 + p.x) * 0.06, 0.9); }
+    if (core > -2) D = Math.max(D, core); D = Math.min(D, ramp);
+    D = Math.min(D, hg - y - (zone ? lerp(-9, 1.5, smooth(lip - 0.4, lip + 1.6, z)) : 2.4));      // never through the hill, but at the mouth
+    if (zone) {
+      const g = y - hg - N.n(x / 1.7, y / 1.7, z / 1.7) * 0.16 * smooth(8, 4, Math.hypot(x, z - ZONE_Z)); let A = Math.max(D, g); if (z < lip + 3.5) { let k = 9; for (const o of rocks) { const c = Math.cos(o.t), s = Math.sin(o.t), u = x - o.x, v = z - o.z, e = Math.hypot((u * c - v * s) / o.rx, (y - o.y) / o.ry, (u * s + v * c) / o.rz); k = smin(k, (e - 1) * Math.min(o.rx, o.ry, o.rz), 0.5); } A = Math.min(A, k + n2 * 0.35); }
+      const f = -fall * Math.max(z, -2) - 0.05, over = y - (z > 0 ? f : Math.max(f, hg)), c = Math.min(1.75 - Math.abs(x) + n2 * 0.25, 3 - over, over - bump, z + 5, lip + 4 - z); A = Math.max(A, c); D = A;      // and the way in stays open between them
+    }
+    return D;
+  };
+  for (let kz = 0; kz < nz - 1; kz += B) for (let kx = 0; kx < nx - 1; kx += B) for (let ky = 0; ky < ny - 1; ky += B) {
+    const ax = x0 + kx * S, bx = ax + B * S, ay = y0 + ky * S, by = ay + B * S, az = z0 + kz * S, bz = az + B * S; live.length = 0; for (const s of shapes) { const b = s.b; if (b[0] < bx && b[1] > ax && b[2] < by && b[3] > ay && b[4] < bz && b[5] > az) live.push(s); }
+    const mid = Math.hypot((ax + bx) / 2, (az + bz) / 2 - ZONE_Z), z = mid < ZONE + RIM + 4.5; if (!live.length && !z) continue; const ex = kx + B + (kx + B === nx - 1 ? 1 : 0), ey = ky + B + (ky + B === ny - 1 ? 1 : 0), ez = kz + B + (kz + B === nz - 1 ? 1 : 0);
+    for (let k = kz; k < ez; k++) for (let i = kx; i < ex; i++) { const x = x0 + i * S, w = z0 + k * S, hn = near[k * nx + i], zone = hn === hn, hg = zone ? hn : under(x, w); for (let j = ky; j < ey; j++) G[(k * ny + j) * nx + i] = at(x, y0 + j * S, w, live, hg, zone); }
+  }
+  const q = new Int16Array(G.length); for (let i = 0; i < q.length; i++) q[i] = clamp(G[i], -8, 8) * FINE; return { G, grid: { x0, y0, z0, nx, ny, nz, s: S, d: q }, land, near, under, N };
+}
+
+// how far it is to daylight from every place in it, along the air
+function wayOf(F, plan) {
+  const g = F.grid, s = S * STEP, nx = Math.ceil(g.nx / STEP) + 1, ny = Math.ceil(g.ny / STEP) + 1, nz = Math.ceil(g.nz / STEP) + 1, W = new Float32Array(nx * ny * nz).fill(1e6), air = (i, j, k) => { const a = Math.min(g.nx - 1, i * STEP), b = Math.min(g.ny - 1, j * STEP), c = Math.min(g.nz - 1, k * STEP); return F.G[(c * g.ny + b) * g.nx + a] > 0.05; }; let q = [], next = [];
+  for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const x = g.x0 + i * s, z = g.z0 + k * s; if (Math.hypot(x, z - ZONE_Z) > ZONE + RIM || z > plan.lip + 2) continue; for (let j = ny - 1; j >= 0 && (j * STEP >= g.ny || air(i, j, k)); j--) { const n = (k * ny + j) * nx + i; W[n] = 0; q.push(n); } }
+  const O = []; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a || b || c) O.push([a, b, c, Math.hypot(a, b, c) * s]);
+  for (let turns = 0; q.length && turns < 900; turns++) { for (const n of q) { const i = n % nx, j = Math.floor(n / nx) % ny, k = Math.floor(n / nx / ny), w = W[n]; for (const [a, b, c, l] of O) { const u = i + a, v = j + b, t = k + c; if (u < 0 || v < 0 || t < 0 || u >= nx || v >= ny || t >= nz) continue; const m = (t * ny + v) * nx + u; if (W[m] <= w + l + 1e-3 || !air(u, v, t)) continue; W[m] = w + l; next.push(m); } } q = [...new Set(next)]; next = []; }
+  // the rock next to the air knows it too, and all of it is smooth
+  const near = new Float32Array(W.length).fill(1e6); for (let pass = 0; pass < 4; pass++) { near.set(W); for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = (k * ny + j) * nx + i; if (W[n] < 1e5) continue; let m = 0, t = 0; for (const o of [1, -1, nx, -nx, nx * ny, -nx * ny]) if (W[n + o] < 1e5) { m += W[n + o]; t++; } if (t) near[n] = m / t; } W.set(near); }
+  for (let pass = 0; pass < 2; pass++) { near.set(W); for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const n = (k * ny + j) * nx + i; if (W[n] > 1e5 || W[n] === 0) continue; let m = W[n] * 2, t = 2; for (const o of [1, -1, nx, -nx, nx * ny, -nx * ny]) if (W[n + o] < 1e5) { m += W[n + o]; t++; } near[n] = m / t; } W.set(near); }
+  return { x0: g.x0, y0: g.y0, z0: g.z0, nx, ny, nz, s, d: W };
+}
+export function sampler(g, k = 1, far = null) {                // a value anywhere between the points of a grid
+  const { x0, y0, z0, nx, ny, nz, s, d } = g, f = 1 / s; return (x, y, z) => { const a = (x - x0) * f, b = (y - y0) * f, c = (z - z0) * f; if (!(a >= 0 && b >= 0 && c >= 0 && a < nx - 1 && b < ny - 1 && c < nz - 1)) return far; const i = a | 0, j = b | 0, l = c | 0, u = a - i, v = b - j, w = c - l, n = (l * ny + j) * nx + i, m = n + nx * ny; return (((d[n] * (1 - u) + d[n + 1] * u) * (1 - v) + (d[n + nx] * (1 - u) + d[n + nx + 1] * u) * v) * (1 - w) + ((d[m] * (1 - u) + d[m + 1] * u) * (1 - v) + (d[m + nx] * (1 - u) + d[m + nx + 1] * u) * v) * w) * k; };
+}
+
+// the skin: one corner in every cell the rock goes through, joined to its neighbours. Colour, shade and what light there is are put into the corners
+function skin(world, plan, F, way, fr, glows, hues) {
+  const { G, grid, near, N } = F, { x0, y0, z0, nx, ny, nz } = grid, W = sampler(way, 1, 0), D = sampler({ ...grid, d: G }, 1, -8), P = [], NN = [], C = [], L = [], cell = new Map(), cells = [], u = [0, 0, 0], V8 = new Float32Array(8), mouthOnly = (x, y, z) => Math.hypot(x, z - ZONE_Z);
+  const Bd = new Builder(world, { flora: [] }), tc = new Uint8Array(4), tn = new Int8Array(4), sea = world.land.sea, out3 = [0, 0, 0], { X, U, Z } = fr, stone = world.pal.rock;
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const n = (k * ny + j) * nx + i, m = n + nx * ny; const a0 = G[n], a7 = G[m + nx + 1]; if (a0 <= -7.9 && a7 <= -7.9) continue; V8[0] = a0; V8[1] = G[n + 1]; V8[2] = G[n + nx]; V8[3] = G[n + nx + 1]; V8[4] = G[m]; V8[5] = G[m + 1]; V8[6] = G[m + nx]; V8[7] = a7; let q = 0; for (let e = 0; e < 8; e++) if (V8[e] > 0) q |= 1 << e; if (q === 0 || q === 255) continue;
+    let sx = 0, sy = 0, sz = 0, t = 0; for (let e = 0; e < 12; e++) { const a = EDGE[e * 2], b = EDGE[e * 2 + 1]; if ((V8[a] > 0) === (V8[b] > 0)) continue; const f = V8[a] / (V8[a] - V8[b]); sx += (a & 1) + ((b & 1) - (a & 1)) * f; sy += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * f; sz += (a >> 2) + ((b >> 2) - (a >> 2)) * f; t++; }
+    let x = x0 + (i + sx / t) * S, y = y0 + (j + sy / t) * S, z = z0 + (k + sz / t) * S; const hn = near[Math.round((z - z0) / S) * nx + Math.round((x - x0) / S)], zone = mouthOnly(x, y, z), open = hn === hn && y > hn - 1.3; if (open && zone > ZONE + RIM) continue;      // the hill's own skin is drawn by planet.js
+    cell.set(n, P.length / 3); cells.push(n); const e = 0.45; let gx = D(x + e, y, z) - D(x - e, y, z), gy = D(x, y + e, z) - D(x, y - e, z), gz = D(x, y, z + e) - D(x, y, z - e); const l = Math.hypot(gx, gy, gz) || 1; gx /= l; gy /= l; gz /= l;
+    let ao = 1; { let o = 0; for (const r of [0.7, 1.5, 3]) o += clamp((r - Math.max(0, D(x + gx * r, y + gy * r, z + gz * r))) / r, 0, 1) / 3; ao = clamp(1.12 - o * 0.95, 0.16, 1); } const depth = Math.max(0, W(x + gx * 0.7, y + gy * 0.7, z + gz * 0.7) || 0), day = Math.exp(-depth / 6.5);
+    // what the ground looks like out there, and by and by what it looks like in here
+    const n1 = N.n(x / 9, y / 5, z / 9), n2 = N.n(x / 3 + 5, y / 1.6, z / 3), base = mix(hues.wall, hues.wall2, clamp(0.5 + n1 * 0.8 + n2 * 0.25 + (gy > 0.6 ? 0.2 : 0), 0, 1)), floor = smooth(0.55, 0.9, gy), wall = mix(base, hues.floor, floor * 0.75); let c = wall, vein = 0;
+    if (open || depth < 9) { fr.dir(x, z, u); const o = Bd.T.sample(u[0], u[1], u[2]); Bd.alt[0] = o.alt; Bd.info[0] = o.moist; Bd.info[1] = o.high; Bd.info[2] = o.veg; Bd.info[3] = o.patch; Bd.info[4] = o.vein; Bd._color(0, open ? gy : 0.5, tc, tn, 0); const g = [(tc[0] / 255) ** 2, (tc[1] / 255) ** 2, (tc[2] / 255) ** 2]; c = mix(wall, open ? g : mix(g, stone, 0.5), open ? smooth(ZONE - 9, ZONE - 5, zone) * (1 - smooth(0.35, 0.6, 1 - gy)) + (1 - smooth(ZONE - 9, ZONE - 5, zone)) * 0.55 : smooth(9, 1, depth) * 0.7); if (open && zone > ZONE - 5) c = mix(c, g, smooth(ZONE - 5, ZONE - 2, zone)); vein = tc[3] / 255 * smooth(ZONE - 7, ZONE - 3, zone); }
+    if (depth > 8) { const v = Math.abs(N.n(x / 5.5, y / 5.5, z / 5.5 + 40) + 0.35 * N.n(x / 1.8, y / 1.8 + 7, z / 1.8)), w = smooth(0.12, 0.42, N.n(x / 17 + 3, y / 14, z / 17)); vein = Math.max(vein, smooth(0.1, 0.0, v) * w * smooth(8, 20, depth) * (gy > 0.75 ? 0.4 : 1)); }
+    // light from what glows, as far as nothing stands between
+    let lr = 0, lg = 0, lb = 0; for (const o of glows) { const dx = o.x - x, dy = o.y - y, dz = o.z - z, r2 = dx * dx + dy * dy + dz * dz; if (r2 > o.r * o.r) continue; const r = Math.sqrt(r2) + 1e-3, nl = (dx * gx + dy * gy + dz * gz) / r; let v = Math.max(0, (nl + 0.25) / 1.25) * (1 - r2 / (o.r * o.r)) ** 2 / (1 + r2 * 0.12) * o.k; if (v < 0.004) continue; for (let h = 1; h < 5; h++) { const f = h / 5; if (D(x + gx * 0.5 + dx * f, y + gy * 0.5 + dy * f, z + gz * 0.5 + dz * f) < -0.25) { v *= 0.35; break; } } lr += o.c[0] * v; lg += o.c[1] * v; lb += o.c[2] * v; }
+    if (open && zone > ZONE - 1.2) y -= smooth(ZONE - 1.2, ZONE + RIM, zone) * 0.85;      // and it goes down under the ground around it
+    P.push(x, y, z); NN.push(gx, gy, gz); C.push(c[0], c[1], c[2], vein); L.push(lr, lg, lb, ao, open ? 1 : day);
+  }
+  // faces, sorted into pieces
+  const parts = new Map(), quad = (n, a, b, c, d, f) => { const p = cell.get(a), q = cell.get(b), r = cell.get(c), s = cell.get(d); if (p === undefined || q === undefined || r === undefined || s === undefined) return; const i = n % nx, j = Math.floor(n / nx) % ny, k = Math.floor(n / nx / ny), key = (Math.floor(k / CH) * 64 + Math.floor(j / CH)) * 64 + Math.floor(i / CH); let g = parts.get(key); if (!g) parts.set(key, g = []); const dd = (u, v) => (P[u * 3] - P[v * 3]) ** 2 + (P[u * 3 + 1] - P[v * 3 + 1]) ** 2 + (P[u * 3 + 2] - P[v * 3 + 2]) ** 2; if (dd(p, r) < dd(q, s)) f ? g.push(p, q, r, p, r, s) : g.push(p, r, q, p, s, r); else f ? g.push(p, q, s, q, r, s) : g.push(p, s, q, q, s, r); };
+  const xy = nx * ny; for (const n of cells) { const a = G[n] > 0; if ((G[n + 1] > 0) !== a) quad(n, n, n - nx, n - nx - xy, n - xy, !a); if ((G[n + nx] > 0) !== a) quad(n, n, n - xy, n - xy - 1, n - 1, !a); if ((G[n + xy] > 0) !== a) quad(n, n, n - 1, n - 1 - nx, n - nx, !a); }
+  const chunks = []; for (const I of parts.values()) {
+    const seen = new Map(), idx = new Uint32Array(I.length); let a = 0, b = 0, c = 0; for (const v of I) if (!seen.has(v)) { seen.set(v, seen.size); a += P[v * 3]; b += P[v * 3 + 1]; c += P[v * 3 + 2]; } const n = seen.size, at = fr.out(a / n, b / n, c / n, [0, 0, 0]), pos = new Float32Array(n * 4), nor = new Int8Array(n * 4), col = new Uint8Array(n * 4), lit = new Uint8Array(n * 4); let r = 0;
+    for (const [v, i] of seen) { fr.out(P[v * 3], P[v * 3 + 1], P[v * 3 + 2], out3); let d = 0; for (let e = 0; e < 3; e++) { const q = out3[e] - at[e]; pos[i * 4 + e] = q; d += q * q; nor[i * 4 + e] = (X[e] * NN[v * 3] + U[e] * NN[v * 3 + 1] + Z[e] * NN[v * 3 + 2]) * 127; } r = Math.max(r, d); pos[i * 4 + 3] = L[v * 5 + 4]; nor[i * 4 + 3] = L[v * 5 + 3] * 127; for (let e = 0; e < 3; e++) { col[i * 4 + e] = Math.sqrt(clamp(C[v * 4 + e], 0, 1)) * 255; lit[i * 4 + e] = Math.sqrt(clamp(L[v * 5 + e] / 4, 0, 1)) * 255; } col[i * 4 + 3] = C[v * 4 + 3] * 255; lit[i * 4 + 3] = 255; }
+    for (let i = 0; i < I.length; i++) idx[i] = seen.get(I[i]); chunks.push({ at, r: Math.sqrt(r), pos, nor, col, lit, index: n < 65536 ? new Uint16Array(idx) : idx });
+  }
+  return chunks;
+}
+const EDGE = [0, 1, 2, 3, 4, 5, 6, 7, 0, 2, 1, 3, 4, 6, 5, 7, 0, 4, 1, 5, 2, 6, 3, 7];

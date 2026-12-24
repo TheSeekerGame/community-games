@@ -40,6 +40,10 @@ meal last longer. Hard cuts faster, light swims faster, springy jumps higher, li
 H anywhere on foot: the hoverbike is there, H again: gone. It moves the walker, so everything else (compass, animals, weather) goes on as on foot. Water is a road.
 The sea scooter comes by itself when Space is held under water.
 
+## What it all leads to: building
+The first tools lead to the moon and to another star; from there the goals ask for a machine's gift or sky iron, a cutter of hard 5, the ship scanner, a cave, a rich vein, the refinery and at last the builder, whose frame needs hard 5
+and whose core live 5. With it: floors, walls, roofs, furniture; after the first roof the machines too. Machines only do what hands already do (collect, refine, store), more slowly, and go on while one is away. Rules `src/craft/finds.js` `build.js` `works.js`, `dev/build.test.mjs`.
+
 ## Events on the bus
 | event | data |
 |---|---|

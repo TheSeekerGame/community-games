@@ -1,4 +1,5 @@
 // node dev/refine.test.mjs: making materials better, what lies about ruins, and that nothing the plans ask for is out of reach by the first sun
+import { VEINS, matterOf } from '../src/craft/finds.js';
 import assert from 'node:assert/strict';
 import * as N from '../src/core/numbers.js';
 import { makeSystem } from '../src/universe/system.js';
@@ -17,7 +18,8 @@ let made = 0; for (const a of S) for (const b of S) {
 } assert(made > 300, `${made} pairs`);
 { let x = { ...S.find((q) => q.kind === 'fibre'), count: 99 }, n = 0; const cell = scrapItem('live', 9); while (gives(x, cell)) { x = { ...refine(x, cell), count: 99 }; n++; } assert.equal(n, MOST); assert.equal(propsOf(x).live, propsOf(S.find((q) => q.kind === 'fibre')).live + MOST); assert(x.name.startsWith('charged x') && !/charged charged/.test(x.name)); assert(!canRefine({ ...S[0], count: 2 }, scrapItem('hard'))); assert.equal(gives(S[0], S[0]), null); }
 { // by the first sun: all plans within reach, some of them only by looking further than the first world; the very best is not there
-  for (const P of Object.values(PLANS)) for (const s of P.slots) assert(S.some((x) => fits(s, x)) || S.some((a) => S.some((b) => { const r = refine(a, b); return r && fits(s, r); })), `${P.id} ${s.id}`); for (const p of ['hard', 'live', 'clear']) assert(Math.max(...S.map((x) => x.props[p])) < 5, `${p} 5 is not by the first sun`);
+  const RARE = VEINS.map((k) => ({ kind: 'metal', species: matterOf(k).id, props: matterOf(k).props }));      // the builder is made of what the veins hold
+  for (const P of Object.values(PLANS)) for (const s of P.slots) assert((P.id === 'builder' ? [...S, ...RARE] : S).some((x) => fits(s, x)) || S.some((a) => S.some((b) => { const r = refine(a, b); return r && fits(s, r); })), `${P.id} ${s.id}`); for (const p of ['hard', 'live', 'clear']) assert(Math.max(...S.map((x) => x.props[p])) < 5, `${p} 5 is not by the first sun`);
   assert.equal(gives(S.find((x) => x.kind === 'stone' && x.props.hard === 3), S.find((x) => x.kind === 'metal')), 'hard', 'metal makes stone harder');
   const q = recipeFor([{ ...S.find((x) => x.kind === 'stone' && x.props.hard === 3), count: 3 }, { ...S.find((x) => x.kind === 'metal'), count: 1 }], (x) => x.props.hard >= 4 && x.kind === 'stone'); assert(q, 'stone and metal: hard 4');
 }

@@ -11,7 +11,13 @@ export function groundMaterial(world) {
       void main(){ vec3 w = (modelMatrix * vec4(aPos.xyz, 1.0)).xyz; float m = smoothstep(uMorph.x, uMorph.y, length(w)); w += normalize(w - uPlanet) * (aPos.w * m); vP = w; vN = aNor.xyz; vC = aCol.rgb * aCol.rgb; vG = vec2(aNor.w, aCol.a); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `precision highp float; precision highp sampler3D; ${NOISE_GLSL} ${SUN_GLSL} ${LIGHT_GLSL}
       uniform vec3 uAccent, uRock, uTile; uniform float uWetness, uSnowFall, uStrata, uSeaH, uPulse; varying vec3 vP, vN, vC; varying vec2 vG;
+      #ifdef HOLE
+      uniform vec4 uMouths[2];                                 // the way into a cave (src/caves): its own skin begins there
+      #endif
       void main(){
+        #ifdef HOLE
+        for (int i = 0; i < 2; i++) if (uMouths[i].w > 0.0 && length(vP - uMouths[i].xyz) < uMouths[i].w - 0.7 * bayer4(gl_FragCoord.xy)) discard;
+        #endif
         vec3 up = normalize(vP - uPlanet), N = normalize(vN); float d = length(vP), slope = 1.0 - dot(N, up); vec3 q = vP + uTile;
         float n1 = texture(tNoise, q * 3.0 / 512.0).r, near = 1.0 - smoothstep(18.0, 70.0, d), mid = 1.0 - smoothstep(160.0, 900.0, d), by = bayer4(gl_FragCoord.xy);
         // grain in texels fixed to the ground, twice as large each time the distance doubles

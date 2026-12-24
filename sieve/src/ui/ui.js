@@ -28,10 +28,11 @@ import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { PlanetMap } from './map.js';
 import { Materials } from './materials.js';
+import { Keeps } from './keeps.js';
 import { Refine } from './refine.js';
 import { Pause } from './pause.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, refine: Refine };
+export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, keeps: Keeps, refine: Refine };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {

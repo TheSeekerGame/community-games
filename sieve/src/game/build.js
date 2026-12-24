@@ -1,0 +1,185 @@
+// What one has built on a world, and building it. The rules are in craft/build.js and craft/works.js, the shapes in ruins/built.js.
+//   Built      a part of the place: draws the plots, is walked on (floor, push), hides the eye (sight), runs the machines (also for the time one was away)
+//   Builder    the hands: B takes the builder out and puts it away, E builds, held it goes on, R turns, X other material, F takes down, 1-9 or the wheel choose, Tab the next group
+// Kept with the world: memory.built = [{ id, o, yaw, mats, p, next, at }]. All of what a piece took comes back when it is taken down.
+import * as THREE from '../three.js';
+import { frame, setFrame, toWorld, stoneMat, solidTop, solidPush, build, Glows } from '../ruins/parts.js';
+import { chunk, rotor, itemShape } from '../ruins/built.js';
+import { Plot, PIECES, GROUPS, TILE, STOREY, fitsPiece, middle, keyOf } from '../craft/build.js';
+import { state, step, run, give, take, offered, lengthOf, HEAPS } from '../craft/works.js';
+import { cast } from '../gfx/materials.js';
+import { bandOf, kindOf, lootOf } from '../craft/matter.js';
+import { matterOf } from '../craft/finds.js';
+import { veinsOf, spotOf } from '../ruins/finds.js';
+import { clamp, norm, dot, len } from '../core/math.js';
+import { hash3 } from '../core/hash.js';
+
+const SEE = 900, WARM = [1, 0.62, 0.3], RED = { kind: 'scrap', tint: [0.75, 0.1, 0.06] }, AWAY = 4 * 3600, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), cellOf = (p) => { const c = p.t === 'belt' ? [0, 0, 0] : middle(p); return p.t === 'belt' ? 'belts' : `${Math.floor(c[0] / 16)},${Math.floor(c[2] / 16)}`; };
+const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.refined ? { refined: it.refined, plain: it.plain, of: it.of } : {}) });
+
+export class Built {
+  constructor({ stage, terra, world, planet, bus, kept, game }) {
+    Object.assign(this, { stage, terra, world, planet, bus, kept, game }); this.L = []; this.lights = []; this.glows = null; this.mat = null; this.tick = 0; this.shapes = new Map(); this.riders = []; for (const d of kept) this._open(d);
+  }
+  _open(d) { const o = { d, plot: new Plot(d), F: frame(norm(d.o), d.yaw), o: d.o, cells: new Map(), dirty: new Set(), turn: new Map(), near: false, t: 0 }; this.L.push(o); for (const p of d.p) o.dirty.add(cellOf(p)); if (d.at) { const s = clamp(Date.now() / 1000 - d.at, 0, AWAY); if (s > 5 && d.p.some((p) => PIECES[p.t].group === 'works')) o.made = run(o.plot, s, this.makes); } for (const c of o.dirty) this._clear(o, c); return o; }
+  get makes() { return this.game.work.C.stat('refinery', 'makes', 2); }
+  open(pos, yaw) { const d = { id: hash3(pos[0] | 0, pos[1] | 0, pos[2] | 0), o: pos.map((x) => +x.toFixed(3)), yaw: +yaw.toFixed(4), mats: [], p: [], next: 0 }; this.kept.push(d); return this._open(d); }
+  close(o) { const i = this.L.indexOf(o); if (i >= 0) this.L.splice(i, 1); const k = this.kept.indexOf(o.d); if (k >= 0) this.kept.splice(k, 1); this._drop(o); }
+  local(o, p) { const v = [p[0] - o.o[0], p[1] - o.o[1], p[2] - o.o[2]]; return [dot(v, o.F.x), dot(v, o.F.y), dot(v, o.F.z)]; }
+  world3(o, q) { return toWorld(o.F, o.o, q); }
+  turned(o, v) { return [dot(v, o.F.x), dot(v, o.F.y), dot(v, o.F.z)]; }
+  // how high the ground is there, in the plot's own frame
+  ground(o, x, z) { const w = this.world3(o, [x, 0, z]), l = len(w); return this.terra.R + this.terra.alt(w.map((c) => c / l)) - l; }
+  _clear(o, c) { if (c === 'belts') return; const P = o.plot.d.p.filter((p) => cellOf(p) === c).map(middle); if (!P.length) return; const x = P.reduce((s, q) => s + q[0], 0) / P.length, z = P.reduce((s, q) => s + q[2], 0) / P.length, r = Math.max(...P.map((q) => Math.hypot(q[0] - x, q[2] - z))) + 2.9; this.planet?.keepClear?.(this.world3(o, [x, 0, z]), Math.min(14, r)); }
+  touch(o, p) { const c = cellOf(p); o.dirty.add(c); if (p.t !== 'belt') { if (PIECES[p.t].slot === 'x') o.dirty.add('belts'); this._clear(o, c); } o.v = (o.v || 0) + 1; }
+
+  // ---- drawing: a cell of sixteen meters at a time, made in the worker; what was just put there is drawn alone until that is ready
+  _material() { if (!this.mat) { this.mat = stoneMat(this.world, { grain: 0.35, fine: 2, moss: 0 }); this.mat.uniforms.uDissolve.value = 1; } return this.mat; }
+  pieceArgs(o, p) { if (p.t === 'floor' && p.k <= 0) { const y = p.k * STOREY; return { ...p, legs: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => clamp(y - this.ground(o, p.i * TILE + a * 1.82, p.j * TILE + b * 1.82) + 0.25, 0, 14)) }; } if (p.t === 'belt') { const A = o.plot.piece(p.a), B = o.plot.piece(p.b); if (!A || !B) return null; const w = Math.hypot(B.x - A.x, B.z - A.z), n = Math.floor(w / 5), feet = []; for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, x = A.x + (B.x - A.x) * t, z = A.z + (B.z - A.z) * t, y = A.y + (B.y - A.y) * t + 0.58, h = o.plot.ray([x, y - 0.05, z], [0, -1, 0], 6), g = h ? h.y : this.ground(o, x, z); if (y - g > 0.15 && y - g < 12) feet.push([t, y - g]); } return { ...p, A: { x: A.x, y: A.y, z: A.z }, B: { x: B.x, y: B.y, z: B.z }, feet }; } return p.t === 'stand' ? p : p.s ? { ...p, s: undefined } : p; }
+  _put(o, geo) { const m = new THREE.Mesh(geo, this._material()); setFrame(m, o.F); this.stage.add(m, o.o); cast(m); return m; }
+  _rid(m) { if (!m) return; cast(m, false); this.stage.remove(m); m.geometry.dispose(); }
+  loose(o, p) { const a = this.pieceArgs(o, p); if (!a) return; const g = chunk({ pieces: [a], mats: o.d.mats, seed: o.d.id, bake: false }).geo; (o.loose || (o.loose = [])).push({ m: this._put(o, g), v: o.v, c: cellOf(p) }); }
+  async _cell(o, c) {
+    const v = o.v || 0, P = o.d.p.filter((p) => cellOf(p) === c).map((p) => this.pieceArgs(o, p)).filter(Boolean); o.dirty.delete(c); this.busy = (this.busy || 0) + 1; let g = null; try { if (P.length) g = (await build('./built.js', 'chunk', [{ pieces: P, mats: o.d.mats, seed: o.d.id }])).geo; } catch (e) { console.error('built:', e); } this.busy--;
+    if (this.gone || !this.L.includes(o)) { g?.dispose(); return; } this._rid(o.cells.get(c)); if (g) o.cells.set(c, this._put(o, g)); else o.cells.delete(c); if (o.loose) o.loose = o.loose.filter((l) => l.c !== c || l.v > v || (this._rid(l.m), false));
+  }
+  _drop(o) { for (const m of o.cells.values()) this._rid(m); for (const l of o.loose || []) this._rid(l.m); for (const m of o.turn.values()) this._rid(m); o.cells.clear(); o.turn.clear(); o.loose = null; for (const c of new Set(o.d.p.map(cellOf))) o.dirty.add(c); }
+  update(dt, t, player) {
+    const p = player.pos; this.tick++; this.lights.length = 0; let G = null; let ride = 0;
+    for (const o of this.L) {
+      const d = far(p, o.o); if (d > SEE * 1.15) { if (o.cells.size) this._drop(o); this._run(o, dt); continue; } if (o.dirty.size && (this.busy || 0) < 2) this._cell(o, o.dirty.values().next().value); this._run(o, dt); if (d > 160) continue; if (!G) G = (this.glows || (this.glows = new Glows(this.stage, 48, { night: false }))).begin(p);
+      const Q = this.local(o, p); for (const x of o.d.p) {
+        if (x.t === 'lamp' || x.t === 'hearth') { const q = [x.x, x.y + (x.t === 'lamp' ? 1.55 : 0.35), x.z], w = this.world3(o, q), fl = x.t === 'hearth' ? 0.8 + 0.2 * Math.sin(t * 9 + x.n) * Math.sin(t * 5.3 + x.n * 2) : 1; G.add(w, WARM, x.t === 'lamp' ? 0.6 : 0.8, 0.8 * fl); const l = Math.hypot(q[0] - Q[0], q[1] - Q[1], q[2] - Q[2]); if (l < 45) this.lights.push({ pos: w, color: WARM.map((c) => c * (x.t === 'lamp' ? 0.75 : 0.9) * fl), radius: 10, d: l }); }
+        else if (x.t === 'collector' || x.t === 'refiner') { let m = o.turn.get(x.n); if (!m) { m = new THREE.Mesh(rotor(x.t, o.d.mats[x.m]), this._material()); this.stage.add(m, this.world3(o, [x.x, x.y + (x.t === 'collector' ? 0.02 : 1.36), x.z])); setFrame(m, o.F); m.userData.q = m.quaternion.clone(); cast(m); o.turn.set(x.n, m); } const s = state(x), on = x.t === 'collector' ? s.it && s.n < 40 : s.t > 0; if (on) { m.userData.a = (m.userData.a || 0) + dt * (x.t === 'collector' ? 2.4 : 3.4); m.quaternion.copy(m.userData.q).multiply(SPIN.setFromAxisAngle(UP, m.userData.a)); } }
+        else if (x.t === 'belt') { const a = o.plot.piece(x.a), b = o.plot.piece(x.b); if (!a || !b) continue; const W = Math.hypot(b.x - a.x, b.z - a.z) || 1; for (const r of state(x).on) { if (ride >= 40) break; const k = (0.7 + (W - 1.4) * r.k) / W; this._rider(ride++, r.it, this.world3(o, [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * r.k + 0.79, a.z + (b.z - a.z) * k]), o); } }
+      }
+      for (const [n, m] of o.turn) if (!o.plot.piece(n)) { this._rid(m); o.turn.delete(n); }
+    }
+    for (let i = ride; i < this.riders.length; i++) this.riders[i].visible = false; if (this.lights.length > 4) { this.lights.sort((a, b) => a.d - b.d); this.lights.length = 4; } if (G) G.end(); else if (this.glows) { this.glows.begin(p); this.glows.end(); }
+  }
+  _run(o, dt) { o.t += dt; if (o.t < 0.25) return; step(o.plot, Math.min(o.t, 1), this.makes); o.t = 0; o.d.at = Math.round(Date.now() / 1000); }
+  _rider(i, it, pos, o) { const k = it.species ?? it.seed; let g = this.shapes.get(k); if (!g) this.shapes.set(k, g = itemShape(it)); let m = this.riders[i]; if (!m) { m = this.riders[i] = new THREE.Mesh(g, this._material()); m.userData.at = [0, 0, 0]; this.stage.add(m, m.userData.at); } m.geometry = g; m.visible = true; const a = m.userData.at; a[0] = pos[0]; a[1] = pos[1]; a[2] = pos[2]; setFrame(m, o.F); }
+
+  // ---- under one's feet, and in one's way
+  floor(p, reach = 0.7) { let best = null; const l = len(p); for (const o of this.L) { if (Math.abs(p[0] - o.o[0]) > 400 || far(p, o.o) > 400) continue; const q = this.local(o, p), h = solidTop(o.plot.solids(q[0], q[2]), q, reach); if (h > -1e8) { const w = l + h - q[1]; if (best === null || w > best) best = w; } } return best; }
+  push(p, r) {
+    for (const o of this.L) { if (Math.abs(p[0] - o.o[0]) > 400 || far(p, o.o) > 400) continue; const q = this.local(o, p), S = o.plot.solids(q[0], q[2]); if (!S.length) continue; const x = q[0], y = q[1], z = q[2]; solidPush(S, q, r);
+      for (const s of S) if (!s.soft && !s.r && s.y0 > y + 0.9 && y + 1.68 > s.y0 && Math.abs(q[0] - s.x) < s.w / 2 && Math.abs(q[2] - s.z) < s.d / 2) q[1] = Math.min(q[1], s.y0 - 1.68);      /* the ceiling, for whoever jumps under it */
+      if (q[0] !== x || q[1] !== y || q[2] !== z) { const w = this.world3(o, q); p[0] = w[0]; p[1] = w[1]; p[2] = w[2]; } }
+  }
+  sight(a, b) { let k = 1; for (const o of this.L) if (far(a, o.o) < 300) k = Math.min(k, o.plot.sight(this.local(o, a), this.local(o, b))); return k; }
+  // where a ship may not come down: around every piece
+  taken(p) { const L = []; for (const o of this.L) if (far(p, o.o) < 3000) for (const q of o.d.p) if (q.t !== 'belt') L.push({ pos: this.world3(o, middle(q)), radius: -31 }); return L; }
+  // what stands on this world, by name, and where one would come to stand in it: on a floor, clear of walls and furniture; without a floor, beside it
+  homes() { return this.L.filter((o) => o.d.p.length > 2).map((o) => { const n = (f) => o.d.p.filter(f).length, w = n((p) => PIECES[p.t].group === 'works'), C = o.d.p.filter((p) => p.t !== 'belt').map(middle), c = [0, 1, 2].map((i) => C.reduce((s, q) => s + q[i], 0) / C.length); return { id: o.d.id, o, name: n((p) => p.t === 'roof' || p.t === 'corner') ? 'House' : w * 2 > o.d.p.length ? 'Machines' : 'Building', c, pos: this.world3(o, [c[0], 0, c[2]]) }; }); }
+  arrive(h) {
+    const o = h.o, c = h.c; let best = null, bd = 1e9; for (const f of o.d.p) if (f.t === 'floor' && f.k >= 0) for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const m = middle(f), q = [m[0] + a, m[1], m[2] + b], was = q.slice(); if (o.plot.sight([q[0], q[1] + 1.6, q[2]], [q[0], q[1] + 0.3, q[2]]) < 1) continue; solidPush(o.plot.solids(q[0], q[2]), q, 0.5); if (Math.hypot(q[0] - was[0], q[1] - was[1], q[2] - was[2]) > 0.01) continue; const d = Math.hypot(q[0] - c[0], q[2] - c[2]) + f.k * 30 + (o.plot.under([q[0], q[1] + 0.1, q[2]]) ? 0 : 12); if (d < bd) { bd = d; best = q; } }
+    if (!best) { let x = c[0], z = c[2] - 3; for (let i = 0; i < 24; i++) { const q = [x, this.ground(o, x, z), z], w = q.slice(); solidPush(o.plot.solids(x, z), q, 0.6); if (Math.hypot(q[0] - w[0], q[2] - w[2]) < 0.01) break; z -= 1; } best = [x, this.ground(o, x, z), z]; }
+    const to = Math.hypot(c[0] - best[0], c[2] - best[2]) > 0.8 ? [c[0], best[1], c[2]] : [best[0], best[1], best[2] + 1], p = this.world3(o, [best[0], best[1] + 0.05, best[2]]); return { pos: p, look: norm(this.world3(o, to).map((x, i) => x - p[i])) };
+  }
+  under(p) { return this.L.some((o) => far(p, o.o) < 300 && o.plot.under(this.local(o, p))); }
+  // ---- what E does here
+  targets(pos, reach, add) {
+    for (const o of this.L) { if (far(pos, o.o) > 300) continue; const q = this.local(o, pos); for (const x of o.d.p) {
+      const s = PIECES[x.t]; if (s.slot !== 'x' || Math.abs(x.x - q[0]) > 4 || Math.abs(x.z - q[2]) > 4 || Math.abs(x.y - q[1]) > 3) continue; const at = (h) => this.world3(o, [x.x, x.y + h, x.z]); if (x.t === 'chair' || x.t === 'bench' || x.t === 'bed') { const a = x.r * Math.PI / 180; add({ type: 'seat', pos: at(0.47), reach: reach + 0.6, bias: 0.4, ruin: { pos: at(0.47), seat: true, facing: [0, 1, 2].map((i) => o.F.x[i] * Math.sin(a) + o.F.z[i] * Math.cos(a)) } }); }
+      else if (x.t === 'hearth') add({ type: 'hearth', pos: at(0.7), reach: reach + 0.8, bias: 0.6, name: 'Hearth', verb: 'cook' }); else if (x.t === 'box') add({ type: 'chest', pos: at(0.6), reach: reach + 0.8, bias: 0.6, name: 'Box', verb: 'open', o, x });
+      else if (x.t === 'collector' || x.t === 'refiner') { const it = offered(x), st = state(x); add({ type: 'output', pos: at(1), reach: reach + 1, bias: 0.6, name: x.t === 'collector' ? `Collector: ${st.it?.name || 'nothing here'}` : `Refiner: ${st.L.length === 2 ? st.L.map((y) => y.name).join(' + ') : 'bring two materials by belt'}`, verb: it ? `take ${it.count} ${it.name}` : '', o, x }); }
+    } }
+  }
+  get size() { return this.L.reduce((s, o) => s + o.d.p.length, 0); }
+  dispose() { this.gone = true; for (const o of this.L) { o.d.at = Math.round(Date.now() / 1000); this._drop(o); } for (const m of this.riders) this.stage.remove(m); for (const g of this.shapes.values()) g.dispose(); this.glows?.dispose(); this.mat?.userData.sm?.dispose(); this.mat?.dispose(); this.L.length = 0; }
+}
+const SPIN = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+
+export class Builder {
+  constructor(game) { this.g = game; this.on = false; this.group = 'build'; this.sel = { build: 'floor', home: 'lamp', works: 'collector' }; this.turn = 0; this.mkey = ''; this.c = null; this.from = null; this.holo = null; this.wait = 0; this.t = 0; this.cache = new Map(); }
+  get can() { return this.g.work.C.has('builder'); }
+  get B() { return this.g.place?.parts.build || null; }
+  get type() { return this.sel[this.group]; }
+  // the machines come when there is a house to put them by
+  get groups() { const n = this.count; return GROUPS.filter(([id]) => id !== 'works' || n.roof || n.collector || this.g.goals?.done?.roof); }
+  get count() { return this.g.known.pieces || (this.g.known.pieces = {}); }
+  toggle(on = !this.on) { const g = this.g; if (on && (!this.can || g.mode !== 'foot' || g.walker.inside || !this.B || g.ride?.on)) return false; if (on === this.on) return true; this.on = on; this.from = null; g.work.stop(); g.acts.target = null; g.walker.sitting = false; this._show(null); g.bus.emit(on ? 'ui-open' : 'ui-close', { name: 'build' }); if (!on) g.save(); return true; }
+
+  // ---- matter: what one carries, and what lies in the boxes of the plot one is at
+  heaps() { const M = new Map(), at = this.o, L = [...this.g.satchel]; if (at) for (const x of at.d.p) if (x.t === 'box') L.push(...state(x).L); for (const it of L) { if (!fitsPiece(this.type, it)) continue; const k = `${it.kind}${it.species ?? it.seed}`, h = M.get(k); if (h) h.count += it.count || 1; else M.set(k, { k, it, count: it.count || 1 }); } return [...M.values()].sort((a, b) => b.count - a.count); }
+  get matter() { const H = this.heaps(), n = PIECES[this.type].n; return H.find((h) => h.k === this.mkey) || H.find((h) => h.count >= n) || H[0] || null; }
+  pay(h, n) { const g = this.g, same = (x) => `${x.kind}${x.species ?? x.seed}` === h.k, L = [g.satchel]; if (this.o) for (const x of this.o.d.p) if (x.t === 'box') L.push(state(x).L); for (const A of L) for (let i = A.length - 1; i >= 0 && n > 0; i--) if (same(A[i])) { const m = Math.min(n, A[i].count || 1); A[i].count = (A[i].count || 1) - m; n -= m; if (A[i].count <= 0) A.splice(i, 1); } g.work.changed = true; g.face.contents(); return n <= 0; }
+  _mat(o, it) { const k = `${it.kind}${it.species ?? it.seed}`; let i = o.d.mats.findIndex((m) => `${m.kind}${m.species ?? m.seed}` === k); if (i < 0) { o.d.mats.push(bare(it)); i = o.d.mats.length - 1; } return i; }
+
+  // ---- a frame of it. -> true: the hands are taken
+  update(dt) {
+    const g = this.g, I = g.input, w = g.walker; if (!this.on) return false; if (g.mode !== 'foot' || w.inside || !this.B || g.ride?.on || g.scene) { this.toggle(false); return false; } this.t += dt; this.wait -= dt; w.sitting = false;
+    if (I.hit('back')) { if (this.from) this.from = null; else { this.toggle(false); return true; } } const Gs = this.groups, L = this.list; if (I.hit('sense') || (I.last === 'pad' && I.hit('codex'))) { this.group = Gs[(Gs.findIndex(([id]) => id === this.group) + 1) % Gs.length][0]; this.from = null; g.bus.emit('ui-move', {}); }
+    let k = L.indexOf(this.type); const was = k; if (I.wheel) { this.roll = (this.roll || 0) + I.wheel; if (Math.abs(this.roll) >= 1) { k = (k + Math.sign(this.roll) + L.length) % L.length; this.roll = 0; } } for (let i = 0; i < 10; i++) if (I.hit(`n${i}`) && i < L.length) k = i; if (I.last === 'pad' && (I.hit('view') || I.hit('sit'))) k = (k + (I.hit('sit') ? 1 : L.length - 1)) % L.length; if (k !== was) this.choose(L[k]);
+    if (I.hit('alt1')) { this.turn++; g.bus.emit('ui-move', {}); } if (I.hit('down')) { const H = this.heaps(), i = H.findIndex((h) => h.k === (this.matter?.k || '')); if (H.length) this.mkey = H[(i + 1) % H.length].k; g.bus.emit('ui-move', {}); }
+    this._aim(); const c = this.c; if (I.down.has('ring')) { if ((I.hit('ring') || this.wait <= 0) && this.hitPiece) { this.wait = 0.32; this.remove(this.hitPiece.o, this.hitPiece.p); } else if (I.hit('ring')) g.bus.emit('ui-no', {}); this.lack = ''; }
+    else if (I.hit('use') || (I.down.has('use') && this.wait <= 0 && this.held === this.type && c?.ok && PIECES[this.type].group === 'build')) { this.held = this.type; this.wait = I.hit('use') ? 0.34 : 0.1; if (c?.ok) this.place(c); else if (I.hit('use')) { g.bus.emit('ui-no', {}); if (c?.why) g.face.tell(c.why); } } if (!I.down.has('use')) this.held = null; g.acts.lookAt = c?.w || null; return true;
+  }
+  get list() { const has = this.g.known.keep?.length; return Object.keys(PIECES).filter((id) => PIECES[id].group === this.group && (id !== 'stand' || has)); }
+  choose(id) { this.sel[this.group] = id; this.from = null; this.g.bus.emit('ui-move', {}); }
+
+  // ---- where it would stand
+  _aim() {
+    const g = this.g, B = this.B, w = g.walker, E = g.stage.eye, L = g._look; this.c = null; this.hitPiece = null; let o = null, od = 1e9; for (const q of B.L) { const d = this._reach(q, w.pos); if (d < od) { od = d; o = q; } } this.o = od < 26 ? o : null; const t = this.type, slot = PIECES[t].slot, h = this.matter, n = PIECES[t].n, dir = [L.x, L.y, L.z]; let c = null;
+    if (this.o) { const e = B.local(o, E), d = B.turned(o, dir), me = B.local(o, w.pos); this.hitPiece = this._pointed(o, e, d, me);
+      if (slot === 'b') c = this._belt(o, e, d, me); else if (slot !== 'x') { const face = Math.round(Math.atan2(d[0], d[2]) / (Math.PI / 2)); let best = 0.62; for (const s of o.plot.spots(t, me, g.work.C.stat('builder', 'reach', 11), this.turn, face)) { if (s.same && s.old.m === this._peek(o, h)) continue; const v = [s.c[0] - e[0], s.c[1] - e[1], s.c[2] - e[2]], l = Math.hypot(...v) || 1, a = Math.acos(clamp(dot(v, d) / l, -1, 1)) + l * 0.012 + (s.old ? 0.07 : 0); if (a < best) { best = a; c = { o, p: s }; } } } }
+    if (!c && slot === 'x') c = this._loose(o && od < 26 ? o : null, E, dir); if (!c && t === 'floor' && (!this.o || od > 12)) c = this._first(E, dir);
+    if (c) { const p = c.p; if (c.o && c.p.x === undefined && slot !== 'b') { c.c = middle(p); c.w = B.world3(c.o, c.c); if (slot === 'f') { const top = Math.max(...[[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]].map(([a, b]) => B.ground(c.o, c.c[0] + a * 1.7, c.c[2] + b * 1.7))); if (top > c.c[1] - 0.02) c.why = 'The ground is in the way'; } } if (c.w && g.flight.state === 'landed' && far(c.w, g.flight.pos) < (slot === 'x' ? 6 : 9)) c.why = 'Too close to the ship'; if (!h || h.count < n) c.why = h ? `Needs ${n}, you have ${h.count}` : PIECES[t].needs ? `Needs material with ${Object.entries(PIECES[t].needs).map(([a, b]) => `${a} ${b}`).join(', ')}` : 'Needs wood, stone, metal or crystal'; const cw = c.w && g.place.parts.caves?.why?.(c.w, w.pos); if (cw) c.why = cw; c.ok = !c.why; }
+    this.c = c; this._show(c);
+  }
+  _peek(o, h) { if (!h) return -1; return o.d.mats.findIndex((m) => `${m.kind}${m.species ?? m.seed}` === h.k); }
+  _reach(o, p) { const q = this.B.local(o, p); let b = 1e9; for (const x of o.d.p) { if (x.t === 'belt') continue; const c = middle(x), d = Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]); if (d < b) b = d; if (b < 5) return b; } return b; }
+  _pointed(o, e, d, me) { let best = 0.3, r = null; for (const p of o.d.p) { const c = p.t === 'belt' ? this._half(o, p) : middle(p); if (!c || Math.hypot(c[0] - me[0], c[1] - me[1], c[2] - me[2]) > 11) continue; const v = [c[0] - e[0], c[1] - e[1], c[2] - e[2]], l = Math.hypot(...v) || 1, a = Math.acos(clamp(dot(v, d) / l, -1, 1)) + l * 0.012; if (a < best) { best = a; r = { o, p, c }; } } return r; }
+  _half(o, p) { const a = o.plot.piece(p.a), b = o.plot.piece(p.b); return a && b ? [(a.x + b.x) / 2, (a.y + b.y) / 2 + 0.7, (a.z + b.z) / 2] : null; }
+  // where the look meets the ground, not far
+  _soil(E, d, max = 15) { const T = this.g.place.terra; for (let l = 1; l < max; l += 0.35) { const p = E.map((c, i) => c + d[i] * l), r = len(p); if (r < T.R + T.alt(p.map((c) => c / r))) return { p, l }; } return null; }
+  _ahead(d, m) { const p = this.g.walker.pos, u = norm(p), k = dot(d, u), f = norm(d.map((c, i) => c - u[i] * k)); return p.map((c, i) => c + f[i] * m); }
+  _first(E, d) {
+    const g = this.g, B = this.B, T = g.place.terra, w = g.walker; let s = this._soil(E, d); if (!s || far(s.p, w.pos) > 9) { s = { p: this._ahead(d, 4.5) }; } const u = norm(s.p), F0 = frame(u, 0), ang = Math.atan2(-dot(d, F0.x), dot(d, F0.z)) + this.turn * Math.PI / 12, F = frame(u, ang);
+    let hi = -1e9, lo = 1e9; for (const [a, b] of [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = norm(u.map((c, i) => c * T.R + (F.x[i] * a + F.z[i] * b) * 2)), h = T.alt(q); hi = Math.max(hi, h); lo = Math.min(lo, h); } if (T.sea !== null) hi = Math.max(hi, T.sea + 0.5); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = norm(u.map((c, k) => c * T.R + (F.x[k] * Math.sin(a) + F.z[k] * Math.cos(a)) * 6)); hi = Math.max(hi, Math.min(T.alt(q), T.alt(u) + 1.4)); } const pos = u.map((c) => c * (T.R + hi + 0.16)), v = { o: pos, F, d: { id: 1, mats: [], p: [] }, plot: null }; return { o: null, fresh: { pos, ang, F }, virtual: v, p: { t: 'floor', i: 0, j: 0, k: 0, r: 0 }, c: [0, 0, 0], w: pos, why: hi - lo > 6 ? 'Too steep' : '' };
+  }
+  _loose(o, E, d) {
+    const g = this.g, B = this.B, w = g.walker, t = this.type; let soil = this._soil(E, d); if (!soil || far(soil.p, w.pos) > 10) soil = { p: this._ahead(d, 4.5), l: 15 }; let q = null, y = 0; if (o) { const e = B.local(o, E), dl = B.turned(o, d), r = o.plot.ray(e, dl, soil ? soil.l + 0.6 : 15); if (r && r.floor) q = [r.x, r.y, r.z]; else if (soil && !r) { const s = B.local(o, soil.p); q = [s[0], B.ground(o, s[0], s[2]), s[2]]; } }
+    if (q) { const s = PIECES[t].group === 'works' ? 2 : 4; q[0] = Math.round(q[0] * s) / s; q[2] = Math.round(q[2] * s) / s; const p = { t, x: q[0], y: +q[1].toFixed(3), z: q[2], r: 0 }, at = B.world3(o, q); p.r = this._yaw(o, d, t); return this._works({ o, p, c: q, w: at, why: far(at, w.pos) > 10 ? 'Too far' : '' }, at); }
+    if (o || !soil || far(soil.p, w.pos) > 10) return null; const u = norm(soil.p), T = g.place.terra, pos = u.map((c) => c * (T.R + T.alt(u))), F = frame(u, 0), v = { o: pos, F }; return this._works({ o: null, fresh: { pos, ang: 0, F }, virtual: v, p: { t, x: 0, y: 0, z: 0, r: this._yaw(v, d, t) }, c: [0, 0, 0], w: pos, why: '' }, pos);
+  }
+  // it faces the one who builds it, in steps
+  _yaw(o, d, t) { const l = this.B.turned(o, d), a = Math.atan2(-l[0], -l[2]) * 180 / Math.PI, turn = t === 'collector' ? 0 : this.turn; return ((Math.round(a / 45) * 45 + turn * 45) % 360 + 360) % 360; }
+  _works(c, at) { if (this.type === 'collector') { const L = this.sources(at); c.src = L.length ? L[this.turn % L.length] : null; if (!c.src) c.why = c.why || 'Nothing to collect here'; } else if (this.type === 'stand') { const out = new Set(); for (const o of this.B.L) for (const p of o.d.p) if (p.t === 'stand') out.add(p.s); const K = (this.g.known.keep || []).filter((k) => !out.has(k)); if (K.length) c.p.s = K[((this.turn % K.length) + K.length) % K.length]; else c.why = 'All your keepsakes stand already'; } return c; }
+  // what a collector there could collect: the ore of a vein, or the kinds there are most of around it
+  sources(at) {
+    const k = at.map((c) => Math.round(c / 2)).join(); if (this.sk === k && this.sl) return this.sl; const g = this.g, P = g.place, W = g.body.world, T = P.terra, out = []; for (const v of veinsOf(W).near(norm(at), 700, [])) { const q = spotOf(T, v); if (q && far(q, at) < 6) { out.push({ spec: matterOf(v.kind), every: 8, vein: true }); break; } }
+    if (!out.length) { const M = new Map(); for (const h of [...P.planet.near(at, 26, [], 'cut'), ...P.planet.near(at, 26, [])]) { const s = h.spec; if (s.role === 'tuft' || s.role === 'giant' || s.find || bandOf(s) > 3 || !['wood', 'stone', 'metal', 'crystal', 'fibre', 'flower', 'fungus', 'kelp'].includes(kindOf(s))) continue; const m = M.get(s.id) || { spec: s, n: 0 }; m.n += Math.max(1, lootOf(s)); M.set(s.id, m); } for (const m of [...M.values()].sort((a, b) => b.n - a.n).slice(0, 4)) out.push({ spec: m.spec, every: 9 + 3 * bandOf(m.spec) }); } this.sk = k; this.sl = out; return out;
+  }
+  _belt(o, e, d, me) { let best = 0.35, r = null; for (const p of o.d.p) { if (!['box', 'collector', 'refiner'].includes(p.t) || p === this.from) continue; if (this.from ? p.t === 'collector' : false) continue; const v = [p.x - e[0], p.y + 0.8 - e[1], p.z - e[2]], l = Math.hypot(...v) || 1, a = Math.acos(clamp(dot(v, d) / l, -1, 1)); if (a < best && Math.hypot(p.x - me[0], p.y - me[1], p.z - me[2]) < 16) { best = a; r = p; } } if (!r) return this.from ? { o, p: null, why: 'Point at a box or a refiner' } : { o, p: null, why: 'Point at a machine or a box' }; const at = this.B.world3(o, [r.x, r.y + 0.8, r.z]); if (!this.from || !o.plot.piece(this.from.n)) return { o, first: r, p: null, c: [r.x, r.y, r.z], w: at }; const l = lengthOf(this.from, r), twin = o.d.p.some((q) => q.t === 'belt' && q.a === this.from.n && q.b === r.n); return { o, p: { t: 'belt', a: this.from.n, b: r.n }, c: [r.x, r.y, r.z], w: at, why: twin ? 'There is a belt already' : l > 40 ? 'Too far, 40 m at most' : Math.abs(this.from.y - r.y) > l * 0.9 ? 'Too steep' : '' }; }
+
+  // ---- doing it
+  place(c) {
+    const g = this.g, B = this.B, t = this.type, S = PIECES[t], h = this.matter; if (!h) return; if (c.first) { this.from = c.first; g.bus.emit('ui-pick', {}); return; } if (!c.p) return; let o = c.o; if (!o) o = this.o = B.open(c.fresh.pos, c.fresh.ang); const p = c.p, q = p.x !== undefined ? { t, x: p.x, y: p.y, z: p.z, r: p.r } : t === 'belt' ? { t, a: p.a, b: p.b } : { t, i: p.i, j: p.j, k: p.k, r: p.r }; q.m = this._mat(o, h.it); if (p.s) q.s = p.s;
+    if (!this.pay(h, S.n)) return; if (c.src) { const it = bare(g.work.matter(c.src.spec, 1)); q.s = { it, every: c.src.every, t: 0, n: 0 }; } const old = o.plot.get(keyOf(q)); if (old) this._back(o, old); o.plot.put(q); B.touch(o, q); if (old) B.touch(o, old); B.loose(o, q); if (t === 'belt') this.from = null; const n = this.count; n[t] = (n[t] || 0) + 1; n.all = (n.all || 0) + 1; g.acts.act('reach', 0.45); g.bus.emit('piece', { kind: t, matter: h.it.kind, pos: B.world3(o, p.x !== undefined ? [p.x, p.y, p.z] : t === 'belt' ? this._half(o, q) : middle(q)), on: true }); g.goals.t = 0; this.saved = false; g.work.later(4, () => g.save());
+  }
+  _back(o, p) { const it = { ...o.d.mats[p.m], count: PIECES[p.t].n }, L = p.s && typeof p.s === 'object' ? [...(p.s.L || []), ...(p.s.out ? [p.s.out] : []), ...(p.t === 'collector' && p.s.n >= 1 ? [{ ...p.s.it, count: p.s.n }] : []), ...(p.s.on || []).map((x) => ({ ...x.it, count: 1 }))] : []; let ok = true; for (const x of [it, ...L]) if (!this.g.work.keep({ ...x }, true)) { const b = o.d.p.find((q) => q.t === 'box' && q !== p && give(q, x, x.count) >= x.count); if (!b) ok = false; } return ok; }
+  remove(o, p) {
+    const g = this.g, B = this.B, W = g.work, rooms = (W.room - g.satchel.length) + (W.store - g.shelf.length), heaps = 1 + (p.s?.L?.length || 0) + (p.s?.out ? 1 : 0) + (p.t === 'collector' ? 1 : 0); const known = (x) => [...g.satchel, ...g.shelf].some((y) => y.kind === x.kind && y.species === x.species); const need = [o.d.mats[p.m], ...(p.s?.L || [])].filter((x) => !known(x)).length; if (need > rooms) { g.bus.emit('ui-no', {}); g.face.tell(heaps > 1 ? 'Empty it first' : 'Satchel full'); return; }
+    this._back(o, p); const at = p.t === 'belt' ? this._half(o, p) : middle(p), n = this.count; for (const b of o.plot.cut(p)) { this._back(o, b); B.touch(o, b); } n[p.t] = Math.max(0, (n[p.t] || 0) - 1); B.touch(o, p); if (at) g.bus.emit('piece', { kind: p.t, matter: o.d.mats[p.m]?.kind, pos: B.world3(o, at), on: false }); if (!o.d.p.length) { B.close(o); this.o = null; } this.hitPiece = null; g.work.changed = true; g.work.later(4, () => g.save());
+  }
+  // ---- the ghost of it: the piece itself, half there; red where it cannot stand, and red over what F would take
+  _show(c) {
+    const B = this.B, g = this.g, down = g.input?.down.has('ring'), H = this.holo || (this.holo = { a: null, b: null }); const put = (slot, key, o, make) => { let x = H[slot]; if (x && x.key === key) { x.m.visible = true; return; } if (x) { x.at.stage.remove(x.m); x.m.geometry.dispose(); x.m.material.userData.sm?.dispose(); x.m.material.dispose(); H[slot] = null; } if (!key || !B) return; const m = new THREE.Mesh(make(), stoneMat(g.body.world, { grain: 0.2, moss: 0 })); m.material.uniforms.uDissolve.value = 0.62; m.material.uniforms.uGlow.value = 1.6; setFrame(m, o.F); g.stage.add(m, o.o); H[slot] = { key, m, at: g }; };
+    const one = (p, mat, o) => () => { const a = o.d && o.plot ? B.pieceArgs(o, p) : p; return chunk({ pieces: a ? [{ ...a, m: 0 }] : [], mats: [mat], seed: o.d?.id || 1, bake: false }).geo; };
+    if (c?.p && this.on && !down) { const o = c.o || c.virtual, mat = c.ok ? this.matter?.it : RED, p = { ...c.p, legs: undefined }; put('a', `${c.p.x ?? ''},${c.p.y ?? ''},${c.p.z ?? ''}|${JSON.stringify([p.t, p.i, p.j, p.k, p.r, p.a, p.b, p.s])}|${c.ok ? this.matter?.k : 'no'}|${c.o ? c.o.d.id : o.o.map((x) => x.toFixed(1))}`, o, one(p, mat || RED, c.o || o)); } else put('a', '', null);
+    const h = this.on && down ? this.hitPiece : null; if (h) put('b', `x${keyOf(h.p)}${h.o.d.id}`, h.o, one(h.p, RED, h.o)); else put('b', '', null);
+  }
+  leave() { this.on = false; this._show(null); this.o = this.c = this.hitPiece = this.from = null; }
+
+  // ---- machines and boxes, opened
+  chest(T) { const g = this.g, s = state(T.x), data = () => { g.ui.source('storage', data); return { mine: g.satchel, kept: s.L, room: g.work.room, store: HEAPS, name: 'In the box', title: 'Box', onMove: (it, into) => this._move(it, into, T.x) }; }; g.ui?.open('storage', data()); }
+  _move(it, into, x) { const g = this.g, s = state(x), A = into ? g.satchel : s.L, i = A.indexOf(it); if (i < 0) return false; if (into) { const m = give(x, bare(it), it.count || 1); if (!m) return false; it.count = (it.count || 1) - m; if (it.count <= 0) A.splice(i, 1); } else { if (!g.work.keep({ ...it })) return false; A.splice(i, 1); s.at = 0; } g.work.changed = true; g.face.contents(); g.save(); return true; }
+  takeOut(T) { const g = this.g, it = offered(T.x); if (!it) { g.bus.emit('ui-no', {}); return; } const out = take(T.x, it.count); if (!g.work.keep(out)) { if (T.x.t === 'collector') T.x.s.n += out.count; else T.x.s.out = out; g.face.tell('Satchel full'); return; } g.acts.act('reach', 0.8); g.face.tell(`${out.name} +${out.count}`); g.bus.emit('picked', { pos: T.pos, item: out }); g.bus.emit('gather', { item: out, spec: null, world: g.body?.world, first: false }); g.save(); }
+
+  // ---- for the screen
+  hud() {
+    if (!this.on) return null; const t = this.type, S = PIECES[t], h = this.matter, c = this.c; return { groups: this.groups, group: this.group, go: (id) => { this.group = id; this.from = null; this.g.bus.emit('ui-move', {}); }, list: this.list.map((id) => ({ id, name: PIECES[id].name })), sel: t, name: S.name, n: S.n, does: t === 'collector' && c?.src ? `Collects ${c.src.spec.find ? c.src.spec.name : this.g.face.nameSpecies(c.src.spec, this.g.body.world)}, ${Math.round(60 / c.src.every)} a minute` : t === 'belt' && this.from ? 'Now choose where to' : S.does || '', mat: h ? { it: h.it, count: h.count } : null, more: this.heaps().length > 1, why: c?.why || '', turn: t === 'collector' ? 'other material' : t === 'stand' ? 'other keepsake' : 'turn', turns: t !== 'belt' && t !== 'pillar' && (t !== 'floor' || !this.o) && !['wall', 'window', 'door', 'rail'].includes(t) };
+  }
+}

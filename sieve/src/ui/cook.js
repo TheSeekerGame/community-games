@@ -26,9 +26,9 @@ export class Cook {
   put(it) { if (this.busy || !it) return; if (this.in.length >= MAX || (it.count || 1) <= this.used(it)) { this.ui.bus.emit('ui-no', {}); return; } this.in.push(it); this.k = 0; this.ui.bus.emit('mix', { kind: it.kind, tone: it.tone, step: this.in.length }); this.change(); }
   take(i) { if (this.busy) return; this.in.splice(i, 1); this.ui.pick(); this.change(); }
   change() {
-    const ui = this.ui, m = this.meal = cook(this.in), r = clear(this.right); for (const c of this.grid.cells) { const it = this.grid.o.items[c._i], n = (it.count || 1) - this.used(it); c.classList.toggle('dim', n <= 0); const q = c.querySelector('.n'); if (q) q.textContent = n > 1 ? String(n) : ''; }
+    const ui = this.ui, m = this.meal = (this.d.cook || cook)(this.in), r = clear(this.right); for (const c of this.grid.cells) { const it = this.grid.o.items[c._i], n = (it.count || 1) - this.used(it); c.classList.toggle('dim', n <= 0); const q = c.querySelector('.n'); if (q) q.textContent = n > 1 ? String(n) : ''; }
     clear(this.slots); for (let i = 0; i < MAX; i++) { const it = this.in[i], b = button(this.slots, `slot ${it ? 'full' : ''}`, null, () => this.take(i)); b.disabled = !it; el('i', '', b); if (it) b.append(ui.icon(it)); b.setAttribute('aria-label', it ? `take out ${nameOfItem(it)}` : 'empty'); }
-    const does = (parent, x) => { const l = el('ul', 'does', parent); for (const e of x.effects) { const li = el('li', '', l); li.append(propMark(e.prop, 18)); el('span', '', li, gives(e)); } return l; };
+    const does = (parent, x) => { const l = el('ul', 'does', parent); for (const e of x.effects) { const li = el('li', '', l); li.append(propMark(e.prop, 18)); el('span', '', li, gives(e, x.rich)); } return l; };
     if (m) { el('h3', '', r, cap(m.name)); does(r, m); el('div', 'from', r, `Lasts ${clock(m.secs)}`); } else el('p', 'from', r, 'Up to three things. The same effect twice is twice as strong.');
     const now = this.d.meal; if (now) el('p', 'from', r, `Replaces ${now.name}, ${clock(now.left)} left`); const a = el('div', 'acts', r); if (m) this.go = button(a, 'act main', 'Cook and eat', () => this.start()); button(a, 'act', `Coffee: ${gives(COFFEE.effects[0]).toLowerCase()}, ${clock(COFFEE.secs)}`, () => { ui.pick(); this.d.onCoffee?.(); }); this.tint = m ? lift(m.tint) : BARE;
   }

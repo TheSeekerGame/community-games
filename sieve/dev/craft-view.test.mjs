@@ -15,7 +15,7 @@ import { Stage } from '../src/core/stage.js';
 import { casters } from '../src/gfx/materials.js';
 import { Rng } from '../src/core/hash.js';
 N.build(); const err = console.error; let said = 0; console.error = (...a) => { said++; err(...a.map((x) => String(x).slice(0, 200))); };
-const r = new Rng(7, 'test'), item = (s, w) => ({ kind: kindOf(s), species: s.id, seed: s.seed, chord: s.chord, count: 99, name: s.role, tint: tintOf(s, w) }), pool = []; for (let i = 0; i < 40; i++) { const n = 900 + i * 61, w = makeWorld(n, N.sunOf(n)); for (const s of [...ecologyOf(w).flora, ...ecologyOf(w).minerals]) if (s.role !== 'tuft') pool.push([s, w]); }
+const r = new Rng(7, 'test'), item = (s, w) => ({ kind: kindOf(s), species: s.id, seed: s.seed, chord: s.chord, count: 1e6, name: s.role, tint: tintOf(s, w) }), pool = []; for (let i = 0; i < 40; i++) { const n = 900 + i * 61, w = makeWorld(n, N.sunOf(n)); for (const s of [...ecologyOf(w).flora, ...ecologyOf(w).minerals]) if (s.role !== 'tuft') pool.push([s, w]); }
 const things = pool.map(([s, w]) => item(s, w)), most = {}, rungs = (g) => { const C = g.attributes.mat.array, P = g.attributes.position.array, ys = new Set(); for (let i = 0; i < C.length / 4; i++) if (C[i * 4] / 64 > 1.4 && P[i * 3 + 1] > 0.115 && P[i * 3 + 1] < 0.245) ys.add(Math.round((P[i * 3 + 1] - 0.127) / 0.036)); return ys.size; };
 for (const id of Object.keys(PLANS)) {
   if (GEAR0[id]) { const T = toolGeometry(GEAR0[id]); assert(T.geometry.index.count > 300, `the old ${id}`); if (id === 'cutter') assert.equal(rungs(T.geometry), 1); }

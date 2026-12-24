@@ -23,7 +23,7 @@ export class Craft {
   has(id) { return !!this.gear[id]; }
   get basic() { return !this.gear.cutter?.parts?.length; }      // still the cutter one set out with: the first thing to do something about
   _think(test) { const out = []; for (const p of Object.values(PLANS)) if (!this.ideas.includes(p.id) && test(p.idea)) { this.ideas.push(p.id); out.push(p.id); } return out; }
-  meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null, ...(item.refined ? { refined: item.refined, plain: item.plain, of: item.of } : {}) }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
+  meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null, ...(item.find ? { find: true } : {}), ...(item.refined ? { refined: item.refined, plain: item.plain, of: item.of } : {}) }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
   scanned(role) { return this._think((i) => i?.scan === role); }
   shapes(items) {
     const L = this.ideas.map((id) => {

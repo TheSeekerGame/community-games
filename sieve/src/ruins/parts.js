@@ -197,13 +197,13 @@ export function solidPush(solids, p, r = 0.35, step = 0.7, tall = 1.7) {     // 
 
 // ---------------------------------------------------------------- points of light: many halos, one draw
 export class Glows {
-  constructor(stage, max = 64, { night = true } = {}) {
+  constructor(stage, max = 64, { night = true, mist = 1 } = {}) {
     const q = new THREE.PlaneGeometry(2, 2), g = this.g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); this.max = max; this.n = 0; this.org = [0, 0, 0];
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('iA', this.a); g.setAttribute('iC', this.c); g.instanceCount = 0;
     this.u = { uTime: U.uTime, uNight: { value: 1 }, uSig: A.uSigma, uMist: A.uMist, uTanY: A.uTan, uRes: A.uRes, tScene: A.tScene };
     this.mesh = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'glows', transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.u,
       vertexShader: `attribute vec4 iA, iC; uniform float uTime, uNight, uSig; uniform vec4 uMist; uniform vec2 uTanY, uRes; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ q = position.xy; vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float d = length(p), h = fract(iA.x * 1.37 + iA.z * 2.11); vec3 F = p / d, R = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)), W = cross(F, R);
-        float px = d * uTanY.y / uRes.y * 2.0, s = max(iA.w, px * 1.6), fl = 0.86 + 0.1 * sin(uTime * (1.7 + h) + h * 40.0) + 0.05 * sin(uTime * 7.3 + h * 90.0); c = iC.rgb * (iC.w * fl * ${night ? 'uNight' : '1.0'} * min(1.0, iA.w / s * 1.4) * (0.35 + 0.65 * smoothstep(0.8, 6.0, d)) * exp(-d * (uSig + uMist.x * 0.25))); k = vec2(d, max(0.25, iA.w * 0.6)); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.35, s * 0.4), 1.0); }`,
+        float px = d * uTanY.y / uRes.y * 2.0, s = max(iA.w, px * 1.6), fl = 0.86 + 0.1 * sin(uTime * (1.7 + h) + h * 40.0) + 0.05 * sin(uTime * 7.3 + h * 90.0); c = iC.rgb * (iC.w * fl * ${night ? 'uNight' : '1.0'} * min(1.0, iA.w / s * 1.4) * (0.35 + 0.65 * smoothstep(0.8, 6.0, d)) * exp(-d * ${mist.toFixed(3)} * (uSig + uMist.x * 0.25))); k = vec2(d, max(0.25, iA.w * 0.6)); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.35, s * 0.4), 1.0); }`,
       fragmentShader: `precision highp float; uniform highp sampler2D tScene; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ float r = dot(q, q); if (r > 1.0) discard; float D = texelFetch(tScene, ivec2(gl_FragCoord.xy), 0).a * 100.0, soft = clamp((D - k.x) / k.y + 0.75, 0.0, 1.0); if (soft <= 0.0) discard; gl_FragColor = vec4(c * ((exp(-r * 5.0) * 0.22 + exp(-r * 60.0) * 0.8) * (1.0 - r) * soft), 0.0); }` })), 6);
     this.mesh.frustumCulled = false; this.stage = stage; stage.add(this.mesh, this.org);
   }

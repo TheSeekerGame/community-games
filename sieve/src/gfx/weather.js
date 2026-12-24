@@ -32,7 +32,7 @@ vec3 ahead(float L){ return uFwd * (L * 0.36); }                      // the box
 vec3 wrap(vec3 s, float L, vec3 off){ vec3 c = ahead(L); return mod(s * L + off - uTile - c, L) - L * 0.5 + c; }
 float within(vec3 p, float L){ return smoothstep(0.5, 0.38, length(p - ahead(L)) / L); }
 vec3 lampsAt(vec3 p){ vec3 s = vec3(0.0); for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) continue; vec3 d = l.xyz - p; float r2 = dot(d, d), k = max(0.0, 1.0 - r2 / (l.w * l.w)); s += uLightCol[i] * (k * k / (1.0 + r2 * 0.35)); } return s; }
-float seen(vec3 p, float d){ vec3 h = pow(abs((uShip * vec4(p, 1.0)).xyz - vec3(0.0, 2.8, 0.1)) / vec3(3.7, 2.4, 8.7), vec3(2.6)); return exp(-d * (uSigma + uMist.x * 0.5)) * step(1.0, h.x + h.y + h.z); }      // it stays dry inside the hull
+float seen(vec3 p, float d){ vec3 h = pow(abs((uShip * vec4(p, 1.0)).xyz - vec3(0.0, 2.8, 0.1)) / vec3(3.7, 2.4, 8.7), vec3(2.6)); return exp(-d * (uSigma + uMist.x * 0.5)) * step(1.0, h.x + h.y + h.z) * (uHole > 0.0 ? smoothstep(uHole - 2.0, uHole + 1.0, d) : 1.0); }      // it stays dry inside the hull
 // how far the picture is along the ray to p (meters), or -1 off the screen
 float sceneAt(vec3 p){ float z = dot(p, uFwd); if (z < 0.05) return -1.0; vec2 uv = vec2(dot(p, uRight), dot(p, uUpv)) / z / uTan * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return -1.0; return abs(textureLod(tScene, uv, 0.0).a) * 100.0; }
 #define NOWHERE { gl_Position = vec4(0.0, 0.0, 3.0, 1.0); return; }

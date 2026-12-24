@@ -26,9 +26,10 @@ export function propsOf(x) {
   PROPS.forEach((p, i) => { let v = B[i]; for (let t = 0; t < 8; t++) v += ADD[p][t] * (x.chord?.[t] || 0); v += (unit(hash2(id, 91 + i)) - 0.5) * (B[i] > 0.7 ? 1.3 : 0.4); out[p] = B[i] <= 0 ? clamp(Math.floor(v), 0, 2) : clamp(Math.round(v), 0, 5); }); if (kind === 'stone') out.hard = 3; if (kind === 'metal') out.hard = 4; return out;      // one step after another: stone cuts metal, metal cuts most crystal, the hardest crystal cuts the hearts of giants
 }
 export function bandOf(s) {
+  if (s.band !== undefined) return s.band;
   const p = propsOf(s); switch (s.role) {
     case 'tree': return p.hard >= 3 ? 2 : 1; case 'giant': return 4; case 'stone': return s.loose ? 1 : s.ore ? 2 : s.size > 3 ? 3 : 2; case 'crystal': return p.hard >= 4 ? 3 : 2; default: return 0;
   }
 }
-export function lootOf(s, size = s.size, gain = 1) { const n = { tree: 3 + size * 0.16, giant: 9 + size * 0.1, stone: s.loose ? 2 : s.ore ? 3 : 2 + size * 1.1, crystal: 1 + size * 0.7, shrub: 2, reed: 2 }[s.role] || 1; return Math.max(1, Math.round(n * gain)); }
+export function lootOf(s, size = s.size, gain = 1) { const n = s.loot || { tree: 3 + size * 0.16, giant: 9 + size * 0.1, stone: s.loose ? 2 : s.ore ? 3 : 2 + size * 1.1, crystal: 1 + size * 0.7, shrub: 2, reed: 2 }[s.role] || 1; return Math.max(1, Math.round(n * gain)); }
 export function tintOf(s, w) { const c = s.colors || {}; return (s.role === 'tree' || s.role === 'giant' ? shift(mix(c.bark, c.glow, s.role === 'giant' ? 0.5 : 0.36), { l: 0.05, c: 1.25 }) : s.ore ? c.glow : s.role === 'stone' ? w?.pal?.rock : s.role === 'crystal' ? c.glow : c.a) || [0.5, 0.5, 0.5]; }

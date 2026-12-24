@@ -4,7 +4,7 @@
 // or in water, it is `jump`. i.space says which of these the moment calls for: 'walk' | 'both' | 'fast' | 'jump'. Shift is `run` too.
 // Names: use jump run sit view ring back map bag inside land sense up down alt1..3. The touch layer calls i.touch(...).
 const KEYS = {
-  KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'bwd', ArrowDown: 'bwd', KeyA: 'lft', ArrowLeft: 'lft', KeyD: 'rgt', ArrowRight: 'rgt', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'use', Enter: 'use', KeyF: 'ring', KeyC: 'sit', KeyV: 'view', KeyQ: 'back', Escape: 'esc', KeyM: 'map', Tab: 'sense', KeyI: 'bag', KeyB: 'bag', KeyJ: 'codex', KeyL: 'land', KeyX: 'down', ControlLeft: 'down', KeyR: 'alt1', KeyT: 'alt2', KeyG: 'alt3', KeyZ: 'flask', KeyP: 'photo', KeyH: 'ride', KeyU: 'hud',
+  KeyW: 'fwd', ArrowUp: 'fwd', KeyS: 'bwd', ArrowDown: 'bwd', KeyA: 'lft', ArrowLeft: 'lft', KeyD: 'rgt', ArrowRight: 'rgt', Space: 'space', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'use', Enter: 'use', KeyF: 'ring', KeyC: 'sit', KeyV: 'view', KeyQ: 'back', Escape: 'esc', KeyM: 'map', Tab: 'sense', KeyI: 'bag', KeyB: 'build', Digit1: 'n0', Digit2: 'n1', Digit3: 'n2', Digit4: 'n3', Digit5: 'n4', Digit6: 'n5', Digit7: 'n6', Digit8: 'n7', Digit9: 'n8', Digit0: 'n9', KeyJ: 'codex', KeyL: 'land', KeyX: 'down', ControlLeft: 'down', KeyR: 'alt1', KeyT: 'alt2', KeyG: 'alt3', KeyZ: 'flask', KeyP: 'photo', KeyH: 'ride', KeyU: 'hud',
 };
 const PAD = { 0: 'jump', 1: 'back', 2: 'use', 3: 'ring', 4: 'sense', 5: 'run', 6: 'down', 7: 'fwdT', 8: 'map', 9: 'esc', 10: 'view', 11: 'sit', 12: 'bag', 13: 'land', 14: 'alt1', 15: 'codex' };
 export class Input {

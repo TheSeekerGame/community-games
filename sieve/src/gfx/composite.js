@@ -13,7 +13,7 @@ export const A = {                                             // the air's own 
   uSigma: { value: 0.0007 }, uHazeH: { value: 420 }, uMist: { value: new THREE.Vector4(0.004, 70, 0.8, 0) }, uFogBase: { value: 0 }, uFogAmb: C(0.5, 0.55, 0.6), uFogSun: C(1, 1, 1),
   uTile: C(), uSea: { value: new THREE.Vector4(0, 0, 0.4, 1) },   // on, height, wave strength, clearness
   uWater: C(0.02, 0.08, 0.1), uAurora: { value: 0 }, uAur1: C(0.3, 0.9, 0.7), uAur2: C(0.5, 0.3, 0.8),
-  uSteps: { value: 12 }, uReflect: { value: 1 }, uSpace: { value: 0 }, uUnder: { value: 0 }, uCloudLit: C(1, 1, 1), uCloudDark: C(0.4, 0.45, 0.5), uFlash: { value: 0 }, uLampFog: { value: 1 }, uMirror: { value: 0 }, uVeil: { value: new THREE.Vector2(1, 0) },      // uVeil: how much fog stands before the stars (space/sky.js)
+  uSteps: { value: 12 }, uReflect: { value: 1 }, uSpace: { value: 0 }, uUnder: { value: 0 }, uCloudLit: C(1, 1, 1), uCloudDark: C(0.4, 0.45, 0.5), uFlash: { value: 0 }, uLampFog: { value: 1 }, uMirror: { value: 0 }, uVeil: { value: new THREE.Vector2(1, 0) }, uCaveAt: { value: new THREE.Vector4(0, 0, 0, 0) }, uCaveN: C(0, 1, 0), uCaveFog: { value: new THREE.Vector4(0, 0, 0, 0.02) },      // uVeil: how much fog stands before the stars (space/sky.js)
 };
 U.uTile = A.uTile;
 
@@ -21,7 +21,7 @@ export const COMPOSITE_FRAG = /* glsl */`
 precision highp float; precision highp sampler3D;
 ${NOISE_GLSL}
 ${SUN_GLSL}
-uniform vec2 uVeil; uniform sampler2D tScene; uniform samplerCube tStars; uniform mat3 uStarRot; uniform float uStarPow;
+uniform vec2 uVeil; uniform vec4 uCaveAt, uCaveFog; uniform vec3 uCaveN; uniform sampler2D tScene; uniform samplerCube tStars; uniform mat3 uStarRot; uniform float uStarPow;
 uniform vec3 uRight, uUpv, uFwd, uBetaR, uSunI, uSunDisc, uFogAmb, uFogSun, uTile, uWater, uAur1, uAur2, uSkyCol, uHorCol, uGndCol, uSunCol, uCloudLit, uCloudDark; uniform vec2 uTan, uRes;
 uniform float uAlt, uAirTop, uHr, uBetaM, uSunCos, uSigma, uHazeH, uFogBase, uAurora, uTime, uMs, uReflect, uSpace, uUnder, uFlash, uLampFog, uMirror; uniform vec4 uMist, uSea; uniform int uSteps;
 uniform vec4 uLightPos[${MAX_LIGHTS}]; uniform vec3 uLightCol[${MAX_LIGHTS}];
@@ -136,6 +136,17 @@ void main(){
   vec3 d = rayAt(vUv); bool sky = s.a > 5e4; float t = sky ? 1e9 : abs(s.a) * 100.0; float mu = dot(up0, d), jit = bayer8(gl_FragCoord.xy);
   vec3 c = s.rgb;
   if (s.a < 0.0) { c *= mix(1.0, occlusion(vUv, d, t), 0.8); gl_FragColor = vec4(c, 1.0); return; }
+  // looking into one from outside: past the mouth it is the cave's dark that thickens, not the day's haze
+  if (uCaveAt.w < 0.0) { float zc = dot(d, uCaveN), tp = dot(uCaveAt.xyz, uCaveN) / (abs(zc) < 1e-4 ? 1e-4 : zc); vec3 q = d * tp - uCaveAt.xyz; if (zc < 0.0 && t > tp && dot(q, q) < uCaveAt.w * uCaveAt.w && !sky) { tp = max(tp, 0.0); float left = exp(-(t - tp) * uCaveFog.w); c = c * left + uCaveFog.rgb * (1.0 - left); t = max(tp, 0.05); } }
+  // inside a cave (src/caves): uCaveAt is its mouth and how wide (0: we are outside). What is seen through the mouth goes on below, the rest stands in the cave's own dark
+  if (uCaveAt.w > 0.0) {
+    float zc = dot(d, uCaveN), tp = dot(uCaveAt.xyz, uCaveN) / (abs(zc) < 1e-4 ? 1e-4 : zc); vec3 q = d * tp - uCaveAt.xyz;
+    if (!(zc > 0.0 && tp > 0.0 && t > tp && dot(q, q) < uCaveAt.w * uCaveAt.w)) {
+      if (sky) { c = vec3(0.0); t = 60.0; } else c *= mix(1.0, occlusion(vUv, d, t), 0.75); float left = exp(-t * uCaveFog.w); c = c * left + uCaveFog.rgb * (1.0 - left);
+      for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) continue; float b = dot(l.xyz, d), q2 = max(0.3, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * 0.007 * (1.0 - q1 / l.w); }
+      gl_FragColor = vec4(max(c, vec3(0.0)), 1.0); return;
+    }
+  }
   if (sky) c = background(d); else c *= mix(1.0, occlusion(vUv, d, t), 0.75);
 
   bool wet = uSea.x > 0.5; float below = wet ? uSea.y - uAlt : -1.0;      // under water when positive

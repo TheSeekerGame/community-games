@@ -140,6 +140,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `machine-fed` | `{ kind, left, pos }` an old machine was given something; left 0: all it wants |
 | `refined` | `{ item, prop }` three pieces and one became two better ones |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
+| `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |
 | `meal` | `{ meal, on }` eaten, or it has worn off |
 | `mix` | `{ kind, tone, step }` something goes into the still |
 | `other-tick` | `{ pos }` on the other side all the clocks tick once, because you stopped |

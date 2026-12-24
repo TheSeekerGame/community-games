@@ -1,0 +1,54 @@
+// The rare finds and the player: reaching for them, cutting them, when a star falls, and what whole sets of keepsakes do.
+//   hunt.targets(pos, add)     hunt.cut(T), hunt.take(T)     hunt.update(dt)     hunt.marks(dir) for the map     hunt.signs(list) for the screen
+//   hunt.count('V')            how many rich veins (V), stars (S), pearls (C) one has had, in all worlds         hunt.kept -> [keepsake ids]
+import { cavesNear } from '../caves/plan.js';
+import { matterOf, KEEPSAKES, SETS, setOf, nextOf, perks, whole, lengthOf } from '../craft/finds.js';
+import { veinsOf, spotOf } from '../ruins/finds.js';
+import { remaindersOf } from '../ruins/remainders.js';
+import { norm } from '../core/math.js';
+import { hash2, Rng } from '../core/hash.js';
+
+const FIRST = 200, EVERY = [420, 780], LASTS = 720;                  // seconds on foot until the first star, then between two; how long one lies there
+export class Hunt {
+  constructor(game) { this.g = game; this.rng = new Rng((Date.now() ^ 0x51f3) >>> 0, 'fish'); this.next = FIRST; this.t = 0; }
+  get tally() { return this.g.known.tally || (this.g.known.tally = { fish: {}, high: 0, deep: 0 }); }
+  get kept() { return this.g.known.keep || (this.g.known.keep = []); }
+  get perks() { return perks(this.kept); }
+  get sets() { return whole(this.kept); }
+  get at() { return this.g.place?.parts.finds || null; }
+  count(c) { let n = 0; for (const w of Object.values(this.g.worlds || {})) for (const id in w.finds || {}) if (id[0] === c) n++; return n; }
+
+  targets(pos, add) {
+    for (const o of this.at?.near(pos, 6) || []) {
+      const lift = (h) => o.pos.map((c, i) => c + o.up[i] * h); if (o.type === 'keep') add({ type: 'keep', pos: o.pos, reach: 3, name: o.item.name[0].toUpperCase() + o.item.name.slice(1), verb: 'take', bias: 0.6, find: o });
+      else if (o.type === 'pearl') add({ type: 'pearl', pos: o.at, reach: 3.2, name: 'Giant clam', verb: o.k > 0.55 ? `take the ${matterOf(o.what).name}` : 'reach in', bias: 0.6, find: o });
+      else { const spec = matterOf(o.type === 'star' ? 'star' : o.kind), R = o.type === 'star' ? 0.9 : 1.2, tall = o.type === 'star' ? 1.1 : 2.4; add({ type: 'cut', pos: lift(tall * 0.55), reach: 4.8, spec, band: spec.band, R, tall, bias: 0.5, hit: { id: `${o.id}/${o.left || 0}`, i: o.left || 0, pos: o.pos, scale: 1, sp: { radius: R, height: tall }, spec, find: o } }); }
+    }
+  }
+  cut(T) { const o = T.hit.find, g = this.g; this.at?.cut(o); g.bus.emit('find', { kind: o.type, pos: o.pos }); if (o.type === 'star') this.next = this._pause(); g.goals.t = 0; }
+  take(T) {
+    const g = this.g, o = T.find, F = this.at; if (!F || o.taken) return; g.acts.act('reach', 0.8);
+    if (o.type === 'pearl') { if (o.k <= 0.55) { F.shut(o); g.bus.emit('ui-no', {}); g.face.tell('It shut'); return; } const s = matterOf(o.what); if (g.work.full(s)) return; F.take(o); g.bus.emit('picked', { pos: T.pos, item: g.work.gain(s, 1, 0.35) }); }
+    else { const it = nextOf(g.body.world, this.kept) || o.item, had = this.sets.length; this.kept.push(it.id); F.take(o); const set = SETS.find((x) => x.id === it.set), n = KEEPSAKES.filter((k) => k.set === set.id && this.kept.includes(k.id)).length; g.face.tell(`${it.name}, ${set.name.toLowerCase()} set ${n}/4`); if (this.sets.length > had) { g.work.apply(); g.work.later(2.4, () => { g.bus.emit('notice', { text: `${set.name} set complete. ${set.says}` }); g.bus.emit('goal', { kind: `set ${set.id}`, text: set.name }); }); } }
+    g.bus.emit('find', { kind: o.type, pos: o.pos }); g.goals.t = 0; g.save();
+  }
+  _pause() { return EVERY[0] + Math.random() * (EVERY[1] - EVERY[0]); }
+  update(dt) {
+    const g = this.g, w = g.walker, F = this.at; if (g.mode !== 'foot' || w.inside || !F || !g.place) return; const T = g.place.terra, u = norm(w.pos), alt = Math.hypot(...w.pos) - T.R; if ((this.t -= dt) <= 0) { this.t = 1; const y = this.tally; y.high = Math.max(y.high, Math.round(alt - (T.sea ?? 0))); if (T.sea !== null) y.deep = Math.max(y.deep, Math.round(T.sea - alt)); }
+    const s = F.star; if (s) { if (s.state === 'lies' && s.t > LASTS) { F.clearStar(); this.next = this._pause(); } return; } if (g.work.C.basic || g.scene || g.ui?.busy || (this.next -= dt) > 0) return; this.drop(F, T, u);
+  }
+  // somewhere dry, not too steep, a few minutes' walk off, and ahead, so that it is seen
+  drop(F, T, u) {
+    const g = this.g, w = g.walker, [e, n] = g.place.planet._axes(u), h = Math.atan2(w.view.x * e[0] + w.view.y * e[1] + w.view.z * e[2], w.view.x * n[0] + w.view.y * n[1] + w.view.z * n[2]); for (let i = 0; i < 16; i++) { const a = h + (Math.random() - 0.5) * (0.7 + i * 0.2), d = 180 + Math.random() * 260, q = norm(u.map((c, j) => c + (e[j] * Math.sin(a) + n[j] * Math.cos(a)) * d / T.R)), G = T.ground(q.map((c) => c * T.R)), up = G.normal[0] * q[0] + G.normal[1] * q[1] + G.normal[2] * q[2]; if (up < 0.9 || (T.sea !== null && G.alt < T.sea + 1)) continue; const k = T.R + T.alt(q); F.fall(q.map((c) => c * k), `S${hash2(Math.floor(Date.now() / 1000), i)}`, a); return true; } this.next = 20; return false;
+  }
+  // on the screen: where the star lies, until one has it
+  signs(L) { const s = this.at?.star; if (!s || s.state !== 'lies') return; const g = this.g, w = g.walker.pos, d = Math.hypot(s.pos[0] - w[0], s.pos[1] - w[1], s.pos[2] - w[2]); if (d < 7) return; const p = g.face.screen(s.pos.map((c, i) => c + s.up[i] * (3 + d * 0.02))); if (p) { const q = this._q || (this._q = { a: 1, kind: 'metal', band: 0, tint: [1, 0.62, 0.28] }); q.x = p.x; q.y = p.y; q.sign = `fallen star, ${d > 95 ? Math.round(d / 50) * 50 : Math.round(d / 10) * 10} m`; L.push(q); } }
+  // what the ship's scanner puts on the map: rich veins and the old machines about here
+  marks(dir) {
+    const g = this.g, R = g.work.C.stat('radar', 'range', 0), P = g.place, W = g.body?.world, out = [], s = this.at?.star; if (s?.state === 'lies') out.push({ id: s.id, kind: 'star', dir: norm(s.pos) }); if (!R || !P || !W) return out; const gone = P.memory.finds || {}, asks = P.memory.asks || {}, had = new Set((P.memory.found || []).map((x) => x.id));
+    for (const v of veinsOf(W).near(dir, R, [])) if ((gone[v.id] || 0) < 3) { const q = spotOf(P.terra, v); if (q) out.push({ id: v.id, kind: 'vein', dir: norm(q) }); } for (const m of remaindersOf(W).near(dir, R, [])) if (m.machine && !asks[m.id]?.done && !had.has(m.id) && (P.terra.sea === null || P.terra.alt(m.dir) > P.terra.sea)) out.push({ id: m.id, kind: 'machine', dir: m.dir }); for (const c of cavesNear(W, norm(dir), Math.min(R, 2400))) if (!had.has(c.id)) out.push({ id: c.id, kind: 'cave', dir: c.dir }); return out;
+  }
+  // a fish has a length, and one remembers the longest of each kind
+  fish(spec, r) { const n = lengthOf(spec, r), y = this.tally.fish, was = y[spec.id] || 0; if (n > was) y[spec.id] = n; this.g.goals.t = 0; return was && n > was ? `${n} cm, your longest` : `${n} cm`; }
+  page() { const w = this.g.body?.world; return { kept: this.kept, here: w && remaindersOf(w).n ? setOf(w).id : null, worlds: Object.fromEntries(SETS.map((s) => [s.id, []])), sets: this.sets.map((s) => s.id) }; }
+}

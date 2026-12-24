@@ -52,6 +52,26 @@ export const PLANS = {
     name: 'thrusters', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'nozzle', needs: { hard: 4 }, n: 10 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
     does(p) { return { jet: 1 + 0.1 * P(p, 'nozzle').hard + 0.08 * P(p, 'vane').light }; },
   },
+  glove: {
+    name: 'glove', idea: { made: 'rod' }, slots: [{ id: 'palm', needs: { springy: 4 }, n: 4 }, { id: 'thread', needs: { light: 4 }, n: 6 }],
+    does(p) { return { pick: 2 + 0.6 * P(p, 'palm').springy + 0.3 * P(p, 'thread').light }; },      // meters
+  },
+  radar: {
+    name: 'ship scanner', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'dish', needs: { light: 4 }, n: 8 }, { id: 'lens', needs: { clear: 4 }, n: 5 }],
+    does(p) { return { range: 2000 + 900 * P(p, 'lens').clear + 400 * P(p, 'dish').light }; },      // meters
+  },
+  cooker: {
+    name: 'cooker', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'plate', needs: { hard: 4 }, n: 6 }, { id: 'coil', needs: { live: 4 }, n: 4 }],
+    does(p) { return { long: 1 + 0.15 * P(p, 'coil').live, rich: 1 + 0.08 * P(p, 'plate').hard }; },
+  },
+  refinery: {
+    name: 'refinery', group: 'ship', idea: { made: 'drive' }, slots: [{ id: 'drum', needs: { hard: 4 }, n: 10 }, { id: 'filter', needs: { clear: 4 }, n: 6 }],
+    does(p) { return { makes: Math.max(3, P(p, 'drum').hard - 1) }; },      // hard 4: three pieces; hard 5: four
+  },
+  builder: {
+    name: 'builder', idea: { made: 'refinery' }, slots: [{ id: 'frame', needs: { hard: 5 }, n: 6 }, { id: 'core', needs: { live: 5 }, n: 3 }],
+    does(p) { return { reach: 7 + P(p, 'core').live + 0.4 * P(p, 'frame').light }; },      // meters
+  },
   hold: {
     name: 'cargo hold', group: 'ship', idea: { made: 'cutter' }, slots: [{ id: 'rib', needs: { hard: 3 }, n: 8 }, { id: 'panel', needs: { springy: 2 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
     does(p) { return { store: 14 + 2 * P(p, 'rib').hard + 2 * P(p, 'panel').light }; },

@@ -2,7 +2,7 @@
 // the messages go through net/post.js, in a worker. Nothing is loaded and nothing goes out before the player has said yes on the page (ui/guild.js); who never does
 // only sees three strange things hanging in the dark.
 //   guild.on      somebody has said yes      guild.can      may one come here at all: it takes a better engine
-//   guild.bonus('engine' | 'map' | 'hull')    guild.near: the artefact beside the ship, or null      guild.page() for ui.open('guild')
+//   guild.bonus('engine' | 'map' | 'hull')    guild.near: the artefact beside the ship, or null; guild.ahead: the same, while the nose points at it      guild.page() for ui.open('guild')
 import { kept, keep } from '../core/keep.js';
 import { artefacts, season, count, sound, worth, standing, solo, guildName, whoName, tint, dayOf, TINTS, SIGNS, LOAD, MOST, HOLDOUT, LENGTH, BONUS } from '../guild/rules.js';
 import { propsOf } from '../craft/matter.js';
@@ -64,9 +64,12 @@ export class Guild {
     x.it.count = (x.it.count || 1) - n; if (x.it.count <= 0) { const k = x.from.indexOf(x.it); if (k >= 0) x.from.splice(k, 1); } this.count(); this.told = true; this.keepSeen(); this.g.known.loads = (this.g.known.loads || 0) + 1; this.g.goals.t = 0; this.g.bus.emit('guild', { kind: 'give' }); this.g.save(); return true;
   }
 
+  // does the nose point at it? Only then do the keys mean the artefact; anywhere else one picks a star and leaves as always
+  _ahead(a, w) { const d = this.g.deep.nose(this._d || (this._d = [0, 0, 1])), x = a.at[0] - w[0], y = a.at[1] - w[1], z = a.at[2] - w[2]; return x * d[0] + y * d[1] + z * d[2] > 0.82 * Math.hypot(x, y, z); }
+
   // ---- every frame, but it does little
   update(dt) {
-    const g = this.g, D = g.deep; if (!this.begun && g.started) { this.begun = true; this.begin(); } if (!g.face._gp && this.can) g.face.guildPage(); this.near = null; if (D.on) { const w = D.pos; for (const a of this.list) { const d = Math.hypot(w[0] - a.at[0], w[1] - a.at[1], w[2] - a.at[2]); if (d < a.r * 1.9) this.near = a; } if (this.near && !g.known.artefact) { g.known.artefact = 1; g.goals.t = 0; } }
+    const g = this.g, D = g.deep; if (!this.begun && g.started) { this.begun = true; this.begin(); } if (!g.face._gp && this.can) g.face.guildPage(); this.near = this.ahead = null; if (D.on) { const w = D.pos; for (const a of this.list) { const d = Math.hypot(w[0] - a.at[0], w[1] - a.at[1], w[2] - a.at[2]); if (d < a.r * 1.9) this.near = a; } this.ahead = this.near && this._ahead(this.near, w) ? this.near : null; if (this.near && !g.known.artefact) { g.known.artefact = 1; g.goals.t = 0; } }
     if (this.dirty && this.t > 1) this.t = 1; if ((this.t -= dt) > 0) return; this.t = this.dirty ? 1 : 20; const was = this.look; if (this.on && (this.dirty || secs() - this.at > 18)) this.count(); this.look = JSON.stringify([this.list[0].id, this.S?.held.map((h) => h?.guild), this.S?.over.map((o) => o.size)]); if (this.look !== was || g.artefacts !== this.shown) { this.shown = g.artefacts; this.paint(); }
     if (this.fresh && this.on) { this.fresh = false; const L = [...this.heard.values()].sort((a, b) => a.at - b.at).slice(-2500); keep(HEARD, L); } if (this.S && (this.st.ready || this.told)) this.tell();
   }

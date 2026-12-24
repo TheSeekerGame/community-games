@@ -13,11 +13,11 @@ export class WorldEnv {
   up(p, o) { const l = len(p) || 1; o.set(p[0] / l, p[1] / l, p[2] / l); return o; }
   level(p) { return len(p); }
   local(p) { const s = this.ship; return this.v.set(p[0] - s.pos[0], p[1] - s.pos[1], p[2] - s.pos[2]).applyQuaternion(this.q.copy(s.q).invert()); }
-  floor(p) {
+  floor(p, eye = false) {      // eye: the ramp counts, the cabin's floor over its head does not
     const T = this.terra, g = T.ground(p), f = this.f, l = len(p); f.h = T.R + g.alt; f.normal[0] = g.normal[0]; f.normal[1] = g.normal[1]; f.normal[2] = g.normal[2]; f.inside = false; const o = T.o, up = (g.normal[0] * p[0] + g.normal[1] * p[1] + g.normal[2] * p[2]) / l;
     f.surface = T.sea !== null && g.alt < T.sea + 0.6 ? 'sand' : up < 0.86 ? 'rock' : T.kind === 'silent' ? 'glass' : T.kind === 'moon' ? 'sand' : g.alt - (T.sea ?? 0) > T.land.snow + 40 ? 'snow' : o.veg > 0.45 ? 'grass' : 'soil';
     for (const x of this.things()) { const h = x?.floor?.(p, 0.7); if (h !== null && h !== undefined && h > f.h - 0.02 && h < l + 0.75) { f.h = h; for (let i = 0; i < 3; i++) f.normal[i] = p[i] / l; f.surface = 'rock'; } }
-    const s = this.ship; if (s && s.landed && s.model) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16) { let h = s.model.floorAt(q.x, q.z); const K = this.foot; if ((h === null || h === undefined) && K[2] && q.y > 0.55 && Math.hypot(q.x - K[0], q.z - K[1]) < 0.12) h = s.model.floorAt(K[0], K[1]);      /* on the very edge: still standing */ if (h !== null && h !== undefined && q.y > h - (s.spot?.water && h < 0.6 && this.aboard ? 1.5 : 0.75)) {      /* swimming at her, one climbs the ramp */ const w = l + (h - q.y); if (w > f.h - 0.05) { f.h = w; f.normal[0] = p[0] / l; f.normal[1] = p[1] / l; f.normal[2] = p[2] / l; f.surface = 'metal'; f.inside = q.y > 0.9 || h > 0.9; } } } }
+    const s = this.ship; if (s && s.landed && s.model) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16) { let h = s.model.floorAt(q.x, q.z); const K = this.foot; if (eye) { if (h > 1.5) h = null; } else if ((h === null || h === undefined) && K[2] && q.y > 0.55 && Math.hypot(q.x - K[0], q.z - K[1]) < 0.12) h = s.model.floorAt(K[0], K[1]);      /* on the very edge: still standing */ if (h !== null && h !== undefined && q.y > h - (s.spot?.water && h < 0.6 && this.aboard ? 1.5 : 0.75)) {      /* swimming at her, one climbs the ramp */ const w = l + (h - q.y); if (w > f.h - 0.05) { f.h = w; f.normal[0] = p[0] / l; f.normal[1] = p[1] / l; f.normal[2] = p[2] / l; f.surface = 'metal'; f.inside = q.y > 0.9 || h > 0.9; } } } }
     return f;
   }
   // does somebody here, moving along d, swim at the ship?
@@ -25,8 +25,12 @@ export class WorldEnv {
   // is this point inside the hull? (for the eye)
   sight(a, b) { return this.place?.game?.gate?.sight?.(a, b) ?? 1; }      // how much of the way from a to b is free, 0..1
   hull(p, more = 0) { const s = this.ship; if (!s?.landed) return false; const q = this.local(p); return (q.x / (4.1 + more)) ** 2 + ((q.y - 4) / (3.1 + more)) ** 2 + (q.z / (10.4 + more)) ** 2 < 1; }
-  push(p, r) {
-    const s = this.ship; if (s && s.landed && s.model) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16 && q.y > -1 && q.y < 6) { const x = q.x, z = q.z; pushSolids(s.model.solids, q, r, q.y);
+  // about how far from the hull, never more than it is; below 0 inside
+  gap(p) { const s = this.ship; if (!s?.landed) return 1e9; const q = this.local(p); return (Math.hypot(q.x / 4.1, (q.y - 4) / 3.1, q.z / 10.4) - 1) * 3.1; }
+  // where the way from a to b meets the hull (`more` meters thicker), 0..1: going in (1: never), or with `out`, a being inside, coming out
+  meet(a, b, more, out = false) { const s = this.ship; if (!s?.landed) return out ? 0 : 1; const q = this.local(a), x = q.x / (4.1 + more), y = (q.y - 4) / (3.1 + more), z = q.z / (10.4 + more); this.local(b); return through(x, y, z, q.x / (4.1 + more) - x, (q.y - 4) / (3.1 + more) - y, q.z / (10.4 + more) - z, out); }
+  push(p, r, eye = false) {      // eye: under the ship what stands in the cabin is not in its way, and it has no footing of its own to lose
+    const s = this.ship; if (s && s.landed && s.model && !eye) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16 && q.y > -1 && q.y < 6) { const x = q.x, z = q.z; if (q.y > 0.8) pushSolids(s.model.solids, q, r, q.y); else duck(s.model, q);
       // no floor there: the hull's side, or off the high part of the ramp. Keep to the last good footing, sliding along it
       const F = s.model, K = this.foot; if (q.y > 0.55 && q.y < 5.5) { const h = F.floorAt(q.x, q.z); if (h !== null && h !== undefined) { if (Math.abs(q.y - h) < 0.9) { K[0] = q.x; K[1] = q.z; K[2] = 1; } } else if (K[2] && Math.hypot(q.x - K[0], q.z - K[1]) < 0.8) { if (F.floorAt(K[0], K[1]) > 1.2) slide(F, K, q); else K[2] = 0; } } else K[2] = 0;
       if (q.x !== x || q.z !== z) { q.applyQuaternion(s.q); p[0] = s.pos[0] + q.x; p[1] = s.pos[1] + q.y; p[2] = s.pos[2] + q.z; } } }
@@ -35,10 +39,22 @@ export class WorldEnv {
     for (const x of this.things()) x?.push?.(p, r);
   }
 }
+// a way from p along d, and the unit ball: how far along it goes in (0 from inside, 1 if never), or comes out (0 from outside)
+export function through(px, py, pz, dx, dy, dz, out) {
+  const a = dx * dx + dy * dy + dz * dz, b = px * dx + py * dy + pz * dz, c = px * px + py * py + pz * pz - 1, D = b * b - a * c; if (out ? c >= 0 : c < 0) return 0; if (a < 1e-12 || D <= 0) return 1;
+  const t = (-b + (out ? 1 : -1) * Math.sqrt(D)) / a; return t >= 0 && t < 1 ? t : 1;
+}
 // turn a step that has no floor along whatever is in its way, by the least that works
 const TURN = [0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.35, -1.35];
+// on the ground beside the ship: out from where the belly is lower than a head, the way it rises
+function duck(F, q) {
+  if (!F.belly || Math.abs(q.z) > 9 || Math.abs(q.x) > 4 || (F.floorAt(q.x, q.z) ?? 9) - q.y < 0.75) return; const s = q.x < 0 ? -1 : 1, e = 0.05;
+  for (let i = 0; i < 8; i++) { const h = F.belly(q.x, q.z); if (h - q.y > HEAD) return; const gx = Math.max(0, F.belly(Math.abs(q.x) + e, q.z) - h) + 1e-4, gz = F.belly(q.x, q.z + e) - h, l = Math.hypot(gx, gz); q.x += s * gx / l * 0.06; q.z += gz / l * 0.06; }
+}
+const HEAD = 1.6;
 function slide(F, K, q) {
-  const dx = q.x - K[0], dz = q.z - K[1]; for (const a of TURN) { const c = Math.cos(a), s = Math.sin(a), x = K[0] + (dx * c - dz * s) * c, z = K[1] + (dx * s + dz * c) * c; if (F.floorAt(x, z) != null) { K[0] = q.x = x; K[1] = q.z = z; return; } } q.x = K[0]; q.z = K[1];
+  const dx = q.x - K[0], dz = q.z - K[1], D = F.door; if (D && dx < 0 && K[0] < -1.7 && Math.abs(dz) < -dx * 1.2 && (K[1] < D[0] ? K[1] > D[0] - 0.5 : K[1] > D[1] && K[1] < D[1] + 0.5)) { const z = K[1] < D[0] ? Math.min(D[0], K[1] - dx) : Math.max(D[1], K[1] + dx); for (const x of [K[0], K[0] + 0.03]) if (F.floorAt(x, z) != null) { K[0] = q.x = x; K[1] = q.z = z; return; } }      // against a doorpost: round it
+  for (const a of TURN) { const c = Math.cos(a), s = Math.sin(a), x = K[0] + (dx * c - dz * s) * c, z = K[1] + (dx * s + dz * c) * c; if (F.floorAt(x, z) != null) { K[0] = q.x = x; K[1] = q.z = z; return; } } q.x = K[0]; q.z = K[1];
 }
 function pushSolids(solids, q, r, y) {
   if (!solids) return; for (const s of solids) { if (s.y0 !== undefined && (y > s.y1 || y + 1.6 < s.y0)) continue; if (s.r !== undefined) { const dx = q.x - s.x, dz = q.z - s.z, d = Math.hypot(dx, dz), R = s.r + r; if (d < R && d > 1e-4) { q.x += dx / d * (R - d); q.z += dz / d * (R - d); } } else { const [x0, x1, z0, z1] = s.box || s, a = q.x - (x0 - r), b = (x1 + r) - q.x, c = q.z - (z0 - r), d = (z1 + r) - q.z; if (a > 0 && b > 0 && c > 0 && d > 0) { const m = Math.min(a, b, c, d); if (m === a) q.x = x0 - r; else if (m === b) q.x = x1 + r; else if (m === c) q.z = z0 - r; else q.z = z1 + r; } } }

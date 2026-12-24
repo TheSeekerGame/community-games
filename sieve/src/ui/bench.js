@@ -14,6 +14,7 @@ import { nameOfItem, cap } from './text.js';
 import { PLANS } from '../craft/plans.js';
 import { PROPS, propsOf } from '../craft/matter.js';
 import { fits } from '../craft/bench.js';
+import { recipeFor } from '../craft/refine.js';
 import { toolGeometry } from '../craft/tool-model.js';
 import { shift, toLab } from '../core/color.js';
 import { hash2, hashStr } from '../core/hash.js';
@@ -78,6 +79,7 @@ export class Bench {
     const A = this.shapes = C.shapes(items), sign = C.sign?.(items); this.fresh = new Set(A.filter((s) => s.fresh).map((s) => s.plan)); this.all = {}; for (const s of A) this.all[s.plan] = this._picks(s, keep?.all?.[s.plan]);
     const first = [keep?.plan, d.plan, C.basic ? 'cutter' : null, sign?.plan, A[0]?.plan].find((p) => A.some((s) => s.plan === p)), group = groupOf(first), order = Object.keys(PLANS); this.L = A.filter((s) => groupOf(s.plan) === group).sort((a, b) => order.indexOf(a.plan) - order.indexOf(b.plan));
     const G = GROUPS.filter(([id]) => A.some((s) => groupOf(s.plan) === id)); if (G.length > 1) for (const [id, name] of G) { const b = button(top, `tab ${id === group ? 'here' : ''}`, name, () => { if (id === group || this.done) return; ui.pick(); const p = A.filter((s) => groupOf(s.plan) === id).sort((a, b) => order.indexOf(a.plan) - order.indexOf(b.plan))[0].plan; this.plan = p; d.onPlan?.(p); ui.reopen(); }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === group)); }
+    if (d.tabs?.some(([id]) => id === 'refine')) { if (G.length < 2) button(top, 'tab here', G[0][1], null).tabIndex = -1; const b = button(top, 'tab', 'Refine', () => { if (this.done) return; ui.pick(); d.onTab('refine'); }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', 'false'); G.push(['refine']); }
     this.page = (n) => { const i = G.findIndex(([id]) => id === group), b = top.querySelectorAll('.tab')[(i + n + G.length) % G.length]; b?.click(); }; if (G.length > 1 && !ui.touchscreen) cap1(top, 'Tab');
     const tall = ui.tall, body = this.body = el('div', 'body making', r), W = Math.min(ui.W, 700) - (tall ? 24 : 48), H = ui.H - 82, some = true, F = tall ? Math.min(38, Math.floor(W / this.L.length)) : Math.min(34, Math.floor(H / this.L.length)), wide = tall ? F : 100, cols = tall ? Math.floor(W / 30) : ui.W < 620 ? 5 : 6, side = tall ? 0 : cols * 30;
     const mw = this.mw = tall ? W : W - side - wide - 24, S = this.S = Math.max(81, Math.min(tall ? 101 : 171, mw - 104, tall ? H - 344 : H - 60)) | 1, mh = this.mh = S + 14;
@@ -104,7 +106,7 @@ export class Bench {
   main() { if (this.done) this.next(); else if (this.can) this.go.focus({ preventScroll: true }); else this._refuse(); }
   _refuse(why = '') { this.no = 0.9; this.ui.bus.emit('ui-no', {}); if (why) { this.said = 3; this.label.textContent = why; this.label.classList.add('why'); } }
   // what is still missing, in words, where the button will be: a heap that is too small, or nothing at all
-  _lacks() { const L = clear(this.lack), S = this.slots; if (this.can || this.done) return; if (this.idle) { el('p', '', L, this.idle); return; } S.forEach((s, i) => { const f = this.f[i], it = this.picks[s.id]; if (f.full) return; const [p, v] = Object.entries(s.needs)[0], other = this.items.some((x) => x !== it && fits(s, x)); el('p', '', L, it && f.have ? `${cap(nameOfItem(it))}: ${f.have} of ${s.n}. ${this.items.some((x) => x !== it && this._enough(i, x)) ? 'Or use another material' : `Find ${s.n - f.have} more${other ? ' of the same kind' : ''}`}` : `Find ${s.n}: ${p} ${v}, ${fromWhat(p, v)}`); }); }
+  _lacks() { const L = clear(this.lack), S = this.slots; if (this.can || this.done) return; if (this.idle) { el('p', '', L, this.idle); return; } S.forEach((s, i) => { const f = this.f[i], it = this.picks[s.id]; if (f.full) return; const [p, v] = Object.entries(s.needs)[0], other = this.items.some((x) => x !== it && fits(s, x)); el('p', '', L, it && f.have ? `${cap(nameOfItem(it))}: ${f.have} of ${s.n}. ${this.items.some((x) => x !== it && this._enough(i, x)) ? 'Or use another material' : `Find ${s.n - f.have} more${other ? ' of the same kind' : ''}`}` : `Find ${s.n}: ${p} ${v}, ${fromWhat(p, v)}`); if (!f.have && this.d.tabs?.some(([id]) => id === 'refine')) { const q = recipeFor(this.items, (x) => fits(s, x)); if (q) el('p', 'soft', L, `Or refine ${nameOfItem(q.base)} with ${nameOfItem(q.add)}`); } }); }
   // would this heap fill that place, beside what the other places take?
   _enough(i, it) { const S = this.slots, was = this.picks[S[i].id]; if (!fits(S[i], it)) return false; this.picks[S[i].id] = it; const f = this.fill(); this.picks[S[i].id] = was; return f[i].full && S.every((s, j) => j === i || f[j].full || !this.f?.[j]?.full); }
   select(plan, first = false) {

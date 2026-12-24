@@ -9,6 +9,7 @@ import { chordGlyph, natureMark } from './glyph.js';
 import { ranked } from '../essence/essence.js';
 import { NAME } from '../essence/tones.js';
 import { nameOf } from '../core/numbers.js';
+import { tellMatter } from './matter.js';
 import { cap, nameOfItem, whenWhere, amount, lean } from './text.js';
 
 export const placeOf = (it, d) => it.place || d?.place?.(it) || (it.from?.n ? nameOf(it.from.n) : '');
@@ -30,7 +31,7 @@ export class Satchel {
   keep() { return this.grid.sel; }
   move(d) { return this.grid.move(d); }
   show(it) {
-    if (!it) { clear(this.told); clear(this.acts); return; } tell(this.ui, this.told, it, this.d, { size: this.ui.H < 330 && !this.ui.tall ? 81 : this.ui.tall ? 81 : 113 }); clear(this.acts); const act = (a) => { this.ui.pick(); this.d.onAction?.(a.id, it); };
+    if (!it) { clear(this.told); clear(this.acts); return; } const m = this.d.matter?.(it); if (m) tellMatter(this.ui, this.told, it, m); else tell(this.ui, this.told, it, this.d, { size: this.ui.H < 330 && !this.ui.tall ? 81 : this.ui.tall ? 81 : 113 }); clear(this.acts); const act = (a) => { this.ui.pick(); this.d.onAction?.(a.id, it); };
     for (const a of this.d.actions?.(it) || []) { const b = a.hold ? holdButton(this.acts, 'act', cap(a.label), a.hold === true ? 1.1 : a.hold, () => act(a), this.ui.bus) : button(this.acts, 'act', cap(a.label), () => act(a)); if (a.off) b.disabled = true; }
   }
   back() { const a = document.activeElement; if (this.acts.contains(a)) { this.grid.cells.find((c) => c._i === this.grid.sel)?.focus(); return true; } return false; }

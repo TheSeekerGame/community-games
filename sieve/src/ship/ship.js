@@ -16,7 +16,7 @@ import { clamp, lerp } from '../core/math.js';
 import { TINT } from '../essence/tones.js';
 import { FLOOR, OPEN, DOOR, halfWidth, holeAt, normal } from './hull.js';
 import { shipUniforms, insideMaterial } from './skin.js';
-import { Exterior, RAMP, CORE, LEGS } from './exterior.js';
+import { Exterior, RAMP, CORE, LEGS, bellyY } from './exterior.js';
 import { wayDown } from './ramp.js';
 import { buildInterior, LAMP, MACHINE, STILL, FLASKS, WATER, GARDEN, SHELF, REAR, solids } from './interior.js';
 import { CoffeeMachine, Cup, CUP_REST, Liquid, glassware } from './coffee.js';
@@ -24,7 +24,7 @@ import { panes, waterColumn, bubbles, heart, screen, cabinAir, motes } from './g
 import { Cells, bake } from './bake.js';
 import { Analyser, SOLID } from './analyser.js';
 
-const F = FLOOR, WARM = [1.0, 0.50, 0.19], EYE = F + 1.62;
+const WAY = [DOOR.z0 + 0.13, DOOR.z1 - 0.13], F = FLOOR, WARM = [1.0, 0.50, 0.19], EYE = F + 1.62;
 export const ANCHORS = {
   helm: { pos: [0, F + 1.20, 5.50], dir: [0, -0.10, 1], eye: true },    // eye: pos is the eye of someone seated; else it is where feet stand
   stand: { pos: [-0.85, F, 4.55], dir: [0.1, 0, 1] },                  // getting up from the helm
@@ -114,6 +114,9 @@ export class Ship {
     const r = this._st.ramp || 0, a = -x; if (z > DOOR.z0 + 0.12 && z < DOOR.z1 - 0.12 && a > halfWidth(z, F) - 0.3) { if (r < 0.9) return null; if (a <= RAMP.x0) return F + 0.012; if (a > this.ext.way.foot) return null; return Math.max(this.ext.way.y, F - (a - RAMP.x0) * Math.tan(this.ext.way.down)); }
     if (z < REAR + 0.35 || z > 6.7 || Math.abs(x) > halfWidth(z, F) - 0.12 || Math.abs(x) > halfWidth(z, F + 1.7) - 0.16) return null; return F;
   }
+  // for somebody on the ground: how high the belly is there, and the way out between the door's posts
+  belly(x, z) { return bellyY(x, z); }
+  get door() { return (this._st.ramp || 0) < 0.9 ? null : WAY; }
   get solids() { return this._solids || (this._solids = [...solids(), SOLID]); }
 
   // ---- what the player changes

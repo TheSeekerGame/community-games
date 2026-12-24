@@ -25,7 +25,7 @@ export const PLANS = {
     does(p) { return { room: 8 + 2 * P(p, 'frame').springy + P(p, 'cloth').light }; },
   },
   scanner: {
-    name: 'scanner', idea: { prop: 'clear', least: 3 }, slots: [{ id: 'lens', needs: { clear: 3 }, n: 2 }, { id: 'coil', needs: { live: 3 }, n: 2 }],
+    name: 'scanner', idea: { prop: 'clear', least: 3 }, slots: [{ id: 'lens', needs: { clear: 4 }, n: 3 }, { id: 'coil', needs: { live: 3 }, n: 3 }],
     does(p) { return { level: 2, far: 60 + 14 * P(p, 'lens').clear, quick: 1 + 0.12 * P(p, 'coil').live }; },
   },
   boots: {
@@ -33,7 +33,7 @@ export const PLANS = {
     does(p) { return { leap: 1.25 + 0.14 * (P(p, 'sole').springy - 3), pace: 1 + 0.03 * P(p, 'strap').light }; },
   },
   wing: {
-    name: 'wing', idea: { scan: 'flyer' }, slots: [{ id: 'spar', needs: { springy: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 4 }, { id: 'skin', needs: { light: 4 }, n: 6 }],
+    name: 'wing', idea: { scan: 'flyer' }, slots: [{ id: 'spar', needs: { springy: 4 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 5 }, { id: 'skin', needs: { light: 4 }, n: 8 }],
     does(p) { return { glide: 1 + 0.15 * (P(p, 'skin').light - 4) + 0.08 * (P(p, 'spar').springy - 3) }; },
   },
   bike: {
@@ -45,11 +45,11 @@ export const PLANS = {
     does(p) { return { swim: 1.7 + 0.25 * P(p, 'motor').live + 0.05 * P(p, 'shell').live }; },
   },
   drive: {
-    name: 'engine', group: 'ship', idea: { made: 'bike' }, slots: [{ id: 'ring', needs: { hard: 4 }, n: 8 }, { id: 'core', needs: { live: 3 }, n: 5 }],
+    name: 'engine', group: 'ship', idea: { made: 'bike' }, slots: [{ id: 'ring', needs: { hard: 4 }, n: 12 }, { id: 'core', needs: { live: 4 }, n: 6 }],
     does(p) { return { speed: 1 + 0.35 * P(p, 'core').live + 0.1 * P(p, 'core').clear }; },
   },
   jets: {
-    name: 'thrusters', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'nozzle', needs: { hard: 3 }, n: 8 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 6 }],
+    name: 'thrusters', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'nozzle', needs: { hard: 4 }, n: 10 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
     does(p) { return { jet: 1 + 0.1 * P(p, 'nozzle').hard + 0.08 * P(p, 'vane').light }; },
   },
   hold: {

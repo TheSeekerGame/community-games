@@ -295,7 +295,7 @@ export class Planet {
   }
   take(hit) { hit.cell.sets[hit.sp.slot][hit.i + 3] = 0; this.taken.add(hit.id); this.lastFill = -9; }
   // nothing grows here (the ship's landing place, the floor of a ruin). The last 24 are kept.
-  keepClear(pos, r) { const K = this.clears; if (K.some((k) => Math.hypot(k.pos[0] - pos[0], k.pos[1] - pos[1], k.pos[2] - pos[2]) < 1 && k.r >= r)) return; const k = { pos: [pos[0], pos[1], pos[2]], r }; K.push(k); if (K.length > 24) K.shift(); for (const C of this.classes) for (const c of C.cells.values()) this._clear(c, C, k); this.lastFill = -9; }
+  keepClear(pos, r) { const K = this.clears; if (K.some((k) => Math.hypot(k.pos[0] - pos[0], k.pos[1] - pos[1], k.pos[2] - pos[2]) < 1 && k.r >= r)) return; const k = { pos: [pos[0], pos[1], pos[2]], r }; K.push(k); if (K.length > 56) K.shift(); for (const C of this.classes) for (const c of C.cells.values()) this._clear(c, C, k); this.lastFill = -9; }
   clear(pos, r) { this.keepClear(pos, r); }
   _clear(c, C, k) { if (!c.sets) return; const cx = c.center[0] - k.pos[0], cy = c.center[1] - k.pos[1], cz = c.center[2] - k.pos[2]; if (Math.hypot(cx, cy, cz) > c.radius + k.r + 12) return; C.species.forEach((s, j) => { const S = c.sets[j], R = k.r + (s.role === 'tree' ? s.size * 0.28 : s.role === 'giant' ? s.size * 0.2 : 0); for (let i = 0; i < S.length; i += 8) if (Math.hypot(S[i] + cx, S[i + 1] + cy, S[i + 2] + cz) < (S[i + 7] >= 9000 ? k.r * 0.6 : R)) S[i + 3] = 0; }); }      // what was laid by hand may lie nearer
   dispose() {

@@ -37,5 +37,9 @@ const BARE = { room: 10, store: 12, glide: 0, lure: 0, ease: 0, speed: 1, light:
 export const none = (plan, key) => (plan === 'bike' ? { speed: 6.8, leap: 0 }[key] : BARE[key] ?? 1);
 // where such matter usually comes from
 export const fromWhat = (prop, n) => ({ hard: n > 3 ? 'metal' : 'loose stone', light: 'plants', springy: 'wood, reeds', live: 'metal, crystal', clear: 'crystal' }[prop]);
+// in which places a species grows or lies, by what its niche says (essence/ecology.js), in the fewest words
+export function whereOf(s, w) {
+  const N = s.niche; if (!N) return ''; if (N.under) return 'under water'; if (N.shore) return 'by the water'; if (w?.kind === 'moon') return 'anywhere'; if (N.geo) return s.loose ? 'anywhere, more in the mountains' : 'mountains, a few on the plains'; if (s.role === 'giant' || s.role === 'tree') return N.high[1] > 0.7 ? 'forests, also high up' : 'forests on low ground'; const wet = N.wet[0] > 0.3 ? 'wet ground' : N.wet[1] < 0.8 ? 'dry ground' : ''; return wet || (N.high[1] > 0.7 ? 'plains and hills' : 'low ground');
+}
 export const GROUPS = [['tools', 'Tools'], ['vehicles', 'Vehicles'], ['ship', 'Ship']];
 export const groupOf = (plan) => PLANS[plan]?.group || 'tools';

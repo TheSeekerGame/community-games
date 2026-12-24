@@ -25,14 +25,15 @@ export const GOALS = [
   { id: 'fish', text: 'Catch a fish', on: 'catch', has: (g) => knew(g, (x) => x.kind === 'fish') || [...g.satchel, ...g.shelf].some((x) => x.kind === 'fish'), how: () => [{ ...E, text: 'stand by water' }] },
   { id: 'meal', text: 'Cook a meal', on: 'meal', ok: (d) => d.on && d.meal?.key !== 'coffee', how: (g) => [{ text: g.satchel.some(edible) ? 'Cooker, in the ship' : 'Bring fish or plants to the ship' }] },
   { id: 'animal', text: 'Scan an animal', on: 'scanned', has: (g) => knew(g, (x) => x.life), how: () => [{ ...E, hold: true, text: 'stand close' }] },
+  { id: 'refine', text: 'Refine a material', on: 'refined', has: (g) => knew(g, (x) => x.refined), how: () => [{ text: 'Workshop, in the ship: Refine' }] },
   { id: 'hold', text: 'Build a cargo hold', plan: 'hold' },
   { id: 'bike', text: 'Build the hoverbike', plan: 'bike' },
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, how: () => [{ ...H, text: 'get on, outside' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
-  { id: 'drive', text: 'Build a better engine', plan: 'drive' },
-  { id: 'scanner', text: 'Build a better scanner', plan: 'scanner' },
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star chart' }] : [{ ...M, text: 'star chart' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
+  { id: 'drive', text: 'Build a better engine', plan: 'drive' },
+  { id: 'scanner', text: 'Build a better scanner', plan: 'scanner' },
 ];
 const named = (id) => (['lamp', 'scanner', 'drive'].includes(id) ? `Build a better ${PLANS[id].name}` : `Build the ${PLANS[id].name}`);
 export class Goals {

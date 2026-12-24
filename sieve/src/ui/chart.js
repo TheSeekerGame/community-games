@@ -16,7 +16,7 @@ export class ChartLabels {
     if (fk !== this.fk) {
       this.fk = fk; clear(this.foot); const hint = (k, t, act) => { const b = button(this.foot, 'hint', null, act); b.tabIndex = -1; if (!act) b.disabled = true; if (!act && ts) { b.remove(); return; } key(b, k); el('span', '', b, t); };
       if (ts) { /* the round buttons say it */ } else if (pad) { if (p && !p.here) { hint('X', 'go there'); hint('R3', p.course ? 'unmark it' : 'mark it for later'); } hint('Left', 'move'); hint('Right', 'turn'); hint('RT', 'nearer'); hint('LT', 'further'); hint('B', 'back'); } else {
-      if (p && !p.here) { hint('E', 'go there', () => this._act('fold')); hint('C', p.course ? 'unmark it' : 'mark it for later', () => this._act('course')); } hint('Mouse', 'turn'); hint('Wheel', 'nearer, further'); hint('Q', 'back', () => this._act('back')); }
+      if (p && !p.here) { hint('E', 'go there', () => this._act('fold')); hint('C', p.course ? 'unmark it' : 'mark it for later', () => this._act('course')); } hint('Mouse', 'turn'); hint('W A S D', 'move'); hint('Space', 'nearer'); hint('X', 'further'); hint('Q', 'back', () => this._act('back')); }
     }
     this.card.classList.toggle('on', !!p); this.tie.classList.toggle('on', !!p); if (!p) return;
     const k = `${p.sun.name}|${p.reachable}|${p.visited}|${p.course}|${p.why}|${Math.round(p.dist)}`; if (k !== this.k) {

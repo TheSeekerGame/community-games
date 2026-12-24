@@ -15,15 +15,15 @@ export const fits = (slot, item) => { if (!item || item.kind === 'water' || item
 const goodFor = (slot, item) => { const p = propsOf(item); return Object.keys(slot.needs).reduce((s, k) => s + p[k] * 10, 0) + PROPS.reduce((s, k) => s + p[k], 0); };
 export class Craft {
   constructor(d = null) {
-    this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null;
+    this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null; this.track = d?.track || null;      // track: the material one looks for (ui/materials.js)
     this._think((i) => i?.made && this.gear[i.made]?.parts.length > 0);      // a journey begun before some of these were there
   }
-  save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal }; }
+  save() { return { gear: this.gear, ideas: this.ideas, known: this.known, rack: this.rack, seen: [...this.seen], goal: this.goal, track: this.track }; }
   stat(id, k, no = 0) { return this.gear[id]?.stats?.[k] ?? no; }
   has(id) { return !!this.gear[id]; }
   get basic() { return !this.gear.cutter?.parts?.length; }      // still the cutter one set out with: the first thing to do something about
   _think(test) { const out = []; for (const p of Object.values(PLANS)) if (!this.ideas.includes(p.id) && test(p.idea)) { this.ideas.push(p.id); out.push(p.id); } return out; }
-  meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
+  meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null, ...(item.refined ? { refined: item.refined, plain: item.plain, of: item.of } : {}) }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
   scanned(role) { return this._think((i) => i?.scan === role); }
   shapes(items) {
     const L = this.ideas.map((id) => {

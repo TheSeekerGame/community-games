@@ -67,6 +67,8 @@ const KIND = {
   graft(P, r, C) { const A = ramp(C.a), G = ramp(C.glow); P.oval(12, 22, 9, 4, (u, v, x, y) => (y > 22 ? null : pick(ramp(hex('#4A3D36')), 0.6 - v * 0.2 - u * 0.2, x, y))); for (let y = 9; y < 20; y++) P.set(12 + Math.sin(y * 0.5), y, A[1]); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) for (let j = 0; j < 3 - Math.abs(i - 3) * 0.6; j++) P.set(12 + s * (1 + i), 13 - i * 0.8 + j, pick(A, 0.8 - j * 0.25, i, j)); P.oval(12, 7, 2.6, 3.2, (u, v, x, y) => pick(G, 0.8 - v * 0.3, x, y)); },
   // matter for making, in its own colour: cut logs, the glowing heart of a giant, ore with its vein, a bundle of threads
   wood(P, r, C, lit = null) { const c = lighter(C.tint || C.bark), B = ramp(c), E = ramp(mix(c, [0.75, 0.6, 0.4], 0.45)), log = (x0, y0, l, w) => { for (let i = 0; i < l; i++) for (let j = -w; j <= w; j++) P.set(x0 + i, y0 - i * 0.42 + j, pick(B, 0.62 - j / w * 0.34 + ((i * 3 + Math.round(j) * 5) % 7 === 0 ? -0.3 : 0), i, Math.round(j) + 9)); P.oval(x0 + 0.5, y0 + 0.5, w * 0.72, w + 0.4, (u, v) => { const d = u * u + v * v; return lit && d < 0.5 ? lit[d < 0.2 ? 4 : 3] : E[d > 0.7 ? 1 : d > 0.36 && d < 0.55 ? 2 : 3]; }); }; if (lit) { log(6, 16, 14, 5.4); return; } log(7, 11, 13, 3); log(4, 18, 15, 3.6); },
+  // what others left, by its colour: a plate, a coil, a cell, a lens, all bent and holed
+  scrap(P, r, C) { const A = ramp(lighter(C.tint)), M = ramp(hex('#4A525C')); for (let i = 0; i < 3; i++) { const x = 3 + i * 5, y = 11 + r.int(-1, 3), w = r.int(6, 9), h = r.int(4, 6); for (let b = 0; b < h; b++) for (let a = 0; a < w; a++) if ((a + b) % 7 !== 6 || b < 2) P.set(x + a + b * 0.35, y + b + a * 0.2, pick(M, 0.7 - b * 0.09 - a * 0.03, a, b)); } for (let y = 3; y < 13; y++) for (let x = 7; x < 17; x++) { const d = Math.hypot(x - 11.5, y - 7.5); if (d < 5 && d > 1.4) P.set(x, y, pick(A, 0.85 - d * 0.1 - (y - 7) * 0.04, x, y)); } },
   heart(P, r, C) { KIND.wood(P, r, C, ramp(C.glow, { hi: 0.8 })); },
   metal(P, r, C) { const A = ramp(hex('#4A525C')), G = ramp(lighter(C.tint || C.glow), { hi: 0.8 }); P.oval(12, 14, 9, 7.4, (u, v, x, y) => (Math.abs(u) + Math.abs(v) > 1.24 ? null : pick(A, 0.62 - u * 0.3 - v * 0.35, x, y))); let y = 15 + r.int(-1, 1); for (let i = 0; i < 17; i++) { const x = 4 + i; if (P.has(x, y)) { P.set(x, y, G[4]); if (P.has(x, y + 1)) P.set(x, y + 1, G[2]); if (i % 4 === 1 && P.has(x, y - 1)) P.set(x, y - 1, G[3]); } y += i % 5 === 2 ? -2 : r.int(-1, 1) * (i % 2); } for (const [a, b] of [[9, 10], [15, 18], [16, 10]]) { P.set(a, b, G[4]); P.set(a + 1, b, G[3]); P.set(a, b + 1, G[2]); } },
   fibre(P, r, C) { const A = ramp(lighter(C.tint || C.a)); for (let i = 0; i < 11; i++) { const s = (i - 5) / 5, c = A[1 + (i * 7 + r.int(0, 1)) % 4]; for (let y = 3; y < 22; y++) { const w = 1.6 + Math.pow(Math.abs(y - 12) / 9, 1.5) * 6.4; P.set(12 + s * w + Math.sin(y * 0.5 + i) * 0.4, y, c); } } for (let y = 11; y < 14; y++) for (let x = 10; x < 15; x++) P.set(x, y, A[y === 11 ? 4 : y === 13 ? 0 : 2]); },
@@ -97,8 +99,8 @@ export function bigCup(P, x0, y0, liquid, t = 0, wob = 0) {
 }
 const cache = new Map();
 export function itemIcon(it) {
-  const key = `${it.kind}|${it.seed}`; let P = cache.get(key);
-  if (!P) { P = new Pix(S); (KIND[it.kind] || KIND.flower)(P, new Rng(it.seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (cache.size > 600) cache.clear(); cache.set(key, P); }
+  const key = `${it.kind}|${it.seed}|${it.refined || 0}`; let P = cache.get(key);
+  if (!P) { P = new Pix(S); (KIND[it.kind] || KIND.flower)(P, new Rng(it.seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); for (let i = 0; i < (it.refined || 0); i++) for (const [x, y] of [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]) P.set(1 + i * 4 + x, 1 + y, [255, 184, 119]); if (cache.size > 600) cache.clear(); cache.set(key, P); }
   return P.canvas();
 }
 

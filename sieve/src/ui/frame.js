@@ -1,7 +1,7 @@
 // What every window shares: its title or the book's pages along the top, and the few keys along the foot.
 import { el, button, key } from './dom.js';
 
-export const BOOK = [['satchel', 'Satchel'], ['you', 'You'], ['worlds', 'Worlds'], ['life', 'Life'], ['words', 'Words'], ['elsewhere', 'Elsewhere']];
+export const BOOK = [['satchel', 'Satchel'], ['materials', 'Materials'], ['you', 'You'], ['worlds', 'Worlds'], ['life', 'Life'], ['words', 'Words'], ['elsewhere', 'Elsewhere']];
 export function heading(ui, root, name) {                      // the book's pages along the top, or one quiet title
   const h = el('header', 'top', root);
   if (BOOK.some((b) => b[0] === name)) { h.setAttribute('role', 'tablist'); for (const [id, label] of BOOK) { if (id !== name && !ui.sources[id]) continue; const b = button(h, `tab ${id === name ? 'here' : ''}`, label, () => { if (id !== name) ui.turn(id); }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === name)); } if (!ui.touchscreen && ui.W >= 560 && h.children.length > 1) key(h, 'Tab'); } else el('h2', 'title', h, name);

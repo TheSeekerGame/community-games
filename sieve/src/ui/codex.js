@@ -52,7 +52,7 @@ export class Worlds {
 }
 
 const ROLE = { critter: 'small, quick', grazer: 'walks slowly', stalker: 'follows', flyer: 'of the air', drifter: 'drifts', giant: 'very large', fish: 'of the water', leviathan: 'very large, under the water', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'cap', tuft: 'grass', reed: 'reed', kelp: 'ribbon', crystal: 'crystal', stone: 'stone' };
-const asThing = (s) => ({ ...s, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
+export const asThing = (s) => ({ ...s, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
 export class Life {
   constructor(ui, d, keep) {
     this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Life'); heading(ui, r, 'life'); this.page = pages(ui, 'life'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.species || []; const cols = ui.tall ? Math.floor((ui.W - 24) / 30) : Math.min(9, Math.floor((ui.W * 0.5 - 24) / 30)), rows = ui.tall ? 7 : Math.min(8, Math.floor((ui.H - 84) / 30));

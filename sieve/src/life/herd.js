@@ -164,7 +164,7 @@ export class Herd {
   }
   _live(b, dt, t, player) {
     const c = b.creature, m = b.body, s = b.spec, near = b.dist < Math.max(55, b.height * 9);
-    b.dissolve = clamp(b.dissolve + (b.gone || b.hidden ? -dt * .7 : dt * .45), 0, 1); c.fade = b.dissolve; c.near(near); c.shadow(b.dist < 62 + b.height); b.glow += (b.lit - b.glow) * Math.min(1, dt * 2.4); c.light = lerp(.5, 1.1, this.night) + b.glow; c.root.visible = b.dissolve > 0;
+    b.dissolve = clamp(b.dissolve + (b.gone || b.hidden ? -dt * .7 : dt * .45), 0, 1); c.fade = b.dissolve; c.near(near); c.shadow(b.dist < 62 + b.height); b.glow += (b.lit - b.glow) * Math.min(1, dt * 2.4); c.light = lerp(.5, 1.1, this.night) + b.glow; c.root.visible = b.dissolve > 0; if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 0.8); c.flash = (b.flash || 0) ** 2;
     if (b.lamp && b.low) { const e = b.dip ? t - b.dip : 1e9, p = e < SIGN + SINK ? smooth(0, 3, e) * (.75 + .3 * Math.sin(e * 2.1)) : e < SIGN + SINK + b.stay ? .35 : 0, u = b.lamp.material.uniforms.uPower; u.value += (p * b.dissolve - u.value) * Math.min(1, dt * 2); b.lamp.visible = u.value > .01; }
     else if (b.lamp) { const L = b.lamp, k = 1 / c.scale; c.head(V); L.position.set(V[0] * k, V[1] * k + (b.giant ? s.size * .03 : .05), V[2] * k); L.material.uniforms.uPower.value = b.dissolve * (b.giant ? .42 + .34 * this.night : .75 + .25 * this.night) * (b.rung ? .4 : 1) * (.85 + .15 * Math.sin(t * .9 + b.i)) * (1 + b.glow); }
     if (!b.met && b.dist < Math.max(13, c.radius * 2.4) && b.dissolve > .8 && !b.hidden) { b.met = true; this.bus?.emit('creature-near', { being: b, spec: s, dist: b.dist }); }
@@ -385,7 +385,7 @@ class Flock {
   }
   scare(at, r) { if (far(at, this.pos) < r) this.wild = 1; }
   update(dt, t, player, herd) {
-    const T = herd.terra, n = this.n, p = this.p, v = this.v, s = this.spec.size, up = this.up || (this.up = [0, 1, 0]); this.dist = far(this.pos, player.pos); this.fade = clamp(this.fade + (this.gone ? -dt : dt) * .4, 0, 1); this.mat.uniforms.uDissolve.value = this.fade; this.mat.uniforms.uGlowing.value.set(lerp(.5, 1.3, herd.night), this.spec.glows * .5 * herd.night, 0, 0); this.wild = Math.max(0, this.wild - dt * .12);
+    const T = herd.terra, n = this.n, p = this.p, v = this.v, s = this.spec.size, up = this.up || (this.up = [0, 1, 0]); this.dist = far(this.pos, player.pos); this.fade = clamp(this.fade + (this.gone ? -dt : dt) * .4, 0, 1); this.mat.uniforms.uDissolve.value = this.fade; if (this.flash > 0) this.flash = Math.max(0, this.flash - dt * 0.8); this.mat.uniforms.uGlowing.value.set(lerp(.5, 1.3, herd.night), this.spec.glows * .5 * herd.night, (this.flash || 0) ** 2, 0); this.wild = Math.max(0, this.wild - dt * .12);
     if (this.dist < 14 && herd.noise > .5 && this.calm < t) { if (!this.wild) herd.bus?.emit('startle', { spec: this.spec, pos: this.pos, dist: this.dist }); this.wild = 1; } if (!this.met && this.dist < 26) { this.met = true; herd.bus?.emit('creature-near', { being: this, spec: this.spec, dist: this.dist }); }
     // the place they wind about: home, or whoever charmed them
     const a = t * .045 + this.t0, c = this.calm > t, C = c ? player.pos : this.home, l0 = Math.hypot(...C); for (let i = 0; i < 3; i++) D[i] = C[i] / l0; bearing(D, a * 1.7, V); const reach = c ? 9 : 70 + 60 * Math.sin(a * .7); for (let i = 0; i < 3; i++) W[i] = C[i] + V[i] * reach; const l = Math.hypot(...W); for (let i = 0; i < 3; i++) up[i] = W[i] / l;

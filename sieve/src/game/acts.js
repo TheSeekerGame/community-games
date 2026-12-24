@@ -20,7 +20,7 @@ export class Acts {
   // ---- keys that work anywhere
   keys(dt) {
     const g = this.g, I = g.input, UI = g.ui, f = g.flight, w = g.walker; if (UI?.busy) return; if (g.first.on) { if (I.hit('esc')) UI?.open('pause'); return; } if (g.charting) { g.face.chartKeys(dt); return; } if (g.scene) { if (I.raw('use') || I.raw('jump') || I.raw('esc') || I.raw('back')) g.scene.skip = true; return; }
-    if (I.hit('esc')) { UI?.open('pause'); return; } if (I.hit('bag')) { UI?.open('satchel'); return; } if (I.hit('codex')) { UI?.open('worlds'); return; } if (I.hit('photo')) this.photo(); if (I.hit('hud')) { g.bare = !g.bare; }
+    if (I.hit('esc')) { UI?.open('pause'); return; } if (I.hit('bag')) { UI?.open('satchel'); return; } if (I.hit('codex')) { UI?.open(UI.hud?.logged?.on ? 'life' : 'worlds'); return; } if (I.hit('photo')) this.photo(); if (I.hit('hud')) { g.bare = !g.bare; }
     if (g.mode === 'helm') {
       if (I.hit('view')) { g.view = g.view === 'in' ? 'out' : 'in'; } if (I.hit('map')) { if (!(g.body && f.h < g.body.world.radius * 0.6 && g.face.openMap())) g.face.openChart(); return; }
       if (f.landed) { if (I.hit('use') || I.hit('back')) this.standUp(); else if (I.hit('jump') || (I.hit('land'))) { f.lift(); g.bus.emit('leave', { world: g.body.world }); g.ledger.add({ type: 'leave', n: g.body.world.n }); } }

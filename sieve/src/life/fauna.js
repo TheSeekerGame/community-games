@@ -79,7 +79,7 @@ export class Creature {
     W.graze = ease(W.graze, st === 'graze' || st === 'drink' ? 1 : 0, 1.5 * R, dt); W.sleep = ease(W.sleep, st === 'sleep' ? 1 : 0, .55 * R, dt); W.display = ease(W.display, st === 'display' ? 1 : 0, 1.6 * R, dt); W.kneel = ease(W.kneel, st === 'kneel' ? 1 : 0, .6 * R, dt); W.listen = ease(W.listen, st === 'listen' ? 1 : 0, 5 * R, dt); W.rush = ease(W.rush, st === 'rush' ? 1 : 0, 4, dt); W.shake = ease(W.shake, st === 'shake' ? 1 : 0, 5, dt);
     this.alert = ease(this.alert, w.alert, 4, dt); this.bendT = ease(this.bendT, clamp(w.turn, -1.2, 1.2), 2.2 * R, dt); this.trail = ease(this.trail, w.speed, 1.2, dt); this.went += w.speed * k * dt;
     const wake = 1 - W.sleep, br = t * this.breath * (1 - .45 * W.sleep) + this.phase;
-    I[0] = this.fade; I[4] = this.light * (1 - .75 * W.sleep) * (1 + .35 * W.display + .5 * this.alert * W.rush); I[5] = Math.min(X.spec.singular ? .8 : .6, X.spec.glows * (X.spec.singular ? 1 : .7) * Math.max(0, this.light - .5)) * (.72 + .28 * Math.sin(t * .8 + this.phase)); I[6] = W.display; I[7] = this.drain;
+    I[0] = this.fade; I[4] = this.light * (1 - .75 * W.sleep) * (1 + .35 * W.display + .5 * this.alert * W.rush); I[5] = Math.min(X.spec.singular ? .8 : .6, X.spec.glows * (X.spec.singular ? 1 : .7) * Math.max(0, this.light - .5)) * (.72 + .28 * Math.sin(t * .8 + this.phase)); I[6] = this.flash || 0; I[7] = this.drain;
     if (X.legs.length) this._walks(dt, t, k, br, wake); else if (this.hugs) this._slides(dt, t, k, br, wake); else if (X.kind === 'drift') this._drifts(dt, t, k, br, wake); else if (X.kind === 'fly') this._flies(dt, t, k, wake); else this._swims(dt, t, k);
     P.write();
   }

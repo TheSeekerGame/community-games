@@ -80,7 +80,7 @@ export class Work {
   // a creature, held in the light of the scanner until it is known
   _life(o, dt) {
     const g = this.g, w = g.walker, b = o.T.being; if (b.gone || b.hidden || far(b.pos, w.pos) > SEE + 4 + (b.spec.size || 1)) { this.stop(); return true; } const p = g.face.screen(b.pos), W = innerWidth, H = innerHeight, seen = p && Math.abs(p.x - W / 2) < W * 0.22 && Math.abs(p.y - H / 2) < H * 0.34; o.k = clamp(o.k + dt * (seen ? this.C.stat('scanner', 'quick', 1) / 2.2 : -0.6), 0, 1); g.bus.emit('scan-hold', { being: b, k: o.k }); if (o.k < 1) return true;
-    this.stop(); this.C.known[`b${b.spec.id}`] = { life: true, role: b.spec.role }; const ideas = this.C.scanned(b.spec.role); g.known[`s${b.spec.id}`] = 1; g.ledger.add({ type: 'gather', n: g.body.world.n, kind: 'life', species: b.spec.id, seed: b.spec.seed, depth: 1, self: g.self.seed }); g.face.tell(g.face.nameSpecies(b.spec, g.body.world)); g.bus.emit('scanned', { being: b, spec: b.spec, ideas }); this.ideas(ideas, 0.9); g.save(); return true;
+    this.stop(); this.C.known[`b${b.spec.id}`] = { life: true, role: b.spec.role }; const ideas = this.C.scanned(b.spec.role); g.known[`s${b.spec.id}`] = 1; g.ledger.add({ type: 'gather', n: g.body.world.n, kind: 'life', species: b.spec.id, seed: b.spec.seed, depth: 1, self: g.self.seed }); b.flash = 1; g.ui?.hud?.logged.show({ spec: b.spec, name: g.face.nameSpecies(b.spec, g.body.world) }); g.fxs?.play?.('ring', { pos: b.pos, chord: b.spec.chord, clean: 0.2, scale: 0.6 }); g.fxs?.play?.('gather', { pos: b.pos, colors: b.spec.colors, chord: b.spec.chord }); g.bus.emit('scanned', { being: b, spec: b.spec, ideas }); this.ideas(ideas, 2.4); g.save(); return true;
   }
 
   // ---- what one has

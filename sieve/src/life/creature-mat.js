@@ -28,7 +28,7 @@ const FRAG = `
     else if (kind == 6) { float r = texture(tNoise, q * 0.055 + vI3.w).r; k = smoothstep(0.05, 0.02, abs(r - 0.62)); }
     k *= pt; alb = mix(alb, vI2.rgb, k); glow += k * vI1.y;
   }
-  glow *= vI1.x;
+  glow *= vI1.x; alb = mix(alb, vec3(1.0, 0.93, 0.82), vI1.z * 0.7); glow += vI1.z * 0.9;      // z: caught by the scanner
   if (thin > 0.02) { float nl = dot(N, uSunDir); if (nl < 0.0) N = normalize(N - uSunDir * (1.7 * nl * min(1.0, thin * 1.4))); wrap = mix(wrap, 0.75, thin); alb = mix(alb, alb * alb * 1.6 + alb * 0.25, thin * 0.4); }
   if (thin > 0.6) { float fr = pow(1.0 - abs(dot(normalize(vN), normalize(vP))), 1.6); if (mix(1.0, 0.34 + 0.66 * fr, (thin - 0.6) * 2.5) <= by) discard; }
   { float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vP))), 3.0); alb += (alb * 0.9 + 0.10) * rim * (1.0 - min(1.0, thin * 1.5)); }      // a pale edge, so that a body stands out from the grass

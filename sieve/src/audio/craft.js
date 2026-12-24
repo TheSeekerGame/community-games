@@ -153,7 +153,8 @@ export class Craft {
   _shut(tau = 0.09) { const G = this.rigs.scan, now = this.now; this.eye = null; if (!G) return; G.on = false; G.quietAt = now; to(G.out.gain, 0, now, tau); }
   scanned(d) {
     const K = this.K, now = this.now, t = now + 0.03, T = ranked(chordIn(d.spec || d.being)), f = near(T[0] ?? STILL, 294), pan = this.S._pan({ pos: d.being?.pos || d.pos }) * 0.4, C = spread([f, near(T[1] ?? TIDE, f * 1.45), near(T[0] ?? STILL, f * 2), near(T[2] ?? TIDE, f * 2.8)], 0.45); if (this.eye) this._shut(0.2);
-    this.say(hum, f / 2, { when: t, a: 0.12, h: 0.2, r: 2.4, gain: 0.055, hall: 0.4, pan: pan * 0.5, dest: K.here }); this.say(felt, f, { when: t, gain: 0.08, pan, hall: 0.9, dest: K.here }); C.forEach((x, i) => petal(K, x, { when: t + 0.05 + i * 0.12, a: 0.07, r: 1.7, gain: 0.03 / (1 + i * 0.2), pan: clamp(pan + (i % 2 ? 0.35 : -0.25) * i * 0.6, -1, 1), bright: 1500, hall: 1.1, dest: K.here })); this.speakAt = now + 1.25;
+    this.S.dim(0.75, 0.4, 1.2, 2); this.shot('stud', { gain: 0.1, rate: 1.5, lp: 3000, pan, when: now }); this.shot('tick', { gain: 0.08, rate: 1.2, lp: 3400, pan, when: now + 0.07 });      // it is caught, as in a camera, and then its tones run up
+    this.say(hum, f / 2, { when: t, a: 0.06, h: 0.3, r: 2.6, gain: 0.07, hall: 0.4, pan: pan * 0.5, dest: K.here }); this.say(felt, f, { when: t, gain: 0.11, pan, hall: 0.9, dest: K.here }); this.say(felt, f * 2, { when: t + 0.1 * C.length, gain: 0.07, pan, hall: 1, dest: K.here }); C.forEach((x, i) => petal(K, x, { when: t + 0.05 + i * 0.1, a: 0.03, r: 1.9, gain: 0.05 / (1 + i * 0.2), pan: clamp(pan + (i % 2 ? 0.35 : -0.25) * i * 0.6, -1, 1), bright: 1500, hall: 1.1, dest: K.here })); this.speakAt = now + 1.25;
   }
 
   // ---------------------------------------------------------------- it comes to mind

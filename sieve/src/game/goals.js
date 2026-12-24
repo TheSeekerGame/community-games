@@ -2,7 +2,7 @@
 // counts too, and is not asked for again. Kept in the save, in game.known.goals.
 //
 //   new Goals(game)      update(dt) ten times in four seconds is enough, it paces itself
-//   goals.hud()          { id, text, how: [{ key, hold, text, count }], done } | null         goals.page()   { list: [{ text, done, here }], more } for the pause menu
+//   goals.hud()          { id, text, how: [{ key, hold, text, count }], done, ask: { text, count } } | null         goals.page()   { list: [{ text, done, here }], more } for the pause menu
 // Says `goal` { kind: id, text } on the bus when the one on the screen is done.
 import { PLANS } from '../craft/plans.js';
 import { edible } from '../craft/cook.js';
@@ -55,6 +55,10 @@ export class Goals {
     if (q.plan) how = !s || s.ready ? [{ text: 'Workshop, in the ship' }] : s.slots.filter((x) => !x.full).map((x) => { const [p, v] = Object.entries(x.needs)[0]; return { text: `${fromWhat(p, v)}, ${p} ${v}`, count: `${x.have}/${x.n}` }; }); else how = q.how(g);
     const n = q.of?.(g); return { id: q.id, text: n ? `${q.text} ${n[0]}/${n[1]}` : q.text, done: false, how: how.map((h) => ({ text: h.text, count: h.count || '', hold: !!h.hold && !touch, key: touch || !h.key ? '' : pad ? h.pad : h.key })) };
   }
-  hud() { return this.flash ? { id: 'done', text: this.flash.text, how: [], done: true } : this.o || null; }
-  page() { const at = this.at?.id, C = this.g.work.C, main = new Set(GOALS.map((q) => q.plan)); return { list: GOALS.filter((q) => !q.when || q.when(this.g) || this.done[q.id]).map((q) => ({ text: q.text, done: !!this.done[q.id], here: q.id === at })), more: C.ideas.filter((p) => !main.has(p)).map((p) => ({ text: named(p), done: built(this.g, p), here: at === `make-${p}` })) }; }
+  // an old machine's request stands under the goal, or in its place when there is none left
+  hud() {
+    const o = this.flash ? { id: 'done', text: this.flash.text, how: [], done: true } : this.o || null, a = this.g.work.asked; if (!a) return o; const count = `${a.have}/${a.n}`; if (!o) return { id: 'ask', text: `Old machine wants ${a.prop} ${a.v}`, how: [{ text: fromWhat(a.prop, a.v), count, hold: false, key: '' }], done: false }; return { ...o, ask: { text: `Old machine: ${a.prop} ${a.v}`, count } };
+  }
+  _asks() { const g = this.g, L = []; for (const w of Object.values(g.worlds || {})) for (const id in w.asks || {}) { const a = w.asks[id]; if (!a.done) L.push({ text: `${g.face._eco?.(w.n)[0]?.name || 'Old machine'}: ${a.p} ${a.v}, ${a.k}/${a.n}`, done: false, here: false }); } return L.slice(-12); }
+  page() { const at = this.at?.id, C = this.g.work.C, main = new Set(GOALS.map((q) => q.plan)); return { list: GOALS.filter((q) => !q.when || q.when(this.g) || this.done[q.id]).map((q) => ({ text: q.text, done: !!this.done[q.id], here: q.id === at })), more: C.ideas.filter((p) => !main.has(p)).map((p) => ({ text: named(p), done: built(this.g, p), here: at === `make-${p}` })), asks: this._asks() }; }
 }

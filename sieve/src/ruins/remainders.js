@@ -10,6 +10,8 @@
 //   R.readable(pos, 2.6), R.seat(pos, 2.2) -> the nearest one in reach, or null
 //   R.lights -> [{ pos, radius, color }] lamps lit now, nearest first (for the shared light slots)
 //   R.pointTo = (pos) => [x, y, z] | null   what a woken machine points at (else the nearest landmark)
+//   R.fed = (id) => bool   machines that were given what they want (game/work.js): these wake for anybody
+//   R.machines(pos, r) -> [{ id, pos, site }]     R.next(pos, not) -> { id, pos } of the nearest other machine that `not(id)` lets through, or null
 //   R.pointer -> { from, to, on 0..1 } while a machine is awake
 //   R.clearings -> [{ pos, r }] ground that plants should leave alone; if the planet has keepClear(pos, r) it is told
 //   says on the bus: 'remainder-near' { place }, 'machine-wake' { pos, place }, 'machine-sleep'
@@ -202,7 +204,7 @@ export class Remainders {
     for (const [id, o] of this.live) {
       if (!o.meshes) continue; o.dist = Math.hypot(p[0] - o.pos[0], p[1] - o.pos[1], p[2] - o.pos[2]); o.seen = Math.min(1, o.seen + dt * 0.7); const f = o.seen * (1 - smooth(FAR * 0.82, FAR, o.dist)); o.k = clamp(o.k + (o.dist < NEAR ? dt : -dt) * 1.6, 0, 1); const [a, b] = o.meshes, g = GLOW(n);
       a.visible = o.k > 0; b.visible = o.k < 1 && f > 0; a.material.uniforms.uDissolve.value = Math.min(o.k, f); b.material.uniforms.uDissolve.value = f; a.material.uniforms.uGlow.value = b.material.uniforms.uGlow.value = g; cast(a, a.visible && o.dist < 90); key += id;
-      if (o.engine) { const m = o.engine; m.mesh.visible = o.dist < 260; m.mesh.material.uniforms.uDissolve.value = f; const near = o.dist < 60 ? Math.hypot(p[0] - m.pos[0], p[1] - m.pos[1], p[2] - m.pos[2]) : 99, on = near < (m.awake ? 26 : 13) && (player.self?.level?.(SPARK) ?? 0) >= 2; if (on !== m.awake) { m.awake = on; this.bus?.emit(on ? 'machine-wake' : 'machine-sleep', { pos: m.pos, place: o }); if (on) m.target = this._target(m.pos); } m.on = clamp(m.on + (on ? dt * 0.5 : -dt * 0.35), 0, 1); m.mesh.material.uniforms.uGlow.value = g * (0.04 + m.on * (1.1 + 0.25 * Math.sin(t * 2.1) * m.on)); if (m.on > 0) wake = m; }
+      if (o.engine) { const m = o.engine; m.mesh.visible = o.dist < 260; m.mesh.material.uniforms.uDissolve.value = f; const near = o.dist < 60 ? Math.hypot(p[0] - m.pos[0], p[1] - m.pos[1], p[2] - m.pos[2]) : 99, on = near < (m.awake ? 26 : 13) && ((player.self?.level?.(SPARK) ?? 0) >= 2 || !!this.fed?.(id)); if (on !== m.awake) { m.awake = on; this.bus?.emit(on ? 'machine-wake' : 'machine-sleep', { pos: m.pos, place: o }); if (on) m.target = this._target(m.pos); } m.on = clamp(m.on + (on ? dt * 0.5 : -dt * 0.35), 0, 1); m.mesh.material.uniforms.uGlow.value = g * (0.04 + (this.fed && o.dist < 90 && !this.fed(id) ? 0.3 + 0.26 * Math.sin(t * 1.7) : 0) + m.on * (1.1 + 0.25 * Math.sin(t * 2.1) * m.on)); if (m.on > 0) wake = m; }
       if (o.dist < 22 && !o.met) { o.met = true; this.bus?.emit('remainder-near', { place: o }); }
     }
     this._point(dt, t, wake); if (key !== this.key) { this.key = key; this._light(p); }
@@ -230,6 +232,8 @@ export class Remainders {
     P.on = m.on * smooth(0.5, 0.06, turned); for (let i = 0; i < 3; i++) { P.from[i] = this.beamAt[i] = m.pos[i] + F.y[i] * 1.72; P.to[i] = m.target[i]; } this.beam.visible = P.on > 0.01; this.bu.uOn.value = P.on; this.bu.uDir.value.set(...G.z); this.bu.uUp.value.set(...F.y);
   }
   near(pos, r, out = []) { out.length = 0; for (const m of this.live.values()) { if (!m.meshes || m.dist > r + 30) continue; for (const k of [m.reads, m.seats]) for (const s of k) if (Math.hypot(pos[0] - s.pos[0], pos[1] - s.pos[1], pos[2] - s.pos[2]) < r) out.push(s); } return out; }
+  machines(pos, r, out = []) { out.length = 0; for (const m of this.live.values()) if (m.engine && Math.hypot(pos[0] - m.engine.pos[0], pos[1] - m.engine.pos[1], pos[2] - m.engine.pos[2]) < r) out.push({ id: m.id, pos: m.engine.pos, up: m.engine.F.y, site: m.site }); return out; }
+  next(pos, not) { const u = norm(pos), d = (s) => (s.dir[0] - u[0]) ** 2 + (s.dir[1] - u[1]) ** 2 + (s.dir[2] - u[2]) ** 2; for (const s of this.cells.near(u, 6000, []).filter((s) => s.machine && !not(s.id)).sort((a, b) => d(a) - d(b)).slice(0, 8)) if (this._settle(s)) return { id: s.id, pos: s.pos }; return null; }
   places(pos, r) { const o = []; for (const m of this.live.values()) if (m.meshes && Math.hypot(pos[0] - m.pos[0], pos[1] - m.pos[1], pos[2] - m.pos[2]) < r) o.push(m); return o; }
   _best(key, pos, r) { let best = null, bd = r; for (const m of this.live.values()) for (const s of m[key]) { const d = Math.hypot(pos[0] - s.pos[0], pos[1] - s.pos[1], pos[2] - s.pos[2]); if (d < bd) { bd = d; best = s; } } return best; }
   readable(pos, r = 2.6) { return this._best('reads', pos, r); }

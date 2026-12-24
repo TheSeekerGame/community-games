@@ -12,6 +12,7 @@ import { makeWorld } from '../universe/world.js';
 import { makeSystem } from '../universe/system.js';
 import { ecologyOf } from '../essence/ecology.js';
 import { ABOARD } from './acts.js';
+import { isGift } from '../craft/asks.js';
 import { PLANS } from '../craft/plans.js';
 import { fits } from '../craft/bench.js';
 import { kindOf, propsOf, tintOf } from '../craft/matter.js';
@@ -26,6 +27,7 @@ void HOLDS;
 // a line of help, once each, the first time it would help
 const HINT_ON = { 'left-note': null, drink: 'ringed', invite: 'companion', fold: 'chart', 'gate-cross': 'otherside', 'gate-done': 'star', 'hold-rim': 'hold' };
 const GIFT_HINT = [null, { 1: 'swim' }, null, null, { 1: 'glide' }, { 2: 'step' }, { 2: 'climb' }, { 1: 'run' }];
+const leftBy = (id) => (isGift({ species: id }) ? 'given by old machines' : 'a few ruins, on any world');
 const alive = (s) => !!s.medium || s.role === 'singular';
 const EARLY = { plant: ['pick', false], cut: ['cut', true], life: ['scan', true] };
 const VERB = { scrap: ['take', false], cut: ['cut', true], plant: ['gather', true], graft: ['gather', true], answer: ['gather', true], singular: ['ring', true], being: ['record its call', true], offer: ['listen', false], read: ['read', false], seat: ['sit', false], water: ['cast a line', false], echo: ['record it', true], cache: ['ring it up', true], grown: ['take it', true], button: ['take it', true], ghost: ['', false], crew: ['listen', false] };
@@ -74,11 +76,11 @@ export class Face {
   // everything one has had in hand, the newest first, as the book tells it: what grows or lies in worlds, what others left, what one has made
   materials() {
     const g = this.g, C = g.work.C, here = g.body?.world, out = [], had = new Set(); for (const s of this.species()) { if (!s.world || alive(s.spec)) continue; const k = kindOf(s.spec); had.add(String(s.spec.id)); out.push({ item: { kind: k, seed: s.spec.seed, species: s.spec.id, chord: s.spec.chord, colors: s.spec.colors, tint: tintOf(s.spec, s.world), props: propsOf(s.spec), name: s.name }, where: `${s.place}, ${whereOf(s.spec, s.world)}`, here: !!here && here.seed === s.world.seed }); }
-    const made = []; for (const [id, x] of Object.entries(C.known)) if (x.props && !had.has(id) && (x.refined || x.kind === 'scrap')) made.push({ item: { kind: x.kind, seed: +id, species: +id, chord: [1, 0, 0, 0, 0, 0, 0, 0], tint: x.tint, props: x.props, name: x.name, refined: x.refined }, where: x.kind === 'scrap' ? 'a few ruins, on any world' : '', of: x.of || null, here: false });
+    const made = []; for (const [id, x] of Object.entries(C.known)) if (x.props && !had.has(id) && (x.refined || x.kind === 'scrap')) made.push({ item: { kind: x.kind, seed: +id, species: +id, chord: [1, 0, 0, 0, 0, 0, 0, 0], tint: x.tint, props: x.props, name: x.name, refined: x.refined }, where: x.kind === 'scrap' ? leftBy(+id) : '', of: x.of || null, here: false });
     return [...made.reverse(), ...out].map((x) => ({ ...x, ...this.good(x.item) }));
   }
   good(it) { const C = this.g.work.C, uses = C.ideas.filter((id) => PLANS[id].slots.some((s) => fits(s, it))).map((id) => PLANS[id].name), p = propsOf(it), top = strongest(it); return { uses: uses.length > 4 ? [...uses.slice(0, 4), `${uses.length - 4} more`] : uses, gives: helps(it) && p[top] > 2 ? `${top}, up to ${p[top]}` : '' }; }
-  matter(it) { const g = this.g; if (!g.early || !it || it.kind === 'water') return null; const x = it.kind === 'scrap' || it.refined ? null : this.species().find((s) => s.spec.id === it.species); return { where: x ? `${x.place}, ${whereOf(x.spec, x.world)}` : it.kind === 'scrap' ? 'a few ruins, on any world' : '', of: it.of, ...this.good(it) }; }
+  matter(it) { const g = this.g; if (!g.early || !it || it.kind === 'water') return null; const x = it.kind === 'scrap' || it.refined ? null : this.species().find((s) => s.spec.id === it.species); return { where: x ? `${x.place}, ${whereOf(x.spec, x.world)}` : it.kind === 'scrap' ? leftBy(it.species) : '', of: it.of, ...this.good(it) }; }
   contents() { this.g.home?.refresh(); }
   // walked away from what is written there: its words go too
   _leftStone() { const g = this.g, r = this.readAt; if (!r) return; const w = g.walker; if (g.mode !== 'foot' || len(sub(r.pos, w.pos)) > r.far) { this.readAt = null; g.ui?.hud?.speech?.leave?.(); } }

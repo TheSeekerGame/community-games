@@ -89,6 +89,7 @@ The rules behind the late game (doors, lamps, the other side):
   and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `cook.js`
   (meals); looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
 - About the ship on foot: the eye asks how much of the way back from the head is free of the hull (`controller.js meet()`, never from where it is now), the doorposts are rounded (`slide()`), and on the ground the belly itself stops one (`duck()`), not what stands in the cabin. Tests: `dev/eye.test.mjs`, `dev/door.test.mjs`.
+- Old machines (`ruins/remainders.js`, about one small place in five): each wants so many pieces of one property, once, and gives a matter with two properties at 5. Rules `craft/asks.js`; `work.ask()`, `offer()`, `feed()`; kept in `memory.asks`; the sign over it `ui/asked.js`. Answered, it wakes, points at the next one (`Remainders.next`) and puts that on the map. Test: `dev/asks.test.mjs`.
 - Materials: rules of refining `craft/refine.js`, scrap `craft/scrap.js` (drawn by `ruins/scrap.js`), the book's page `ui/materials.js`, the workshop's page `ui/refine.js`, a material in words `ui/matter.js`. A material chosen in the book
   (`craft.track`) wears a sign after a scan, `work._look()`. Hard, live and clear 5 do not exist by the first sun: only at others, or as scrap. Test: `dev/refine.test.mjs`.
 - Where things lie: `rocky()` in `planet/terrain.js` says how much bare rock there is (ranges, high ground, steep sides); minerals with `niche.geo: [plains, mountains]`
@@ -136,6 +137,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `scanned` | `{ being, spec, ideas }` it is known now |
 | `idea` | `{ plan }` a new shape in the analyser |
 | `built` | `{ gear, was }` something was made |
+| `machine-fed` | `{ kind, left, pos }` an old machine was given something; left 0: all it wants |
 | `refined` | `{ item, prop }` three pieces and one became two better ones |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `meal` | `{ meal, on }` eaten, or it has worn off |

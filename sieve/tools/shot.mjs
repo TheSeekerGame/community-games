@@ -9,7 +9,8 @@
 //          if the page sets window.READY = false early, else just the load event.
 // --eval   runs after ready (async allowed: "await ..." works), result printed as JSON.
 // --steps  a JSON array: [{ "eval": "js", "wait": 500, "shot": "a.png" }, ...]: one page,
-//          many pictures. Much cheaper than many runs.
+//          many pictures. Much cheaper than many runs. In a step also: "click" or "hover": a selector or [x, y], with a real mouse;
+//          "press": a key code as KeyE, on a real keyboard. A page can hear these wrongly when it hears calls from "eval" rightly.
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile, readFile, mkdir } from 'node:fs/promises';
 import { writeFileSync, readFileSync, unlinkSync } from 'node:fs';
@@ -98,6 +99,11 @@ try {
   if (opt.eval) console.log('eval:', JSON.stringify(await js(opt.eval)));
   await sleep(Number(opt.wait ?? 600));
   if (opt.steps) for (const s of JSON.parse(await readFile(opt.steps, 'utf8'))) {
+    const to = s.click || s.hover; if (to) {
+      const p = Array.isArray(to) ? to : await js(`(() => { const e = document.querySelector(${JSON.stringify(to)}); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); if (!p) { failed = true; console.log(`nothing to click: ${to}`); continue; }
+      const m = (type, more = {}) => send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], ...more }); await m('mouseMoved'); if (s.click) { await m('mousePressed', { button: 'left', buttons: 1, clickCount: 1 }); await m('mouseReleased', { button: 'left', clickCount: 1 }); }
+    }
+    if (s.press) { const k = { code: s.press, key: s.press.replace(/^Key|^Digit/, '').toLowerCase(), windowsVirtualKeyCode: s.press.length < 7 ? s.press.at(-1).charCodeAt(0) : 0 }; await send('Input.dispatchKeyEvent', { type: 'keyDown', ...k }); await sleep(60); await send('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); }
     if (s.eval) { const v = await js(s.eval); if (v !== undefined && v !== null) console.log('eval:', JSON.stringify(v)); }
     await sleep(s.wait ?? 300);
     if (s.shot) await shot(s.shot);

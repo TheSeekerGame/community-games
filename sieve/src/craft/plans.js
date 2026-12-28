@@ -25,10 +25,6 @@ export const PLANS = {
     name: 'lamp', idea: { prop: 'live', least: 2 }, slots: [{ id: 'core', needs: { live: 2 }, n: 2 }, { id: 'glass', needs: { clear: 1 }, n: 2 }],
     does(p) { return { light: 1 + 0.35 * P(p, 'core').live + 0.12 * P(p, 'glass').clear }; },
   },
-  bag: {
-    name: 'satchel', idea: { scan: 'grazer' }, slots: [{ id: 'frame', needs: { springy: 2 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 4 }, { id: 'cloth', needs: { light: 3 }, not: ['wood', 'crystal'], n: 6 }],
-    does(p) { return { room: 8 + 2 * P(p, 'frame').springy + P(p, 'cloth').light }; },
-  },
   scanner: {
     name: 'scanner', idea: { prop: 'clear', least: 3 }, slots: [{ id: 'lens', needs: { clear: 4 }, n: 3 }, { id: 'coil', needs: { live: 3 }, n: 3 }],
     does(p) { return { level: 2, far: 60 + 14 * P(p, 'lens').clear, quick: 1 + 0.12 * P(p, 'coil').live }; },
@@ -54,7 +50,7 @@ export const PLANS = {
     does(p) { return { speed: 1 + 0.35 * P(p, 'core').live + 0.1 * P(p, 'core').clear }; },
   },
   jets: {
-    name: 'thrusters', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'nozzle', needs: { hard: 4 }, n: 10 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
+    name: 'thrusters', group: 'ship', idea: { made: 'drive' }, slots: [{ id: 'nozzle', needs: { hard: 4 }, n: 10 }, { id: 'vane', needs: { light: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
     does(p) { return { jet: 1 + 0.1 * P(p, 'nozzle').hard + 0.08 * P(p, 'vane').light }; },
   },
   glove: {
@@ -62,11 +58,11 @@ export const PLANS = {
     does(p) { return { pick: 2 + 0.6 * P(p, 'palm').springy + 0.3 * P(p, 'thread').light }; },      // meters
   },
   radar: {
-    name: 'ship scanner', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'dish', needs: { light: 4 }, n: 8 }, { id: 'lens', needs: { clear: 4 }, n: 5 }],
+    name: 'ship scanner', group: 'ship', idea: { made: 'drive' }, slots: [{ id: 'dish', needs: { light: 4 }, n: 8 }, { id: 'lens', needs: { clear: 4 }, n: 5 }],
     does(p) { return { range: 2000 + 900 * P(p, 'lens').clear + 400 * P(p, 'dish').light }; },      // meters
   },
   cooker: {
-    name: 'cooker', group: 'ship', idea: { made: 'hold' }, slots: [{ id: 'plate', needs: { hard: 4 }, n: 6 }, { id: 'coil', needs: { live: 4 }, n: 4 }],
+    name: 'cooker', group: 'ship', idea: { made: 'bike' }, slots: [{ id: 'plate', needs: { hard: 4 }, n: 6 }, { id: 'coil', needs: { live: 4 }, n: 4 }],
     does(p) { return { long: 1 + 0.15 * P(p, 'coil').live, rich: 1 + 0.08 * P(p, 'plate').hard }; },
   },
   refinery: {
@@ -74,7 +70,7 @@ export const PLANS = {
     does(p) { return { makes: Math.max(3, P(p, 'drum').hard - 1) }; },      // hard 4: three pieces; hard 5: four
   },
   builder: {
-    name: 'builder', idea: { made: 'hold' }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 4 }, { id: 'core', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 2 }],
+    name: 'builder', idea: { made: 'bike' }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 4 }, { id: 'core', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 2 }],
     does(p) { return { reach: 7 + P(p, 'core').live + 0.4 * P(p, 'frame').light }; },      // meters
   },
   // three ways to fight. blade: quick, all round. lance: far and narrow. maul: slow, throws and stuns
@@ -93,10 +89,6 @@ export const PLANS = {
   plating: {
     name: 'plating', group: 'weapons', idea: { made: 'blade' }, slots: [{ id: 'shell', needs: { hard: 4 }, n: 8 }, { id: 'lining', needs: { springy: 3 }, n: 6 }, { id: 'weave', needs: { light: 3 }, n: 6 }],
     does(p) { return { guard: 0.06 + 0.05 * ((P(p, 'shell').hard || 0) - 2), life: 100 + 8 * (P(p, 'lining').springy || 0) + 4 * (P(p, 'weave').live || 0), nimble: 1 + 0.06 * (P(p, 'weave').light || 0) }; },
-  },
-  hold: {
-    name: 'cargo hold', group: 'ship', idea: { made: 'cutter' }, slots: [{ id: 'rib', needs: { hard: 3 }, n: 8 }, { id: 'panel', needs: { springy: 2 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
-    does(p) { return { store: 14 + 2 * P(p, 'rib').hard + 2 * P(p, 'panel').light }; },
   },
 };
 for (const k in PLANS) PLANS[k].id = k;

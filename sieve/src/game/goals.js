@@ -32,12 +32,11 @@ export const GOALS = [
   { id: 'meal', text: 'Cook a meal', on: 'meal', ok: (d) => d.on && d.meal?.key !== 'coffee', how: (g) => [{ text: g.satchel.some(edible) ? 'Cooker, in the ship' : 'Bring fish or plants to the ship' }] },
   { id: 'animal', text: 'Scan an animal', on: 'scanned', has: (g) => knew(g, (x) => x.life), how: () => [{ ...E, hold: true, text: 'stand close' }] },
   { id: 'refine', text: 'Refine a material', on: 'refined', has: (g) => knew(g, (x) => x.refined), how: () => [{ text: 'Workshop, in the ship: Refine' }] },
-  { id: 'hold', text: 'Build a cargo hold', plan: 'hold' },
   { id: 'bike', text: 'Build the hoverbike', plan: 'bike' },
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, how: () => [{ ...H, text: 'get on, outside' }] },
   { id: 'builder', text: 'Build the builder', plan: 'builder' },
   { id: 'dome', text: 'Build a small dome', of: (g) => made(g, ['dome1', 'dome2', 'dome3'], 1), how: () => [{ ...B, text: 'take out the builder, outside' }, { ...E, text: 'build' }] },
-  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Shelf: storage. Table: workshop. Hearth: cooking' }] },
+  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: workshop. Hearth: cooking' }] },
   { id: 'collector', text: 'Build a collector near the dome', of: (g) => made(g, ['collector'], 1), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'machines' }, { text: 'It collects while you are away' }] },
   { id: 'belt', text: 'Join it to a box by belt', has: (g) => (g.known.pieces?.belt || 0) > 0 && (g.known.pieces?.box || 0) > 0, how: () => [{ text: 'Build a box, then the belt' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
@@ -95,9 +94,9 @@ export class Goals {
     this._more(); if (this.done.drive && !this.done.fallen && this.at?.id === 'fallen' && g.hunt) g.hunt.next = Math.min(g.hunt.next, 45); this.first = false; const q = this.now; if (q?.id !== this.at?.id) { this.at = q; g.work.changed = true; if (q?.plan && !g.work.C.ideas.includes(q.plan)) { g.work.C.ideas.push(q.plan); g.work.ideas([q.plan], 1); } }
     this.o = q ? this._say(q) : null;
   }
-  // the longer list: what is reached is paid at once, or as soon as there is room for it
+  // the longer list: what is reached is paid at once
   _more() {
-    const g = this.g; for (const q of MORE) { let n = null; for (const s of q.steps) { const k = `${q.id}-${s}`; if (this.done[k]) continue; n = n ?? q.of(g); if (n < s) break; const i = MORE.indexOf(q) + q.steps.indexOf(s), it = giftItem(i, 3 + 2 * q.steps.indexOf(s)); if (!g.work.keep(it, true)) { this.owed = true; break; } this.done[k] = 1; if (!this.first) { g.bus.emit('goal', { kind: k, text: q.text(s) }); g.bus.emit('notice', { text: `${q.text(s)}: done. You get ${it.count} ${it.name}` }); } break; } }
+    const g = this.g; for (const q of MORE) { let n = null; for (const s of q.steps) { const k = `${q.id}-${s}`; if (this.done[k]) continue; n = n ?? q.of(g); if (n < s) break; const i = MORE.indexOf(q) + q.steps.indexOf(s), it = giftItem(i, 3 + 2 * q.steps.indexOf(s)); g.work.keep(it); this.done[k] = 1; if (!this.first) { g.bus.emit('goal', { kind: k, text: q.text(s) }); g.bus.emit('notice', { text: `${q.text(s)}: done. You get ${it.count} ${it.name}` }); } break; } }
   }
   more() { const g = this.g, L = []; for (const q of MORE) { if (q.when && !q.when(g)) continue; const s = q.steps.find((x) => !this.done[`${q.id}-${x}`]), n = Math.floor(q.of(g)); L.push(s === undefined ? { text: q.text(q.steps[q.steps.length - 1]), done: true, here: false } : { text: `${q.text(s)}${s > 1 ? `, ${Math.min(n, s)}/${s}` : ''}`, done: false, here: false }); } return L.sort((a, b) => a.done - b.done); }
   _say(q) {

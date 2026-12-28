@@ -14,9 +14,9 @@ const more = (v, base = 1) => { const p = Math.round((v / base - 1) * 100); retu
 export const CUTS = ['', 'soft wood, loose stone', 'hard wood, rock, metal', 'hard crystal', 'giant trees'];
 export const ABOUT = {
   cutter: 'Cuts trees, stones and crystals. Hold E.', rod: 'Catches fish. Stand by water and press E. Fish make meals last longer.', lamp: 'Lights the way at night and under water. Press G.',
-  bag: 'You can carry more kinds of things.', scanner: 'F shows what you can gather. Hold E to scan an animal.', boots: 'You jump higher and walk faster.', wing: 'Jump, then hold Space to glide.',
+  scanner: 'F shows what you can gather. Hold E to scan an animal.', boots: 'You jump higher and walk faster.', wing: 'Jump, then hold Space to glide.',
   bike: 'Fast travel on land and over water. Press H anywhere to get on or off.', scooter: 'You carry it with you. Hold Space in water and it pulls you.',
-  drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.', hold: 'Makes the ship bigger: more room in the storage.',
+  drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.',
   builder: 'Build domes, furniture and machines, on any world.', glove: 'Pick one plant and you pick all of its kind around you.', radar: 'The map shows caves, rich veins and old machines.', cooker: 'Your meals last longer and work better.', refinery: 'Refining gives you more pieces.',
   blade: 'A quick weapon. The edge decides which creatures it hurts most.', lance: 'A weapon that reaches far, in a narrow line.', maul: 'A slow, heavy weapon. It throws creatures back and stuns them.', plating: 'Armour. You take less damage and have more health.',
 };
@@ -30,7 +30,6 @@ export const ROWS = {
   cutter: [{ key: 'band', label: 'Cuts', say: (v) => CUTS[v] || '', by: ['hard'] }, { key: 'speed', label: 'Cutting speed', say: (v) => more(v, 0.85), by: ['light', 'live'] }, { key: 'gain', label: 'Pieces', say: (v) => more(v), by: ['clear'] }],
   rod: [{ key: 'far', label: 'Bigger fish', say: (v) => more(v), by: ['light'] }, { key: 'lure', label: 'Wait for a bite', say: (v) => more(1 - v), by: ['live'] }, { key: 'ease', label: 'Easier to pull in', say: (v) => more(1 + v * 2), by: ['springy'] }],
   lamp: [{ key: 'light', label: 'Light', say: (v) => more(v), by: ['live', 'clear'] }],
-  bag: [{ key: 'room', label: 'Kinds you can carry', say: (v) => `${v}`, by: ['springy', 'light'] }],
   scanner: [{ key: 'far', label: 'Range', say: (v) => `${Math.round(v)} m`, by: ['clear'] }, { key: 'quick', label: 'Animal scan', say: (v) => `${(2.2 / v).toFixed(1)} s`, by: ['live'] }],
   boots: [{ key: 'leap', label: 'Jump height', say: (v) => more(v), by: ['springy'] }, { key: 'pace', label: 'Walking speed', say: (v) => more(v), by: ['light'] }],
   wing: [{ key: 'glide', label: 'Glide', say: (v) => (v ? more(v) : 'none'), by: ['light', 'springy'] }],
@@ -45,9 +44,8 @@ export const ROWS = {
   refinery: [{ key: 'makes', label: 'Pieces from refining', say: (v) => `${v}`, by: ['hard'] }],
   blade: weapon(['light'], ['live']), lance: weapon(['light'], ['springy']), maul: weapon(['light', 'live'], []),
   plating: [{ key: 'guard', label: 'Damage taken', say: (v) => `${v > 0 ? '-' : ''}${Math.round(v * 100)}%`, by: ['hard'] }, { key: 'life', label: 'Health', say: (v) => `${Math.round(v)}`, by: ['springy', 'live'] }, { key: 'nimble', label: 'Dash again sooner', say: (v) => more(v), by: ['light'] }],
-  hold: [{ key: 'store', label: 'Places in storage', say: (v) => `${v}`, by: ['hard', 'light'] }],
 };
-const BARE = { reach: 0, pick: 0, range: 0, long: 1, rich: 1, makes: 2, room: 10, store: 12, glide: 0, lure: 0, ease: 0, speed: 1, light: 1, far: 1, good: 0, guard: 0, life: 100, nimble: 1 };
+const BARE = { reach: 0, pick: 0, range: 0, long: 1, rich: 1, makes: 2, glide: 0, lure: 0, ease: 0, speed: 1, light: 1, far: 1, good: 0, guard: 0, life: 100, nimble: 1 };
 export const none = (plan, key) => (key === 'reach' && WEAPONS.has(plan) ? 1 : plan === 'bike' ? { speed: 6.8, leap: 0 }[key] : BARE[key] ?? 1);
 // where such matter usually comes from
 export const fromWhat = (prop, n) => ({ hard: n > 3 ? 'metal' : 'loose stone', light: 'plants', springy: 'wood, reeds', live: 'metal, crystal', clear: 'crystal' }[prop]);
@@ -69,7 +67,7 @@ export function ladder(plan, slot, picks = {}) {
   const s = PLANS[plan].slots.find((x) => x.id === slot), own = picks[slot] || least(s), out = []; for (const prop of Object.keys(REST)) { const from = s.needs[prop] || 0, L = []; for (let v = from; v < 6; v++) L.push(stats(plan, { ...picks, [slot]: { ...own, [prop]: v } })); for (const q of ROWS[plan]) { const steps = L.map((x) => q.say(x[q.key])); if (new Set(steps).size > 1) out.push({ prop, key: q.key, label: q.label, least: from, steps, main: from > 0 }); } } return out.sort((a, b) => b.main - a.main);
 }
 // where each is looked for first: the thing whose number says it best
-const FIRST = { hard: ['cutter head', 'cooker plate', 'jets nozzle', 'refinery drum', 'hold rib'], live: ['bike engine', 'drive core', 'scooter motor', 'cutter head', 'lamp core', 'builder core'], springy: ['boots sole', 'bike seat', 'glove palm', 'wing spar', 'bag frame', 'cutter grip', 'rod shaft', 'hold panel'], light: ['bike frame', 'boots strap', 'cutter grip', 'wing skin', 'bag cloth', 'hold panel', 'glove thread', 'rod line'], clear: ['scanner lens', 'radar lens', 'lamp glass', 'cutter head'] };
+const FIRST = { hard: ['cutter head', 'cooker plate', 'jets nozzle', 'refinery drum'], live: ['bike engine', 'drive core', 'scooter motor', 'cutter head', 'lamp core', 'builder core'], springy: ['boots sole', 'bike seat', 'glove palm', 'wing spar', 'cutter grip', 'rod shaft'], light: ['bike frame', 'boots strap', 'cutter grip', 'wing skin', 'glove thread', 'rod line'], clear: ['scanner lens', 'radar lens', 'lamp glass', 'cutter head'] };
 const num = (t) => (t === 'normal' ? [0, '%'] : (/^([+-]?[\d.]+)(.*)$/.exec(t) || []).slice(1)), more2 = (a, b) => { const [x, u] = num(a), [y, w] = num(b); if (x === undefined || y === undefined || (u !== w)) return b; const d = +(y - x).toFixed(1); return `${d > 0 ? '+' : ''}${d}${w}`; };
 // two of those, before and after: the number that changed, once
 export function changed(a, b) { const f = (t) => /^(.*?: .*?)([+-]?[\d.]+)(.*)$/.exec(t || ''), x = f(a), y = f(b); return x && y && x[1] === y[1] && x[3] === y[3] && x[2] !== y[2] ? `${x[1]}${x[2]} \u2192 ${y[2]}${y[3]}` : b; }

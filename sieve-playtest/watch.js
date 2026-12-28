@@ -21,10 +21,16 @@ export function device(gl = null) {
 }
 export const me = () => { const m = store.get(ME); if (m?.sk) return m; const b = crypto.getRandomValues(new Uint8Array(32)); b[0] &= 127; const n = { sk: Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''), visits: 0 }; store.set(ME, n); return n; };
 
+// which game this really is: the page may be new and the game's files still old ones out of the browser's memory. When were the files made that are in use, the oldest and the newest of them, in seconds; [] when nobody can say
+export async function filesOf(names, get = (u) => fetch(u, { cache: 'force-cache' })) {
+  const all = names.filter((u) => /\/src\/.*\.js$/.test(u.split('?')[0])), step = Math.max(1, all.length / 24), some = []; for (let i = 0; i < all.length; i += step) some.push(all[Math.floor(i)]);
+  const T = (await Promise.all(some.map(async (u) => { try { const r = await get(u), t = Date.parse(r.headers.get('last-modified') || ''); r.body?.cancel?.(); return t / 1000; } catch { return NaN; } }))).filter((t) => t > 0); return T.length ? [Math.min(...T), Math.max(...T)] : [];
+}
+
 export class Watch {
-  constructor(g, post, { version = '' } = {}) {
+  constructor(g, post, { version = '', files = [] } = {}) {
     this.g = g; this.post = post; this.t0 = performance.now(); const m = me(); m.visits++; store.set(ME, m); this.s = Math.random().toString(36).slice(2, 7); this.n = 0; this.rows = []; this.by = new Map(); this.sums = {}; this.sent = 0; this.f = { n: 0, t: 0, worst: 0 }; this.gone = 0; this.at = null; this.idle = 0; this.errs = new Set(); this.off = false; this.last = 0;
-    this.info = { ...device(g.pipe?.renderer?.getContext?.()), v: version, visit: m.visits, save: g.saved ? 1 : 0 };
+    this.info = { ...device(g.pipe?.renderer?.getContext?.()), v: version, f: files, visit: m.visits, save: g.saved ? 1 : 0 };
     // what an earlier visit could not send any more: a tab that died says so here, because it never said goodbye
     this.out = (store.get(BOX) || []).filter((p) => p?.r); for (const p of this.out) if (p.open) { delete p.open; if (p.r[p.r.length - 1]?.[0] !== 'hide') p.r.push(['cut-short', p.r.reduce((a, r) => Math.max(a, +r[1] || 0), p.t)]); } this.out = this.out.filter((p) => p.r.length); for (const p of this.out) this.post({ n: `${p.s}.${p.n}`, data: p }); this.keep();
     this.stop = g.bus.on('*', (type, d) => this.event(type, d)); const err = (x) => this.error(x); this.h = [['error', (e) => err(e.error ? told(e.error) : e.message)], ['unhandledrejection', (e) => err(told(e.reason))], ['pagehide', () => this.leave()], ['keydown', () => { this.idle = 0; }], ['pointerdown', () => { this.idle = 0; }], ['pointermove', () => { this.idle = 0; }]]; for (const [k, f] of this.h) addEventListener(k, f, true);

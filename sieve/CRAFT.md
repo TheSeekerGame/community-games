@@ -27,9 +27,9 @@ tools open what could not be taken before; everything shown, not told; it all lo
 
 ## Rules, done: `src/craft/matter.js` `plans.js` `bench.js` (read their headers), `dev/craft.test.mjs`
 Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear. On the screen `live` is called electric (`word()` in matter.js); a place that every metal or crystal fits names only the kind (`wanted()` in uses.js).
-Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, bag, scanner, boots, wing; vehicles `bike`, `scooter`;
-parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands faster), `hold` (more room in the storage). A plan may come from another: `idea: { made }`.
-What is in the storage can be built with too, from the workshop.
+Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, scanner, boots, wing; vehicles `bike`, `scooter`;
+parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands faster). A plan may come from another: `idea: { made }`.
+The satchel has no end: a limit only got in the way. There is no storage aboard; what an older journey kept there is carried (`Work._oneBag()`).
 An item: as in `essence/self.js`, and `species` (id of the plant or stone), `count`, `tint` (linear colour), `name`.
 
 ## Cooking, rules done: `src/craft/cook.js`, `dev/cook.test.mjs`

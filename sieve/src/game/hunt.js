@@ -28,7 +28,7 @@ export class Hunt {
   cut(T) { const o = T.hit.find, g = this.g; this.at?.cut(o); g.bus.emit('find', { kind: o.type, pos: o.pos }); if (o.type === 'star') this.next = this._pause(); g.goals.t = 0; }
   take(T) {
     const g = this.g, o = T.find, F = this.at; if (!F || o.taken) return; g.acts.act('reach', 0.8);
-    if (o.type === 'pearl') { if (o.k <= 0.55) { F.shut(o); g.bus.emit('ui-no', {}); g.face.tell('It shut'); return; } const s = matterOf(o.what); if (g.work.full(s)) return; F.take(o); g.bus.emit('picked', { pos: T.pos, item: g.work.gain(s, 1, 0.35) }); }
+    if (o.type === 'pearl') { if (o.k <= 0.55) { F.shut(o); g.bus.emit('ui-no', {}); g.face.tell('It shut'); return; } const s = matterOf(o.what); F.take(o); g.bus.emit('picked', { pos: T.pos, item: g.work.gain(s, 1, 0.35) }); }
     else { const it = nextOf(g.body.world, this.kept) || o.item, had = this.sets.length; this.kept.push(it.id); F.take(o); const set = SETS.find((x) => x.id === it.set), n = KEEPSAKES.filter((k) => k.set === set.id && this.kept.includes(k.id)).length; g.face.tell(`${it.name}, ${set.name.toLowerCase()} set ${n}/4`); if (this.sets.length > had) { g.work.apply(); g.work.later(2.4, () => { g.bus.emit('notice', { text: `${set.name} set complete. ${set.says}` }); g.bus.emit('goal', { kind: `set ${set.id}`, text: set.name }); }); } }
     g.bus.emit('find', { kind: o.type, pos: o.pos }); g.goals.t = 0; g.save();
   }

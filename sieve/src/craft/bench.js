@@ -12,8 +12,9 @@ import { PROPS, propsOf } from './matter.js';
 import { upOf } from './refine.js';
 import { hash2, hashStr } from '../core/hash.js';
 
+// (any: a place that takes everything, best what is most of one thing)
 export const fits = (slot, item) => { if (!item || item.kind === 'water' || item.kind === 'brew' || slot.not?.includes(item.kind)) return false; const p = propsOf(item); return Object.entries(slot.needs).every(([k, v]) => p[k] >= v); };
-const goodFor = (slot, item) => { const p = propsOf(item); return Object.keys(slot.needs).reduce((s, k) => s + p[k] * 10, 0) + PROPS.reduce((s, k) => s + p[k], 0); };
+const goodFor = (slot, item) => { const p = propsOf(item); if (slot.any) return Math.max(...PROPS.map((k) => p[k])) * 10; return Object.keys(slot.needs).reduce((s, k) => s + p[k] * 10, 0) + PROPS.reduce((s, k) => s + p[k], 0); };
 export class Craft {
   constructor(d = null) {
     this.gear = { ...JSON.parse(JSON.stringify(GEAR0)), ...(d?.gear || {}) }; this.ideas = Array.isArray(d?.ideas) ? d.ideas.filter((k) => PLANS[k]) : Object.keys(PLANS).filter((k) => PLANS[k].idea === 'start'); this.known = d?.known || {}; this.rack = Array.isArray(d?.rack) ? d.rack : []; this.seen = new Set(d?.seen || []); this.goal = PLANS[d?.goal] ? d.goal : null; this.passed = new Set(); this.up = null; this.track = d?.track || null;      // track: the material one looks for (ui/materials.js)
@@ -29,7 +30,7 @@ export class Craft {
   shapes(items) {
     const L = this.ideas.map((id) => {
       const plan = PLANS[id], used = new Map(), slots = plan.slots.map((slot) => { const F = items.filter((x) => fits(slot, x)).sort((a, b) => goodFor(slot, b) - goodFor(slot, a)), left = (x) => (x.count || 1) - (used.get(x) || 0), best = F.find((x) => left(x) >= slot.n) || F.reduce((a, x) => (!a || left(x) > left(a) ? x : a), null), have = best ? Math.max(0, Math.min(slot.n, left(best))) : 0; if (best) used.set(best, (used.get(best) || 0) + have); return { slot: slot.id, needs: slot.needs, n: slot.n, fits: F, best, have, full: have >= slot.n }; });
-      const ready = slots.every((s) => s.full), picks = Object.fromEntries(slots.map((s) => [s.slot, s.best])), now = this.gear[id]?.stats, then = ready ? this.preview(id, picks) : null, better = !now ? true : ready ? Object.keys(then).some((k) => then[k] > now[k] + 1e-6) : false; return { plan: id, fresh: !this.seen.has(id), slots, ready, better, owned: !!this.gear[id] };
+      const ready = slots.every((s) => s.full), picks = Object.fromEntries(slots.map((s) => [s.slot, s.best])), now = this.gear[id]?.stats, then = ready ? this.preview(id, picks) : null, better = !now ? true : ready ? Object.keys(then).some((k) => k !== 'good' && then[k] > now[k] + 1e-6) : false; return { plan: id, fresh: !this.seen.has(id), slots, ready, better, owned: !!this.gear[id] };
     });
     const at = (s) => (s.plan === 'cutter' && this.basic ? -9 : 0) + (s.ready && s.better ? 0 : s.ready ? 3 : 1) + (s.owned && !s.ready ? 0.5 : 0) - s.slots.reduce((a, q) => a + q.have / q.n, 0) / s.slots.length * 0.9; return L.sort((a, b) => at(a) - at(b));
   }

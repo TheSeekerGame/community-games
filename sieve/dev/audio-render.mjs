@@ -21,7 +21,7 @@ export async function renderAll(names, { out, secs = null, low = false, ref = nu
   const o = {}; for (const n of Object.keys(got)) { const x = got[n], m = meta[n] || {}, L = x.length / 2; o[n] = { ch: [x.subarray(0, L), x.subarray(L)], rate: m.rate || rate, ...m }; } o.meta = meta; return o;
 }
 // what each scene may be: quietest and loudest (LUFS), how much must lie under 1.3 kHz (%)
-const WANT = { silent: [-34, -24, 90], snow: [-33, -22, 60], moon: [-34, -22, 90], rain: [-28, -18, 25], storm: [-25, -14, 60], shore: [-29, -18, 60], sit: [-22, -15, 97], sitdeep: [-25, -15, 95], walkers: [-34, -20, 85], counters: [-34, -20, 85], roof: [-27, -18, 90], ring: [-27, -16, 90], fold: [-26, -17, 95], creatures: [-29, -18, 70], default: [-30, -18, 80] };
+const WANT = { silent: [-34, -24, 90], fight: [-22, -13, 70], blows: [-34, -18, 60], snow: [-33, -22, 60], moon: [-34, -22, 90], rain: [-28, -18, 25], storm: [-25, -14, 60], shore: [-29, -18, 60], sit: [-22, -15, 97], sitdeep: [-25, -15, 95], walkers: [-34, -20, 85], counters: [-34, -20, 85], roof: [-27, -18, 90], ring: [-27, -16, 90], fold: [-26, -17, 95], creatures: [-29, -18, 70], default: [-30, -18, 80] };
 export function check(name, m, r) {
   const bad = [], [scene, solo] = name.split(':'), W = WANT[scene] || WANT.default, no = (c, t) => { if (!c) bad.push(t); }; no(m.bad === 0, 'not a number'); no(m.dc < 5e-4, 'dc ' + m.dc); no(m.peak < -1, 'peak ' + m.peak);
   if (!solo) { no(m.lufs > W[0] && m.lufs < W[1], `loudness ${m.lufs} not in ${W[0]}..${W[1]}`); no(m.under2k > W[2], `only ${m.under2k}% low`); } if (solo === 'music') { no(m.under2k > 95, 'music too bright'); no(m.clicks.filter((c) => c[0] > 1).length === 0, 'clicks in the music'); no(m.width < 1.15, 'too wide ' + m.width);

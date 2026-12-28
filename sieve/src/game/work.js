@@ -69,7 +69,7 @@ export class Work {
   stop(done = false) { const o = this.on; if (!o) return; this.on = null; if (o.what === 'cut') { if (!o.dull) { this.half.set(o.T.hit.id, done ? 0 : o.k); this.g.bus.emit('cut-stop', { done }); } this.view?.beam?.(null); } else this.view?.setTool?.(this.C.gear.cutter); if (this.g.acts.gesture?.name === 'cut') this.g.acts.gesture = null; }
 
   update(dt, t) {
-    this._digest(dt); const g = this.g, w = g.walker, I = g.input; for (let i = this.late.length - 1; i >= 0; i--) if ((this.late[i].s -= dt) <= 0) this.late.splice(i, 1)[0].f(); this.scanned(dt); const o = this.on, out = g.mode === 'foot' && !w.inside; this.view?.show?.(out && !!o); if (out && this.view) this.view.update(dt, t, g.person());
+    this._digest(dt); const g = this.g, w = g.walker, I = g.input; for (let i = this.late.length - 1; i >= 0; i--) if ((this.late[i].s -= dt) <= 0) this.late.splice(i, 1)[0].f(); this.scanned(dt); const o = this.on, out = g.mode === 'foot' && !w.inside; this.view?.show?.(out && (!!o || !!g.sword?.out)); if (out && this.view) this.view.update(dt, t, g.person());
     if (!o) return false; if (!out || I.let('use') || !I.down.has('use')) { this.stop(); return true; } g.acts.lookAt = o.T.pos; const G = g.acts.gesture; if (!G || G.name !== 'cut') g.acts.act('cut', 3); g.acts.gesture.t = 0.4; return o.what === 'life' ? this._life(o, dt) : this._cut(o, dt);
   }
   // the beam goes where one looks; the seam wanders, slowly, over what is being cut
@@ -128,6 +128,7 @@ export class Work {
     for (const h of all) { const n = per.get(h.spec.id) || 0; if (n >= (h.want ? 2 : 1) || h.d < 1.5 || F.some((x) => x.id === h.id)) continue; per.set(h.spec.id, n + 1); const u = norm(h.pos), up = clamp((h.sp.height || h.spec.size) * h.scale * 0.7, 0.3, 2.2); F.push({ id: h.id, pos: h.pos.map((c, i) => c + u[i] * up), d: h.d, t: 0, kind: kindOf(h.spec), band: bandOf(h.spec), tint: tintOf(h.spec, g.body.world), want: h.want }); if (F.length >= 9) break; }
     for (const m of P.parts.ruins?.machines?.(p, R) || []) if (!P.memory.asks?.[m.id]?.done && far(m.pos, p) > 16) F.push({ id: `m${m.id}`, pos: m.pos.map((c, j) => c + m.up[j] * 1.7), d: far(m.pos, p), t: 0, kind: 'machine', band: 0, tint: [0.75, 0.6, 0.35], want: true });
     for (const o of P.parts.finds?.near(p, R * 1.6, []) || []) { const m = o.type === 'vein' ? matterOf(o.kind) : o.type === 'pearl' ? matterOf(o.what) : null; if (o.type !== 'star') F.push({ id: o.id, pos: o.pos.map((c, i) => c + o.up[i] * (o.type === 'vein' ? 2.4 : 0.6)), d: far(o.pos, p), t: 0, kind: o.type === 'vein' ? kindOf(m) : o.type, band: m?.band || 0, tint: m ? m.colors.glow : [0.9, 0.6, 0.3], want: true }); }
+    P.parts.caves?.scan(p, g.goals?.at?.id === 'cave' ? 1000 : Math.max(360, R * 6));      /* caves are found from further off, and more so while one is asked for */
     for (const h of P.parts.scrap?.near(p, R, []) || []) F.push({ id: h.id, pos: h.pos.slice(), d: far(h.pos, p), t: 0, kind: 'scrap', band: 0, tint: scrapItem(h.prop).tint, want: true, heap: h });
     for (const b of P.parts.herd?.near?.(p, R) || []) if (b.spec && !this.C.known[`b${b.spec.id}`] && !per.has(b.spec.id)) { per.set(b.spec.id, 1); F.push({ id: b.id, pos: b.pos, d: far(b.pos, p), t: 0, kind: 'life', band: 0, tint: b.spec.colors?.mark || [0.6, 0.6, 0.6] }); if (F.length >= 12) break; }
   }

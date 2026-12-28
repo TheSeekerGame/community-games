@@ -7,6 +7,11 @@
 //     group: 'vehicles' | 'ship', or a tool. What each is for, in words: uses.js
 //   GEAR0: what one sets out with
 const P = (parts, id) => parts.find((x) => x.slot === id)?.props || {};
+// what a weapon hurts with, in parts: what its edge is made of counts for most, the rest a little (fight/hides.js against)
+export function mixOf(parts) { const o = { hard: 0, light: 0, springy: 0, live: 0, clear: 0 }; let s = 0; for (const x of parts || []) { const k = x.slot === 'edge' ? 1 : 0.14; for (const p in o) { const v = (x.props?.[p] || 0) ** 2 * k; o[p] += v; s += v; } } if (s > 0) for (const p in o) o[p] /= s; else o.hard = 1; return o; }
+const good = (p) => { const m = mixOf(p), K = Object.keys(m); return K.indexOf(K.reduce((a, k) => (m[k] > m[a] ? k : a))); }, top = (q) => Math.max(q.hard || 0, q.light || 0, q.springy || 0, q.live || 0, q.clear || 0), force = (p, a) => a * (0.55 + 0.17 * top(P(p, 'edge')) + 0.11 * (P(p, 'core').live || 0) + 0.08 * (P(p, 'frame').hard || 0));
+// the edge of a weapon takes anything: what it is made of is what it hurts with
+const EDGE = (n) => ({ id: 'edge', any: true, needs: { hard: 0 }, n });
 export const PLANS = {
   cutter: {
     name: 'cutter', idea: 'start', slots: [{ id: 'head', needs: { hard: 3 }, n: 4 }, { id: 'grip', needs: { springy: 2 }, n: 3 }],
@@ -71,6 +76,23 @@ export const PLANS = {
   builder: {
     name: 'builder', idea: { made: 'hold' }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 4 }, { id: 'core', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 2 }],
     does(p) { return { reach: 7 + P(p, 'core').live + 0.4 * P(p, 'frame').light }; },      // meters
+  },
+  // three ways to fight. blade: quick, all round. lance: far and narrow. maul: slow, throws and stuns
+  blade: {
+    name: 'blade', group: 'weapons', idea: { made: 'cutter' }, slots: [EDGE(6), { id: 'core', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 4 }, { id: 'frame', needs: { hard: 3 }, n: 5 }],
+    does(p) { return { edge: force(p, 1), good: good(p), rate: 1 + 0.05 * (P(p, 'frame').light || 0) + 0.04 * (P(p, 'core').light || 0), reach: 1.05 + 0.03 * (P(p, 'core').live || 0), weight: 1 + 0.05 * (P(p, 'frame').hard || 0) }; },
+  },
+  lance: {
+    name: 'lance', group: 'weapons', idea: { made: 'blade' }, slots: [EDGE(5), { id: 'core', needs: { live: 3 }, n: 5 }, { id: 'frame', needs: { springy: 3 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],
+    does(p) { return { edge: force(p, 1.32), good: good(p), rate: 0.86 + 0.05 * (P(p, 'frame').light || 0), reach: 1.5 + 0.05 * (P(p, 'frame').springy || 0), weight: 0.8 + 0.05 * (P(p, 'frame').hard || 0) }; },
+  },
+  maul: {
+    name: 'maul', group: 'weapons', idea: { made: 'blade' }, slots: [EDGE(12), { id: 'core', needs: { live: 3 }, n: 6 }, { id: 'frame', needs: { hard: 4 }, n: 8 }],
+    does(p) { return { edge: force(p, 1.9), good: good(p), rate: 0.6 + 0.04 * (P(p, 'frame').light || 0) + 0.02 * (P(p, 'core').live || 0), reach: 1.12, weight: 1.9 + 0.12 * (P(p, 'frame').hard || 0) }; },
+  },
+  plating: {
+    name: 'plating', group: 'weapons', idea: { made: 'blade' }, slots: [{ id: 'shell', needs: { hard: 4 }, n: 8 }, { id: 'lining', needs: { springy: 3 }, n: 6 }, { id: 'weave', needs: { light: 3 }, n: 6 }],
+    does(p) { return { guard: 0.06 + 0.05 * ((P(p, 'shell').hard || 0) - 2), life: 100 + 8 * (P(p, 'lining').springy || 0) + 4 * (P(p, 'weave').live || 0), nimble: 1 + 0.06 * (P(p, 'weave').light || 0) }; },
   },
   hold: {
     name: 'cargo hold', group: 'ship', idea: { made: 'cutter' }, slots: [{ id: 'rib', needs: { hard: 3 }, n: 8 }, { id: 'panel', needs: { springy: 2 }, not: ['fish', 'flower', 'fungus', 'kelp'], n: 8 }],

@@ -18,10 +18,14 @@ export const ABOUT = {
   bike: 'Fast travel on land and over water. Press H anywhere to get on or off.', scooter: 'You carry it with you. Hold Space in water and it pulls you.',
   drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.', hold: 'Makes the ship bigger: more room in the storage.',
   builder: 'Build domes, furniture and machines, on any world.', glove: 'Pick one plant and you pick all of its kind around you.', radar: 'The map shows caves, rich veins and old machines.', cooker: 'Your meals last longer and work better.', refinery: 'Refining gives you more pieces.',
+  blade: 'A quick weapon. The edge decides which creatures it hurts most.', lance: 'A weapon that reaches far, in a narrow line.', maul: 'A slow, heavy weapon. It throws creatures back and stuns them.', plating: 'Armour. You take less damage and have more health.',
 };
 // said once, when such a thing has been built for the first time and one is back outside the page
-export const NOW = { builder: 'Builder: press B outside', radar: 'Ship scanner: look at the map, press M', glove: 'Glove: pick any plant', rod: 'Rod: stand by water and press E', lamp: 'Lamp: press G', scanner: 'Scanner: hold E on an animal', wing: 'Wing: jump, then hold Space', scooter: 'You carry the sea scooter. Hold Space in water', bike: 'Hoverbike: press H' };
+export const NOW = { builder: 'Builder: press B outside', radar: 'Ship scanner: look at the map, press M', glove: 'Glove: pick any plant', rod: 'Rod: stand by water and press E', lamp: 'Lamp: press G', scanner: 'Scanner: hold E on an animal', wing: 'Wing: jump, then hold Space', scooter: 'You carry the sea scooter. Hold Space in water', bike: 'Hoverbike: press H', blade: 'Blade: left mouse button in a fight', lance: 'Lance: left mouse button in a fight', maul: 'Maul: left mouse button in a fight', plating: 'You wear the plating' };
 export const UPGRADE = 'Yours is the basic version. Better parts cut harder things.';      // said of the cutter one sets out with
+// a number per property, in the order of PROPS: which kind of body it is good against (fight/hides.js)
+const BODIES = ['plated', 'flesh', 'crystal', 'jelly', 'dark'];
+const WEAPONS = new Set(['blade', 'lance', 'maul']), weapon = (rate, reach) => [{ key: 'edge', label: 'Damage', say: (v) => more(v), by: ['hard', 'light', 'springy', 'live', 'clear'] }, { key: 'good', label: 'Double damage to', say: (v) => `${BODIES[v] || 'none'} creatures`, by: [] }, { key: 'rate', label: 'Speed', say: (v) => more(v), by: rate }, { key: 'reach', label: 'Reach', say: (v) => more(v), by: reach }, { key: 'weight', label: 'Pushes back', say: (v) => more(v), by: ['hard'] }];
 export const ROWS = {
   cutter: [{ key: 'band', label: 'Cuts', say: (v) => CUTS[v] || '', by: ['hard'] }, { key: 'speed', label: 'Cutting speed', say: (v) => more(v, 0.85), by: ['light', 'live'] }, { key: 'gain', label: 'Pieces', say: (v) => more(v), by: ['clear'] }],
   rod: [{ key: 'far', label: 'Bigger fish', say: (v) => more(v), by: ['light'] }, { key: 'lure', label: 'Wait for a bite', say: (v) => more(1 - v), by: ['live'] }, { key: 'ease', label: 'Easier to pull in', say: (v) => more(1 + v * 2), by: ['springy'] }],
@@ -39,20 +43,22 @@ export const ROWS = {
   radar: [{ key: 'range', label: 'Range', say: (v) => (v ? `${(v / 1000).toFixed(1)} km` : 'none'), by: ['clear', 'light'] }],
   cooker: [{ key: 'long', label: 'Meals last', say: (v) => more(v), by: ['live'] }, { key: 'rich', label: 'Meals work', say: (v) => more(v), by: ['hard'] }],
   refinery: [{ key: 'makes', label: 'Pieces from refining', say: (v) => `${v}`, by: ['hard'] }],
+  blade: weapon(['light'], ['live']), lance: weapon(['light'], ['springy']), maul: weapon(['light', 'live'], []),
+  plating: [{ key: 'guard', label: 'Damage taken', say: (v) => `${v > 0 ? '-' : ''}${Math.round(v * 100)}%`, by: ['hard'] }, { key: 'life', label: 'Health', say: (v) => `${Math.round(v)}`, by: ['springy', 'live'] }, { key: 'nimble', label: 'Dash again sooner', say: (v) => more(v), by: ['light'] }],
   hold: [{ key: 'store', label: 'Places in storage', say: (v) => `${v}`, by: ['hard', 'light'] }],
 };
-const BARE = { reach: 0, pick: 0, range: 0, long: 1, rich: 1, makes: 2, room: 10, store: 12, glide: 0, lure: 0, ease: 0, speed: 1, light: 1, far: 1 };
-export const none = (plan, key) => (plan === 'bike' ? { speed: 6.8, leap: 0 }[key] : BARE[key] ?? 1);
+const BARE = { reach: 0, pick: 0, range: 0, long: 1, rich: 1, makes: 2, room: 10, store: 12, glide: 0, lure: 0, ease: 0, speed: 1, light: 1, far: 1, good: 0, guard: 0, life: 100, nimble: 1 };
+export const none = (plan, key) => (key === 'reach' && WEAPONS.has(plan) ? 1 : plan === 'bike' ? { speed: 6.8, leap: 0 }[key] : BARE[key] ?? 1);
 // where such matter usually comes from
 export const fromWhat = (prop, n) => ({ hard: n > 3 ? 'metal' : 'loose stone', light: 'plants', springy: 'wood, reeds', live: 'metal, crystal', clear: 'crystal' }[prop]);
 const ANY = { 'hard 3': 'loose stone or metal', 'hard 4': 'any metal', 'live 2': 'any metal or crystal' };          // no metal is less than hard 4 and live 2, no crystal less than live 2
-export function wanted(s) { const [p, v] = Object.entries(s.needs)[0], any = ANY[`${p} ${v}`], need = any ? '' : `${word(p)} ${v}`, from = any || fromWhat(p, v); return { need, from, text: any || `${from}, ${need}` }; }
+export function wanted(s) { if (s.any) return { need: '', from: 'anything', text: 'anything, its highest number counts' }; const [p, v] = Object.entries(s.needs)[0], any = ANY[`${p} ${v}`], need = any ? '' : `${word(p)} ${v}`, from = any || fromWhat(p, v); return { need, from, text: any || `${from}, ${need}` }; }
 // in which places a species grows or lies, by what its niche says (essence/ecology.js), in the fewest words
 export function whereOf(s, w) {
   if (s.cave) return 'in caves';
   const N = s.niche; if (!N) return ''; if (N.under) return 'under water'; if (N.shore) return 'by the water'; if (w?.kind === 'moon') return 'anywhere'; if (N.geo) return s.loose ? 'anywhere, more in the mountains' : 'mountains, a few on the plains'; if (s.role === 'giant' || s.role === 'tree') return N.high[1] > 0.7 ? 'forests, also high up' : 'forests on low ground'; const wet = N.wet[0] > 0.3 ? 'wet ground' : N.wet[1] < 0.8 ? 'dry ground' : ''; return wet || (N.high[1] > 0.7 ? 'plains and hills' : 'low ground');
 }
-export const GROUPS = [['tools', 'Tools'], ['vehicles', 'Vehicles'], ['ship', 'Ship']];
+export const GROUPS = [['tools', 'Tools'], ['weapons', 'Weapons'], ['vehicles', 'Vehicles'], ['ship', 'Ship']];
 export const groupOf = (plan) => PLANS[plan]?.group || 'tools';
 // ---- what a number does, said with the game's own numbers. props: { hard, light, ... } of a piece, kind: what it is
 //   ladder(plan, slot, picks)      for a place of a plan, with what is in the others: [{ prop, key, label, least, steps: [text at least .. 5] }]. Only what changes something

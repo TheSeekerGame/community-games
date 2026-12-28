@@ -14,14 +14,14 @@
 //   player: { speed, height, surface, indoor, underwater, pos }, ship: { throttle, speed, dist, landed, pan? },
 //   near: { water, trees, stream?, still?, singular: { dist, pan }|null, answer: { dist, pan, chord }|null, counter?: { dist, pan }|null,
 //           creatures: [{ dist, pan, spec, call }] }, ring: { on, near, clean, targetChord, selfChord }|null, sitting, lowPower?, bike: { speed, push 0..1, air }|null,
-//   other: 0..1 how far on the other side of the door, hold: { tone, near, depth, ready, close }|null a place that asks for a nature }
+//   fight: { armed, heat 0..1 }|null, other: 0..1 how far on the other side of the door, hold: { tone, near, depth, ready, close }|null a place that asks for a nature }
 //
 //   sound.js   what is told, and to whom        score.js   the music: drone, place, you
 //   rack.js    the graph, and what ends when    instruments.js  what the score is played on
 //   outside.js weather and place                calls.js   creatures       guides.js  the Answer, the Singular
 //   fork.js    ringing                          hands.js   feet, ship, coffee, interface
 //   gate.js    the door and its chord           wonders.js what is found, what is made of it, what minds you
-//   craft.js   cutting, gathering, scanning, making
+//   craft.js   cutting, gathering, scanning, making                fray.js    a fight
 //   draw.js    sounds drawn into memory         loom.js    the worker that draws them    plate-worklet.js  the hall
 import { clamp, damp } from '../core/math.js';
 import { ecologyOf } from '../essence/ecology.js';
@@ -37,6 +37,7 @@ import { Hands } from './hands.js';
 import { Gate } from './gate.js';
 import { Wonders } from './wonders.js';
 import { Craft } from './craft.js';
+import { Fray } from './fray.js';
 import { NAMES, VARIANTS } from './draw.js';
 
 const CONTROL = 0.08;                                            // seconds between moves of the slow parts
@@ -61,7 +62,7 @@ export class Sound {
   async start() {
     if (this.ctx) { if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume?.().catch(() => {}); return this.loading; }
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!this.given && !AC) return; const ctx = this.ctx = this.given || new AC({ latencyHint: 'balanced' });
-    const R = this.R = new Rack(ctx, this.seed); this.score = new Score(R, this.seed); this.outside = new Outside(R); this.calls = new Calls(R); this.fork = new Fork(R); this.guides = new Guides(R); this.hands = new Hands(R); this.gate = new Gate(R, this); this.wonders = new Wonders(R, this); this.craft = new Craft(R, this); this.setVolume(this.vol);
+    const R = this.R = new Rack(ctx, this.seed); this.score = new Score(R, this.seed); this.outside = new Outside(R); this.calls = new Calls(R); this.fork = new Fork(R); this.guides = new Guides(R); this.hands = new Hands(R); this.gate = new Gate(R, this); this.wonders = new Wonders(R, this); this.craft = new Craft(R, this); this.fray = new Fray(R, this); this.setVolume(this.vol);
     this.loading = R.load().then(() => { for (const n of FIRST) for (let i = 0; i < VARIANTS[n]; i++) R.loom.ask(`${n}:${i}`); this._rest(); });
     this.last = ctx.currentTime; this._world(this.s.world, true); if (this.s.self) this.score.setYou(this.s.self);
     if (!this.given) {
@@ -74,7 +75,7 @@ export class Sound {
   _rest() { const L = this.R.loom; for (const n of NAMES.once) if (n !== 'felt') for (let i = 0; i < VARIANTS[n]; i++) L.ask(`${n}:${i}`); for (const f of [110.25, 165.375, 220.5, 330.75, 441, 661.5]) L.ask('felt:0', f); for (const n of ['rain-roof', 'rain-leaves', 'rain-ground', 'rain-water', 'grains', 'bubbles']) L.ask(n); }
   setVolume(v) { Object.assign(this.vol, v); if (!this.ctx) return; const now = this.ctx.currentTime, k = this._vol('master'); to(this.R.master.gain, Math.min(1, k), now, now < 1 ? 0.45 : 0.08); to(this.R.sum.gain, Math.max(1, k), now, 0.08); this._levels(now); }     // (louder than usual goes in before the limiter, so it can never clip)
   _vol(k) { const x = clamp(this.vol[k] ?? USUAL[k], 0, 1) / USUAL[k]; return x * x; }
-  _levels(now, tau = 0.2) { const R = this.R, w = this._vol('world'); to(R.musicLevel.gain, this._vol('music') * LEVEL.music, now, tau); for (const [n, k] of [['worldLevel', 'world'], ['hereLevel', 'here'], ['forkBus', 'fork'], ['face', 'face']]) to(R[n].gain, w * LEVEL[k], now, tau); this.craft?.level(w, now, tau); }
+  _levels(now, tau = 0.2) { const R = this.R, w = this._vol('world'); to(R.musicLevel.gain, this._vol('music') * LEVEL.music, now, tau); for (const [n, k] of [['worldLevel', 'world'], ['hereLevel', 'here'], ['forkBus', 'fork'], ['face', 'face']]) to(R[n].gain, w * LEVEL[k], now, tau); this.craft?.level(w, now, tau); this.fray?.level(w, now, tau); }
   suspend() { this.asleep = true; this.craft?.stop(); return this.ctx?.suspend?.(); }
   resume() { this.asleep = false; return this.ctx?.resume?.(); }
   lowPower(on, now = this.time) { if (!this.R) return; if (on) { this.easyAt = now + 30; this.R.lighten(true); } else if (now > (this.easyAt || 0)) this.R.lighten(false); }      // quick to give way, slow to take back
@@ -96,7 +97,7 @@ export class Sound {
     // what gives way to what: the world to the music when you sit, both to the fork
     const f = this.fork.on ? 1 : 0, D = this.duck, M = this.dims, cl = this.wonders.close || 0, rate = f ? 8 : M ? M.rate : 1.1; this._tide(d, s); D.music = damp(D.music, (f ? 0.36 : 1) * (now < (this.hush || 0) ? 0.12 : 1) * (M ? M.music : 1) * (1 - 0.72 * cl), rate, d); D.world = damp(D.world, (f ? 0.5 : 1) * (s.sitting ? 0.62 : 1) * (M ? M.world : 1) * (1 - 0.75 * cl), rate, d); to(this.R.musicDuck.gain, D.music * this.tide, now, 0.12); to(this.R.worldDuck.gain, D.world, now, 0.12);
     const u = s.player.underwater, dress = 9000 * Math.pow(1100 / 9000, u) * (s.mode === 'cabin' ? 0.42 : 1); to(this.R.dress.frequency, dress * (1 - 0.6 * cl), now, 0.4);
-    this.score.update(d, s); this.outside.update(d, s, now); this.calls.update(s.near.creatures, now, s); this.guides.update(d, s, now); this.hands.update(d, s, now); this.gate.update(now); this.wonders.update(d, s, now); this.craft.update(now);
+    this.score.update(d, s); this.outside.update(d, s, now); this.calls.update(s.near.creatures, now, s); this.guides.update(d, s, now); this.hands.update(d, s, now); this.gate.update(now); this.wonders.update(d, s, now); this.craft.update(now); this.fray.update(d, s, now);
   }
   // The music comes and goes. It plays for a few minutes, sinks away over half a minute, leaves the world alone for a while, and
   // comes back as slowly. Between the suns, at a door and on its other side it is needed: there it returns sooner
@@ -111,7 +112,7 @@ export class Sound {
   tick() { if (!this.ctx) return; const now = this.ctx.currentTime; this.R.sweep(now); this.craft.watch(now); if (!this.score.mood) return; this.score.tick(now); this.outside.tick(now, this.s); }
 
   _take(x) {
-    const s = this.s; if (x.mode) s.mode = x.mode; s.world = x.world ?? null; s.self = x.self ?? s.self; s.player.indoor = s.player.underwater = 0; for (const k of ['clock', 'weather', 'player', 'ship']) if (x[k]) Object.assign(s[k], x[k]); if (x.near) { const N = s.near; N.water = N.trees = N.stream = 0; N.singular = N.answer = null; Object.assign(N, x.near); s.near.creatures = x.near.creatures || []; if (!('counter' in x.near)) delete s.near.counter; } s.ring = x.ring ?? null; s.sitting = !!x.sitting; s.other = clamp(+x.other || 0, 0, 1); s.hold = x.hold ?? null; const b = x.bike; s.bike = b && Number.isFinite(b.speed) && Number.isFinite(b.push) ? b : null;
+    const s = this.s; if (x.mode) s.mode = x.mode; s.world = x.world ?? null; s.self = x.self ?? s.self; s.player.indoor = s.player.underwater = 0; for (const k of ['clock', 'weather', 'player', 'ship']) if (x[k]) Object.assign(s[k], x[k]); if (x.near) { const N = s.near; N.water = N.trees = N.stream = 0; N.singular = N.answer = null; Object.assign(N, x.near); s.near.creatures = x.near.creatures || []; if (!('counter' in x.near)) delete s.near.counter; } s.ring = x.ring ?? null; s.sitting = !!x.sitting; s.other = clamp(+x.other || 0, 0, 1); s.hold = x.hold ?? null; s.fight = x.fight; const b = x.bike; s.bike = b && Number.isFinite(b.speed) && Number.isFinite(b.push) ? b : null;
     for (const g in NUMBERS) { const N = NUMBERS[g], o = s[g]; for (const k in N) if (!Number.isFinite(o[k])) o[k] = N[k]; } const P = s.player; for (const k in NUMBERS.player) if (P[k] < 0) P[k] = 0; const L = s.ship.landed; s.ship.landed = L === true || L > 0.5;     // (a number: how far the legs are out)
     // the engine runs until she stands, not until the legs are out: the events say when; if they do not, some seconds after
     if (L === true) this.air = false; else if (L === false || L < 0.5) { this.air = true; this.outAt = 0; } else if (this.air && L > 0.97) { if (!this.outAt) this.outAt = this.time; else if (this.time - this.outAt > 7) this.air = false; } s.ship.run = this.air; s.ship.legs = this.air && L > 0 ? +L : 0;
@@ -157,6 +158,8 @@ export class Sound {
     on('cast', () => H().cast()); on('bite', () => H().bite()); on('hooked', () => H().hooked()); on('lost', () => H().lost()); on('catch', (d) => H().caught(d.item));
     // drinking
     on('coffee brew-start', () => H().brewing(true)); on('brew-done', (d) => H().brewing(false, !d.brew)); on('pour', () => H().thermos()); on('sip', () => H().drinkAt(0)); on('drink', (d) => { H().drinkAt(0); S().drink(d.brew, d.change); }); on('letgo', (d) => { H().splash(0.1); this.play('pour', { gain: 0.12, lp: 2200 }); for (const w of d.change?.went || []) S().veil(w.tone, false); }); on('veil', (d) => { S().veil(d.tone, d.open); if (d.open && this.s.world && !this.s.high && !(this.s.other > 0.5)) W().grow(d.tone ?? 0); });
+    // a fight
+    { const A = () => this.fray, F = { armed: () => A().arm(true), eased: () => A().arm(false), drawn: () => A().draw(true), away: () => A().draw(false), rouse: (d) => A().rouse(d), wind: (d) => A().wind(d), swing: (d) => A().swing(d), fire: (d) => A().fire(d), strike: (d) => A().strike(d), hit: (d) => A().hit(d), turned: (d) => A().turned(d), hurt: (d) => A().hurt(d), dash: () => A().dash(), 'ring-out': (d) => A().throwBack(d), shoot: () => A().shoot(), 'no-shot': () => A().empty(), fell: (d) => A().fell(d), stun: (d) => A().stun(d), mote: () => A().mote(), shot: () => A().won(), 'shot-again': () => A().again(), 'shot-level': () => A().rise(), matter: () => A().matter(), form: (d) => A().learnt(d), wear: (d) => A().wear(d), down: () => A().down() }; for (const k in F) on('fight-' + k, F[k]); }
     // life
     on('giant-step', (d) => H().tread(d, this._pan(d))); on('knock', (d) => { H().play('land', { gain: 0.2 * (d.strength ?? 1), rate: 1.1 }); H().play('cloth', { gain: 0.12 }); }); on('leviathan', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 90, pan: this._pan(d) }));
     on('creature-near', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 12, pan: this._pan(d), quiet: 0.8 })); on('startle', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 9, pan: this._pan(d), startle: true })); on('call', (d) => d.spec && this.calls.speak(d.spec, { ...d, pan: this._pan(d) })); on('giant-seen', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 160, pan: this._pan(d) }));

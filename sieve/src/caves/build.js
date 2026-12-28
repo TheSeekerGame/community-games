@@ -1,7 +1,7 @@
 // One cave, made whole: how far it is to the nearest rock at every point (a grid of whole numbers, which the feet and the eye ask too, so that
 // what one sees is what one walks on), the way back to daylight from everywhere, the skin over it, and what stands and hangs in it. Runs in worker.js.
 //
-//   buildCave(world, site) -> null | { site, plan (what the game needs of it), grid, way, land, chunks, decor, spots, stars, solids }
+//   buildCave(world, site) -> null | { site, plan (what the game needs of it), grid, way, land, chunks, decor, spots, stars, solids, stand (what stands round the mouth: mouth.js) }
 //     grid { x0 y0 z0 nx ny nz s, d: Int16Array }     air is above 0, in 1/FINE m      way: the same at STEP times the size: meters to the open sky, on foot
 //     land { x0 z0 nx nz s, h }    the ground above it          chunks [{ at, r, pos, nor, col, lit, index }]     spots: where things can stand, by kind
 import { Terra } from '../planet/terrain.js';
@@ -12,14 +12,15 @@ import { clamp, lerp, smooth } from '../core/math.js';
 import { planOf, frameOf, ZONE, ZONE_Z } from './plan.js';
 import { decorOf } from './decor.js';
 import { huesOf } from './species.js';
+import { standOf } from './mouth.js';
 
 export const S = 0.65, FINE = 2000, STEP = 2, B = 8, CH = 16, RIM = 2.6;      // size of a cell; how fine a distance is kept; blocks worked out at once; cells to a piece of skin; how far the skin goes on under the ground outside
 const smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)); return Math.max(a, b) + h * h / (4 * k); }, smin = (a, b, k) => -smax(-a, -b, k);
 
 export function buildCave(world, site) {
-  const T = new Terra(world), plan = planOf(site, T); if (!plan) return null; const fr = frameOf(site, T.R), F = fieldOf(world, site, plan, T, fr), way = wayOf(F, plan), hues = huesOf(world, plan), D = decorOf(world, site, plan, F, way, hues), chunks = skin(world, plan, F, way, fr, D.glows, hues);
+  const T = new Terra(world), plan = planOf(site, T); if (!plan) return null; const fr = frameOf(site, T.R), F = fieldOf(world, site, plan, T, fr), way = wayOf(F, plan), hues = huesOf(world, plan), D = decorOf(world, site, plan, F, way, hues), chunks = skin(world, plan, F, way, fr, D.glows, hues), stand = standOf(world, site, plan, T, hues);
   const { rooms, ways, lip, mood, hall, end, first } = plan, pt = (q) => ({ x: q.x, y: q.y, z: q.z, r: q.r, h: q.h, k: q.k });
-  return { site, glows: D.glows, plan: { mood, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, solids: D.solids, hues };
+  return { site, glows: D.glows, plan: { mood, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, solids: [...D.solids, ...stand.solids], stand: { geo: stand.geo, buds: stand.buds }, hues };
 }
 
 export function fieldOf(world, site, plan, T, fr) {

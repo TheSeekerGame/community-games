@@ -8,7 +8,8 @@
 //   speed  m/s ahead (or vel: [x, z]), vy m/s up, turn rad/s (positive = to the left), lean -1..1 (positive = left)
 //   slope  [pitch, roll] of the ground, radians: positive = higher ahead, higher to the left
 //   wind   [x, y, z] m/s        look  [x, y, z] a point to look at, or null
-//   action null|'ring'|'cut'|'reach'|'cast'|'reel'|'drink'|'pour'|'read'|'plant'|'stow', actionT 0..1
+//   ready  true = something hostile is near, the blade is out       hurt 0..1 just hit, from [x, z] where from       pitch  how far up a shot goes, radians
+//   action null|'strike1'|'strike2'|'strike3'|'shoot'|'dash'|'ring'|'cut'|'reach'|'cast'|'reel'|'drink'|'pour'|'read'|'plant'|'stow', actionT 0..1
 //   ragged 0..1                 how worn the hem is
 //   sit    'knees' (default)|'cross'      seatY  height of the seat (0.42)
 //   under  true = below the surface in 'swim'   mist  > 0 = thinned out (Haze)
@@ -26,19 +27,21 @@ import { Animator, WATERLINE, outOf } from './poses.js';
 import { Cloak, SCARF } from './cloak.js';
 import { Tools } from './tools.js';
 import { Motes } from './motes.js';
+import { Blade } from './blade.js';
 import { grow, keyOf } from './growth.js';
 import { makeUniforms, clothMat } from './look.js';
 
 const SEWN = Array.from({ length: 8 }, (_, i) => mantle(0.1, 0.30 + i * 0.088, 0.012));                       // where the buttons are
 const TOOL_OF = { ring: 'fork', cut: 'none', cast: 'rod', reel: 'rod', drink: 'cup', pour: 'thermos', read: 'slate' };      // what an action brings out by itself
 const HAZY = [0.62, 0.52, 0.72], WET = [0.55, 0.78, 0.86], v = new Float64Array(3);
+const FROM = [[B.clavL, 0.1], [B.armL, 0.1], [B.clavR, -0.1], [B.armR, -0.1]];      // from inside the hood the sleeves come up from under the picture: where they are cut off is never seen
 export class SeekerBody {
   constructor() {
     this.root = new THREE.Group(); this.root.name = 'seeker'; this.rig = new Rig(); this.anim = new Animator(this.rig); this.cloak = new Cloak(this.rig); this.u = makeUniforms(); this.inside = false; this.tool = null; this.opts = null; this.light = 1; this.lamp = 1; this.pack = null; this.thin = 1; this.buttons = [];
     this.mats = { out: [clothMat(this.u), clothMat(this.u, { cloak: true })], in: null };
     this.skeleton = new THREE.Skeleton(Array.from({ length: NB }, () => new THREE.Bone()), Array.from({ length: NB }, () => new THREE.Matrix4())); this.skeleton.update = () => {}; this.skeleton.computeBoneTexture(); this.rig.m = this.skeleton.boneMatrices; for (let i = 0; i < NB; i++) this.rig.m[i * 16 + 15] = 1;
     this.body = this._skinned(bodyGeometry(), this.mats.out[0]); this.cloth = new THREE.Mesh(this.cloak.geometry, this.mats.out[1]); this.cloth.frustumCulled = false; cast(this.cloth); this.root.add(this.body, this.cloth);
-    this.tools = new Tools(this.rig, this.u); this.sockets = this.tools.sockets; this.motes = new Motes(); this.root.add(this.tools.root, this.motes.mesh); this.grown = null; this.growth = null;
+    this.tools = new Tools(this.rig, this.u); this.sockets = this.tools.sockets; this.blade = new Blade(); this.sockets.handR.add(this.blade.mesh); this.fp = false; this.motes = new Motes(); this.root.add(this.tools.root, this.motes.mesh); this.grown = null; this.growth = null;
     this.env = { vel: [0, 0], vy: 0, turn: 0, wind: [0, 0, 0], mode: 'foot', groundY: (x, z) => this.anim.groundY(x, z), seat: -1, open: 0, openL: 0, grab: 0, sub: 0 }; this.cost = 0; this.pulse = 0; this.wasRinging = false; this.bits = Array.from({ length: 26 }, (_, i) => ({ t: unit(hash2(i, 5)) * 3, life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, k: 0 })); this.steps = this.anim.steps;
   }
   _skinned(g, m) { const s = new THREE.SkinnedMesh(g, m); s.bindMode = THREE.DetachedBindMode; s.skeleton = this.skeleton; s.bindMatrix.identity(); s.bindMatrixInverse.identity(); s.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return cast(s); }
@@ -55,6 +58,8 @@ export class SeekerBody {
   setLine(p) { this.tools.line = p; }                          // where the fishing line ends, in the root's frame, or null to let it hang
   setBeat(hz) { this.tools.beat = hz * TAU; }                  // while ringing: how fast the note beats against the thing's own (0 = still, matched)
   ring(k = 1) { this.anim.release(k); this.cloak.ring(k); this.pulse = k; }      // the note goes out through the body (done by itself when action 'ring' ends)
+  // seen from inside the hood: the arms and what they hold, nothing else of oneself, and no shadow of it
+  setFirst(on) { if (on === this.fp) return; this.fp = this.anim.fp = on; this.anim.first = true; if (!this.arms) { const g = new THREE.BufferGeometry(), b = this.body.geometry; for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.userData.arms); this.arms = this._skinned(g, this.mats.out[0]); cast(this.arms, false); this.root.add(this.arms); } this.arms.visible = on; for (const o of [this.body, this.grown, this.cloth, this.motes.mesh]) if (o) o.visible = !on; if (!on) this.reset(); }
   reset() { this.cloak.reset(); this.anim.first = true; }      // after a jump in place: no trailing
   set groundAt(f) { this.anim.groundAt = f; }                  // optional (x, z) -> height of the ground in the root's frame: steps, stones
   // who you have become
@@ -71,7 +76,7 @@ export class SeekerBody {
     if (this.wasRinging && act !== 'ring') { this.cloak.ring(1); this.pulse = 1; } this.wasRinging = act === 'ring'; this.pulse = Math.max(0, this.pulse - dt * 1.1); this.u.uPulse.value = this.pulse; this.u.uHem.value = 0.05 + 0.30 * (motion.ragged || 0);
     e.vel[0] = A.vx; e.vel[1] = mode === 'sit' || mode === 'seat' ? 0 : A.vz; e.vy = mode === 'foot' ? 0 : motion.vy || 0; e.turn = A.turn; e.mode = mode; e.sub = motion.sub || motion.under ? 1 : 0; const w = motion.wind; if (w) { e.wind[0] = w[0]; e.wind[1] = w[1]; e.wind[2] = w[2]; } else e.wind[0] = e.wind[1] = e.wind[2] = 0; e.seat = mode === 'seat' ? motion.seatY ?? 0.42 : -1; e.open = O[13]; e.openL = act || this.tool === 'cup' ? O[13] : O[13] * 0.3; e.grab = mode === 'glide' ? 1 : 0;
     const worn = this.tools.pack = this.pack ?? mode !== 'seat'; this.u.uPack.value = worn ? 1 : 0; this.u.uHand.value.set(0.085 - 0.075 * clamp(outOf(O, 0), 0, 1), 0.085 - 0.075 * clamp(outOf(O, 1), 0, 1)); this.thin = damp(this.thin, motion.mist > 0 ? 0.30 : 1, 4, dt); this.u.uDissolve.value = this.thin > 0.985 ? 1 : this.thin;
-    this.tools.update(dt, t, this.tool, this.opts, act, motion.actionT || 0, O, motion); this.rig.skin(); this.cloak.update(dt, t, e); this._motes(dt, t, motion); this.skeleton.boneTexture.needsUpdate = true;
+    this.tools.update(dt, t, this.tool, this.opts, act, motion.actionT || 0, O, motion); this.rig.skin(); if (this.fp) { this.tools.fork.visible = false; const m = this.rig.m; for (const [b, x] of FROM) { m[b * 16 + 12] += x; m[b * 16 + 13] -= 0.5; m[b * 16 + 14] -= 0.2; } this.skeleton.boneTexture.needsUpdate = true; return; } this.cloak.update(dt, t, e); this._motes(dt, t, motion); this.skeleton.boneTexture.needsUpdate = true;
     this.cost += (performance.now() - t0 - this.cost) * 0.05;
   }
   _orbs(t) {                                                   // the small things that keep a far-gone one company
@@ -105,6 +110,6 @@ export class SeekerBody {
     if (n[SPARK] > 0.02 && this.tools.pack) for (const w of g.wisps) { this.rig.at(v, 0, B.pack, w.at[0], w.at[1], w.at[2]); const T = TINT[SPARK], k = 0.45 + 0.25 * Math.sin(t * 2.3 + w.at[0] * 40); M.add(v[0], v[1], v[2], 0.06, T[0] * k * 0.6, T[1] * k * 0.6, T[2] * k * 0.6); }
     void sw; void smooth; void STILL;
   }
-  dispose() { for (const o of [this.body, this.cloth, this.grown]) if (o) { casters.delete(o); o.geometry.dispose(); } this.tools.dispose(); }
+  dispose() { for (const o of [this.body, this.cloth, this.grown, this.arms]) if (o) { casters.delete(o); o.geometry.dispose(); } this.tools.dispose(); this.blade.dispose(); }
 }
 SeekerBody.WATERLINE = WATERLINE;

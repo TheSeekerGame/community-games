@@ -5,8 +5,8 @@
 //   ['note', t, text, where] what the player wrote to us, by their own hand (notes.js)
 // Never: names, addresses, wallet, seekers' numbers, anything else typed.
 const EVERY = 20, QUIET = 120, KEEP = 40, BOX = 'playtest.out', ME = 'playtest.me';
-const COUNT = new Set(['jump', 'scan-out', 'cut-glance', 'cut-start', 'ui-pick', 'ui-no', 'gather', 'chunk', 'startle', 'ring-short']);
-const SKIP = new Set(['step', 'cut', 'cut-stop', 'ring-hold', 'ring-start', 'ring-out', 'scan-hold', 'say', 'ui-move', 'touch', 'splash', 'hour', 'weather', 'door', 'ramp', 'engine', 'other-tick', 'giant-step', 'counter-step', 'bite', 'bench-put', 'glide', 'coil', 'idle', 'creature-near', 'veil']);
+const COUNT = new Set(['jump', 'scan-out', 'cut-glance', 'cut-start', 'ui-pick', 'ui-no', 'gather', 'chunk', 'startle', 'ring-short', 'fight-dash', 'fight-turned', 'fight-ring-out', 'fight-shoot', 'fight-hurt', 'fight-stun', 'fight-shot-again', 'fight-no-shot', 'fight-armed', 'fight-drawn', 'fight-away']);
+const SKIP = new Set(['step', 'cut', 'cut-stop', 'ring-hold', 'ring-start', 'ring-out', 'scan-hold', 'say', 'ui-move', 'touch', 'splash', 'hour', 'weather', 'door', 'ramp', 'engine', 'other-tick', 'giant-step', 'counter-step', 'bite', 'bench-put', 'glide', 'coil', 'idle', 'creature-near', 'veil', 'fight-rouse', 'fight-wind', 'fight-swing', 'fight-fire', 'fight-strike', 'fight-hit', 'fight-mote', 'fight-eased']);
 const GOES = ['use', 'ring', 'map', 'bag', 'codex', 'sit', 'view', 'back', 'esc', 'sense', 'land', 'ride', 'alt3', 'run'];
 export const clean = (s, n = 60) => String(s ?? '').replace(/ ?@(?=https?:\/\/)/g, ' at ').replace(/https?:\/\/\S*\/(?=[\w.-]+)/g, '').replace(/0x[0-9a-f]{6,}/gi, '0x').replace(/\S+@\S+/g, '@').replace(/\?[^\s:)]*/g, '').slice(0, n);
 // Firefox and Safari leave the words of an error out of its stack, and write their lines as name@address

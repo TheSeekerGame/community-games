@@ -107,6 +107,10 @@ The rules behind the late game (doors, lamps, the other side):
 - **essence/pairs.js** the twenty-eight pair gifts; `acts.mods` holds what the held ones change, read where it happens.
 - How it looks: `ruins/gate.js`, `ruins/otherside.js`, `ruins/holds.js`, `ship/string.js`, `planet.ghosts/find/grow`. The letter: `story/letter.js`.
 
+Caves (`src/caves`): `plan.js` says where they are, two nets of cells: `K`, large, one try in 700 m, and `J`, small, between those, so that one is usually within 150 to 350 m.
+The ids are in saves: never move a `K` or a `J`. `worker.js` builds them and also finds out where they are (`survey`), `mouth.js` is what is seen of one from afar (standing rock, breath, small lights,
+one draw call for all that shines), `caves.js` streams at most four, and has `scan()`, `known()` and `signs()`: a cave that was scanned or seen is in `memory.found` as `cave`, which the map and the compass read.
+
 What a ring shows is in `src/ruins/elsewhere.js` (where, how it looks, the buried cases) and `src/ruins/shapes.js` (the forms,
 their names and lines, shared with the book). `memory(world).echoes` and `.opened` hold the ids of what was recorded or dug up,
 `game.echoes` what the book shows.
@@ -142,6 +146,19 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `guild` | `{ kind }` join, give or news of one's own guild (game/guild.js). Its notices carry `guild: 1`, so the playtest leaves their names out |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |
+| `fight-armed` `fight-eased` | `{ pos }` something hostile is near, so the hands fight; nothing is any more. Fighting: `COMBAT.md`; all of these come from `game/fight.js` `said()`; what is shown of it `ui/fight.js`, placed by `face.js _fight()`; the page `ui/arsenal.js`, its signs `ui/arms-signs.js` |
+| `fight-rouse` `fight-wind` | `{ by, pos }` a beast has seen one; `{ by, move }` it is about to do that |
+| `fight-swing` `fight-fire` | `{ by, pos, size }` it struck; `{ by, S, pos }` a shot of anybody's sets off |
+| `fight-strike` `fight-shoot` `fight-no-shot` | `{ id, n 0..2, pos }` one's own blow, id: the weapon; `{ shot, S, pos }` one's own shot; the slot is empty |
+| `fight-hit` | `{ on, pos, k, dmg, hide, element }` one hit a beast; k: how well it suited its body, over 1.3 weak, under 0.72 tough |
+| `fight-drawn` `fight-away` | `{ id, pos }` the weapon is taken out by will, with no one near; it is put away |
+| `fight-hurt` `fight-down` | `{ dmg, pos, element }` one was hit; `{ pos }` one is beaten and wakes aboard |
+| `fight-dash` `fight-turned` `fight-ring-out` | `{ pos }`; `{ pos, n }` shots sent back; `{ pos }` everybody thrown back |
+| `fight-stun` `fight-fell` | `{ on, pos }`; `{ by, beast, pos, size }` a beast is dead |
+| `fight-mote` `fight-matter` | `{ pos }` a little health came to one; `{ name, n, spec, item }` a material, already in the satchel |
+| `fight-shot` `fight-shot-again` `fight-shot-level` | `{ shot }` won for the first time; one more of the same; that was enough for a level |
+| `fight-kit` | `{ kind, shot }` in the arsenal: set (into a slot), lay (a form onto a key), mod (a material into it), join (two into one), scrap |
+| `fight-form` `fight-wear` | `{ form }` learnt; `{ form, pos }` taken, null: oneself again |
 | `meal` | `{ meal, on }` eaten, or it has worn off |
 | `mix` | `{ kind, tone, step }` something goes into the still |
 | `other-tick` | `{ pos }` on the other side all the clocks tick once, because you stopped |
@@ -168,6 +185,8 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 
 - `ship/ramp.js`: `wayDown(ground)` finds where the ramp meets the ground (at most 43 degrees, five sliding parts); `ship.standOn(ground|null)` sets ramp and legs once per landing. `floorAt` walks on the same line. Test: `dev/ramp.test.mjs`.
 - `game/flight.js` `HAND`, `SPOOL` and `game/deep.js` `LOW`, `HAND`, `BEND`, `SPOOL`: how fast it goes by hand and how long it takes to get there. The drive built in the Workshop multiplies the limit (`craft/plans.js`).
+- `game/sword.js` (`game.sword`): what a fight looks like on oneself: the tool in the hand and its light (`seeker/blade.js`), the ready stance and the flinch (`seeker/poses.js`), the arms from inside the hood, the push of the camera (none with `game.calm`). Test: `dev/seeker.test.mjs`; `S.blow()` in `dev/scenes/seeker.js` lays a blow out in moments.
+- `audio/fray.js`: every `fight-` event as sound, how many of a sort at once (`ROOM`), a voice for each beast (`voiceOf`), the pulse while armed. Test: `dev/fight-sound.test.mjs`; to measure: `node dev/audio-render.mjs blows:world fight --out dir`.
 - `audio/sound.js` `_tide`: the music plays for two or three minutes, fades out over 30 s, is silent for one or two, and comes back over 35 s.
 
 ## Guilds

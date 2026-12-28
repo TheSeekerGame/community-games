@@ -2,7 +2,7 @@
 //
 //   const ui = new UI({ root: document.getElementById('ui'), bus, words, art, chain, iconOf });
 //   ui.set({ ... })            every frame or when something changes: what the HUD may show (see hud.js)
-//   ui.open(name, data)        boot still terminal pause, and the book: satchel you worlds life words ('codex' = worlds)
+//   ui.open(name, data)        boot still terminal pause, and the book: satchel arsenal you worlds life words ('codex' = worlds)
 //   ui.source(name, () => data)  lets the book turn its own pages (Tab), and lets open(name) go without data
 //   ui.refresh(data)           the open window's data changed          ui.close()        close it
 //   ui.busy                    a window has the input: the game should hold still and not read keys
@@ -28,12 +28,13 @@ import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { PlanetMap } from './map.js';
 import { Materials } from './materials.js';
+import { Arsenal } from './arsenal.js';
 import { Keeps } from './keeps.js';
 import { GuildPage } from './guild.js';
 import { Refine } from './refine.js';
 import { Pause } from './pause.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, keeps: Keeps, refine: Refine, guild: GuildPage };
+export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {
@@ -98,7 +99,7 @@ export class UI {
 
   _down(e) {
     if (this.win) { const r = this.nav.down(e); if (r === 'type') { e.stopImmediatePropagation(); return; } if (r) { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-    if (e.code === 'KeyQ' && !e.repeat && !this.state.chart && !this.hud.asking && this.hud.hush()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    if (e.code === 'KeyQ' && !e.repeat && !this.state.chart && !this.state.fight?.armed && !this.hud.asking && this.hud.hush()) { e.preventDefault(); e.stopImmediatePropagation(); }
   }
   update(dt, t = this.t + dt, own = false) {
     if (!own) this._at = performance.now(); this.t = t;

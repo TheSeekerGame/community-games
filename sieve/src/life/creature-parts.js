@@ -12,18 +12,20 @@ const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t
 const tube = (S, P, r, o) => S.loft(P.map((p, i) => { const k = typeof r === 'function' ? r(i / (P.length - 1)) : r; return [p[0], p[1], p[2], k, k, k, i]; }), { sides: 4, side: Math.abs(P[1][0] - P[0][0]) > 0.8 * Math.hypot(...sub(P[1], P[0])) ? [0, 0, 1] : [1, 0, 0], ...o });
 const quill = (S, p, dir, side, len, w, o) => { const t = norm(dir), P = [0, .36, .76, 1].map((k) => [p[0] + t[0] * len * k, p[1] + t[1] * len * k - len * k * k * (o.droop ?? 0.12), p[2] + t[2] * len * k]); S.blade(S.low || o.few ? [P[0], P[2], P[3]] : P, S.low || o.few ? [w * .6, w * 1.05, 0] : [w * .4, w, w * .85, 0], side, o); };
 
+// gloss, how much light comes through, how lit from below: by what a beast is made of (fight/hides.js)
+const HIDES_ = { plated: [.62, 0, 0], flesh: [.38, .08, 0], crystal: [.92, .28, .1], jelly: [.85, .66, .22], dark: [.12, 0, 0] };
 export function skinGround(X, S) { spine(X, S); for (const l of X.legs) limb(X, l, S); for (const f of X.parts) f(S); return S; }
 
 function spine(X, S) {
-  const { ax, C, g, s0, s1, h0, h1 } = X, last = ax.c.length - 1, full = !S.low, big = X.giant ? 1.45 : X.crit ? 0.66 : 1, HK = X.headKind, H0 = h0 ?? 99, headed = !X.headless, mossy = X.grows?.includes('garden'), pod = !!X.podTop;
-  const N = rings(ax.c, (i) => (full ? Math.round((i < s0 ? 1.3 : i < s1 ? 3 : i < H0 ? 1.6 : 1.9) * big) : 1)), face = { skull: C.bone, beak: C.dark, plate: C.body, cluster: C.dark, none: C.belly, frond: C.body, lantern: C.dark }[HK], tipc = HK === 'beak' ? l3(C.bone, C.deep, 0.35) : HK === 'none' ? C.dark : face;
+  const { ax, C, g, s0, s1, h0, h1 } = X, last = ax.c.length - 1, full = !S.low, big = X.giant ? 1.45 : X.crit ? 0.66 : 1, HK = X.headKind, H0 = h0 ?? 99, headed = !X.headless, HIDE = HIDES_[X.hide], mossy = X.grows?.includes('garden'), pod = !!X.podTop;
+  const N = rings(ax.c, (i) => (full ? Math.round((i < s0 ? 1.3 : i < s1 ? 3 : i < H0 ? 1.6 : 1.9) * big) : 1)), face = { skull: C.bone, beak: C.dark, plate: C.body, cluster: C.dark, none: C.belly, frond: C.body, lantern: C.dark, visor: C.dark, maw: C.dark, lens: C.dark }[HK], tipc = HK === 'beak' ? l3(C.bone, C.deep, 0.35) : HK === 'none' ? C.dark : face;
   S.loft(N, { sides: full ? Math.round(9.5 * big) : X.crit ? 4 : 5, e: ax.e, cap0: 0.5, cap1: 0.6, bone: (c) => ax.bone(c[6]),
     col: (u, a, c, ca) => { const s = c[6]; if (pod && s <= s1) ca = lerp(-1, 1, s / s1); let k = l3(C.belly, C.body, sm(-0.6, 0.15, ca)); k = l3(k, mossy ? C.moss : C.dark, (mossy ? .85 : .5) * sm(mossy ? .15 : .45, mossy ? .7 : 1, ca) * (mossy && s > s1 + .6 ? 0 : 1)); if (s < s0) k = l3(k, C.dark, 0.6 * (1 - s / Math.max(1, s0))); if (headed && s > H0) k = l3(k, l3(face, tipc, sm(H0 + 1.6, H0 + 3, s)), sm(H0 + 0.05, H0 + 0.7, s)); return k; },
-    mat: (u, a, c, ca) => { const s = c[6]; if (pod && s <= s1) ca = lerp(-1, 1, s / s1 * 1.3); const hd = headed ? sm(H0 + 0.1, H0 + 0.8, s) : 0; return { ao: 0.4 + 0.6 * sm(-1, 0.15, ca), gloss: g.gloss * (0.7 + 0.3 * hd) * (X.giant ? 0.5 : 1), pat: (1 - hd) * sm(-0.7, 0, ca), along: s / last }; } });
+    mat: (u, a, c, ca) => { const s = c[6]; if (pod && s <= s1) ca = lerp(-1, 1, s / s1 * 1.3); const hd = headed ? sm(H0 + 0.1, H0 + 0.8, s) : 0; return { ao: 0.4 + 0.6 * sm(-1, 0.15, ca), gloss: HIDE ? HIDE[0] : g.gloss * (0.7 + 0.3 * hd) * (X.giant ? 0.5 : 1), ...(HIDE ? { thin: HIDE[1] * (1 - hd), glow: HIDE[2] * sm(-0.2, -0.9, ca) * (1 - hd) } : {}), pat: (1 - hd) * sm(-0.7, 0, ca), along: s / last }; } });
 }
 
-function limb(X, l, S) {
-  const { C, kind, BR } = X, { H, F, knee: K, ankle: A, r, bone: b } = l, L = (a, c, t) => l3(a, c, t), full = !S.low, many = X.legs.length > 5;
+export function limb(X, l, S) {
+  const { C, BR } = X, kind = l.kind || X.kind, { H, F, knee: K, ankle: A, r, bone: b } = l, L = (a, c, t) => l3(a, c, t), full = !S.low, many = X.legs.length > 5;
   const st = [H, L(H, K, .38), L(H, K, .82), K, L(K, A, .28), L(K, A, .84), A, L(A, F, .55), F], W = [[l.parent, b, .3], [b, b, 0], [b, b + 1, .12], [b, b + 1, .5], [b, b + 1, .92], [b + 1, b + 2, .1], [b + 1, b + 2, .5], [b + 2, b + 2, 0], [b + 2, b + 2, 0]], T = [0, .16, .36, .44, .54, .72, .8, .9, 1];
   const pick = full ? (X.crit ? [0, 1, 3, 6, 8] : many ? [0, 1, 3, 5, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 8]) : X.crit ? [0, 3, 8] : [0, 3, 6, 8], deepZ = kind === 'digit' ? 1.36 : kind === 'stilt' ? 1.12 : 1, lit = X.chord[SPARK] > 0.22 && kind !== 'column', top = Math.max(H[1], K[1]);
   S.loft(pick.map((i) => { const p = st[i], w = r[i] * (S.low && i > 2 && kind !== 'column' ? 1.35 : 1), z = w * (i < 3 ? deepZ : 1); return [p[0], i === 8 ? Math.max(p[1], w * 0.25) : p[1], p[2], w, z, z, i]; }), { sides: full ? (X.crit ? (many ? 3 : 4) : X.giant ? (many ? 6 : 8) : many ? 5 : 6) : 3, side: l.hinge, cap0: null, cap1: kind === 'spider' ? 1 : 0.15, bone: (c) => W[c[6]],
@@ -32,9 +34,11 @@ function limb(X, l, S) {
 }
 
 // ---------------------------------------------------------------- what grows
+// what beasts carry beside: beasts/gear.js puts its own in here
+export const GEAR = {};
 export function growParts(X) {
   if (X.headless) podFace(X); else HEAD[X.headKind](X);
-  for (const p of X.grows) GROW[p](X);
+  for (const p of X.grows) GROW[p]?.(X); for (const p of X.gear || []) GEAR[p]?.(X);
   if (X.spec.glows > 0 || X.giant) portholes(X);
   if (X.spec.singular) { const s = X.podTop ? 2.4 : (X.s0 + X.s1) / 2, o = X.ax.at(s); X.lights.push({ p: [o[0], o[1], o[2]], bone: X.ax.near(s), size: X.height * .62, power: .05 }); }
   X.rig.finish(); return X;
@@ -46,7 +50,7 @@ const eye = (X, S, s, r, bone, lit = 0) => {
 };
 const onHead = (X, s, a, k = 1) => X.ax.surf(X.h0 + s, a, k);
 
-const HEAD = {
+export const HEAD = {
   none(X) { const G = X.C.glow, n = 5 + Math.floor(X.r[20] * 4); X.parts.push((S) => { if (S.low) return; for (let i = 0; i < n; i++) { const p = onHead(X, 2.1, (i / n) * TAU, 1).p; S.bead(p, X.HS * 0.045, { col: G, mat: { glow: 1.1 }, bone: X.head }, 4, 2); } }); },
   skull(X) {
     const n = X.r[20] < 0.25 ? 4 : 2, form = Math.floor(X.r[21] * 4), glass = X.chord[GLASS] > 0.3, C = X.C, len = X.HS * lerp(1.3, 3.4, X.r[22]) * (X.crit ? 0.7 : 1);
@@ -170,4 +174,4 @@ function portholes(X) {
   const G = X.C.glow, n = X.giant ? 7 : 4, r = X.giant ? X.BR * .035 : X.BR * .055, f = X.spec.glows ? 1.6 : .8;
   X.parts.push((S) => { if (S.low && !X.giant) return; for (const s of X.podTop ? [0] : [-1, 1]) for (let i = 0; i < (X.podTop ? n * 2 : n); i++) { const o = X.podTop ? X.ax.surf(2.9, i / (n * 2) * TAU, 1) : X.ax.surf(lerp(X.flank[0] + .3, X.flank[1] - .2, i / (n - 1)), s * 1.3, 1); S.bead(o.p, r * lerp(.7, 1.2, X.h(i, 40)), { col: G, mat: { glow: f }, bone: X.ax.near(X.podTop ? 3 : lerp(X.flank[0] + .3, X.flank[1] - .2, i / (n - 1))) }, 4, 2); } });
 }
-export { l3, sm, tube, quill };
+export { l3, sm, tube, quill, eye, onHead, perch, swell };

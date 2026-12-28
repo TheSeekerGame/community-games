@@ -120,6 +120,26 @@ const MAKE = {
   },
 };
 
+// weapons: a grip, a frame, a core that feeds it, and an emitter of the edge's own matter from which the light comes out
+const haft = (m, a, b, w, S, r) => shaft(m, [[0, a, 0], [0, lerp(a, b, 0.4), 0.004], [0, lerp(a, b, 0.75), 0], [0, b, 0]], [w * 1.1, w, w * 0.9, w], S, r);
+Object.assign(MAKE, {
+  blade(m, g, r, part) {
+    const E = stuff(part('edge'), INK.core), C = stuff(part('core'), INK.warm), F = stuff(part('frame'), INK.hull3), n = r.int(2, 4), l = r.range(0.13, 0.19), w = r.range(0.018, 0.027), bend = r.range(-0.03, 0.03); haft(m, -0.13, 0.06, 0.0145, F, r); for (let i = 0; i < 3; i++) ring(m, -0.1 + i * 0.05, 0.0185, 0.012, F.dark, { gloss: 0.5 }, 7); m.paint(C.c, { gloss: C.gloss, glow: 0.6 }).push().translate(0, 0.075, 0).ball(0.021, { detail: 1 }).pop(); m.paint(C.glow, { glow: 2 }).push().translate(0, 0.075, 0.019).ball(0.008, { detail: 1 }).pop();
+    for (const s of [-1, 1]) { shaft(m, [[s * 0.012, 0.055, 0], [s * w * 1.7, 0.09, 0], [s * w * 1.5 + bend * 0.4, 0.09 + l * 0.6, 0], [s * w * 0.7 + bend, 0.09 + l, 0]], [0.009, 0.0105, 0.007, 0.0025], F, r); } for (let i = 0; i < n; i++) { m.push().translate((i - (n - 1) / 2) * 0.012, 0.088 - Math.abs(i - (n - 1) / 2) * 0.006, 0); splinter(m, l * r.range(0.65, 0.9), 0.0085, E, r, 1.1); m.pop(); } return { tip: [bend, 0.09 + l, 0], y0: -0.13, y1: 0.09 + l };
+  },
+  lance(m, g, r, part) {
+    const E = stuff(part('edge'), INK.core), C = stuff(part('core'), INK.warm), F = stuff(part('frame'), INK.hull3), L = r.range(0.5, 0.66), k = r.int(2, 4); haft(m, -0.42, L, 0.012, F, r); for (let i = 0; i < k; i++) { const y = lerp(0.05, L - 0.08, i / (k - 1)); ring(m, y, 0.019, 0.018, C.dark, { gloss: 0.6 }, 7); m.paint(C.glow, { glow: 1.6 }).push().translate(0, y, 0.017).ball(0.0065, { detail: 1 }).pop(); m.paint(C.c, { gloss: C.gloss }).push().translate(0, y, -0.018).ball(0.012, { detail: 1 }).pop(); }
+    m.push().translate(0, L - 0.01, 0); splinter(m, r.range(0.17, 0.24), 0.015, E, r, 1.1); m.pop(); for (const s of [-1, 1]) { m.push().translate(s * 0.016, L - 0.03, 0).rotateZ(-s * r.range(0.25, 0.5)); splinter(m, r.range(0.08, 0.12), 0.008, E, r, 0.7); m.pop(); } return { tip: [0, L + 0.18, 0], y0: -0.42, y1: L + 0.2 };
+  },
+  maul(m, g, r, part) {
+    const E = stuff(part('edge'), INK.core), C = stuff(part('core'), INK.warm), F = stuff(part('frame'), INK.hull3), L = r.range(0.42, 0.52), w = r.range(0.055, 0.075), h = r.range(0.05, 0.07); haft(m, -0.26, L, 0.0165, F, r); for (const y of [-0.2, -0.1, 0.1]) ring(m, y, 0.022, 0.016, F.dark, { gloss: 0.5 }, 7); m.paint(F.dark, { gloss: 0.6 }).push().translate(0, L, 0).rotateZ(Math.PI / 2).lathe([[0, -w], [h * 0.7, -w * 0.95], [h * 0.8, 0], [h * 0.7, w * 0.95], [0, w]], { sides: 6 }).pop(); m.paint(C.c, { gloss: C.gloss, glow: 0.5 }).push().translate(0, L + h * 0.75, 0).ball(0.024, { detail: 1 }).pop(); m.paint(C.glow, { glow: 2 }).push().translate(0, L, h * 0.78).ball(0.014, { detail: 1 }).pop();
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4; m.push().translate(s * w * 0.85, L + Math.cos(a) * h * 0.42, Math.sin(a) * h * 0.42).rotateZ(-s * Math.PI / 2); splinter(m, r.range(0.06, 0.09), 0.018, E, r, 0.9); m.pop(); } return { tip: [w + 0.07, L, 0], y0: -0.26, y1: L + h };
+  },
+  plating(m, g, r, part) {
+    const S = stuff(part('shell'), INK.hull4), Q = stuff(part('lining'), INK.hull2), W = stuff(part('weave'), INK.bone), n = r.int(3, 4), w = r.range(0.115, 0.14), plate = (y, k, h, z, T) => m.paint(T.c, { gloss: T.gloss }).grid([0, 1, 2].map((j) => Array.from({ length: 7 }, (_, q) => { const u = 1 - q / 6 * 2; return [u * k, y - j * h * 0.5 + (1 - u * u) * 0.018 - (j === 2 ? (1 - Math.abs(u)) * 0.02 : 0), z + (1 - u * u) * 0.045]; })), { color: (u, v) => mix(T.dark, T.pale, 0.3 + 0.6 * v) });
+    for (let i = 0; i < n; i++) { const y = 0.24 - i * 0.1, k = w * (1 - i * 0.12); plate(y, k, 0.066, 0.05, S); plate(y - 0.058, k * 0.9, 0.05, 0.036, Q); } for (const s of [-1, 1]) { m.paint(Q.c, { gloss: Q.gloss }).push().translate(s * w * 1.12, 0.215, 0.03).ball(0.05, { detail: 1 }).pop(); shaft(m, [[s * w * 0.62, 0.262, 0.06], [s * w * 0.62, 0.31, 0.0], [s * w * 0.5, 0.25, -0.06]], 0.012, W, r); shaft(m, [[s * w * 1.0, 0.16, 0.05], [s * w * 1.12, 0.1, 0.0], [s * w * 0.95, 0.02, -0.02], [s * w * 0.62, -0.05, 0.03]], 0.011, W, r); } return { tip: [0, 0.26, 0], y0: -0.1, y1: 0.31 };
+  },
+});
 Object.assign(MAKE, bigs({ stuff, ring }));
 export function toolGeometry(gear) {
   const id = MAKE[gear?.id] ? gear.id : 'cutter', parts = gear?.parts || [], g = { ...gear, id, parts }, m = new Marked(), r = new Rng(parts.length ? gear.seed >>> 0 : hashStr(`old ${id}`), 'tool'), o = MAKE[id](m, g, r, (slot) => parts.find((p) => p.slot === slot) || null); dress(m);

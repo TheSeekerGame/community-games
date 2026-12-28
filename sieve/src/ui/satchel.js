@@ -25,7 +25,7 @@ export class Satchel {
     const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.told = el('div', 'told', this.right); this.acts = el('div', 'acts', this.right); const W = ui.W, H = ui.H;
     const cols = ui.tall ? Math.floor((W - 24) / 30) : Math.min(9, Math.floor((W * 0.5 - 24) / 30)), rows = ui.tall ? Math.floor((H * 0.46 - 40) / 30) : Math.min(8, Math.floor((H - 84) / 30));
     this.items = d.items || []; this.grid = new Grid(ui, left, { cols, rows, cell: 30, items: this.items, sel: keep || 0, draw: (it) => ui.icon(it), label: nameOfItem, count: (it) => it.count, onSelect: (it) => this.show(it), onChoose: () => { const b = this.acts.querySelector('button:not([disabled])'); if (b && !ui.touchscreen) b.focus(); } });
-    if (!this.items.length) el('p', 'empty', left, 'Empty'); footing(ui, r, this.items.length ? [['E', 'choose']] : []); if (this.items.length) this.grid.pick(this.grid.sel);
+    if (!this.items.length) el('p', 'empty', left, 'Empty'); footing(ui, r, [...(this.items.length ? [['E', 'choose']] : []), ...(ui.sources.arsenal ? [['K', 'arsenal', () => ui.turn('arsenal')]] : [])]); if (this.items.length) this.grid.pick(this.grid.sel);
   }
   dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
   keep() { return this.grid.sel; }

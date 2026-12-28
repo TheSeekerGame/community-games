@@ -2,7 +2,7 @@
 
 Explore a foggy, endless universe in a small dark ship. Land on worlds large enough to be lost in, gather
 plants, fell trees with a cutting beam, scan strange animals, fish, cook, and build better tools from what
-you find. Drink coffee at the window on the way to the next star.
+you find. Fight what hunts there with blades you make, shots you win and forms you learn. Drink coffee at the window on the way to the next star.
 
 The universe is a hollow pyramid of suns laid out on a prime number spiral. It has no end: past the first
 million, new suns are worked out as you fly.
@@ -13,7 +13,7 @@ extension, not an official release.
 
 **[Play](https://theseekergame.github.io/community-games/sieve/)**
 
-An early version. Still to come: caves, collectors, traps and ship parts.
+An early version.
 
 ## Play locally
 
@@ -33,6 +33,10 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | F | scan the area |
 | Space | hold to run, tap to jump; swim up |
 | X | swim down |
+| 1 2 3 | take out a weapon, again to put it away |
+| 4 5 6 | take a form you have learnt, again to change back |
+| Mouse, R, Q, Shift | with a weapon out: hit and shoot, second shot, throw back, dash |
+| K | arsenal |
 | C | sit |
 | Tab | hold for the compass; with E, back to the ship |
 | H | get on or off the hoverbike, once you have built one |

@@ -20,7 +20,7 @@ export class Acts {
   // ---- keys that work anywhere
   keys(dt) {
     const g = this.g, I = g.input, UI = g.ui, f = g.flight, w = g.walker; if (UI?.busy) return; if (g.first.on) { if (I.hit('esc')) UI?.open('pause'); return; } if (g.charting) { g.face.chartKeys(dt); return; } if (g.scene) { if (I.raw('use') || I.raw('jump') || I.raw('esc') || I.raw('back')) g.scene.skip = true; return; }
-    if (g.build?.on && I.hit('esc')) { g.build.toggle(false); return; } if (I.hit('esc')) { UI?.open('pause'); return; } if (I.hit('build') || (I.last === 'pad' && g.early && I.hit('codex') && g.build?.can && g.mode === 'foot' && !w.inside)) { if (!g.build?.can) UI?.open('satchel'); else if (!g.build.toggle()) g.face.tell('Only on foot, outside'); return; } if (I.hit('bag')) { UI?.open('satchel'); return; } if (I.hit('codex')) { UI?.open(UI.hud?.logged?.on ? 'life' : 'worlds'); return; } if (I.hit('photo')) this.photo(); if (I.hit('hud')) { g.bare = !g.bare; }
+    if (g.build?.on && I.hit('esc')) { g.build.toggle(false); return; } if (I.hit('esc')) { UI?.open('pause'); return; } if (I.hit('build') || (I.last === 'pad' && g.early && I.hit('codex') && g.build?.can && g.mode === 'foot' && !w.inside)) { if (!g.build?.can) UI?.open('satchel'); else if (!g.build.toggle()) g.face.tell('Only on foot, outside'); return; } if (I.hit('bag')) { UI?.open('satchel'); return; } if (I.hit('arms')) { UI?.open('arsenal'); return; } if (I.hit('codex')) { UI?.open(UI.hud?.logged?.on ? 'life' : 'worlds'); return; } if (I.hit('photo')) this.photo(); if (I.hit('hud')) { g.bare = !g.bare; }
     if (g.mode === 'helm') {
       if (I.hit('view')) { g.view = g.view === 'in' ? 'out' : 'in'; } if (I.hit('map')) { if (!(g.body && f.h < g.body.world.radius * 0.6 && g.face.openMap())) g.face.openChart(); return; }
       if (f.landed) { if (I.hit('use') || I.hit('back')) this.standUp(); else if (I.hit('jump') || (I.hit('land'))) { f.lift(); g.bus.emit('leave', { world: g.body.world }); g.ledger.add({ type: 'leave', n: g.body.world.n }); } }
@@ -32,8 +32,8 @@ export class Acts {
       this._aim(); return;
     }
     if (g.build?.on) { if (I.hit('map')) g.face.openMap(); if (I.hit('view') && I.last !== 'pad') g.fp = !g.fp; if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); this.zoom = false; return; }
-    if (I.hit('map') && g.mode === 'foot' && !this.fish && g.face.openMap()) return; if (I.hit('view') && g.mode === 'foot') g.fp = !g.fp; if (I.hit('sit')) this.sit(!w.sitting); this.zoom = false; if (g.mode === 'foot' && (I.hit('ride') || (g.early && I.last === 'pad' && I.hit('alt1')))) g.ride.toggle(); if (I.hit('alt1') && g.mode === 'foot' && !g.ride.on) w.gift(g.self, g.env); if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); if (I.hit('map') && (g.mode === 'cabin' || (g.mode === 'foot' && w.inside))) g.face.openChart();
-    if (I.hit('ring') && !g.ring.on) { if (g.early) g.work.scan(); else this.push(); } if (I.hit('flask') && !this.gesture && !w.sitting) g.ready.sip();
+    if (I.hit('map') && g.mode === 'foot' && !this.fish && g.face.openMap()) return; if (I.hit('view') && g.mode === 'foot') g.fp = !g.fp; if (I.hit('sit')) this.sit(!w.sitting); this.zoom = false; if (g.mode === 'foot' && (I.hit('ride') || (g.early && I.last === 'pad' && I.hit('alt1')))) g.ride.toggle(); if (I.hit('alt1') && g.mode === 'foot' && !g.ride.on && !I.armed) w.gift(g.self, g.env); if (I.hit('alt3')) g.lampOn = !(g.lampOn ?? (g.sky.clock.night > 0.6 || w.under)); if (I.hit('map') && (g.mode === 'cabin' || (g.mode === 'foot' && w.inside))) g.face.openChart();
+    if (I.hit('ring') && !g.ring.on && !I.armed) { if (g.early) g.work.scan(); else this.push(); } if (I.hit('flask') && !this.gesture && !w.sitting) g.ready.sip();
   }
   // which world the nose points at, or else which sun
   _aim() {

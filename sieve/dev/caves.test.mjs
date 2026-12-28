@@ -1,11 +1,12 @@
 // node dev/caves.test.mjs [part]: the caves. Same for everybody; mouths over the sea; every room reached on foot from outside and back, at 20 and 60 frames a second,
+// one within a short walk of nearly everywhere, found by the scan and by looking, and kept on the map;
 // with nobody falling out of the world or getting stuck; and going in is a walk like any other: feet, eye and daylight never jump, and the cave stands before one can look in.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const part = process.argv[2];
 if (!part) {      // three at a time
-  const L = ['same', 'mouth', 'walk0', 'walk1', 'walk2', 'moon']; let bad = 0; const run = (p) => new Promise((ok) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), p], { stdio: ['ignore', 'inherit', 'inherit'] }); c.on('exit', (x) => { if (x) { bad++; console.log('NO ', p); } ok(); }); });
+  const L = ['same', 'near', 'mouth', 'walk0', 'walk1', 'walk2', 'moon']; let bad = 0; const run = (p) => new Promise((ok) => { const c = spawn(process.execPath, [fileURLToPath(import.meta.url), p], { stdio: ['ignore', 'inherit', 'inherit'] }); c.on('exit', (x) => { if (x) { bad++; console.log('NO ', p); } ok(); }); });
   await Promise.all([0, 1, 2].map(async () => { while (L.length) await run(L.shift()); })); console.log(bad ? 'failed' : 'ok'); process.exit(bad ? 1 : 0);
 }
 globalThis.window = globalThis; globalThis.location = { search: '' };
@@ -39,6 +40,20 @@ if (part === 'same') {
   const dir = norm(SITE.dir), sum = (c) => { let h = 7; for (const v of c.grid.d) h = (Math.imul(h, 31) + v) | 0; for (const k of c.chunks) for (const v of k.pos) h = (Math.imul(h, 31) + Math.round(v * 100)) | 0; return `${h} ${JSON.stringify(c.spots)}`; }, L = sites(home, dir, 1500), M = sites(home, dir, 1500); assert(L.length > 3 && L.every((s, i) => s.id === M[i].id && s.alt === M[i].alt)); const s = L.find((x) => buildCave(home, x)); assert.equal(sum(buildCave(home, s)), sum(buildCave(home, s)));
   let n = 0, low = 1e9; for (const w of [home, moon]) { const sea = w.land?.sea ?? new Terra(w).sea; for (const x of sites(w, dir, 3000)) { n++; if (sea !== null && sea !== undefined) low = Math.min(low, x.alt - sea); } const K = cavernOf(w); assert(Object.values(K.life).filter(Boolean).length >= 2 && Object.values(K.life).filter(Boolean).length <= 4); for (const k of ['caps', 'reeds', 'glass', 'ore', 'eggs']) { const p = K[k]; assert(p.find && p.name && p.loot > 0 && p.band >= 0 && p.band <= 4, `${k}: ${p.name}`); for (const q of ['hard', 'light', 'springy', 'live', 'clear']) assert(p.props[q] >= 0 && p.props[q] <= 5, `${k} ${q}`); } }
   assert(low > 2, `every mouth over the sea: ${low}`); console.log(`ok  the same each time; ${n} mouths, the lowest ${low.toFixed(1)} m over the sea`);
+}
+
+if (part === 'near') {      // how far it is to one, and that they leave each other and what else there is alone
+  const { survey, told, realOf } = await import('../src/caves/plan.js'), { Rng } = await import('../src/core/hash.js'), S2 = [1009, 5003, 10007].flatMap((n) => makeSystem(n).bodies.map((b) => b.world)).filter((w) => w.kind === 'land').slice(0, 4), m = (a, b, w) => dist(a, b) * w.radius, all = [];
+  for (const w of [home, ...S2]) {
+    const T = new Terra(w), r = new Rng(9, 'here'), D = []; for (let i = 0; D.length < 12 && i < 900; i++) { const u = norm([r.next() - 0.5, r.next() - 0.5, r.next() - 0.5]); if (T.sea !== null && T.alt(u) < T.sea + 3) continue; const L = sites(w, u, 1200), q = L.find((s) => realOf(s, T)); D.push(q ? m(q.dir, u, w) : 1200); for (const a of L) { if (T.sea !== null) assert(a.alt > T.sea + 10, `${a.id} over the sea`); for (const b of L) if (a.id < b.id && (a.reach || b.reach)) assert(m(a.dir, b.dir, w) > (a.reach && b.reach ? 169 : 249), `${a.id} and ${b.id} are apart`); } } D.sort((a, b) => a - b); all.push(D[D.length >> 1] | 0); assert(D[D.length >> 1] < 350, `half of them within 350 m: ${D.map(Math.round)}`); assert(D.filter((x) => x <= 460).length >= D.length * 0.7, `${D.map(Math.round)}`);
+  }
+  assert(sites(home, norm(SITE.dir), 170).length === 0, 'none where a journey begins');
+  // what the worker finds out is what one would have found oneself
+  { const W2 = structuredClone(home), W3 = structuredClone(home), u = norm(SITE.dir), L = survey(W2, u); assert(L.filter((x) => x[1]).length > 20); told(W3, L); const a = cavesNear(W3, u, 1200).slice(), b = cavesNear(structuredClone(home), u, 1200).slice(), key = (l) => JSON.stringify(l.map((s) => [s.id, s.dir, s.yaw]).sort()); assert.equal(key(a), key(b)); assert(a.filter((s) => dist(s.dir, u) * home.radius < 900).every((s) => s.ok !== undefined), 'and which of them can be made'); }
+  // the scan puts it on the map, the compass has it, and so has one who only looks at it
+  { const g = { t: 1, known: {}, m: {}, mode: 'foot', memory() { return this.m; }, face: { found(kind, id, pos) { const L = g.m.found || (g.m.found = []); if (!L.some((x) => x.id === id)) L.push({ id, kind, dir: norm(pos) }); }, screen: (p) => ({ x: 1, y: 1, p }) }, goals: { at: null } }, terra = new Terra(home), stage = { eye: [0, 0, 0], items: [], add(o) { return o; }, remove() {} }, C = new Caves({ stage, terra, world: home, bus: new Bus(), planet: null, game: g }), u = norm(SITE.dir), P = u.map((c) => c * (terra.R + terra.alt(u) + 1.6)); g.walker = { pos: P, inside: false }; assert.equal(C.known(P, 1100).length, 0); const L = C.scan(P, 360); assert(L.length > 0 && L.length <= 2); g.t = 2; assert.equal(C.known(P, 1100).length, L.length); assert(g.m.found.every((x) => x.kind === 'cave')); let O = []; g.t = 20; C.signs(O); assert.equal(O.length, L.length); assert.match(O[0].sign, /^cave, \d+ m$/); O = []; g.t = 60; C.signs(O); assert.equal(O.length, 0, 'not for ever'); g.goals.at = { id: 'cave' }; C.signs(O); assert.equal(O.length, 1, 'but while one is asked for');
+    const s = L[0], c = { site: s, shown: true, H: {}, out: s.F.z.map((v) => -v) }, far = 70, E = C._top(s).map((v, i) => v - s.F.z[i] * far + s.F.y[i] * 25); g.m = {}; C.live.set(s.id, c); for (let i = 0; i < 9; i++) C._see(P, E, s.F.z.map((v) => -v)); assert(!g.m.found, 'not behind one'); for (let i = 0; i < 9; i++) C._see(P, E, s.F.z); assert.equal(g.m.found?.[0].id, s.id, 'seen'); C.live.clear(); C.dispose(); }
+  console.log(`ok  half of all places have one within ${all.join(', ')} m`);
 }
 
 if (part === 'mouth') {      // over the edge and back, watched frame by frame

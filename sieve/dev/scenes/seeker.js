@@ -5,7 +5,8 @@
 //   yaw=180 turns each (0 faces the eye when cam bearing is 0)   gap=1.1  warm=3 seconds lived before the picture
 //   depth=0,3,8&seed=3 grown selves, one depth each    nature=all|0..7 with one nature strong    hold=fork|cup|...
 //   windx, windz m/s in the world    inside=1 lit as aboard    cam/fov/lines/sun/fog as in viewer.js
-// window.S, for --steps: set(i, state), go(seconds), yaw(degrees), strip(state, step, yaw, lived), change(from, to, step, yaw), cost()
+// window.S, for --steps: set(i, state), go(seconds), yaw(degrees), strip(state, step, yaw, lived), change(from, to, step, yaw), cost(),
+//   blow(name, secs, step, yaw, motion): a fight pose at n moments, step seconds apart, the blade out; name '' is the ready stance
 import { SeekerBody } from '../../src/seeker/body.js';
 import { Self, brew } from '../../src/essence/self.js';
 import { ranked } from '../../src/essence/essence.js';
@@ -14,6 +15,7 @@ import { Rng } from '../../src/core/hash.js';
 import { Mesher } from '../../src/gfx/kit.js';
 import { lit, U as UNI } from '../../src/gfx/materials.js';
 import { bits } from '../../src/seeker/growth.js';
+import { toolGeometry } from '../../src/craft/tool-model.js';
 
 export const STATES = {
   idle: {}, walk: { speed: 1.4 }, stroll: { speed: 0.8 }, jog: { speed: 3 }, run: { speed: 5 }, game: { speed: 3.7 }, sprint: { speed: 6.8 }, dash: { speed: 9.4 }, back: { speed: -1 }, turn: { turn: 1.8 }, curve: { speed: 5, turn: 1.6 },
@@ -56,6 +58,7 @@ export async function make(ctx) {
   window.S = { bodies,
     strip: (name, step = 0.1, a = 0, lived = 3) => { bodies.forEach((b, i) => { b.yaw = b.body.root.rotation.y = a * Math.PI / 180; b.t = 10; set(b, name); b.body.reset(); live1(b, lived + i * step); }); },
     change: (from, to, step = 0.08, a = 0) => { bodies.forEach((b, i) => { b.yaw = b.body.root.rotation.y = a * Math.PI / 180; b.t = 10; set(b, from); b.body.reset(); live1(b, 2.4); set(b, to); live1(b, i * step); }); },
+    blow: (name, secs, step = 0.04, a = 0, o = {}, t0 = 0) => { const T = toolGeometry({ id: 'cutter', parts: [], seed: 3, stats: { band: 1 } }); bodies.forEach((b, i) => { if (!b.tool) { b.tool = new THREE.Mesh(T.geometry, lit()); b.body.sockets.handR.add(b.tool); } b.yaw = b.body.root.rotation.y = a * Math.PI / 180; set(b, 'idle'); b.body.reset(); b.t = 10; const go = (sec, f) => { for (let q = 0; q < Math.round(sec / D); q++) { b.t += D; b.body.update(D, b.t, { ready: true, wind, ...o, ...f(q * D) }); } }; go(1.5, () => ({})); const T1 = t0 + i * step; go(T1, (t) => (name && t < secs ? { action: name, actionT: t / secs } : {})); const hot = name.startsWith('strike') ? Math.exp(-T1 * 3) : 0; b.body.blade.set(T.tip, 1 * (1 + 0.42 * hot), hot, [0.55, 0.9, 1], 1.1); }); },
     set: (i, n) => set(bodies[i], n), go: (s) => bodies.forEach((b) => live1(b, s)), yaw: (a) => bodies.forEach((b) => { b.yaw = b.body.root.rotation.y = a * Math.PI / 180; }), cost: () => { const b = bodies[0], r = []; for (let k = 0; k < 5; k++) { const t0 = performance.now(); live1(b, 5); r.push(((performance.now() - t0) / 300).toFixed(3)); } return r.join(' '); } };
   // inside=1: a lamp-lit room, as aboard
   if (P.get('inside') === '1') onFrame(() => { UNI.uCabAmb.value.set(0.10, 0.092, 0.095); UNI.uSunCol.value.set(0, 0, 0); const e = scene.position; UNI.uLightPos.value[0].set(1.1, 0.9, -1.4, 7); UNI.uLightCol.value[0].set(2.0, 1.05, 0.45); });

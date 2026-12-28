@@ -11,6 +11,14 @@ export const HINT = {
   space: 'Point at any star and press E to go there.', cabin: 'What you find is used here, aboard.', back: 'The door is still open.',
   glide: 'You can glide now. Jump, and hold Space.', run: 'You run faster now.', swim: 'You swim faster now.', climb: 'You can climb now. Walk straight up the rock.', step: 'You can jump ahead now. Press R.', machine: 'Old machines work for you now.',
   gate: 'Three lamps, three things to find.', ghost: 'Drink its colour to reach it.', otherside: 'One thing in here can be taken.', star: 'The door points to another star.', string: 'One bulb for every door opened.',
+  'fight-strike.keys': 'Left mouse hits. The third hit in a row is the hardest.', 'fight-strike.pad': 'X hits. The third hit in a row is the hardest.', 'fight-strike.touch': 'Tap strike. The third hit in a row is the hardest.',
+  'fight-dash.keys': 'Shift dashes. Nothing can hurt you while you dash.', 'fight-dash.pad': 'RB dashes. Nothing can hurt you while you dash.', 'fight-dash.touch': 'Tap dash. Nothing can hurt you while you dash.',
+  'fight-shoot.keys': 'You won a shot. Right mouse fires it.', 'fight-shoot.pad': 'You won a shot. RT fires it.', 'fight-shoot.touch': 'You won a shot. It has its own button now.',
+  'fight-page.keys': 'K opens the arsenal: your shots, and what beats what.', 'fight-page.pad': 'The arsenal is beside the satchel: your shots and weapons.', 'fight-page.touch': 'The arsenal is beside the satchel: your shots and weapons.',
+  'fight-learn.keys': 'Hold F on it while it attacks to learn its form.', 'fight-learn.pad': 'Hold Y on it while it attacks to learn its form.', 'fight-learn.touch': 'Hold learn form while it attacks to learn its form.',
+  'fight-draw.keys': 'Press 1 at any time to take out your weapon.', 'fight-draw.pad': 'RT takes out your weapon at any time.', 'fight-draw.touch': 'Tap weapon at any time to take it out.',
+  'fight-wear.keys': '4 takes the form you learnt. 4 again changes you back.', 'fight-wear.pad': 'Choose the form in the arsenal, beside the satchel.', 'fight-wear.touch': 'Tap its picture, low on the screen, to take the form.',
+  'fight-weak': 'Large numbers: this body is weak to what you hit with.', 'fight-tough': 'Small grey numbers: this body resists what you hit with.',
   hold: 'You need more of this colour to go in.', flask: 'A flask works for three minutes, anywhere.', short: 'You need more of the missing colour.',
 };
 export const HINTS = HINT, hint = (id) => HINT[id] || null;

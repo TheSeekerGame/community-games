@@ -197,7 +197,7 @@ export function skinIt(g, fn, aux) {
 }
 export function bodyGeometry() {
   const m = new Mesher(); m.setBone(R.TORSO); torso(m); cowl(m); shoulders(m); hood(m); for (const s of [1, -1]) { arm(m, s); leg(m, s); } pack(m); straps(m);
-  const g = m.build({ crease: 62 }); g.userData.triangles = m.triangles;
+  const g = m.build({ crease: 62 }); g.userData.triangles = m.triangles; { const I = g.index.array, S = g.attributes.skinIndex.array, L = []; for (let i = 0; i < I.length; i += 3) { const r = S[I[i] * 4]; if (r === R.ARML || r === R.ARMR) L.push(I[i], I[i + 1], I[i + 2]); } g.userData.arms = L; }      // the arms alone: what one sees of oneself from inside the hood
   // aux: 1 = gold cloth, with y = 1 on its edges; 0 = anything else, with y = how far under the cloth it is drawn (look.js)
   const deep = (r, p) => (r === R.TORSO || r === R.SKIRT ? 0.034 : r === R.ARML || r === R.ARMR ? (Math.hypot(Math.abs(p[0]) - 0.152, p[1] - 1.312) < 0.38 ? 0.055 : r === R.ARML ? 3 : 4) : r === R.LEGL || r === R.LEGR ? 0.012 + 0.043 * smooth(0.34, 0.5, p[1]) : r === R.STRAP ? -1 : 0);      // -1: goes with the pack; 3, 4: the hands, deep only while they are under the cloak
   return skinIt(g, weights, (r, p) => (CLOTHY.has(r) ? [1, r === R.RIM || r === R.EDGE ? 1 : 0] : [0, deep(r, p)]));

@@ -61,6 +61,7 @@ export class Axis {
 
 // colours of a being, kept apart from the ground it stands on
 export function coat(spec, world) {
+  if (spec.hide) return beastCoat(spec);
   const p = world?.pal, c = spec.colors, L = toLab(c.body)[0]; let body = c.body;
   if (p && spec.medium === 'ground') { const g = toLab(p.g1)[0]; if (Math.abs(L - g) < 0.08) body = shift(body, { l: L < g ? -(0.09 - (g - L)) : -0.12 }); }
   if (spec.singular) body = mix(shift(body, { c: 0.5 }), hex('#D3D9DC'), 0.62);                    // the one: pale, as if lit from inside
@@ -69,21 +70,25 @@ export function coat(spec, world) {
   return { body, lamp: mix(shift(c.glow, { l: -0.1, c: 0.95 }), hex('#d9b48a'), 0.22), belly: mix(shift(body, { l: 0.09, c: 0.85 }), c.belly, 0.4), dark: shift(body, { l: spec.singular ? -0.05 : -0.13, c: 0.8 }), deep: mix(shift(body, { l: -0.2, c: 0.6 }), hex('#0c0b10'), spec.singular ? 0.1 : 0.45), mark: mix(shift(c.mark, { c: 0.85 }), body, spec.medium === 'water' ? 0.5 : 0.25), glow: c.glow, bone: mix(shift(body, { l: 0.16, c: 0.35 }), hex('#B9B2A2'), 0.6), moss: p ? mix(p.f0, body, 0.2) : c.mark, moss2: p ? p.f1 : c.mark, eye: hex('#0a090b') };
 }
 
+// a beast's colours are its own (beasts/genome.js) and are taken as they are
+function beastCoat(s) { const c = s.colors, b = c.body; return { body: b, belly: c.belly, dark: c.dark, deep: mix(c.dark, hex('#050507'), 0.55), mark: c.mark, glow: c.glow, lamp: c.glow, bone: c.bone, moss: c.dark, moss2: b, eye: c.glow }; }
+// spec.body, only beasts have one: { n legs, kind, head, grows: [..], gear: [..], g: { bulk leg neck tail gloss square 0..1 } }. What it does not say is drawn as for any animal
 export function groundPlan(spec, world) {
+  const W = spec.body || null;
   const c = spec.chord, q = new Rng(spec.seed, 'body'), role = ROLE[spec.role] ? spec.role : 'grazer', giant = role === 'giant', crit = role === 'critter', stalk = role === 'stalker';
   const soft = (t, j = 0.14) => clamp(mean(c, t) + q.gauss() * j, 0, 1), top = ranked(c), t0 = top[0], t1 = top[1] ?? t0, t2 = top[2] ?? t1;
   const X = { spec, seed: spec.seed, C: coat(spec, world), rig: new Rig(), ax: new Axis(), legs: [], lights: [], parts: [], role, giant, crit, stalk, chord: c, t0, t1, t2, h: (i, k = 0) => unit(hash3(spec.seed, i | 0, k + 77)) };
-  const g = X.g = { bulk: clamp(soft(BULK) + (stalk ? -0.16 : giant ? -0.04 : 0), 0.04, 1), leg: soft(LEGS), neck: soft(NECK), tail: soft(TAIL), gloss: soft(GLOSS, 0.1), square: soft(SQUARE, 0.08) };
-  X.n = COUNT[q.weighted(likes(c, LIKES, ROLE[role]))];
+  const g = X.g = { bulk: clamp(soft(BULK) + (stalk ? -0.16 : giant ? -0.04 : 0), 0.04, 1), leg: soft(LEGS), neck: soft(NECK), tail: soft(TAIL), gloss: soft(GLOSS, 0.1), square: soft(SQUARE, 0.08) }; if (W?.g) Object.assign(g, W.g); X.hide = spec.hide || ''; X.gear = W?.gear || []; X.w = {};
+  X.n = COUNT[q.weighted(likes(c, LIKES, ROLE[role]))]; if (W?.n !== undefined) X.n = W.n;
   const kindOf = () => { const m = giant ? [2.4, .2, 1.6, 1.3] : stalk ? [1, 2.6, .05, 1.4] : [1, 1, 1, 1]; if (X.n >= 6) { m[3] *= 2.2; m[0] *= .5; m[1] *= .4; } if (X.n === 3 || X.n === 5) { m[1] = 0; m[3] *= 1.6; m[2] *= .5; } if (X.n === 2) { m[2] *= .15; m[3] = 0; } return KIND[q.weighted(likes(c, KINDS, m))]; };
-  X.kind = kindOf(); X.facet = c[GLASS] > 0.34 || c[SPARK] > 0.5; X.ax.e = 2 + 1.9 * g.square * g.square + (g.square > 0.4 ? 0.4 : 0);
+  X.kind = kindOf(); if (W?.kind) X.kind = W.kind; X.facet = c[GLASS] > 0.34 || c[SPARK] > 0.5; X.ax.e = 2 + 1.9 * g.square * g.square + (g.square > 0.4 ? 0.4 : 0);
   X.mark = { kind: MARKS[t1][q.int(0, 1)], scale: q.range(0.7, 1.5) * (giant ? 2.2 : 1), k: q.range(0.3, 0.75), off: q.next() * 9 };
   X.sock = q.pick([X.C.deep, X.C.dark, X.C.dark, X.C.bone, X.C.belly]); X.sockAt = q.range(0.35, 0.8);
-  X.headKind = HEADS[q.weighted(likes(c, WEARS, crit ? [.4, .6, 1.2, .8, 1, .6, 1.4] : stalk ? [.6, 1.8, 1, .3, .5, 1, 1.4] : null))];
+  X.headKind = HEADS[q.weighted(likes(c, WEARS, crit ? [.4, .6, 1.2, .8, 1, .6, 1.4] : stalk ? [.6, 1.8, 1, .3, .5, 1, 1.4] : null))]; if (W?.head) X.headKind = W.head;
   // two or three things grow on it, never two of a kind
   const w = likes(c, GROWS); if (!spec.singular) w[9] *= 0.2;                    // the halo is the Singular's; on others it is an accident
   const want = crit ? 1 : giant ? 3 : q.pick([2, 2, 3]); X.grows = [];
-  while (X.grows.length < want) { const k = q.weighted(w); w[k] = 0; X.grows.push(PARTS[k]); if (PARTS[k] === 'plates') w[11] = w[0] = 0; if (PARTS[k] === 'stones') w[1] = 0; if (PARTS[k] === 'sail') w[1] = w[2] = w[3] = 0; }
+  if (W?.grows) X.grows.push(...W.grows); else while (X.grows.length < want) { const k = q.weighted(w); w[k] = 0; X.grows.push(PARTS[k]); if (PARTS[k] === 'plates') w[11] = w[0] = 0; if (PARTS[k] === 'stones') w[1] = 0; if (PARTS[k] === 'sail') w[1] = w[2] = w[3] = 0; }
   if (spec.singular) { if (!X.grows.includes('ring')) X.grows[X.grows.length - 1] = 'ring'; X.mark.kind = 5; X.mark.k = 1; X.mark.scale *= 1.3; }
   if (giant && !X.grows.includes('veil') && q.chance(0.6)) X.grows.push('veil');
   X.r = Array.from({ length: 24 }, () => q.next());               // loose numbers for the parts to use
@@ -166,7 +171,7 @@ function neck(X, q, s1, parent, tilt, R, LL, fixed = 0) {
   X.head = X.rig.add(p, o, D); X.headAt = [0, o[1], o[2]];
   // the head's own rings, by kind: [along, half width, up, down, sunk], in head sizes
   const K = { skull: [[.3, .34, .32, .26, 0], [.72, .4, .34, .28, .02], [1.15, .22, .17, .19, .06], [1.6, .12, .09, .1, .12]], beak: [[.28, .31, .32, .28, 0], [.62, .28, .26, .25, 0], [.86, .13, .12, .12, .02], [1.5, .06, .06, .05, .06], [2.15 + q.next() * 0.9, .015, .015, .012, q.range(.05, .5)]],
-    cluster: [[.28, .36, .34, .3, 0], [.68, .42, .38, .36, 0], [1.05, .27, .24, .27, .03]], plate: [[.25, .28, .26, .26, 0], [.55, .3, .24, .28, .04], [.9, .16, .12, .2, .1]], lantern: [[.3, .15, .15, .15, -.04], [.62, .1, .1, .1, .06]], frond: [[.22, .25, .24, .24, 0], [.5, .2, .19, .2, 0]], none: [[.35, .27, .27, .27, 0], [.8, .21, .21, .21, .01], [1.15, .1, .1, .1, .03]] }[X.headKind];
+    cluster: [[.28, .36, .34, .3, 0], [.68, .42, .38, .36, 0], [1.05, .27, .24, .27, .03]], plate: [[.25, .28, .26, .26, 0], [.55, .3, .24, .28, .04], [.9, .16, .12, .2, .1]], lantern: [[.3, .15, .15, .15, -.04], [.62, .1, .1, .1, .06]], frond: [[.22, .25, .24, .24, 0], [.5, .2, .19, .2, 0]], none: [[.35, .27, .27, .27, 0], [.8, .21, .21, .21, .01], [1.15, .1, .1, .1, .03]], visor: [[.25, .36, .34, .3, 0], [.7, .4, .36, .34, 0], [1.05, .32, .24, .3, .02], [1.25, .16, .1, .18, .05]], maw: [[.25, .4, .36, .34, 0], [.65, .46, .38, .4, .02], [1.0, .36, .26, .34, .04]], lens: [[.25, .34, .34, .34, 0], [.6, .44, .44, .44, 0], [.95, .38, .38, .38, 0]] }[X.headKind];
   for (const [l, w, u, d, sink] of K) ax.add(0, o[1] + D[1] * l * HS - sink * HS * D[2], o[2] + D[2] * l * HS + sink * HS * D[1], w * HS, u * HS, d * HS);
   ax.hold(X.head, h0, ax.c.length - 1); X.h1 = ax.c.length - 1;
 }

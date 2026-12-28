@@ -7,20 +7,20 @@ import { GLASS } from '../essence/tones.js';
 import { rings } from './creature-mesh.js';
 import { Rig } from './gait.js';
 import { Axis, coat, likes, mean } from './creature-plan.js';
-import { l3, sm, tube, quill } from './creature-parts.js';
+import { l3, sm, tube, quill, GEAR } from './creature-parts.js';
 
-const start = (spec, world, tag) => { const top = ranked(spec.chord), q = new Rng(spec.seed, tag); return [{ spec, seed: spec.seed, C: coat(spec, world), rig: new Rig(), ax: new Axis(), legs: [], lights: [], parts: [], chord: spec.chord, t0: top[0], t1: top[1] ?? top[0], role: spec.role, r: Array.from({ length: 16 }, () => q.next()), h: (i, k = 0) => unit(hash3(spec.seed, i | 0, k + 177)), mark: { kind: [5, 1, 6, 3, 4, 0, 2, 1][top[1] ?? top[0]], scale: q.range(.8, 1.7), k: q.range(.5, .95), off: q.next() * 9 } }, q]; };
+const start = (spec, world, tag) => { const top = ranked(spec.chord), q = new Rng(spec.seed, tag); return [{ spec, seed: spec.seed, C: coat(spec, world), rig: new Rig(), ax: new Axis(), legs: [], lights: [], parts: [], chord: spec.chord, t0: top[0], t1: top[1] ?? top[0], role: spec.role, hide: spec.hide || '', gear: spec.body?.gear || [], w: {}, r: Array.from({ length: 16 }, () => q.next()), h: (i, k = 0) => unit(hash3(spec.seed, i | 0, k + 177)), mark: { kind: [5, 1, 6, 3, 4, 0, 2, 1][top[1] ?? top[0]], scale: q.range(.8, 1.7), k: q.range(.5, .95), off: q.next() * 9 } }, q]; };
 const swell = (u) => Math.sin(Math.PI * clamp(u, 0, 1));
 
 // ================================================================ what hangs in the air
 const FORMS = ['medusa', 'lantern', 'ring', 'chain', 'seed', 'kite'];
 const HANGS = [[.6, 1, 3, .2, 0, 0], [5, .3, .2, 2, 0, .3], [.3, 5, .2, .4, .2, .2], [2.4, 1.6, .3, 2, .5, .3], [.2, 0, .2, 0, 3.4, 4], [1, .2, 4, .5, .2, .4], [.4, 1, 0, 2, 3, 0], [.4, .3, 2, 2.4, .2, 1.4]];
 export function drifterPlan(spec, world) {
-  const [X, q] = start(spec, world, 'drift'), R = X.R = spec.size * q.range(.2, .27), form = X.form = FORMS[q.weighted(likes(spec.chord, HANGS))]; X.kind = 'drift';
+  const [X, q] = start(spec, world, 'drift'), R = X.R = spec.size * q.range(.2, .27), form = X.form = ((f) => spec.body?.form || f)(FORMS[q.weighted(likes(spec.chord, HANGS))]); X.kind = 'drift';
   const b = X.body = X.rig.add(-1, [0, 0, 0], [0, 1, 0], [0, 0, -1]); X.rim = X.rig.add(b, [0, 0, 0], [0, 1, 0], [0, 0, -1]); X.hang = [];
   const drop = X.drop = spec.size - R * 1.6; if (form !== 'chain') { let p = b; for (let i = 0; i < 3; i++) { p = X.rig.add(p, [0, -R * .1 - drop * i / 3, 0], [0, -1, 0], [0, 0, 1]); X.hang.push(p); } }
   if (spec.singular) { X.mark.kind = 5; X.mark.k = 1; X.lights.push({ p: [0, 0, 0], bone: b, size: R * 3.4, power: .06 }); }
-  HANG[form](X, q); X.rig.finish(); X.height = spec.size; X.length = R * 2; X.radius = R * 1.1; X.hip = R; return X;
+  HANG[form](X, q); for (const p of X.gear) GEAR[p]?.(X); X.rig.finish(); X.height = spec.size; X.length = R * 2; X.radius = R * 1.1; X.hip = R; return X;
 }
 // a thread or ribbon from p, hanging on the chain of bones below the body
 function hangs(X, S, p, len, w, side, o) {
@@ -92,7 +92,7 @@ const HANG = {
 // ================================================================ what flies
 const WINGS = ['broad', 'long', 'quills', 'pairs', 'scallop'], FLIES = [[2, 2, .5, 0, 1], [4, 1.5, 0, .2, 1], [1, .5, 2, .4, 3], [2, 3, 1, 1, .5], [.6, 3, 5, 0, .4], [.8, 2, .4, 2, .8], [.8, .2, .6, 4, 2], [.4, .6, .4, 4, 1.6]];
 export function flyerPlan(spec, world) {
-  const [X, q] = start(spec, world, 'fly'), { C, rig, ax } = X, W = X.W = spec.size, form = X.form = WINGS[q.weighted(likes(spec.chord, FLIES))], L = W * q.range(.42, .72) * (form === 'pairs' ? 1.35 : 1), r = W * lerp(.028, .05, mean(spec.chord, [1, .6, .8, .1, .1, .3, .8, .2])), nk = { broad: .02, long: q.range(.1, .3), quills: q.range(.3, .62), pairs: 0, scallop: q.range(.05, .25) }[form], tl = { broad: q.range(.6, 1.3), long: q.range(.1, .3), quills: q.range(.2, .5), pairs: q.range(.6, 1.1), scallop: q.range(.05, .3) }[form], bill = { broad: 0, long: q.range(.6, 1.1), quills: q.range(.5, 1.3), pairs: 0, scallop: q.range(.4, .8) }[form], fat = { broad: 1.5, long: 1.15, quills: 1, pairs: .72, scallop: .9 }[form], low = form === 'broad' ? .5 : 1; X.kind = 'fly'; X.BR = r;
+  const [X, q] = start(spec, world, 'fly'), { C, rig, ax } = X, W = X.W = spec.size, form = X.form = ((f) => spec.body?.form || f)(WINGS[q.weighted(likes(spec.chord, FLIES))]), L = W * q.range(.42, .72) * (form === 'pairs' ? 1.35 : 1), r = W * lerp(.028, .05, mean(spec.chord, [1, .6, .8, .1, .1, .3, .8, .2])), nk = { broad: .02, long: q.range(.1, .3), quills: q.range(.3, .62), pairs: 0, scallop: q.range(.05, .25) }[form], tl = { broad: q.range(.6, 1.3), long: q.range(.1, .3), quills: q.range(.2, .5), pairs: q.range(.6, 1.1), scallop: q.range(.05, .3) }[form], bill = { broad: 0, long: q.range(.6, 1.1), quills: q.range(.5, 1.3), pairs: 0, scallop: q.range(.4, .8) }[form], fat = { broad: 1.5, long: 1.15, quills: 1, pairs: .72, scallop: .9 }[form], low = form === 'broad' ? .5 : 1; X.kind = 'fly'; X.BR = r;
   for (const [z, y, k] of [[-.5 - tl, .02, .1], [-.42, .0, form === 'pairs' ? .5 : .34], [-.14, 0, .85 * fat], [.12, .0, fat], [.32, .0, .78 * fat], [.42 + nk * .5, .03 + nk * .12, form === 'broad' ? .8 : form === 'pairs' ? .7 : .36], [.5 + nk, .05 + nk * .1, form === 'broad' ? .5 : form === 'pairs' ? .85 : .5], [.6 + nk, .03 + nk * .08, form === 'pairs' ? .6 : bill ? .32 : .2], [.62 + nk + .26 * bill, -.012 * bill, .05]]) ax.add(0, y * L, z * L, r * k, r * k * low, r * k * low);
   const b = rig.add(-1, [0, 0, 0], [0, 0, 1]), h = rig.add(b, [0, 0, .32 * L], [0, .1, 1]), t = rig.add(b, [0, 0, -.42 * L], [0, 0, -1]); X.torso = [b]; X.head = h; X.neck = []; X.tail = [t]; ax.hold(t, 0, 1.4); ax.hold(b, 1.4, 4.4); ax.hold(h, 4.4, 8); ax.seal(); X.wings = [];
   for (const s of [-1, 1]) { const i = rig.add(b, [s * r * .6, r * .3, 0], [s, 0, 0]), o = rig.add(i, [s * W * .24, r * .3, 0], [s, 0, 0]); X.wings.push([i, o]); }
@@ -111,7 +111,7 @@ export function flyerPlan(spec, world) {
     }
     const o = ax.at(.8), k = tailForm === 0 ? 2 : 5; for (let i = 0; i < k; i++) { const u = i / (k - 1) * 2 - 1, st = tailForm === 0; quill(S, [0, o[1], o[2]], [u * (st ? .16 : .5), 0, -1], [1, 0, u * .4], L * (st ? lerp(.8, 1.6, X.r[4]) : .45 - .1 * Math.abs(u)), st ? r * .22 : L * .05, { col: (v) => l3(C.body, C.mark, v), mat: (v) => ({ thin: .4, flut: v * (st ? .8 : .15), along: v, glow: X.spec.glows * v * .6 }), bone: t, droop: 0 }); }
   });
-  rig.finish(); X.height = W * .3; X.length = L; X.radius = W * .5; X.hip = W * .2; return X;
+  for (const p of X.gear) GEAR[p]?.(X); rig.finish(); X.height = W * .3; X.length = L; X.radius = W * .5; X.hip = W * .2; return X;
 }
 
 // ================================================================ what swims

@@ -18,7 +18,17 @@ const M = {
   pearl: make('pearl', 'crystal', P(2, 3, 1, 1, 5), [0.85, 0.82, 0.72], { tone: 1, band: 0, loot: 1, size: 0.3 }),
   black: make('black pearl', 'crystal', P(3, 3, 1, 5, 5), [0.28, 0.24, 0.42], { tone: 7, band: 0, loot: 1, size: 0.3 }),
 };
+// the matters of the higher levels (craft/grades.js): each asks for a cutter of its own number
+export const GRADES = { 5: 'blue garnet', 6: 'black opal', 7: 'brine crystal', 8: 'abyss iron', 9: 'red iridium', 10: 'star opal', 11: 'dark iridium', 12: 'violet diamond' };
+[['blue garnet', 'crystal', P(5, 1, 0, 2, 3), [0.12, 0.3, 1], 0], ['black opal', 'crystal', P(3, 3, 1, 5, 5), [0.42, 0.95, 0.72], 5], ['brine crystal', 'crystal', P(4, 4, 1, 4, 5), [0.6, 1, 0.92], 1], ['abyss iron', 'stone', P(5, 1, 4, 3, 0), [0.1, 0.55, 0.62], 1, true], ['red iridium', 'stone', P(5, 2, 5, 3, 0), [1, 0.12, 0.1], 2, true], ['star opal', 'crystal', P(4, 5, 2, 5, 5), [1, 0.86, 0.5], 7], ['dark iridium', 'stone', P(5, 3, 3, 5, 1), [0.5, 0.2, 1], 6, true], ['violet diamond', 'crystal', P(5, 5, 3, 5, 5), [0.85, 0.3, 1], 5]].forEach(([name, role, props, glow, tone, ore], i) => { M[name] = Object.assign(make(name, role, props, glow, { tone, ore, band: 5 + i, loot: 4, size: 2.4 }), { grade: 5 + i }); });
 export const matterOf = (k) => M[k];
+const BY_ID = new Map(Object.values(M).filter((m) => m.grade).map((m) => [m.id, m.grade])); for (const k of VEINS) BY_ID.set(M[k].id, 4);
+export const gradeOf = (x) => x?.grade || BY_ID.get(x?.species ?? x?.id ?? x?.seed) || 0;
+// the fruit of the strange tree of one world: the best there is to brew with (craft/potion.js), by its level
+const FIRSTS = ['ember', 'hollow', 'salt', 'iron', 'milk', 'night', 'lantern', 'bitter', 'glass', 'thorn', 'silver', 'honey'], LASTS = ['fig', 'plum', 'pod', 'gourd', 'berry', 'pear', 'lantern', 'bell'], grown = new Map();
+export function strange(seed, grade) {
+  let s = grown.get(seed); if (s) return s; const h = (i) => hash2(seed, 0x57a0 + i), k = h(0) % 5, v = [1, 1, 1, 1, 1].map((_, i) => (i === k ? 5 : 1 + h(i + 2) % 3)), a = FIRSTS[h(8) % 12], b = LASTS[h(9) % 8], hue = (h(10) % 360) / 60, f = (n) => { const q = (n + hue) % 6; return 0.12 + 0.88 * Math.max(0, Math.min(1, q < 1 ? q : q < 3 ? 1 : q < 4 ? 4 - q : 0)); }; s = make(`${a} ${b === a ? 'pod' : b}`, 'fungus', P(...v), [f(0), f(4), f(2)], { tone: h(11) % 8, band: grade, loot: 2, size: 5 }); s.id = s.seed = hash2(s.id, seed) >>> 0; s.grade = grade; grown.set(seed, s); return s;
+}
 export const DEEP = 14;                                            // from this depth on the pearls are black ones
 export const LAYERS = 3;                                           // how often a rich vein can be cut
 

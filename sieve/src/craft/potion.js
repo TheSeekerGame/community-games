@@ -41,11 +41,11 @@ export const IDS = Object.keys(EFFECTS), LIMIT = 3;                 // LIMIT: bo
 const BY = { hard: ['skin', 'cut', 'acid', 'giant'], light: ['fast', 'swim', 'cool', 'shade'], springy: ['echo', 'leap', 'drain', 'slow'], live: ['fire', 'shock', 'run', 'trail'], clear: ['prism', 'ice', 'far'] };
 const USUAL = { hard: 0.35, light: 3.4, springy: 3.3, live: 0.8, clear: 0.7 }, WEIGHT = { hard: 1.9, light: 1.3, springy: 1.2, live: 2.0, clear: 1.6 };
 export function effectOf(it) { const q = propsOf(it), p = PROPS.reduce((a, b) => ((q[b] - USUAL[b]) * WEIGHT[b] > (q[a] - USUAL[a]) * WEIGHT[a] ? b : a)), L = BY[p]; return L[hash2((it.species ?? it.seed ?? 0) >>> 0, 0x907) % L.length]; }
-export const RARE = 1.3, rare = (it) => slotOf(it) === 'plant' && !!it.find;      // what grows in caves and nowhere else
+export const RARE = 1.3, rare = (it) => slotOf(it) === 'plant' && !!it.find, richOf = (it) => (rare(it) ? RARE + (it.grade ? 0.06 * (it.grade - 3) : 0) : 1);      // what grows in caves and nowhere else; and the fruit of strange trees, the more the higher its level
 const most = (it) => { const p = propsOf(it); let m = 0; for (const k of PROPS) if (p[k] > m) m = p[k]; return m; };
 export const strengthOf = (it) => (it?.beast ? (most(it) >= 5 ? 2 : 1) : 0), longer = (it) => (it ? Math.min(0.5, Math.max(1, most(it)) * 0.1) : 0);
 export function brew({ plant, beast = null, stone = null }, { long = 1, rich = 1 } = {}) {
-  if (slotOf(plant) !== 'plant') return null; const id = effectOf(plant), E = EFFECTS[id]; if (rare(plant)) rich *= RARE; const k = 1 + strengthOf(beast), secs = Math.round(E.secs * (1 + longer(stone)) * long);
+  if (slotOf(plant) !== 'plant') return null; const id = effectOf(plant), E = EFFECTS[id]; rich *= richOf(plant); const k = 1 + strengthOf(beast), secs = Math.round(E.secs * (1 + longer(stone)) * long);
   return { key: `${id}.${k}.${secs}.${Math.round(rich * 100)}`, id, k, rich, secs, tint: E.tint, name: `${E.name} potion` };
 }
 export const COFFEE = { key: 'coffee', id: 'trail', k: 1, rich: 1, secs: 120, tint: [0.12, 0.07, 0.04], name: 'coffee' };

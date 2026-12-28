@@ -24,14 +24,14 @@ export class Potions {
   _lay(slot, p, n) { const was = this.belt[slot], o = this.belt[1 - slot]; if (was?.potion.key === p.key) { this._store(p, n); return this._fill(); } if (o?.potion.key === p.key) { this.belt[1 - slot] = was; this.belt[slot] = o; this._store(p, n); return this._fill(); } if (was) this._store(was.potion, was.n); this.belt[slot] = { potion: p, n: Math.min(LIMIT, n) }; this._store(p, n - LIMIT); this._fill(); }
   mix(items) { const C = this.g.work.C; return brew(items, { long: this.g.work.perk.meal * C.stat('cooker', 'long', 1), rich: C.stat('cooker', 'rich', 1) }); }
   make(items, slot) {
-    const g = this.g, p = this.mix(items); if (!p) return null; for (const it of [items.plant, items.beast, items.stone]) if (it) { it.count = (it.count || 1) - 1; if (it.count <= 0) { const i = g.satchel.indexOf(it); if (i >= 0) g.satchel.splice(i, 1); } } this._lay(slot, p, LIMIT); const first = !g.known[`p_${p.id}`]; g.known[`p_${p.id}`] = 1; g.work.changed = true; g.bus.emit('potion-made', { potion: p, kind: p.id, slot, first }); g.save(); return p;
+    const g = this.g, p = this.mix(items); if (!p) return null; for (const it of [items.plant, items.beast, items.stone]) if (it) it.count = (it.count || 1) - 1; g.work._spent(); this._lay(slot, p, LIMIT); const first = !g.known[`p_${p.id}`]; g.known[`p_${p.id}`] = 1; g.work.changed = true; g.bus.emit('potion-made', { potion: p, kind: p.id, slot, first }); g.save(); return p;
   }
   put(slot, key) { const x = this.stock.find((q) => q.potion.key === key); if (!x) return false; this.stock.splice(this.stock.indexOf(x), 1); this._lay(slot, x.potion, x.n); this.g.save(); return true; }
   kitchen() {
     const g = this.g; if (!g.ui) return g.acts.coffee(null); this._fill();
     g.ui.open('cook', { items: this.things(), belt: this.belt, stock: this.stock, brew: (o) => this.mix(o), onBrew: (o, slot) => { const p = this.make(o, slot); g.ui.refresh({ items: this.things(), belt: this.belt, stock: this.stock }); return p; }, onPut: (slot, key) => { this.put(slot, key); g.ui.refresh({ items: this.things(), belt: this.belt, stock: this.stock }); }, onCoffee: () => { g.ui.close(); g.acts.coffee(null, () => this.take(COFFEE)); } });
   }
-  things() { const R = { plant: 0, beast: 1, stone: 2 }; return this.g.satchel.filter(slotOf).sort((a, b) => R[slotOf(a)] - R[slotOf(b)]); }
+  things() { const R = { plant: 0, beast: 1, stone: 2 }; return this.g.work.pool().filter(slotOf).sort((a, b) => R[slotOf(a)] - R[slotOf(b)]); }
   // ---- drinking
   get can() { const g = this.g, w = g.walker; return g.mode === 'foot' && !w.inside && !w.sitting && !g.scene && !g.ride?.on && !g.gate?.in && !g.fight?.lostT && !g.build?.on && !this.now; }
   sip(i) {

@@ -50,6 +50,31 @@ A dome is of three materials: shell, frame, core. What it looks like comes from 
 A new kind or nature needs a line in every table there, and the outline must leave room to stand by the wall (`dev/dome.test.mjs` walks through all 168).
 A dome stands before whoever builds it and is joined to the nearest one by a tube. The square floors, walls and roofs of before are not built any more (`old` in `build.js`), but those that stand stay. Machines only do what hands already do (collect, refine, store), more slowly, and go on while one is away. Rules `src/craft/finds.js` `build.js` `works.js`, `dev/build.test.mjs`.
 
+## Levels 5 to 12: `src/craft/grades.js`, `src/ui/level.js`, `dev/path.test.mjs`
+To level 4 a tool goes by what it is made of. From there the Workshop's page **Levels** raises it, each time paid from three places: much ordinary metal, a little of a rare matter, a few parts of creatures. A rare matter of grade n needs a cutter of level n, and pays for level n + 1.
+
+| Grade | Matter | Where |
+|---|---|---|
+| 4 | ore of a rich vein | mountains |
+| 5, 6 | blue garnet, black opal | deep in a large cave (`game/hunt.js cave()`) |
+| 7, 8 | brine crystal, abyss iron | the sea floor |
+| 9, 10, 11 | red iridium, star opal, dark iridium | guarded by a giant |
+| 12 | violet diamond | by the first landing: seen in the first minute, cut last |
+
+- `gradesOf(world)` says what a world has. The first world has 5, 7 and 9; the others are elsewhere, so that every other level asks for a journey. A world with hardly any sea has nothing on its sea floor (`sea > -25`).
+- `whereIs(grade, system, world)` finds the nearest; the page says it in words. A level is never lost when a tool is made anew.
+- Strange trees (`fruitOf`) have levels of their own; their fruit gives the strongest potions.
+- A **rare core** lies in every third large cave. In a collector or refiner it doubles what comes out, in a weapon it gives half as much damage again; it can always be taken out.
+
+## A base in a fight: `src/game/ward.js`
+Domes heal within reach, keep creatures away and carry guns (1, 2 or 3 by size). A gun shoots only while the player is near; its material decides what it is strong against; a potion poured in makes it stronger for a minute. With a gun on the roof some creatures come at night, twice at most. The lure post calls three waves, each only when asked for. Nothing ever destroys a building.
+
+## Small collectors and boxes: `src/game/pocket.js`, `src/game/work.js`
+A small collector is laid by a rock with N: at most two, 20 pieces each. Workshop and cooker take from the boxes of this world. A machine that stands still says what it lacks. A machine can be replaced in place by one of another material.
+
+## An animal at the base: `src/game/pet.js`
+Whoever gives a visiting animal a plant three times keeps it. No goal and no message speaks of it.
+
 ## Events on the bus
 | event | data |
 |---|---|

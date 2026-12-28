@@ -32,9 +32,10 @@ import { Arsenal } from './arsenal.js';
 import { Keeps } from './keeps.js';
 import { GuildPage } from './guild.js';
 import { Refine } from './refine.js';
+import { Level } from './level.js';
 import { Pause } from './pause.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage };
+export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {

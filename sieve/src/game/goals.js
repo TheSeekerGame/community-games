@@ -1,6 +1,8 @@
 // What to do next: one plain goal at a time. It teaches what there is to do and locks nothing: whatever is done out of order
 // counts too, and is not asked for again. Kept in the save, in game.known.goals.
 //
+// One that nobody is getting on with steps aside after a while (SLOW) for the next, and comes back when the others are done; `must` ones stay, for the rest leans on them.
+//
 // Beside them runs a longer list, MORE: things to do in any order, each in a few steps, each step with something for it.
 //
 //   new Goals(game)      update(dt) ten times in four seconds is enough, it paces itself
@@ -12,33 +14,42 @@ import { fromWhat, wanted } from '../craft/uses.js';
 import { word } from '../craft/matter.js';
 import { START } from './home-sun.js';
 import { giftItem } from '../craft/asks.js';
+import { fill, FROM, MOST } from '../craft/grades.js';
+import { GRADES, matterOf } from '../craft/finds.js';
 
-const E = { key: 'E', pad: 'X' }, F = { key: 'F', pad: 'Y' }, L = { key: 'L', pad: 'down' }, M = { key: 'M', pad: 'back' }, H = { key: 'H', pad: 'left' }, SPACE = { key: 'Space', pad: 'RB' };
+const SLOW = 360, N = { key: 'N', pad: 'LT' }, E = { key: 'E', pad: 'X' }, F = { key: 'F', pad: 'Y' }, L = { key: 'L', pad: 'down' }, M = { key: 'M', pad: 'back' }, H = { key: 'H', pad: 'left' }, SPACE = { key: 'Space', pad: 'RB' };
 const worlds = (g) => Object.values(g.worlds || {}).filter((w) => w.visits > 0), built = (g, id) => !!g.work.C.gear[id]?.parts?.length, knew = (g, f) => Object.values(g.work.C.known).some(f);
 const B = { key: 'B', pad: 'right' }, HOME = ['lamp', 'table', 'chair', 'bench', 'bed', 'rug', 'shelf', 'plant', 'hearth', 'stand'], helped = (g) => Object.values(g.worlds || {}).flatMap((w) => Object.values(w.asks || {})).filter((a) => a.done).length, made = (g, L, n, more = 0) => [Math.min(n, L.reduce((s, k) => s + (g.known.pieces?.[k] || 0), 0) + more), n];
 const slot = (g, i) => { const s = g.goals.shape('cutter')?.slots[i]; return s ? [s.have, s.n] : [0, 1]; };
 // on the way to somewhere: what the hands do next, from where one is
 const away = (g, there) => (g.mode !== 'helm' ? [{ text: 'Take the helm of the ship' }] : g.flight.landed ? [{ ...L, text: 'lift off' }] : there);
+// the long way up: what the next level still lacks and where that is; with all of it at hand, the page that takes it
+const LAST = matterOf(GRADES[MOST]), up = (g, n) => { const F = fill(g.work.C.price('cutter') || [], g.work.pool?.() || g.satchel), r = F.find((q) => q.what === 'rare'), L = F.filter((q) => !q.full).map((q) => ({ text: q.what === 'rare' ? (n === FROM ? 'Ore of a rich vein' : matterOf(GRADES[n - 1]).name.replace(/^./, (c) => c.toUpperCase())) : q.what === 'plain' ? 'Metal, one kind' : q.fine ? 'Fine parts of creatures' : 'Parts of creatures', count: `${Math.min(q.have, q.n)}/${q.n}` })); if (r && !r.full && g.work.where) L.push({ text: g.work.where(n - 1) }); return L.length ? L : [{ text: 'Workshop, in the ship: Levels' }]; };
+const RISE = Array.from({ length: MOST - FROM + 1 }, (_, i) => FROM + i).map((n) => ({ id: `level${n}`, text: `Raise the cutter to level ${n}`, when: (g) => g.work.C.level('cutter') >= n - 1, has: (g) => g.work.C.level('cutter') >= n, how: (g) => up(g, n) }));
 export const GOALS = [
-  { id: 'scan', text: 'Scan the area', on: 'scan-out', has: (g) => built(g, 'cutter'), how: () => [{ ...F, text: 'scan' }] },
-  { id: 'stone', text: 'Collect loose stone', of: (g) => slot(g, 0), has: (g) => built(g, 'cutter'), how: () => [{ ...E, hold: true, text: 'cut' }] },
-  { id: 'grip', text: 'Collect wood or reeds, one kind', of: (g) => slot(g, 1), has: (g) => built(g, 'cutter'), how: () => [{ ...E, hold: true, text: 'cut trees' }, { ...E, text: 'pick reeds' }] },
-  { id: 'cutter', text: 'Build a better cutter', plan: 'cutter' },
+  { id: 'scan', must: true, text: 'Scan the area', on: 'scan-out', has: (g) => built(g, 'cutter'), how: () => [{ ...F, text: 'scan' }] },
+  { id: 'stone', must: true, text: 'Collect loose stone', of: (g) => slot(g, 0), has: (g) => built(g, 'cutter'), how: () => [{ ...E, hold: true, text: 'cut' }] },
+  { id: 'grip', must: true, text: 'Collect wood or reeds, one kind', of: (g) => slot(g, 1), has: (g) => built(g, 'cutter'), how: () => [{ ...E, hold: true, text: 'cut trees' }, { ...E, text: 'pick reeds' }] },
+  { id: 'cutter', must: true, text: 'Build a better cutter', plan: 'cutter' },
   { id: 'tow', text: 'Swim with the sea scooter', when: (g) => built(g, 'scooter'), has: (g) => (g.face?._learnt().scoot || 0) >= 0.7, how: () => [{ ...SPACE, hold: true, text: 'in water' }] },
   { id: 'metal', text: 'Cut metal', has: (g) => knew(g, (x) => x.kind === 'metal'), how: () => [{ ...F, text: 'find it' }, { ...E, hold: true, text: 'cut' }, { ...M, text: 'map: most is in the mountains' }] },
+  { id: 'pocket', text: 'Build small collectors', plan: 'pocket' },
+  { id: 'laid', text: 'Lay one down by a rock', of: (g) => made(g, ['pocket'], 1), how: () => [{ ...N, text: 'lay it down' }, { text: 'It gathers while you go on' }] },
+  { id: 'arm', text: 'Build a blade', plan: 'blade', when: (g) => !!g.known.met },
   { id: 'cave', text: 'Go into a cave', when: (g) => !!g.place?.parts.caves?.any, has: (g) => (g.known.tally?.caves || 0) > 0, how: (g) => (g.place?.parts.caves?.known(g.walker.pos, 1100)[0] ? [{ text: 'Walk to the sign' }, { ...M, text: 'map: cave' }] : [{ ...F, text: 'scan to find one' }]) },
-  { id: 'rod', text: 'Build a fishing rod', plan: 'rod' },
-  { id: 'fish', text: 'Catch a fish', on: 'catch', has: (g) => knew(g, (x) => x.kind === 'fish') || [...g.satchel, ...g.shelf].some((x) => x.kind === 'fish'), how: () => [{ ...E, text: 'stand by water' }] },
   { id: 'potion', text: 'Brew a potion', on: 'potion-made', ok: () => true, how: (g) => [{ text: g.satchel.some(edible) ? 'Cooker, in the ship' : 'Bring plants to the ship' }] },
   { id: 'animal', text: 'Scan an animal', on: 'scanned', has: (g) => knew(g, (x) => x.life), how: () => [{ ...E, hold: true, text: 'stand close' }] },
   { id: 'refine', text: 'Refine a material', on: 'refined', has: (g) => knew(g, (x) => x.refined), how: () => [{ text: 'Workshop, in the ship: Refine' }] },
+  { id: 'rod', text: 'Build a fishing rod', plan: 'rod' },
+  { id: 'fish', text: 'Catch a fish', on: 'catch', has: (g) => knew(g, (x) => x.kind === 'fish') || [...g.satchel, ...g.shelf].some((x) => x.kind === 'fish'), how: () => [{ ...E, text: 'stand by water' }] },
   { id: 'bike', text: 'Build the hoverbike', plan: 'bike' },
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, how: () => [{ ...H, text: 'get on, outside' }] },
   { id: 'builder', text: 'Build the builder', plan: 'builder' },
   { id: 'dome', text: 'Build a small dome', of: (g) => made(g, ['dome1', 'dome2', 'dome3'], 1), how: () => [{ ...B, text: 'take out the builder, outside' }, { ...E, text: 'build' }] },
-  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: workshop. Hearth: potions' }] },
   { id: 'collector', text: 'Build a collector near the dome', of: (g) => made(g, ['collector'], 1), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'machines' }, { text: 'It collects while you are away' }] },
   { id: 'belt', text: 'Join it to a box by belt', has: (g) => (g.known.pieces?.belt || 0) > 0 && (g.known.pieces?.box || 0) > 0, how: () => [{ text: 'Build a box, then the belt' }] },
+  { id: 'gun', text: 'Build a gun on the dome', of: (g) => made(g, ['gun'], 1), how: () => [{ ...B, text: 'builder: roof gun' }, { text: 'It shoots while you are near' }] },
+  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: workshop. Hearth: potions' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star chart' }] : [{ ...M, text: 'star chart' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
@@ -53,6 +64,8 @@ export const GOALS = [
   { id: 'joined', text: 'Join two domes by a tube', of: (g) => made(g, ['tube'], 1), how: () => [{ ...B, text: 'builder' }, { text: 'Build a dome near the first' }] },
   { id: 'refiner', text: 'Build a refiner', of: (g) => made(g, ['refiner'], 1), how: () => [{ text: 'It needs belts from two materials' }] },
   { id: 'scanner', text: 'Build a better scanner', plan: 'scanner' },
+  ...RISE,
+  { id: 'diamond', text: 'Cut the violet diamond', when: (g) => g.work.C.level('cutter') >= MOST, has: (g) => !!g.work.C.known[LAST.id], how: () => [{ text: 'It stands where you first landed' }] },
 ];
 const life = (g, f = () => true) => Object.values(g.work.C.known).filter((x) => x.life && f(x)).length, suns = (g) => new Set(worlds(g).map((w) => w.sun)).size, fish = (g) => Object.values(g.known.tally?.fish || {});
 // each: text(n), the steps, how many one has
@@ -81,17 +94,22 @@ export const MORE = [
 ];
 const named = (id) => (['lamp', 'scanner', 'drive'].includes(id) ? `Build a better ${PLANS[id].name}` : `Build the ${PLANS[id].name}`);
 export class Goals {
-  constructor(game) { this.g = game; const k = game.known; this.done = k.goals && typeof k.goals === 'object' ? k.goals : (k.goals = {}); this.t = 0; this.first = true; this.at = null; this.flash = null; game.bus.on('*', (type, d) => this.heard(type, d || {})); }
+  constructor(game) { this.g = game; const k = game.known; this.done = k.goals && typeof k.goals === 'object' ? k.goals : (k.goals = {}); this.aside = k.aside && typeof k.aside === 'object' ? k.aside : (k.aside = {}); this.slow = 0; this.t = 0; this.first = true; this.at = null; this.flash = null; game.bus.on('*', (type, d) => this.heard(type, d || {})); }
   shape(plan) { return (this.L || (this.L = this.g.work.C.shapes(this.g.work.all))).find((s) => s.plan === plan) || null; }
   open(q) { return !this.done[q.id] && (!q.when || q.when(this.g)); }
   // the first that is still open; after the last of them, whatever else one knows how to build
-  get now() { const q = GOALS.find((x) => this.open(x)); if (q) return q; const C = this.g.work.C, id = C.ideas.find((p) => !built(this.g, p)); return id ? { id: `make-${id}`, text: named(id), plan: id } : null; }
-  heard(type, d) { for (const q of GOALS) if (q.on === type && !this.done[q.id] && (!q.ok || q.ok(d, this.g))) this.finish(q); if (type === 'built') this.t = 0; }
+  get now() { const L = GOALS.filter((x) => this.open(x)), q = L.find((x) => !this.aside[x.id]) || L[0]; if (q) return q; const C = this.g.work.C, id = C.ideas.find((p) => !built(this.g, p)); return id ? { id: `make-${id}`, text: named(id), plan: id } : null; }
+  // nothing gained on it for a while: the next one, if there is one that has not stepped aside already
+  _wait(q, dt) {
+    const g = this.g, n = q.of?.(g)[0] ?? (q.plan ? this.shape(q.plan)?.slots.reduce((s, x) => s + Math.min(x.have, x.n), 0) || 0 : 0); if (q.id !== this.was || n > this.had) { this.was = q.id; this.had = n; this.slow = 0; return; } this.slow += dt; if (this.slow < SLOW || q.must) return;
+    if (GOALS.some((x) => x.id !== q.id && this.open(x) && !this.aside[x.id])) this.aside[q.id] = 1; this.slow = 0;
+  }
+  heard(type, d) { if (type === 'fight-hurt' || type === 'fight-fell') this.g.known.met = 1; for (const q of GOALS) if (q.on === type && !this.done[q.id] && (!q.ok || q.ok(d, this.g))) this.finish(q); if (type === 'built') this.t = 0; }
   finish(q) { if (this.done[q.id]) return; const here = !this.first && this.at?.id === q.id; this.done[q.id] = 1; if (here) { this.flash = { text: q.text, t: 2.4 }; this.at = null; this.g.bus.emit('goal', { kind: q.id, text: q.text }); } this.t = 0; }
   update(dt) {
     const g = this.g; if (this.flash && (this.flash.t -= dt) <= 0) this.flash = null; if ((this.t -= dt) > 0) return; this.t = 0.4; this.L = null;
     for (const q of [...GOALS, this.at]) { if (!q || this.done[q.id]) continue; if (q.has?.(g) || (q.plan && built(g, q.plan)) || (q.of && ((n) => n[0] >= n[1])(q.of(g)))) this.finish(q); }
-    this._more(); if (this.done.drive && !this.done.fallen && this.at?.id === 'fallen' && g.hunt) g.hunt.next = Math.min(g.hunt.next, 45); this.first = false; const q = this.now; if (q?.id !== this.at?.id) { this.at = q; g.work.changed = true; if (q?.plan && !g.work.C.ideas.includes(q.plan)) { g.work.C.ideas.push(q.plan); g.work.ideas([q.plan], 1); } }
+    this._more(); if (this.done.drive && !this.done.fallen && this.at?.id === 'fallen' && g.hunt) g.hunt.next = Math.min(g.hunt.next, 45); this.first = false; if (this.at && !this.done[this.at.id] && !g.ui?.busy) this._wait(this.at, 0.4); const q = this.now; if (q?.id !== this.at?.id) { this.at = q; g.work.changed = true; if (q?.plan && !g.work.C.ideas.includes(q.plan)) { g.work.C.ideas.push(q.plan); g.work.ideas([q.plan], 1); } }
     this.o = q ? this._say(q) : null;
   }
   // the longer list: what is reached is paid at once

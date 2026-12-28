@@ -324,3 +324,10 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .low .arms .right { display: flex; gap: 1.6rem; } .low .arms .right > div { flex: 1 1 0; min-width: 0; } .low .arms .vtitle { margin-top: .7rem; } .low .arms .aside2 > .vtitle:first-child { margin-top: 0; } .low .arms .adoes, .low .arms .nums { margin-top: .6rem !important; }
 .tall .arms.two { flex-direction: column; justify-content: flex-start; } .tall .arms.two .right { flex: 1 1 0; overflow-y: auto; scrollbar-width: none; } .tall .arms .note { max-width: none; }
 .slim .top { gap: 1.1rem; } .tall .top { gap: 1rem; } .tall .tab { letter-spacing: 0; }          /* one more page in the book: its names stand closer where there is little room */
+
+/* the page of levels */
+.levels .lvbar { display: flex; gap: .2rem; margin: .5rem 0 .9rem; } .levels .lvbar i { width: 1.3rem; height: .5rem; box-shadow: inset 0 0 0 .1rem rgba(200, 208, 220, .3); } .levels .lvbar i.on { background: var(--text); box-shadow: none; } .levels .lvbar i.next { box-shadow: inset 0 0 0 .1rem var(--warm); }
+.lvstats > div { display: flex; gap: .6rem; } .lvstats .soft { min-width: 9rem; } .lvstats b { color: var(--warm); font-weight: normal; }
+.lvcost { margin-top: 1rem; display: flex; flex-direction: column; gap: .7rem; } .lvcost > div { display: grid; grid-template-columns: 2.4rem 1fr auto; gap: .8rem; align-items: center; } .lvcost > div > div { display: flex; flex-direction: column; } .lvcost b { font-weight: normal; } .lvcost .n { color: #ff9674; } .lvcost .full .n { color: var(--text); } .lvcost .soft { font-size: .9em; }
+.levels .act.main { display: inline-flex; gap: .6rem; align-items: center; }
+.lvcore { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }

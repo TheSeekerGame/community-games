@@ -58,6 +58,13 @@ export function bigs({ stuff, ring }) {
       const A = stuff(part('frame'), INK.hull4), C = stuff(part('core'), INK.core), w = r.range(0.045, 0.055), met = { gloss: 0.6 }; m.paint(A.c, met).push().translate(0, 0.1, -0.02).box(w * 2, 0.1, 0.16, { center: true, bevel: 0.014 }).pop(); for (const s of [-1, 1]) for (const y of [0.06, 0.14]) m.paint(A.pale, met).tube([[s * w * 0.8, y, 0.04], [s * w * 1.35, y + (y > 0.1 ? 0.02 : -0.02), 0.12], [s * w * 0.9, y, 0.21]], [0.011, 0.01, 0.005], { sides: 5 });
       m.paint(C.c, { glow: 1.1, gloss: 0.8 }).push().translate(0, 0.1, 0.1).ball(0.034, { detail: 1 }).pop(); for (let i = 0; i < 3; i++) m.paint(C.glow, { glow: 1.8 }).push().translate(0, 0.152, -0.07 + i * 0.045).box(w * 1.1, 0.006, 0.018, { center: true }).pop(); m.paint(A.dark, { gloss: 0.2 }).tube([[0, 0.06, -0.04], [0, 0, -0.055], [0, -0.08, -0.075]], [0.019, 0.02, 0.017], { sides: 7 }); return { tip: [0, 0.1, 0.21], y0: -0.09, y1: 0.17 };
     },
+    // two squat drums on pins, side by side
+    pocket(m, g, r, part) {
+      const A = stuff(part('body'), INK.hull4), T = stuff(part('spring'), INK.goldDeep), w = r.range(0.21, 0.25), met = { gloss: 0.5 }; both((s) => {
+        m.push().translate(s * 0.3, 0, s * 0.08); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU + 0.4; m.paint(A.dark, met).tube([[Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3], [Math.sin(a) * 0.2, 0.18, Math.cos(a) * 0.2]], [0.02, 0.035], { sides: 5 }); }
+        m.paint(A.c, met).push().translate(0, 0.14, 0).lathe([[0.12, 0], [w, 0.04], [w + 0.02, 0.12], [w + 0.02, 0.2], [w - 0.03, 0.3], [0.1, 0.33], [0, 0.33]], { sides: 16, color: (u, v) => mix(A.dark, A.pale, 0.25 + 0.6 * v) }).pop(); for (let i = 0; i < 3; i++) ring(m, 0.48 + i * 0.03, 0.09, 0.02, i % 2 ? T.dark : T.c, met, 12); m.paint(A.glow, { glow: 1.6 }).push().translate(0, 0.285, 0).lathe([[w + 0.021, 0], [w + 0.03, 0.02], [w + 0.021, 0.04]], { sides: 18 }).pop();
+        m.paint(T.c, met).tube([[-0.12, 0.46, 0], [-0.1, 0.62, 0], [0.1, 0.62, 0], [0.12, 0.46, 0]], 0.018, { sides: 5 }); m.pop(); }); return { tip: [0, 0.6, 0], y0: 0, y1: 0.64 };
+    },
     // a hand of bands, a pad in the palm of it
     glove(m, g, r, part) {
       const A = stuff(part('palm'), INK.goldDeep), T = stuff(part('thread'), INK.hull4), w = r.range(0.045, 0.055), met = { gloss: 0.4 }; m.paint(A.c, met).push().translate(0, 0.02, 0).scale(1, 1.15, 0.42).ball(w, { detail: 2 }).pop();

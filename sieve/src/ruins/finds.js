@@ -10,12 +10,21 @@ import { norm, clamp, smooth, lerp, TAU } from '../core/math.js';
 import { Rng, hash3 } from '../core/hash.js';
 import { rocky } from '../planet/terrain.js';
 import { mix } from '../core/color.js';
-import { VEINS, matterOf, LAYERS, DEEP, nextOf } from '../craft/finds.js';
+import { VEINS, matterOf, LAYERS, DEEP, nextOf, GRADES } from '../craft/finds.js';
+import { gradesOf, plantOf } from '../craft/grades.js';
+import { growthsOf, grow } from '../caves/growths.js';
 import { heapsOf } from '../craft/scrap.js';
 
 const memo = new WeakMap(), FAR = 420, off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), COPPER = [1, 0.55, 0.24];
-const cells = (w) => { let c = memo.get(w); if (!c) { const some = w.kind === 'land' || w.kind === 'moon' || w.kind === 'dark'; memo.set(w, c = { veins: new Cells(w, 1500, 0x7e1a, (id, dir, r) => (some && r.chance(0.7) ? { id: `V${id}`, dir, seed: r.u32(), kind: VEINS[r.int(0, 2)] } : null)), clams: new Cells(w, 150, 0xc1a3, (id, dir, r) => (w.kind === 'land' && r.chance(0.45) ? { id: `C${id}`, dir, seed: r.u32() } : null)), spots: new Map() }); } return c; };
-export const veinsOf = (w) => cells(w).veins;
+const cells = (w) => { let c = memo.get(w); if (!c) { const some = w.kind === 'land' || w.kind === 'moon' || w.kind === 'dark'; memo.set(w, c = { veins: new Cells(w, 1500, 0x7e1a, (id, dir, r) => (some && r.chance(0.7) ? { id: `V${id}`, dir, seed: r.u32(), kind: VEINS[r.int(0, 2)] } : null)), deep: new Cells(w, 560, 0xdee9, (id, dir, r) => (gradesOf(w).sea && r.chance(0.8) ? { id: `D${id}s`, dir, seed: r.u32(), kind: GRADES[gradesOf(w).sea], sea: true } : null)), held: new Cells(w, 1900, 0x9a4d, (id, dir, r) => (gradesOf(w).guard && r.chance(0.8) ? { id: `D${id}g`, dir, seed: r.u32(), kind: GRADES[gradesOf(w).guard], guard: gradesOf(w).guard } : null)), fruit: new Cells(w, 620, 0xf417, (id, dir, r) => (gradesOf(w).plant && r.chance(0.6) ? { id: `T${id}`, dir, seed: r.u32(), kind: 'fruit' } : null)), clams: new Cells(w, 150, 0xc1a3, (id, dir, r) => (w.kind === 'land' && r.chance(0.45) ? { id: `C${id}`, dir, seed: r.u32() } : null)), spots: new Map() }); } return c; };
+export const veinsOf = (w) => cells(w).veins, heldOf = (w) => cells(w).held, deepOf = (w) => cells(w).deep, fruitOf = (w) => cells(w).fruit;
+const flat = (terra, u, d, most) => { const h = (a) => { const q = aside(u, a, d, terra.R); return terra.sample(q[0], q[1], q[2]).alt; }; return Math.hypot(h(0) - h(Math.PI), h(Math.PI / 2) - h(-Math.PI / 2)) < most; };
+// on the floor of the sea, not in the shallows and not where nobody gets to
+export function sunkOf(terra, v) { const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'sunk'), g = gradesOf(terra.world).sea, lo = g > 7 ? 22 : 11, hi = g > 7 ? 85 : 55; s = null; if (terra.sea !== null) for (let i = 0; i < 18 && !s; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(40, 260), terra.R) : v.dir, a = terra.alt(u), d = terra.sea - a; if (d > lo && d < hi && flat(terra, u, 3, 4)) s = u.map((c) => c * (terra.R + a)); } S.set(v.id, s); return s; }
+// on level, dry ground: a strange tree
+export function groveOf(terra, v) { const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'grove'); s = null; for (let i = 0; i < 12 && !s; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(30, 220), terra.R) : v.dir, a = terra.alt(u); if ((terra.sea === null || a > terra.sea + 1.5) && flat(terra, u, 4, 3)) s = u.map((c) => c * (terra.R + a)); } S.set(v.id, s); return s; }
+// the stone of level 12 beside the first landing (game/opening.js): the first thing one sees, and the last one can cut
+export const FIRST = { id: 'D12first', seed: 77, kind: GRADES[12], at: [-0.19243, 0.25886, 0.94655], a: 0.91, d: 34 }, HOMELAND = 2907729923;
 const aside = (u, a, d, R) => { const F = frame(u, a); return norm([0, 1, 2].map((i) => u[i] + F.z[i] * d / R)); };
 // the rockiest place about there, or null if there is none: a vein lies in rock
 export function spotOf(terra, v) {
@@ -33,6 +42,8 @@ export class Finds {
     const p = player.pos, T = this.terra, u = norm(p); this.wait -= dt; if (this.wait <= 0) { this.wait = 0.5; this._look(p, u, T); } const G = this.glows.begin(p);
     for (const o of this.live.values()) {
       o.d = off(p, o.pos); if (o.type === 'vein') { const c = matterOf(o.kind).colors.glow, k = o.left / LAYERS; for (const g of o.g) G.add(g, c, 1.4 * k + 0.4, (0.3 + 0.12 * Math.sin(t * 0.9 + g[0])) * k); if (o.d > 60) G.add(o.top, c, 7, 0.34); }
+      else if (o.type === 'core') { if (!o.taken) G.add(o.at, COPPER, 0.9, 0.7 + 0.25 * Math.sin(t * 1.7)); }
+      else if (o.type === 'fruit') { const c = o.spec.colors.glow; for (const g of o.g) G.add(g, c, 1.1, 0.34 + 0.1 * Math.sin(t * 0.8 + g[0])); if (o.d > 50) G.add(o.top, c, 5, 0.3); }
       else if (o.type === 'pearl') { o.still = Math.max(0, o.still - dt); const s = (t + o.ph) % 5.2, want = o.still > 0 || o.taken ? 0 : smooth(0, 0.8, s) * (1 - smooth(2.5, 3.1, s)); o.k += (want - o.k) * Math.min(1, dt * (want < o.k ? 9 : 4)); this._gape(o); if (!o.taken && o.k > 0.15) G.add(o.at, matterOf(o.what).colors.glow, 0.32, o.k * 0.9); }
       else if (o.type === 'keep') G.add(o.pos, COPPER, 0.3, 0.12 + 0.12 * Math.max(0, Math.sin(t * 1.3 + o.ph)));
     }
@@ -40,11 +51,21 @@ export class Finds {
   }
   _look(p, u, T) {
     for (const v of this.c.veins.near(u, FAR + 680, this.f1)) { const left = LAYERS - (this.gone[v.id] || 0); if (this.live.has(v.id) || left <= 0) continue; const q = spotOf(T, v); if (q && off(p, q) < FAR) { this._vein(v, q, left); break; } }
+    const put = (v, q, far, guard = 0) => { const left = LAYERS - (this.gone[v.id] || 0); if (!q || left <= 0 || this.live.has(v.id) || off(p, q) > far) return false; this._vein(v, q, left, guard); return true; };
+    if (this.world.seed === HOMELAND) { const q = this.first || (this.first = (() => { const w = aside(norm(FIRST.at), FIRST.a, FIRST.d, T.R); return w.map((c) => c * (T.R + T.alt(w))); })()); put(FIRST, q, FAR); }
+    for (const v of this.c.held.near(u, FAR + 680, this.f1)) if (!this.live.has(v.id) && put(v, spotOf(T, v), FAR, v.guard)) break;
+    if (T.sea !== null && T.alt(u) < T.sea + 20) for (const v of this.c.deep.near(u, 520, this.f1)) if (!this.live.has(v.id) && put(v, sunkOf(T, v), 220)) break;
+    for (const v of this.c.fruit.near(u, 640, this.f1)) { if (this.live.has(v.id) || this.gone[v.id]) continue; const q = groveOf(T, v); if (q && off(p, q) < 380) { this._tree(v, q); break; } }
+    { const c = this.cave?.(); if (c?.core) { if (!this.live.has(c.id) && !this.gone[c.id]) this._core(c); } else if (c) put(c, c.pos, 260); }
     if (T.sea !== null && T.alt(u) < T.sea + 12) for (const c of this.c.clams.near(u, 80, this.f2)) { if (this.live.has(c.id) || this.gone[c.id]) continue; const deep = T.sea - T.alt(c.dir); if (deep < 1.8 || deep > 60) continue; this._clam(c, deep); break; }
     for (const [id, o] of this.ruins?.live || []) { const k = `K${id}`; if (!o.meshes || o.dist > 130 || this.live.has(k) || this.gone[k] || o.site.machine || heapsOf(o.site).length || new Rng(hash3(o.site.seed, 0x6b, 2), 'keep').next() > 0.3) continue; const it = nextOf(this.world, this.have()); if (!it || [...this.live.values()].some((x) => x.item === it)) continue; this._keep(k, o, it); break; }
-    for (const [id, o] of this.live) if (off(p, o.pos) > (o.type === 'vein' ? FAR * 1.2 : o.type === 'keep' ? 190 : o.type === 'star' ? 1e9 : 110)) this._drop(id);
+    for (const [id, o] of this.live) if (off(p, o.pos) > (o.type === 'vein' || o.type === 'fruit' ? FAR * 1.2 : o.type === 'keep' ? 190 : o.type === 'star' ? 1e9 : 110)) this._drop(id);
   }
-  _vein(v, pos, left) { const up = norm(pos), F = frame(up, v.seed % 7), k = new Kit({ id: v.id, seed: v.seed, size: 3, h: null, tone: 0 }, this.world, 1), at = vein(k, v.kind, left), m = this._mesh(k.done({ crease: 30 }), F, pos, 0.8); this._add(v.id, { type: 'vein', pos, up, F, kind: v.kind, v, left, meshes: [m], g: at.map((q) => toWorld(F, pos, q)), top: toWorld(F, pos, [0, 2.4, 0]) }); this.planet?.keepClear?.(pos, 2.6); }
+  // a core: a ball of plates that hangs over the ground and turns
+  _core(c) { const up = norm(c.pos), F = frame(up, 0), k = new Kit({ id: c.id, seed: c.seed, size: 1, h: null, tone: 0 }, this.world, 1), b = k.b; for (let i = 0; i < 12; i++) { const y = 1 - (i + 0.5) / 6, a = i * 2.4, r = Math.sqrt(1 - y * y); b.push().translate(Math.sin(a) * r * 0.24, y * 0.24, Math.cos(a) * r * 0.24).rotateY(a).rotateX(-Math.asin(y)).paint([0.09, 0.1, 0.12], { gloss: 0.9 }).box(0.15, 0.15, 0.05, { center: true, bevel: 0.015 }).pop(); } b.paint([1, 0.72, 0.3], { glow: 2.4 }).ball(0.2, { detail: 1 }); const at = c.pos.map((x, i) => x + up[i] * 0.75); this._add(c.id, { type: 'core', pos: c.pos, at, up, F, meshes: [this._mesh(k.done({ crease: 30, ground: false }), F, at, 0.2)] }); }
+  // the strange tree of this world: as tall as three people, and it shines
+  _tree(v, pos) { const m = plantOf(this.world), up = norm(pos), F = frame(up, v.seed % 7), k = new Kit({ id: v.id, seed: v.seed, size: 3, h: null, tone: 0 }, this.world, 1), r = new Rng(v.seed, 'tree'), c = m.colors.glow, L = growthsOf(this.world), G = { ...L[2 + this.world.seed % 2], pale: 0.5, thick: 1.5, wide: 1.25 }, h = r.range(5, 7), at = grow(k.b, r, G, h, { wall2: k.pal.dark, glow: c, glow2: mix(c, [1, 1, 1], 0.25) }); this._add(v.id, { type: 'fruit', pos, up, F, v, spec: m, h, meshes: [this._mesh(k.done({ crease: 40 }), F, pos, 0.6)], g: at.slice(0, 6).map((q) => toWorld(F, pos, [q.x, q.y, q.z])), top: toWorld(F, pos, [0, h, 0]) }); this.planet?.keepClear?.(pos, 2.2); }
+  _vein(v, pos, left, guard = 0) { const up = norm(pos), F = frame(up, v.seed % 7), k = new Kit({ id: v.id, seed: v.seed, size: 3, h: null, tone: 0 }, this.world, 1), at = vein(k, v.kind, left), m = this._mesh(k.done({ crease: 30 }), F, pos, 0.8); this._add(v.id, { type: 'vein', pos, up, F, kind: v.kind, v, left, guard, meshes: [m], g: at.map((q) => toWorld(F, pos, q)), top: toWorld(F, pos, [0, 2.4, 0]) }); this.planet?.keepClear?.(pos, 2.6); }
   _clam(c, deep) {
     const T = this.terra, k = T.R + T.alt(c.dir), pos = c.dir.map((x) => x * k), r = new Rng(c.seed, 'clam'), F = frame(c.dir, r.next() * TAU), size = r.range(1.05, 1.6), kit = () => new Kit({ id: c.id, seed: c.seed, size: 1, h: null, tone: 1 }, this.world, 1), low = kit(), lid = kit(); shell(low, size, false); shell(lid, size, true);
     const o = { type: 'pearl', what: deep > DEEP ? 'black' : 'pearl', pos, up: F.y, F, size, ph: r.next() * 9, k: 0, still: 0, hinge: toWorld(F, pos, [0, 0.2 * size, -0.5 * size]), at: toWorld(F, pos, [0, 0.24 * size, 0.06]) }; o.meshes = [this._mesh(low.done({ crease: 50 }), F, pos), this._mesh(lid.done({ crease: 50, ground: false }), F, o.hinge)]; this._add(c.id, o); this._gape(o); this.planet?.keepClear?.(pos, 1.2);
@@ -60,17 +81,17 @@ export class Finds {
   }
   clearStar() { const s = this.star; this.star = null; if (s) this._drop(s.id); }
   near(pos, r, out = this.L) { out.length = 0; for (const o of this.live.values()) if (o.meshes && !o.taken && off(pos, o.pos) < r) out.push(o); return out; }
-  cut(o) { if (o.type === 'star') { this.gone[o.id] = 1; this.clearStar(); return; } this.gone[o.id] = (this.gone[o.id] || 0) + 1; this._drop(o.id); const left = LAYERS - this.gone[o.id]; if (left > 0) this._vein(o.v, o.pos, left); }
-  take(o) { this.gone[o.id] = 1; if (o.type === 'pearl') { o.taken = true; o.still = 9; } else for (const [id, x] of [...this.live]) if (x.type === 'keep') this._drop(id); }
+  cut(o) { if (o.type === 'star') { this.gone[o.id] = 1; this.clearStar(); return; } this.gone[o.id] = (this.gone[o.id] || 0) + 1; this._drop(o.id); const left = LAYERS - this.gone[o.id]; if (left > 0 && o.type === 'vein') this._vein(o.v, o.pos, left, o.guard); }
+  take(o) { this.gone[o.id] = 1; if (o.type === 'pearl') { o.taken = true; o.still = 9; } else if (o.type === 'core') this._drop(o.id); else for (const [id, x] of [...this.live]) if (x.type === 'keep') this._drop(id); }
   shut(o) { o.still = 4.5; }
   dispose() { for (const id of [...this.live.keys()]) this._drop(id); this.star = null; this.glows.dispose(); this.sky?.dispose(); }
 }
 
 // ---------------------------------------------------------------- shapes, in the place's own frame. All of them stand in the ground
 function vein(k, kind, left) {
-  const m = matterOf(kind), c = m.colors.glow, at = [], q = kind === 'ice quartz', n = 3 + left * 2; for (let i = 0; i < 4 + left; i++) { const r = k.on('base', i), a = r.next() * TAU, d = r.range(0.2, 1.5); k.rock(Math.sin(a) * d, r.range(-0.3, 0.15), Math.cos(a) * d, r.range(0.45, 0.8), { cuts: 8, color: k.pal.dark }); }
+  const m = matterOf(kind), c = m.colors.glow, at = [], q = m.role === 'crystal', n = 3 + left * 2; for (let i = 0; i < 4 + left; i++) { const r = k.on('base', i), a = r.next() * TAU, d = r.range(0.2, 1.5); k.rock(Math.sin(a) * d, r.range(-0.3, 0.15), Math.cos(a) * d, r.range(0.45, 0.8), { cuts: 8, color: k.pal.dark }); }
   for (let i = 0; i < n; i++) {
-    const r = k.on('spike', i), a = i * 2.4 + r.range(-0.3, 0.3), d = i ? r.range(0.35, 1.15) : 0, h = (i ? r.range(1.2, 2.7) : 3.5) * (0.5 + 0.17 * left), w = h * (q ? 0.13 : 0.2) * r.range(0.8, 1.2), b = k.b; b.push().translate(Math.sin(a) * d, -0.2, Math.cos(a) * d).rotateY(r.next() * TAU).rotateX(d * r.range(0.25, 0.5)); b.paint(q ? mix(c, [0.8, 0.9, 1], 0.25) : mix(k.pal.dark, c, 0.3), { glow: q ? 0.35 : 0.05, gloss: 0.85 }).lathe([[w * 0.8, 0], [w, h * 0.3], [w * (q ? 0.92 : 0.75), h * 0.78], [0, h]], { sides: q ? 6 : 5 });
+    const r = k.on('spike', i), a = i * 2.4 + r.range(-0.3, 0.3), d = i ? r.range(0.35, 1.15) : 0, h = (i ? r.range(1.2, 2.7) : 3.5) * (0.5 + 0.17 * left), w = h * (q ? 0.13 : 0.2) * r.range(0.8, 1.2), b = k.b; b.push().translate(Math.sin(a) * d, -0.2, Math.cos(a) * d).rotateY(r.next() * TAU).rotateX(d * r.range(0.25, 0.5)); b.paint(q ? mix(c, [0.8, 0.9, 1], m.grade ? 0.08 : 0.25) : mix(k.pal.dark, c, 0.3), { glow: q ? 0.35 : 0.05, gloss: 0.85 }).lathe([[w * 0.8, 0], [w, h * 0.3], [w * (q ? 0.92 : 0.75), h * 0.78], [0, h]], { sides: q ? 6 : 5 });
     if (!q) b.paint(c, { glow: 1.1, gloss: 0.8 }).lathe([[w * 0.93, h * 0.42], [w * 1.03, h * 0.47], [w * 0.95, h * 0.53]], { sides: 5 }); b.pop(); at.push([Math.sin(a) * d * 1.2, h * 0.7, Math.cos(a) * d * 1.2]);
   } return at.slice(0, 5);
 }

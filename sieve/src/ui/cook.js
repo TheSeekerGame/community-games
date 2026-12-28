@@ -6,7 +6,7 @@ import { Grid } from './grid.js';
 import { Pix, canvas, srgb, size } from './pix.js';
 import { effectMark, bottleIcon } from './potion-signs.js';
 import { nameOfItem, cap } from './text.js';
-import { slotOf, effectOf, strengthOf, longer, gives, rare, RARE, LIMIT, COFFEE } from '../craft/potion.js';
+import { slotOf, effectOf, strengthOf, longer, gives, rare, richOf, LIMIT, COFFEE } from '../craft/potion.js';
 import { clamp, smooth } from '../core/math.js';
 import { hash2, unit } from '../core/hash.js';
 
@@ -14,8 +14,8 @@ const W = 57, H = 71, BARE = [34, 60, 72], RIM = [150, 160, 172], DARK = [58, 66
 const clock = (s) => (s < 100 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')} minutes`);
 const lift = (c) => srgb(c.map((x) => Math.min(1, x * 0.8 + 0.04)));
 // what one thing brings to a potion, in words
-const brings = (it) => { const s = slotOf(it); return s === 'plant' ? gives(effectOf(it), 1, rare(it) ? RARE : 1) : s === 'beast' ? `Makes a potion ${strengthOf(it) > 1 ? 'much ' : ''}stronger` : `Makes a potion last ${Math.round(longer(it) * 100)}% longer`; };
-const sortOf = (it) => (it.beast ? 'Piece of a creature' : rare(it) ? 'Cave plant, stronger' : it.kind === 'fish' ? 'Fish' : it.kind === 'metal' ? 'Metal' : it.kind === 'crystal' ? 'Crystal' : it.kind === 'stone' ? 'Stone' : 'Plant');
+const brings = (it) => { const s = slotOf(it); return s === 'plant' ? gives(effectOf(it), 1, richOf(it)) : s === 'beast' ? `Makes a potion ${strengthOf(it) > 1 ? 'much ' : ''}stronger` : `Makes a potion last ${Math.round(longer(it) * 100)}% longer`; };
+const sortOf = (it) => (it.beast ? 'Piece of a creature' : it.grade ? `Strange fruit of level ${it.grade}, the strongest` : rare(it) ? 'Cave plant, stronger' : it.kind === 'fish' ? 'Fish' : it.kind === 'metal' ? 'Metal' : it.kind === 'crystal' ? 'Crystal' : it.kind === 'stone' ? 'Stone' : 'Plant');
 const signOf = (it, k = 1) => { const s = slotOf(it); if (s === 'plant') return effectMark(effectOf(it), k); const P = new Pix(9), n = s === 'beast' ? strengthOf(it) : Math.round(longer(it) * 10), c = s === 'beast' ? [226, 120, 100] : [150, 200, 255]; if (s === 'beast') for (let i = 0; i < n; i++) for (let y = 0; y < 4; y++) for (let x = 0; x <= y; x++) { P.set(4 - x, y + i * 4, c); P.set(4 + x, y + i * 4, c); } else for (let i = 0; i < n; i++) for (let y = 0; y < 5; y++) P.set(i * 2, 2 + y, c); const e = P.canvas(); e.classList.add('mark'); return e; };
 const GROUPS = { plant: ['Plants and fish', 'decide what it does'], beast: ['Pieces of creatures', 'make it stronger'], stone: ['Minerals', 'make it last longer'] }, NONE = { plant: 'Pick plants outside, or catch fish.', beast: 'Creatures leave them when you win.', stone: 'Cut stones, metal and crystals.' };
 export class Cook {

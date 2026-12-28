@@ -10,6 +10,8 @@ export const BEASTLY = {
   jelly: { name: 'membrane', prop: 'light', props: { hard: 0, light: 4, springy: 2, live: 0, clear: 2 }, tint: [0.3, 0.55, 0.5], tone: 4 },
   dark: { name: 'dark tissue', prop: 'live', props: { hard: 1, light: 1, springy: 0, live: 4, clear: 0 }, tint: [0.12, 0.09, 0.2], tone: 7 },
 };
+// which kind of body it came from
+export const hideOf = (it) => Object.keys(BEASTLY).find((h) => it?.name?.endsWith(BEASTLY[h].name)) || null;
 export function beastItem(hide, fine = false, n = 1, from = null) {
   const B = BEASTLY[hide] || BEASTLY.plated, id = hashStr(`beast ${B.name} ${fine ? 2 : 1}`) >>> 0, props = { ...B.props }; if (fine) props[B.prop] = 5;
   return { uid: id, kind: 'scrap', seed: id, species: id, chord: [0, 1, 2, 3, 4, 5, 6, 7].map((t) => (t === B.tone ? 1 : 0)), depth: 1, tone: B.tone, veil: -1, from, count: n, tint: fine ? B.tint.map((c) => Math.min(1, c * 1.5 + 0.05)) : B.tint, props, beast: true, name: `${fine ? 'fine' : 'beast'} ${B.name}` };

@@ -6,16 +6,23 @@
 //     scanned | { made: id }: that was made. The first plan is there from the beginning
 //     group: 'vehicles' | 'ship', or a tool. What each is for, in words: uses.js
 //   GEAR0: what one sets out with
+import { gradeOf } from './finds.js';
+
 const P = (parts, id) => parts.find((x) => x.slot === id)?.props || {};
 // what a weapon hurts with, in parts: what its edge is made of counts for most, the rest a little (fight/hides.js against)
 export function mixOf(parts) { const o = { hard: 0, light: 0, springy: 0, live: 0, clear: 0 }; let s = 0; for (const x of parts || []) { const k = x.slot === 'edge' ? 1 : 0.14; for (const p in o) { const v = (x.props?.[p] || 0) ** 2 * k; o[p] += v; s += v; } } if (s > 0) for (const p in o) o[p] /= s; else o.hard = 1; return o; }
-const good = (p) => { const m = mixOf(p), K = Object.keys(m); return K.indexOf(K.reduce((a, k) => (m[k] > m[a] ? k : a))); }, top = (q) => Math.max(q.hard || 0, q.light || 0, q.springy || 0, q.live || 0, q.clear || 0), force = (p, a) => a * (0.55 + 0.17 * top(P(p, 'edge')) + 0.11 * (P(p, 'core').live || 0) + 0.08 * (P(p, 'frame').hard || 0));
+const good = (p) => { const m = mixOf(p), K = Object.keys(m); return K.indexOf(K.reduce((a, k) => (m[k] > m[a] ? k : a))); }, top = (q) => Math.max(q.hard || 0, q.light || 0, q.springy || 0, q.live || 0, q.clear || 0), rich = (p) => 1 + 0.075 * Math.max(0, gradeOf(p.find((x) => x.slot === 'edge')) - 4), force = (p, a) => a * rich(p) * (0.55 + 0.17 * top(P(p, 'edge')) + 0.11 * (P(p, 'core').live || 0) + 0.08 * (P(p, 'frame').hard || 0));
 // the edge of a weapon takes anything: what it is made of is what it hurts with
 const EDGE = (n) => ({ id: 'edge', any: true, needs: { hard: 0 }, n });
 export const PLANS = {
   cutter: {
     name: 'cutter', idea: 'start', slots: [{ id: 'head', needs: { hard: 3 }, n: 4 }, { id: 'grip', needs: { springy: 2 }, n: 3 }],
     does(p) { const h = P(p, 'head'), g = P(p, 'grip'); return { band: Math.min(4, h.hard - 1), speed: 1 + 0.12 * (g.light || 0) + 0.08 * (h.live || 0), gain: 1 + 0.1 * (h.clear || 0) }; },      // hard 3, 4, 5: bands 2, 3, 4
+  },
+  // two small machines one carries and lays down beside a rock (game/pocket.js)
+  pocket: {
+    name: 'small collector', idea: { prop: 'hard', least: 4 }, slots: [{ id: 'body', needs: { hard: 3 }, n: 4 }, { id: 'spring', needs: { springy: 2 }, n: 3 }],
+    does(p) { return { quick: 1 + 0.12 * (P(p, 'body').live || 0) + 0.06 * ((P(p, 'spring').springy || 2) - 2) }; },
   },
   rod: {
     name: 'rod', idea: { prop: 'springy', least: 3 }, slots: [{ id: 'shaft', needs: { springy: 3 }, not: ['fish', 'kelp', 'fungus', 'flower'], n: 3 }, { id: 'line', needs: { light: 3 }, not: ['wood', 'crystal', 'fish'], n: 4 }],
@@ -38,7 +45,7 @@ export const PLANS = {
     does(p) { return { glide: 1 + 0.15 * (P(p, 'skin').light - 4) + 0.08 * (P(p, 'spar').springy - 3) }; },
   },
   bike: {
-    name: 'hoverbike', group: 'vehicles', idea: { made: 'cutter' }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 5 }, { id: 'engine', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 3 }, { id: 'seat', needs: { springy: 3 }, not: ['fish', 'fungus', 'kelp'], n: 3 }],
+    name: 'hoverbike', group: 'vehicles', idea: { prop: 'hard', least: 4 }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 5 }, { id: 'engine', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 3 }, { id: 'seat', needs: { springy: 3 }, not: ['fish', 'fungus', 'kelp'], n: 3 }],
     does(p) { return { speed: 17 + 2.4 * P(p, 'engine').live + 0.8 * P(p, 'frame').light, leap: 2 + 0.7 * (P(p, 'seat').springy - 3) + 0.2 * P(p, 'frame').springy }; },      // meters a second, meters
   },
   scooter: {

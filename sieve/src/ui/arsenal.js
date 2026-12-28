@@ -15,7 +15,7 @@ import { HIDES, OPPOSITE, against, blendOf } from '../fight/hides.js';
 import { ready, stats, words, modOf, modWords, canFuse, fuse, costOf, keyOf, nameOf } from '../fight/shots.js';
 import { BEASTLY } from '../beasts/matter.js';
 
-const BLOWS = [10, 12, 22], SHOTKEY = ['Right mouse', 'R'], short = (v) => `${Math.round(v * 10) / 10}`;
+const CUTTER = [{ id: 'cutter', on: true, parts: [] }], BLOWS = [10, 12, 22], SHOTKEY = ['Right mouse', 'R'], short = (v) => `${Math.round(v * 10) / 10}`;
 // ---- what the page says, without a page
 // how much more or less it hurts each kind of body, and beasts of an element: [{ hide | element, k }]
 export function versus(mix, element = '') { const L = Object.keys(HIDES).map((hide) => ({ hide, name: HIDES[hide].name, k: against(mix, hide) })); if (element) for (const e of [OPPOSITE[element], element]) L.push({ element: e, name: e, k: against(null, '', element, e) }); return L; }
@@ -33,7 +33,7 @@ export class Arsenal {
   }
   dark = (x, y) => 0.84 + 0.12 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
   keep() { return { mode: this.mode, at: this.at, sel: this.sel }; }
-  _guns() { return this.d.weapons.length ? this.d.weapons : [{ id: 'cutter', on: true, parts: [] }]; }
+  _guns() { return this.d.weapons.length ? this.d.weapons : CUTTER; }
   // the same thing again after something changed
   _find(s) { if (!s) return null; const { d } = this, x = s.k === 'gun' ? this._guns().find((w) => w.id === s.x.id) : s.k === 'shot' ? d.shots.find((q) => q === s.x) : d.forms.find((f) => f === s.x); return x ? { k: s.k, x } : null; }
   move(d) { const a = document.activeElement; return (this.grid?.root.contains(a) && this.grid.move(d)) || false; }

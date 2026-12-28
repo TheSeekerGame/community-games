@@ -8,7 +8,9 @@ const EVERY = 20, QUIET = 120, KEEP = 40, BOX = 'playtest.out', ME = 'playtest.m
 const COUNT = new Set(['jump', 'scan-out', 'cut-glance', 'cut-start', 'ui-pick', 'ui-no', 'gather', 'chunk', 'startle', 'ring-short']);
 const SKIP = new Set(['step', 'cut', 'cut-stop', 'ring-hold', 'ring-start', 'ring-out', 'scan-hold', 'say', 'ui-move', 'touch', 'splash', 'hour', 'weather', 'door', 'ramp', 'engine', 'other-tick', 'giant-step', 'counter-step', 'bite', 'bench-put', 'glide', 'coil', 'idle', 'creature-near', 'veil']);
 const GOES = ['use', 'ring', 'map', 'bag', 'codex', 'sit', 'view', 'back', 'esc', 'sense', 'land', 'ride', 'alt3', 'run'];
-export const clean = (s, n = 60) => String(s ?? '').replace(/https?:\/\/\S*\/(?=[\w.-]+)/g, '').replace(/0x[0-9a-f]{6,}/gi, '0x').replace(/\S+@\S+/g, '@').replace(/\?[^\s:)]*/g, '').slice(0, n);
+export const clean = (s, n = 60) => String(s ?? '').replace(/ ?@(?=https?:\/\/)/g, ' at ').replace(/https?:\/\/\S*\/(?=[\w.-]+)/g, '').replace(/0x[0-9a-f]{6,}/gi, '0x').replace(/\S+@\S+/g, '@').replace(/\?[^\s:)]*/g, '').slice(0, n);
+// Firefox and Safari leave the words of an error out of its stack, and write their lines as name@address
+export const told = (x) => { if (!x?.stack) return x; const S = String(x.stack); return x.message && S.split('\n')[0].includes(x.message) ? S : `${x.name}: ${x.message}\n${S}`; };
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, drop(k) { try { localStorage.removeItem(k); } catch { /* nothing there */ } } };
 export { store };
 
@@ -25,8 +27,8 @@ export class Watch {
     this.info = { ...device(g.pipe?.renderer?.getContext?.()), v: version, visit: m.visits, save: g.saved ? 1 : 0 };
     // what an earlier visit could not send any more: a tab that died says so here, because it never said goodbye
     this.out = (store.get(BOX) || []).filter((p) => p?.r); for (const p of this.out) if (p.open) { delete p.open; if (p.r[p.r.length - 1]?.[0] !== 'hide') p.r.push(['cut-short', p.r.reduce((a, r) => Math.max(a, +r[1] || 0), p.t)]); } this.out = this.out.filter((p) => p.r.length); for (const p of this.out) this.post({ n: `${p.s}.${p.n}`, data: p }); this.keep();
-    this.stop = g.bus.on('*', (type, d) => this.event(type, d)); const err = (x) => this.error(x); this.h = [['error', (e) => err(e.error?.stack || e.message)], ['unhandledrejection', (e) => err(e.reason?.stack || e.reason)], ['pagehide', () => this.leave()], ['keydown', () => { this.idle = 0; }], ['pointerdown', () => { this.idle = 0; }], ['pointermove', () => { this.idle = 0; }]]; for (const [k, f] of this.h) addEventListener(k, f, true);
-    this.vis = () => { if (document.hidden) this.leave(); else this.row('show'); }; document.addEventListener('visibilitychange', this.vis); this.say = console.error; console.error = (...a) => { this.say.apply(console, a); err(a.map((x) => x?.stack || x).join(' ')); };
+    this.stop = g.bus.on('*', (type, d) => this.event(type, d)); const err = (x) => this.error(x); this.h = [['error', (e) => err(e.error ? told(e.error) : e.message)], ['unhandledrejection', (e) => err(told(e.reason))], ['pagehide', () => this.leave()], ['keydown', () => { this.idle = 0; }], ['pointerdown', () => { this.idle = 0; }], ['pointermove', () => { this.idle = 0; }]]; for (const [k, f] of this.h) addEventListener(k, f, true);
+    this.vis = () => { if (document.hidden) this.leave(); else this.row('show'); }; document.addEventListener('visibilitychange', this.vis); this.say = console.error; console.error = (...a) => { this.say.apply(console, a); err(a.map(told).join(' ')); };
     g.canvas?.addEventListener('webglcontextlost', () => { this.row('picture-lost'); this.flush(); }); this.tick = setInterval(() => this.second(), 1000); const frame = (now) => { if (this.off) return; const dt = now - (this.last || now); this.last = now; if (!document.hidden && dt > 0 && dt < 60000 && (dt < 1000 || document.hasFocus())) { this.f.n++; this.f.t += dt; this.f.worst = Math.max(this.f.worst, dt); if (dt > 1500 && this.f.n > 1) this.row('hang', Math.round(dt)); } requestAnimationFrame(frame); }; requestAnimationFrame(frame);
   }
   get t() { return Math.round((performance.now() - this.t0) / 1000); }

@@ -8,7 +8,7 @@ import { CONTROLS, THUMBS } from './keys.js';
 const pct = (k, name) => ({ k, name, lo: 0, hi: 1, step: 0.1 });
 const SET = [
   ['Sound', [pct('sound', 'Master'), pct('music', 'Music'), pct('world', 'Effects')]],
-  ['Picture', [{ k: 'lines', name: 'Resolution', of: [[300, 'low'], [400, 'medium'], [540, 'high']] }, { k: 'fov', name: 'Field of view', lo: 50, hi: 90, step: 4 }, { k: 'textSize', name: 'Text size', of: [[0, 'normal'], [1, 'large'], [2, 'larger']] }, { k: 'calm', name: 'Camera sway', of: [[false, 'on'], [true, 'off']] }]],
+  ['Picture', [{ k: 'look', name: 'Style', of: [['pixels', 'pixels'], ['drawn', 'drawn']] }, { k: 'lines', name: 'Resolution', of: [[300, 'low'], [400, 'medium'], [540, 'high']] }, { k: 'fov', name: 'Field of view', lo: 50, hi: 90, step: 4 }, { k: 'textSize', name: 'Text size', of: [[0, 'normal'], [1, 'large'], [2, 'larger']] }, { k: 'calm', name: 'Camera sway', of: [[false, 'on'], [true, 'off']] }]],
   ['Controls', [pct('sensitivity', 'Look speed'), { k: 'invert', name: 'Invert look', of: [[false, 'no'], [true, 'yes']] }]],
   ['Goals', [{ k: 'goals', name: 'Show on screen', of: [[true, 'yes'], [false, 'no']] }]],
   ['Companions', [{ k: 'talk', name: 'Talking', of: [[0, 'off'], [1, 'rare'], [2, 'normal'], [3, 'often']] }]],

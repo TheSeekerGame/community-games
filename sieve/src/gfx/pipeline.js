@@ -6,12 +6,13 @@
 //   C       only on the other side of a door (look.uOther > 0): the same place turned the other way round, from A
 //   B+      light and glass drawn over the fog (LAYER.FX), over B or over C
 //   bloom   three small blurs
-//   screen  tone, grade, grain, ordered dither
+//   screen  tone, grade, grain, ordered dither. Or the drawn look (drawn.js): pipe.setDrawn(true), twice as many lines, not in whole steps
 // Depth is reversed and floating point where the browser can, so 5 cm to 10,000 km fits.
 import * as THREE from '../three.js';
 import { U, LAYER, NOISE_GLSL, casters } from './materials.js';
 import { A, COMPOSITE_FRAG } from './composite.js';
 import { noiseTexture } from './noise3d.js';
+import { DRAWN, Drawn, FINE } from './drawn.js';
 
 const FS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const BLUR = `precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uPx; uniform float uThresh;
@@ -118,8 +119,10 @@ export class Pipeline {
     this.shadowSize = 1024; this.shadowRadius = 70; this.shadows = true;
     this.sun = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.sun.layers.set(LAYER.CAST); projection(this.sun, this.reversed);
     this._makeShadow();
+    this.drawn = null; this.wants = false; this.flat = false;      // flat: somebody needs the plain picture for a while (the star chart)
     this.resize();
   }
+  setDrawn(on) { this.wants = !!on; this.resize(); }
   _makeShadow() {
     const n = this.shadowSize, dt = new THREE.DepthTexture(n, n, THREE.FloatType); dt.format = THREE.DepthFormat; dt.compareFunction = this.reversed ? THREE.GreaterEqualCompare : THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter;
     this.rtShadow?.dispose(); this.rtShadow = new THREE.WebGLRenderTarget(n, n, { depthTexture: dt, depthBuffer: true }); this.renderer.initRenderTarget(this.rtShadow); U.tShadow.value = dt; U.uShadowTexel.value = 1 / n;
@@ -127,10 +130,11 @@ export class Pipeline {
   // choose a whole number of device pixels per picture pixel, so the picture has about `lines` lines
   resize() {
     const dpr = window.devicePixelRatio || 1, w = Math.max(320, Math.round(this.canvas.parentElement ? this.canvas.parentElement.clientWidth : innerWidth) || innerWidth), h = Math.max(200, Math.round(this.canvas.parentElement ? this.canvas.parentElement.clientHeight : innerHeight) || innerHeight);
-    const k = Math.max(1, Math.round(h * dpr / this.lines)); this.scale = k / dpr;
+    const on = DRAWN.on = this.wants && !this.flat, whole = Math.max(1, Math.round(h * dpr / this.lines)), k = on ? Math.max(1, h * dpr / (this.lines * FINE)) : whole; this.scale = (on ? Math.max(1, Math.round(h * dpr / (this.base || this.lines))) : whole) / dpr;      // scale: a pixel of the interface. Drawn, it does not grow when the picture gets coarser
+    if (on && !this.drawn) this.drawn = new Drawn(this);
     const W = Math.ceil(w * dpr / k), H = Math.ceil(h * dpr / k);
-    if (W === this.w && H === this.h) return; this.w = W; this.h = H;
-    this.renderer.setSize(W, H, false); Object.assign(this.canvas.style, { width: `${W * k / dpr}px`, height: `${H * k / dpr}px`, imageRendering: 'pixelated' });
+    const CW = on && k > 1.01 ? Math.round(W * k) : W, CH = on && k > 1.01 ? Math.round(H * k) : H, z = on ? CW / W : k; Object.assign(this.canvas.style, { width: `${W * z / dpr}px`, height: `${CH === H ? H * z / dpr : CH / dpr}px`, imageRendering: on ? 'auto' : 'pixelated' }); if (W === this.w && H === this.h && CW === this.W && CH === this.H) return; this.w = W; this.h = H; this.W = CW; this.H = CH;      // W, H: the canvas. Drawn, it has every point of the screen, and drawn.js brings the picture up to it
+    this.renderer.setSize(CW, CH, false); this.drawn?.resize();
     for (const t of [this.rtA, this.rtB, this.rtC, this.b1, this.b2, this.b3]) t?.dispose(); this.rtC = null;
     const hf = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }, depth = new THREE.DepthTexture(W, H, THREE.FloatType); depth.format = THREE.DepthFormat;
     this.rtA = new THREE.WebGLRenderTarget(W, H, { ...hf, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: depth, depthBuffer: true });
@@ -166,7 +170,7 @@ export class Pipeline {
     const r = this.renderer, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once for the three passes over it
     const e = cam.matrixWorld.elements; A.uRight.value.set(e[0], e[1], e[2]); A.uUpv.value.set(e[4], e[5], e[6]); A.uFwd.value.set(-e[8], -e[9], -e[10]);
     const th = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; A.uTan.value.set(th * cam.aspect, th);
-    this._shadow(scene);
+    const D = DRAWN.on ? this.drawn : null; D?.before(); this._shadow(scene);
     const st = r.state.buffers; st.depth.setMask(true); st.color.setMask(true);      // clears obey the last material's masks
     r.setRenderTarget(this.rtA); r.setClearColor(0x000000, 1); r.setClearAlpha(60000); r.clear(true, true, false);
     cam.layers.set(LAYER.WORLD); r.render(scene, cam);
@@ -178,15 +182,18 @@ export class Pipeline {
     const bl = this.blur.uniforms, down = (src, dst, th) => { bl.tIn.value = src.texture; bl.uPx.value.set(1 / src.width, 1 / src.height); bl.uThresh.value = th; this._full(this.blur, dst); };
     down(B, this.b1, 1.1 / Math.max(0.05, this.look.uExp.value)); down(this.b1, this.b2, 0); down(this.b2, this.b3, 0);
     const p = this.look; p.tIn.value = B.texture; p.tB1.value = this.b1.texture; p.tB2.value = this.b2.texture; p.tB3.value = this.b3.texture;
-    this._full(this.post, null);
+    if (D) { D.show(); D.after(); } else this._full(this.post, null);
   }
   _shadow(scene) {
     const on = this.shadows && casters.size > 0 && U.uSunCol.value.y > 0.004; U.uShadowOn.value = on ? 1 : 0; if (!on) return;
     const R = this.shadowRadius, s = this.sun, d = U.uSunDir.value, r = this.renderer;
     const fwd = A.uFwd.value, c = this._sc || (this._sc = new THREE.Vector3()); c.copy(this.shadowCenter || fwd).multiplyScalar(this.shadowCenter ? 1 : R * 0.55);
     s.left = s.bottom = -R; s.right = s.top = R; s.near = 0.5; s.far = R * 6; s.up.set(Math.abs(d.y) > 0.95 ? 1 : 0, Math.abs(d.y) > 0.95 ? 0 : 1, 0); s.position.copy(c).addScaledVector(d, R * 3); s.lookAt(c); s.updateMatrixWorld(true);
-    // hold it to whole texels of the world, so edges do not crawl
-    const t = this._st || (this._st = new THREE.Vector3()), k = 2 * R / this.shadowSize; t.copy(A.uTile.value).negate().applyQuaternion(this._sq ? this._sq.copy(s.quaternion).invert() : (this._sq = s.quaternion.clone().invert())); const p = this._sp || (this._sp = new THREE.Vector3()); p.copy(s.position).applyQuaternion(this._sq);
+    // hold it to whole texels of the world, so edges do not crawl. Counted from a place close by (anchor): the sun turns the grid a little every
+    // frame, and from far away that little is many texels. When it is left behind, the next one is chosen a whole number of texels from it
+    const t = this._st || (this._st = new THREE.Vector3()), k = 2 * R / this.shadowSize, E = this.eye, H = this._an || (this._an = [0, 0, 0]); U.uShadowGrid.value = k; this._sq = (this._sq || new THREE.Quaternion()).copy(s.quaternion).invert();
+    if (E) { t.set(H[0] - E[0], H[1] - E[1], H[2] - E[2]); if (!(t.lengthSq() < 4e4)) { t.set(0, 0, 0); for (let i = 0; i < 3; i++) H[i] = E[i]; } const away = t.lengthSq() > 144; t.applyQuaternion(this._sq); if (away) { t.x -= Math.round(t.x / k) * k; t.y -= Math.round(t.y / k) * k; t.z = 0; const n = (this._sn || (this._sn = new THREE.Vector3())).copy(t).applyQuaternion(s.quaternion); H[0] = E[0] + n.x; H[1] = E[1] + n.y; H[2] = E[2] + n.z; } } else t.copy(A.uTile.value).negate().applyQuaternion(this._sq);
+    const p = this._sp || (this._sp = new THREE.Vector3()); p.copy(s.position).applyQuaternion(this._sq);
     p.x = Math.round((p.x - t.x) / k) * k + t.x; p.y = Math.round((p.y - t.y) / k) * k + t.y; s.position.copy(p.applyQuaternion(s.quaternion)); s.updateMatrixWorld(true); s.updateProjectionMatrix(); s.matrixWorldInverse.copy(s.matrixWorld).invert();
     const m = U.uShadowMat.value.multiplyMatrices(s.projectionMatrix, s.matrixWorldInverse), b = this._bias || (this._bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, this.reversed ? 1 : 0.5, this.reversed ? 0 : 0.5, 0, 0, 0, 1)); m.premultiply(b);
     for (const o of casters) { if (!o.visible) continue; o.userData._m = o.material; o.material = o.material.userData.shadow ? o.material.userData.shadow() : o.material; }

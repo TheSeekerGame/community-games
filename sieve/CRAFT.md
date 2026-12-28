@@ -41,8 +41,11 @@ H anywhere on foot: the hoverbike is there, H again: gone. It moves the walker, 
 The sea scooter comes by itself when Space is held under water.
 
 ## What it all leads to: building
-The first tools lead to the moon and to another star; from there the goals ask for a machine's gift or sky iron, a cutter of hard 5, the ship scanner, a cave, a rich vein, the refinery and at last the builder, whose frame needs hard 5
-and whose core live 5. With it: floors, walls, roofs, furniture; after the first roof the machines too. Machines only do what hands already do (collect, refine, store), more slowly, and go on while one is away. Rules `src/craft/finds.js` `build.js` `works.js`, `dev/build.test.mjs`.
+The first tools lead to the moon and to another star; from there the goals ask for a machine's gift or sky iron, a cutter of hard 5, the ship scanner, a cave, a rich vein and the refinery. The builder comes early (2026-12-28), right after the hoverbike: metal and something live.
+With it: domes of three sizes, tubes between them, doors, a mast (`src/craft/dome.js`, shapes `src/ruins/domes.js`, `dev/dome.test.mjs`); after the first dome the furniture, after the refinery the machines.
+A dome is of three materials: shell, frame, core. What it looks like comes from them alone, `src/craft/design.js` (skin: `src/ruins/shell.js`): the shell's kind gives the outline, its nature the plan; the frame's kind the joints, its nature what stands round the dome; the core's kind the windows, its nature the top; the species of each give numbers and sizes, and every two together one detail more. The same three always give the same dome, in another order another one. Only the frame has to be hard for the larger two.
+A new kind or nature needs a line in every table there, and the outline must leave room to stand by the wall (`dev/dome.test.mjs` walks through all 168).
+A dome stands before whoever builds it and is joined to the nearest one by a tube. The square floors, walls and roofs of before are not built any more (`old` in `build.js`), but those that stand stay. Machines only do what hands already do (collect, refine, store), more slowly, and go on while one is away. Rules `src/craft/finds.js` `build.js` `works.js`, `dev/build.test.mjs`.
 
 ## Events on the bus
 | event | data |

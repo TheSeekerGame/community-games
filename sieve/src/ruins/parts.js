@@ -17,6 +17,7 @@ import { Rng, hash3 } from '../core/hash.js';
 import { mix, shift, scale, INK, luma } from '../core/color.js';
 import { TINT, LOAM, GLASS, STILL } from '../essence/tones.js';
 import { clamp, lerp, smooth, norm, cross, dot, tangent, TAU } from '../core/math.js';
+import { heightAt } from '../craft/dome.js';
 
 // ---------------------------------------------------------------- weathered stone
 // Grain, stains, moss where it is damp and flat, snow where it is cold; wet when it rains (WET).
@@ -179,15 +180,16 @@ export function shadeIn(b, G, fine = 1) {
 // what the player can bump into and stand on. pos in the place's frame.
 const _l = [0, 0, 0];
 export function solidTop(solids, p, step = 0.7) {                  // highest top not above p.y + step, or -Infinity
-  let best = -Infinity; for (const s of solids) { const t = topAt(s, p[0], p[2], 0); if (t !== null && t <= p[1] + step && t > best) best = t; } return best;
+  let best = -Infinity; for (const s of solids) { const t = topAt(s, p[0], p[2], 0); if (t !== null && t <= p[1] + (s.dome ? Math.min(step, 0.4) : step) && t > best) best = t; } return best;
 }
 function topAt(s, x, z, pad) {
-  const dx = x - s.x, dz = z - s.z; if (s.r) return dx * dx + dz * dz < (s.r + pad) ** 2 ? s.y1 : null;
+  const dx = x - s.x, dz = z - s.z; if (s.dome) { const h = heightAt(s.dome, Math.hypot(dx, dz)); return h > 0 ? s.y + h : null; } if (s.r) return dx * dx + dz * dz < (s.r + pad) ** 2 ? s.y1 : null;
   const c = Math.cos(s.yaw || 0), n = Math.sin(s.yaw || 0), a = dx * c - dz * n, b = dx * n + dz * c; if (Math.abs(a) > s.w / 2 + pad || Math.abs(b) > s.d / 2 + pad) return null;
   return s.y2 === undefined ? s.y1 : lerp(s.y1, s.y2, clamp(b / s.d + 0.5, 0, 1));
 }
 export function solidPush(solids, p, r = 0.35, step = 0.7, tall = 1.7) {     // moves p sideways out of walls; true if touched
   let hit = false; for (const s of solids) {
+    if (s.dome) continue;                                         // a shell: its walls are solids of their own
     const t = topAt(s, p[0], p[2], r); if (t === null || t <= p[1] + step || s.y0 > p[1] + tall) continue; hit = true; const dx = p[0] - s.x, dz = p[2] - s.z;
     if (s.r) { const d = Math.hypot(dx, dz) || 1e-3, k = (s.r + r) / d; p[0] = s.x + dx * k; p[2] = s.z + dz * k; continue; }
     const c = Math.cos(s.yaw || 0), n = Math.sin(s.yaw || 0); let a = dx * c - dz * n, b = dx * n + dz * c; const ea = s.w / 2 + r - Math.abs(a), eb = s.d / 2 + r - Math.abs(b); if (ea < eb) a += ea * (a < 0 ? -1 : 1); else b += eb * (b < 0 ? -1 : 1); p[0] = s.x + a * c + b * n; p[2] = s.z - a * n + b * c;

@@ -66,8 +66,8 @@ export class Chart {
   close() { this.active = false; this.pipe.look.uFade.value = 0; this._fine(false); }
   // a finer picture while the chart is open: one pixel for each of the page's, true black, no paper in the light
   _fine(on) {
-    const P = this.pipe, L = P.look; if (on && !this.was) { this.was = { lines: P.lines, v: ['uLevels', 'uDither', 'uGrain', 'uBloom'].map((k) => [k, L[k].value]), lift: L.uLift.value.clone() }; const h = P.canvas.parentElement?.clientHeight || innerHeight, r = window.devicePixelRatio || 1; this.lines = P.lines = Math.max(P.lines, h * r / Math.max(1, Math.round(r))); P.resize(); L.uLevels.value = 255; L.uDither.value = 0.5; L.uGrain.value = 0.004; L.uBloom.value = 0.09; L.uLift.value.set(0.003, 0.004, 0.012); }
-    else if (!on && this.was) { const w = this.was; this.was = null; if (P.lines === this.lines) { P.lines = w.lines; P.resize(); } for (const [k, v] of w.v) L[k].value = v; L.uLift.value.copy(w.lift); }
+    const P = this.pipe, L = P.look; if (on && !this.was) { this.was = { lines: P.lines, v: ['uLevels', 'uDither', 'uGrain', 'uBloom'].map((k) => [k, L[k].value]), lift: L.uLift.value.clone() }; const h = P.canvas.parentElement?.clientHeight || innerHeight, r = window.devicePixelRatio || 1; this.lines = P.lines = Math.max(P.lines, h * r / Math.max(1, Math.round(r))); P.flat = true; P.resize(); L.uLevels.value = 255; L.uDither.value = 0.5; L.uGrain.value = 0.004; L.uBloom.value = 0.09; L.uLift.value.set(0.003, 0.004, 0.012); }
+    else if (!on && this.was) { const w = this.was; this.was = null; P.flat = false; if (P.lines === this.lines) P.lines = w.lines; P.resize(); for (const [k, v] of w.v) L[k].value = v; L.uLift.value.copy(w.lift); }
   }
   focus(p) { this.goal = sunAt(p); return this; }
   zoomTo(z) { this.Zt = clamp(z, ZOOM[0], ZOOM[1]); return this; }

@@ -1,12 +1,15 @@
 // What one has built, as shapes: every piece made of the matter it was given. Wood is laid in planks, stone in blocks, metal in plates, crystal in
 // panes, fibre in reeds. Frame: the plot's own, meters (craft/build.js). Runs in the worker of parts.js as well.
-//   chunk({ pieces, mats, seed, bake }) -> { geo }        pieces of craft/build.js; a floor may have `legs`: how far down its four corners go
+//   chunk({ pieces, mats, seed, bake, flat }) -> { geo, glass }        pieces of craft/build.js; a floor may have `legs`: how far down its four corners go.
+//     glass: the panes of domes and tubes (domes.js), or null; with flat they are in geo
 //   itemShape(tint) -> geometry      a small lump, for what rides on a belt
 import { Mesher } from '../gfx/kit.js';
 import { shadeIn } from './parts.js';
+import { drawDome, drawTube, drawLock, drawMast } from './domes.js';
 import { stuff } from '../craft/tool-model.js';
 import { TILE, STOREY, WALL, SLAB, THICK, RISE } from '../craft/build.js';
 import { lengthOf } from '../craft/works.js';
+import { isDome } from '../craft/dome.js';
 import { KEEPSAKES } from '../craft/finds.js';
 import { Rng, hash3 } from '../core/hash.js';
 import { INK, mix } from '../core/color.js';
@@ -50,6 +53,7 @@ const SHAPE = {
   // over the outer corner of a house: up from two sides to the one corner where +x and +z meet
   // over the outer corner of a house: up from two sides to the one corner where +x and +z meet
   corner(b, S) { const c = mix(S.main, S.edge, 0.22), n = 8, o = 0.13, at = (i, j) => { const u = i / n, v = j / n; return [-2 + u * TILE - (i ? 0 : 0.14), vault(Math.min(u, v)) + 0.03, -2 + v * TILE - (j ? 0 : 0.14)]; }, dn = ([x, y, z]) => [x, y - o, z]; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const A = at(i, j), B = at(i, j + 1), C = at(i + 1, j + 1), D = at(i + 1, j); b.paint(c, { gloss: S.sheen }).tri(A, B, C).tri(A, C, D); b.paint(mix(S.main, S.edge, 0.5), { gloss: 0.2 }).tri(dn(A), dn(C), dn(B)).tri(dn(A), dn(D), dn(C)); if (!i) b.paint(S.edge).quad(dn(A), dn(B), B, A); if (!j) b.paint(S.edge).quad(dn(D), dn(A), A, D); } },
+  mast(b, S, r, p) { drawMast(b, S, p.plain); },
   // ---- furniture: few and simple bodies
   lamp(b, S) { b.paint(S.edge, { gloss: 0.6 }).lathe([[0.17, 0], [0.16, 0.025], [0.015, 0.04], [0.012, 1.36], [0, 1.36]], { sides: 14 }); const W = mix([1, 0.7, 0.42], S.glow, 0.25); b.push().translate(0, 1.55, 0).rotateX(Q).paint(W, { glow: 1.7 }).lathe([[0.17, -0.022], [0.2, 0], [0.17, 0.022], [0.15, 0], [0.17, -0.022]], { sides: 28 }).pop(); },
   table(b, S) { b.paint(S.main, { gloss: S.sheen }).push().scale(1, 1, 0.56).lathe([[0.3, 0], [0.28, 0.03], [0.09, 0.1], [0.08, 0.6], [0.2, 0.68], [0.74, 0.7], [0.76, 0.73], [0.74, 0.76], [0, 0.76]], { sides: 28, color: (u, v) => (v > 0.62 ? S.main : S.edge) }).pop(); },
@@ -70,11 +74,11 @@ const SHAPE = {
 };
 function port(b, S, y) { for (let i = 0; i < 4; i++) b.push().rotateY(i * Q).translate(0, y, 0.66).paint(S.dark, { gloss: 0.4 }).box(0.46, 0.28, 0.12, { center: true, bevel: 0.03 }).pop(); }
 
-export function draw(b, p, mats, seed = 1) {
-  const S = skin(mats[p.m]), r = new Rng(hash3(seed, (p.i ?? p.n ?? 0) * 7 + (p.k ?? 0) * 31, (p.j ?? 0) * 13 + (p.r & 1)), p.t); b.push(); if (p.t === 'belt') { SHAPE.belt(b, S, r, p); b.pop(); return; }
+export function draw(b, p, mats, seed = 1, g = b) {
+  const S = skin(mats[p.m]), r = new Rng(hash3(seed, (p.i ?? p.n ?? 0) * 7 + (p.k ?? 0) * 31, (p.j ?? 0) * 13 + (p.r & 1)), p.t); b.push(); if (p.t === 'belt') { SHAPE.belt(b, S, r, p); b.pop(); return; } const round = p.t === 'tube' ? drawTube : p.t === 'lock' ? drawLock : isDome(p) ? drawDome : null; if (round) { round(b, g, S, p, { mats, skin: (i) => skin(mats[i]) }); b.pop(); return; }
   if (p.x !== undefined) b.translate(p.x, p.y, p.z).rotateY(p.r * Math.PI / 180); else { const y = p.k * STOREY; if (p.t === 'pillar') b.translate(p.i * TILE - 2, y, p.j * TILE - 2); else if (p.t === 'floor') b.translate(p.i * TILE, y, p.j * TILE); else if (p.t === 'stairs' || p.t === 'roof' || p.t === 'corner') b.translate(p.i * TILE, y, p.j * TILE).rotateY(p.r * Q); else if (p.r & 1) b.translate(p.i * TILE - 2, y, p.j * TILE).rotateY(-Q); else b.translate(p.i * TILE, y, p.j * TILE - 2); }
   SHAPE[p.t](b, S, r, p); b.pop();
 }
-export function chunk({ pieces, mats, seed = 1, bake = true }) { const b = new Mesher(); for (const p of pieces) draw(b, p, mats, seed); if (bake && b.count) shadeIn(b, null, 1); return { geo: b.build({ crease: 30 }) }; }
+export function chunk({ pieces, mats, seed = 1, bake = true, flat = false }) { const b = new Mesher(), g = flat ? b : new Mesher(); for (const p of pieces) draw(b, p, mats, seed, g); if (bake && b.count) shadeIn(b, null, 1); return { geo: b.build({ crease: 30 }), glass: !flat && g.count ? g.build({ crease: 30 }) : null }; }
 export function rotor(t, mat) { const b = new Mesher(), S = stuff(mat, INK.hull3); if (t === 'collector') { b.paint(S.pale, { gloss: 0.7 }).lathe([[0, 0], [0.05, 0.1], [0.1, 0.5], [0.16, 1.3], [0, 1.32]], { sides: 7 }); for (let i = 0; i < 10; i++) b.push().translate(0, 0.12 + i * 0.12, 0).rotateY(i * 0.9).paint(i % 3 ? S.c : S.glow, { gloss: 0.6, glow: i % 3 ? 0 : 0.8 }).box(0.16 + i * 0.03, 0.035, 0.09, { center: true }).pop(); } else { for (let i = 0; i < 6; i++) b.push().rotateY(i / 6 * TAU).translate(0, 0, 0.26).rotateX(0.5).paint(i % 2 ? S.c : S.glow, { gloss: 0.7, glow: i % 2 ? 0 : 0.6 }).box(0.09, 0.04, 0.34, { center: true }).pop(); b.paint(S.pale, { gloss: 0.7 }).lathe([[0.08, -0.1], [0.1, 0.05], [0, 0.12]], { sides: 8 }); } return b.build({ crease: 30 }); }
 export function itemShape(it) { const b = new Mesher(), S = stuff(it, INK.hull3), r = new Rng((it.seed ?? it.species ?? 5) >>> 0, 'lump'); if (S.kind === 'wood' || S.kind === 'heart') b.push().rotateX(Q).paint(S.c, { gloss: 0.1 }).lathe([[0, -0.17], [0.09, -0.17], [0.09, 0.17], [0, 0.17]], { sides: 8 }).pop(); else b.paint(S.c, { gloss: S.gloss, glow: S.lit ? 0.3 : 0 }).ball(0.13, { detail: 1, warp: (p) => 0.8 + 0.35 * Math.abs(Math.sin(p[0] * 3 + r.a) * Math.cos(p[2] * 4 + p[1] * 3)) }); return b.build({ crease: 20 }); }

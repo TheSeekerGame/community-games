@@ -69,7 +69,7 @@ export const PLANS = {
     does(p) { return { makes: Math.max(3, P(p, 'drum').hard - 1) }; },      // hard 4: three pieces; hard 5: four
   },
   builder: {
-    name: 'builder', idea: { made: 'refinery' }, slots: [{ id: 'frame', needs: { hard: 5 }, n: 6 }, { id: 'core', needs: { live: 5 }, n: 3 }],
+    name: 'builder', idea: { made: 'hold' }, slots: [{ id: 'frame', needs: { hard: 4 }, n: 4 }, { id: 'core', needs: { live: 2 }, not: ['fish', 'flower', 'fungus', 'kelp', 'fibre'], n: 2 }],
     does(p) { return { reach: 7 + P(p, 'core').live + 0.4 * P(p, 'frame').light }; },      // meters
   },
   hold: {

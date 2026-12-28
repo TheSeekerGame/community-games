@@ -33,7 +33,8 @@ export const U = {
   uWind: { value: new THREE.Vector4(1, 0, 0, 0.4) },   // direction (scene space), strength 0..1
   uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 0)) },    // xyz, radius (0 = off)
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
-  tShadow: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 1024 },
+  tShadow: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 1024 }, uShadowGrid: { value: 0.1 },       // uShadowGrid: meters across one point of the shadow map
+ 
   tLocal: { value: null }, uLocalOrg: C(), uLocalE: C(1, 0, 0), uLocalN: C(0, 0, 1), uLocalInv: { value: 1 / 2048 }, uLocalOn: { value: 0 }, uR: { value: 25000 },
   tNoise: { value: null },
   uCloud: { value: new THREE.Vector4(1400, 0, 0, 0) },       // height, cover 0..1, darkness, unused
@@ -47,7 +48,7 @@ float hash12(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 3
 
 // what blocks the sun: near shadow map, then the height of ground and crowns, then cloud
 export const SUN_GLSL = /* glsl */`
-uniform highp sampler2DShadow tShadow; uniform mat4 uShadowMat; uniform float uShadowOn, uShadowTexel;
+uniform highp sampler2DShadow tShadow; uniform mat4 uShadowMat; uniform float uShadowOn, uShadowTexel, uShadowGrid;
 uniform sampler2D tLocal; uniform vec3 uLocalOrg, uLocalE, uLocalN; uniform float uLocalInv, uLocalOn, uR;
 uniform highp sampler3D tNoise; uniform vec4 uCloud; uniform vec3 uCloudOff;
 uniform vec3 uPlanet, uSunDir;
@@ -63,9 +64,11 @@ float cloudCover(vec3 p){                                  // p from the camera;
   float a = 0.78 - uCloud.y * 0.62;
   return smoothstep(a, a + 0.2, n);
 }
+// n: which way the surface really faces. The point asked for stands off it towards the sun, by as much as four taps and their blur reach
+// across on that slope: less, and a leaf the sun only brushes throws shadow on itself, in patches that jump when it sways
 float shadowNear(vec3 p, vec3 n){
   if (uShadowOn < 0.5) return 1.0;
-  vec4 s = uShadowMat * vec4(p + n * 0.06, 1.0); vec3 q = s.xyz;
+  float nl = dot(n, uSunDir); vec4 s = uShadowMat * vec4(p + n * (nl < 0.0 ? -1.0 : 1.0) * (0.02 + 1.6 * uShadowGrid * sqrt(max(0.0, 1.0 - nl * nl))), 1.0); vec3 q = s.xyz;
   if (any(lessThan(q, vec3(0.0))) || any(greaterThan(q, vec3(1.0)))) return 1.0;
   float o = uShadowTexel * 0.75;
   float v = texture(tShadow, vec3(q.xy + vec2(-o, -o * 0.4), q.z)) + texture(tShadow, vec3(q.xy + vec2(o * 0.4, -o), q.z)) + texture(tShadow, vec3(q.xy + vec2(o, o * 0.4), q.z)) + texture(tShadow, vec3(q.xy + vec2(-o * 0.4, o), q.z));
@@ -172,6 +175,7 @@ ${PLACE_GLSL}  float ph = dot(base, vec3(0.071, 0.053, 0.083)) + iVar.z * 6.0;
 #ifdef REACH
   vFade = 1.0 - smoothstep(iVar.w * 0.82, iVar.w, d);
   if (iVar.y >= 2.0) { float b = floor(iVar.y * 0.5) - 1.0; vInst.y = iVar.y - (b + 1.0) * 2.0; vFade *= smoothstep(0.0, 1.0, mod(uClock * 32.0 - b, 4096.0) / 32.0); }
+  { float gr = vFade * (2.0 - vFade); wp = base + (wp - base) * gr; transformed *= gr; vFade = step(0.004, vFade); }      // it comes up out of the ground and goes back into it: sifted by single points it glitters at every step
 #endif
 #else
   vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz; vec3 wn = normalize(mat3(modelMatrix) * objectNormal);
@@ -199,7 +203,7 @@ varying vec3 vCol, vN, vP; varying vec4 vMat; varying float vFade; varying vec4 
 EXTRA_PARS_F
 #endif
 void main(){
-  float by = bayer4(gl_FragCoord.xy);
+  float by = bayer4(gl_FragCoord.xy); vec3 flat_ = normalize(cross(dFdx(vP), dFdy(vP)));
   if (vFade <= by) discard;
   if (uDissolve < 1.0 && uDissolve <= bayer8(gl_FragCoord.xy)) discard;
   vec3 N = normalize(vN); if (!gl_FrontFacing) N = -N;
@@ -215,7 +219,7 @@ void main(){
 #endif
   float sun = 0.0;
   if (dot(N, uSunDir) > -wrap && uSunCol.g > 0.002) {
-    sun = shadowNear(vP, N);
+    sun = shadowNear(vP, flat_);
 #ifndef INTERIOR
     sun *= shadowFar(vP + N * 0.5, 14.0, 5) * shadowCloud(vP);
 #endif

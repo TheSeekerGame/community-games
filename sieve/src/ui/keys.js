@@ -7,7 +7,7 @@ export const CONTROLS = [
 ];
 // the same for thumbs on glass: the round buttons say what they do, so only what they do not say
 export const THUMBS = [
-  ['On foot', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['run', 'hold to run'], ['use', 'pick, hold to cut or scan'], ['scan', 'scan the area'], ['way', 'compass'], ['map', 'map, go to the ship or a house'], ['ship', 'hold: back to the ship']]],
+  ['On foot', [['Left thumb', 'walk'], ['Right thumb', 'look'], ['run', 'hold to run'], ['use', 'pick, hold to cut or scan'], ['scan', 'scan the area'], ['way', 'compass'], ['map', 'map, go to the ship or a base'], ['ship', 'hold: back to the ship']]],
   ['In the ship', [['Left thumb', 'fly, brake'], ['faster', 'hold to fly faster'], ['Right thumb', 'steer'], ['go', 'go to target'], ['map', 'map, star chart']]],
 ];
 export const HOT = { KeyI: 'satchel', KeyB: 'satchel', KeyJ: 'worlds' };

@@ -15,7 +15,7 @@ export const ABOUT = {
   bag: 'You can carry more kinds of things.', scanner: 'F shows what you can gather. Hold E to scan an animal.', boots: 'You jump higher and walk faster.', wing: 'Jump, then hold Space to glide.',
   bike: 'Fast travel on land and over water. Press H anywhere to get on or off.', scooter: 'You carry it with you. Hold Space in water and it pulls you.',
   drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.', hold: 'Makes the ship bigger: more room in the storage.',
-  builder: 'Build houses, furniture and machines, on any world.', glove: 'Pick one plant and you pick all of its kind around you.', radar: 'The map shows caves, rich veins and old machines.', cooker: 'Your meals last longer and work better.', refinery: 'Refining gives you more pieces.',
+  builder: 'Build domes, furniture and machines, on any world.', glove: 'Pick one plant and you pick all of its kind around you.', radar: 'The map shows caves, rich veins and old machines.', cooker: 'Your meals last longer and work better.', refinery: 'Refining gives you more pieces.',
 };
 // said once, when such a thing has been built for the first time and one is back outside the page
 export const NOW = { builder: 'Builder: press B outside', radar: 'Ship scanner: look at the map, press M', glove: 'Glove: pick any plant', rod: 'Rod: stand by water and press E', lamp: 'Lamp: press G', scanner: 'Scanner: hold E on an animal', wing: 'Wing: jump, then hold Space', scooter: 'You carry the sea scooter. Hold Space in water', bike: 'Hoverbike: press H' };

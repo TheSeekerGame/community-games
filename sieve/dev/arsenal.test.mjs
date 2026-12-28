@@ -8,6 +8,7 @@ import { versus, toneOf, moreOf, modded, numbers, EMPTY } from '../src/ui/arsena
 import { styleOf, sideOf, edge } from '../src/ui/fight.js';
 import { shotPix, drawHide, drawElement, digitPix, STYLES, HIDE_INK } from '../src/ui/arms-signs.js';
 import { Pix } from '../src/ui/pix.js';
+import { sum } from '../src/craft/potion.js';
 import { HINT } from '../src/ui/words.js';
 import { CONTROLS, THUMBS, HOT } from '../src/ui/keys.js';
 import { BEASTLY, beastItem } from '../src/beasts/matter.js';
@@ -15,7 +16,7 @@ import { UNSAID, SPOKEN } from '../src/crew/voice.js';
 
 let bad = 0, n = 0; const A = (ok, what) => { n++; if (!ok) { bad++; console.error('no:', what); } }, near = (a, b) => Math.abs(a - b) < 1e-6;
 // only what those four ask of a game
-const make = () => { const said = [], F = Object.create(Fight.prototype); Object.assign(F, { shots: [], slots: [null, null], kitted: 1, g: { satchel: [], saved: 0, save() { this.saved++; }, work: { changed: false }, face: { contents() {} }, bus: { emit: (t, d) => said.push([t, d?.kind]) } } }); return [F, F.g, said]; };
+const make = () => { const said = [], F = Object.create(Fight.prototype); Object.assign(F, { shots: [], slots: [null, null], kitted: 1, g: { potions: { E: sum([]) }, satchel: [], saved: 0, save() { this.saved++; }, work: { changed: false }, face: { contents() {} }, bus: { emit: (t, d) => said.push([t, d?.kind]) } } }); return [F, F.g, said]; };
 
 { // carried
   const [F, g, said] = make(), a = makeShot('quill'), b = makeShot('orb', { element: 'ice' }), c = makeShot('disc'); for (const s of [a, b, c]) F.take(s); A(F.shotAt(0) === a && F.shotAt(1) === b, 'the first two go into the slots by themselves'); said.length = 0;

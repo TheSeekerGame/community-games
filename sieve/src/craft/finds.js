@@ -23,7 +23,7 @@ export const DEEP = 14;                                            // from this 
 export const LAYERS = 3;                                           // how often a rich vein can be cut
 
 export const SETS = [
-  { id: 'table', name: 'Table', perk: 'meal', by: 1.5, says: 'Meals last 50% longer' }, { id: 'work', name: 'Work', perk: 'cut', by: 1.25, says: 'You cut 25% faster' }, { id: 'play', name: 'Play', perk: 'pace', by: 1.12, says: 'You walk and run 12% faster' },
+  { id: 'table', name: 'Table', perk: 'meal', by: 1.5, says: 'Potions last 50% longer' }, { id: 'work', name: 'Work', perk: 'cut', by: 1.25, says: 'You cut 25% faster' }, { id: 'play', name: 'Play', perk: 'pace', by: 1.12, says: 'You walk and run 12% faster' },
   { id: 'music', name: 'Music', perk: 'scan', by: 1.6, says: 'You scan animals 60% faster' }, { id: 'sea', name: 'Sea', perk: 'swim', by: 1.3, says: 'You swim 30% faster' }, { id: 'sky', name: 'Sky', perk: 'far', by: 1.4, says: 'Your scanner reaches 40% further' },
 ];
 // form: a profile turned on a wheel [[radius, height] ..] in the shape's own units, or a list of boxes [x, y, z, w, h, d]

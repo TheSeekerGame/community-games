@@ -5,7 +5,6 @@
 //   Turn   what a cup did                             Pair   two natures held at once for the first time
 //   Eye    how much a creature minds you              Flask  the one you carry
 //   Letter a page of the letter, in the hand
-import { gives } from '../craft/cook.js';
 import { word } from '../craft/matter.js';
 import { PLANS } from '../craft/plans.js';
 import { el, centre, clear, key } from './dom.js';
@@ -311,12 +310,4 @@ export class Found {
   }
   _draw(o, m) { const P = o.P.clear(); if (m.want) for (const [x, y, i, j] of [[0, 0, 1, 1], [12, 0, -1, 1], [0, 12, 1, -1], [12, 12, -1, -1]]) for (let q = 0; q < 3; q++) { P.set(x + i * q, y, [255, 236, 190]); P.set(x, y + j * q, [255, 236, 190]); }      // four corners: this fits an empty place
     const able = (m.tool ?? 9) >= (m.band || 0), c = vivid(m.tint || [0.5, 0.5, 0.5]); drawKind(P, m.kind, 2, 2, able ? c : mixed(c, [120, 128, 140], 0.6), { halo: true }); if (m.band) for (let i = 0; i < m.band; i++) { const w = 7, y = 13 + (m.band - 1 - i) * 2; for (let x = -1; x <= w; x++) { P.set(3 + x, y - 1, VOID, 0.7); P.set(3 + x, y + 1, VOID, 0.7); } for (let x = 0; x < w; x++) if (i < m.tool || x < 2 || x > w - 3) P.set(3 + x, y, i < m.tool ? [240, 242, 232] : [224, 112, 92]); } P.into(o.cv); }
-}
-// ---- a meal still at work: what it gives, how strongly, running out from the top as a cup does
-export class Meal {
-  constructor(hud) { this.cv = canvas(20, 38); this.cv.classList.add('flask', 'meal'); this.cv.setAttribute('role', 'img'); hud.root.append(this.cv); this.P = new Pix(20, 38); this.k = ''; this.name = document.createElement('div'); this.name.className = 'mealname'; hud.root.append(this.name); }
-  update(t, m, calm) {
-    const L = m?.effects || [], left = clamp(m?.left ?? 0, 0, 1), on = L.length > 0 && left > 0; fade(this.cv, on); fade(this.name, on && m.now); if (!on) return; if (m.now) { const x = L.map(gives).join('\n'); if (this.name.innerText !== x) this.name.innerText = x; } const low = left < 0.1 && !calm && Math.floor(t * 1.6) % 2 === 1, k = `${L.map((e) => e.prop + e.k)}|${Math.round(left * 36)}|${low}`; if (k === this.k) return; this.k = k;
-    const P = this.P.clear(), y0 = 27 - 13 * (L.length - 1); L.forEach((e, i) => { const y = y0 + i * 13, cut = y + Math.round(9 * (1 - left)), c = PROP_INK[e.prop], Q = this.Q || (this.Q = new Pix(20, 38)); drawProp(P, e.prop, 2, y, [82, 90, 104], { halo: true, a: low ? 0.5 : 1 }); drawProp(Q.clear(), e.prop, 2, y, c); drawLines(P, 13, y + 8, { have: e.k, c: low ? mixed(c, VOID, 0.5) : c, k: 2, w: 5, halo: true }); for (let j = cut; j < y + 9; j++) for (let x = 2; x < 11; x++) if (Q.has(x, j)) P.set(x, j, low ? mixed(c, VOID, 0.5) : c); }); P.into(this.cv); this.cv.setAttribute('aria-label', L.map((e) => `${word(e.prop)} ${e.k}`).join(', '));
-  }
 }

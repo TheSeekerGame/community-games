@@ -25,6 +25,12 @@ function forkMesh(m) {
   m.paint([1, 1, 1], { glow: 3.2 }).push().translate(0, crotch + 0.012, 0).scale(1, 1.35, 1).ball(0.0105, { detail: 1 }).pop();     // the core: its colour is the fork's tone
   m.paint(INKY, { gloss: 0.5 }).lathe([[0.004, 0.108], [0.008, 0.116], [0.0075, 0.124]], { sides: 6 });
 }
+// a bottle of what a potion is of: round below, a narrow neck, the drink shining through. A shape for each colour, made once
+const GLASS = new Map(); let glassM = null;
+export function bottleMesh(p) {
+  let g = GLASS.get(p.id); if (!g) { const c = p.tint, m = new Mesher(), C = mix(INK.hull3, INK.bone, 0.4); m.paint(c.map((v) => v * 0.8 + 0.02), { glow: 0.22, gloss: 0.9 }).lathe([[0, -0.052], [0.022, -0.052], [0.034, -0.040], [0.037, -0.022], [0.032, -0.004], [0.017, 0.012], [0.0125, 0.020]], { sides: 9 }); m.paint(C, { gloss: 0.9 }).lathe([[0.0125, 0.020], [0.0115, 0.044], [0.0165, 0.046], [0.0165, 0.054], [0.010, 0.056]], { sides: 9 }); GLASS.set(p.id, (g = m.build({ crease: 50 }))); }
+  const o = new THREE.Mesh(g, glassM || (glassM = lit({ name: 'tool' }))); o.frustumCulled = false; o.scale.setScalar(1.3); return o;
+}
 function cupMesh(m) {
   const C = mix(INK.hull3, INK.bone, 0.18); m.paint(C, { gloss: 0.35 }).lathe([[0, -0.034], [0.025, -0.034], [0.028, -0.031], [0.0325, 0.030], [0.0340, 0.034], [0.0322, 0.0345], [0.0300, 0.030], [0.0290, 0.018]], { sides: 12, color: (u, v) => (v > 0.55 && v < 0.8 ? mix(C, INK.bone, 0.6) : C) });
   m.paint([0.012, 0.007, 0.004], { gloss: 0.9 }).disc(0.0295, { y: 0.018, sides: 12 }).paint(C, { gloss: 0.35 }).tube([[0.031, 0.018, 0], [0.050, 0.016, 0], [0.050, -0.014, 0], [0.029, -0.016, 0]], 0.0045, { sides: 5 });
@@ -105,6 +111,7 @@ export class Tools {
       // the line: to where the game says, or hanging
       const to = opts && opts.line !== undefined ? opts.line : this.line, end = S.lineEnd.position, tip = S.rodTip.position; if (to) end.set(to[0], to[1], to[2]); else end.set(tip.x + 0.02 * Math.sin(t * 1.9), tip.y - 0.42, tip.z + 0.02 * Math.sin(t * 1.3 + 1)); this.lineMesh.visible = this.out > 0.8; const P = this.lineMesh.geometry.attributes.position, n = P.count, sag = to ? (act === 'reel' ? 0.02 : 0.10) * tip.distanceTo(end) : 0; for (let i = 0; i < n; i++) { const f = i / (n - 1); P.array[i * 3] = lerp(tip.x, end.x, f); P.array[i * 3 + 1] = lerp(tip.y, end.y, f) - sag * 4 * f * (1 - f); P.array[i * 3 + 2] = lerp(tip.z, end.z, f); } P.needsUpdate = true;
     }
+    if (motion.bottle) { if (!this.vial || this.vial.userData.of !== motion.bottle.id) { if (this.vial) this.root.remove(this.vial); this.vial = bottleMesh(motion.bottle); this.vial.userData.of = motion.bottle.id; this.root.add(this.vial); } const V = this.vial; V.visible = true; V.position.copy(S.handL.position); V.quaternion.copy(S.handL.quaternion); } else if (this.vial) this.vial.visible = false;
     const lamp = S.lamp; if (want === 'lantern') {
       const G = this._make('lantern'); G.visible = true; this._v.set(0, -0.012, 0.0).applyQuaternion(S.handR.quaternion); G.position.copy(S.handR.position).add(this._v); const w = this.swing, a = motion.wind || Z3; w[1] += ((-(motion.speed || 0) * 0.03 + clamp((a[2] || 0) * 0.02, -0.4, 0.4) + 0.10 * Math.sin(t * 3.1) * Math.min(1, motion.speed || 0) - w[0]) * 60 - w[1] * 3) * dt; w[0] += w[1] * dt; w[3] += ((clamp((a[0] || 0) * 0.02, -0.4, 0.4) - (motion.turn || 0) * 0.08 - w[2]) * 60 - w[3] * 3) * dt; w[2] += w[3] * dt; G.quaternion.setFromEuler(this._e.set(-w[0], 0, w[2])); G.scale.setScalar(e); lamp.position.set(0, -0.13, 0).applyQuaternion(G.quaternion).add(G.position);
     } else rig.socket(B.charm, 0.142, 1.062, -0.262, lamp.position, lamp.quaternion);

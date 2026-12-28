@@ -18,6 +18,7 @@ export const HINT = {
   'fight-learn.keys': 'Hold F on it while it attacks to learn its form.', 'fight-learn.pad': 'Hold Y on it while it attacks to learn its form.', 'fight-learn.touch': 'Hold learn form while it attacks to learn its form.',
   'fight-draw.keys': 'A creature is near. Press 1 to take out your weapon.', 'fight-draw.pad': 'A creature is near. RT takes out your weapon.', 'fight-draw.touch': 'A creature is near. Tap weapon to take it out.',
   'fight-wear.keys': '4 takes the form you learnt. 4 again changes you back.', 'fight-wear.pad': 'Choose the form in the arsenal, beside the satchel.', 'fight-wear.touch': 'Tap its picture, low on the screen, to take the form.',
+  'fight-drink.keys': 'X drinks a potion, also in the middle of a fight.', 'fight-drink.pad': 'Up drinks a potion, also in the middle of a fight.', 'fight-drink.touch': 'Tap a bottle to drink it, also in a fight.',
   'fight-weak': 'Large numbers: this body is weak to what you hit with.', 'fight-tough': 'Small grey numbers: this body resists what you hit with.',
   hold: 'You need more of this colour to go in.', flask: 'A flask works for three minutes, anywhere.', short: 'You need more of the missing colour.',
 };

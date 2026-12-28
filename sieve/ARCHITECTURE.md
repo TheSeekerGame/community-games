@@ -85,9 +85,9 @@ Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt
 
 The rules behind the late game (doors, lamps, the other side):
 
-- **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, making, cooking. `early` (scanner below level 4) hides doors, ringing
-  and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `cook.js`
-  (meals); looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
+- **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, making. `early` (scanner below level 4) hides doors, ringing
+  and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `potion.js`
+  (potions, in play `game/potions.js`); looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
 - About the ship on foot: the eye asks how much of the way back from the head is free of the hull (`controller.js meet()`, never from where it is now), the doorposts are rounded (`slide()`), and on the ground the belly itself stops one (`duck()`), not what stands in the cabin. Tests: `dev/eye.test.mjs`, `dev/door.test.mjs`.
 - Old machines (`ruins/remainders.js`, about one small place in five): each wants so many pieces of one property, once, and gives a matter with two properties at 5. Rules `craft/asks.js`; `work.ask()`, `offer()`, `feed()`; kept in `memory.asks`; the sign over it `ui/asked.js`. Answered, it wakes, points at the next one (`Remainders.next`) and puts that on the map. Test: `dev/asks.test.mjs`.
 - Materials: rules of refining `craft/refine.js`, scrap `craft/scrap.js` (drawn by `ruins/scrap.js`), the book's page `ui/materials.js`, the workshop's page `ui/refine.js`, a material in words `ui/matter.js`. A material chosen in the book
@@ -159,7 +159,8 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `fight-shot` `fight-shot-again` `fight-shot-level` | `{ shot }` won for the first time; one more of the same; that was enough for a level |
 | `fight-kit` | `{ kind, shot }` in the arsenal: set (into a slot), lay (a form onto a key), mod (a material into it), join (two into one), scrap |
 | `fight-form` `fight-wear` | `{ form }` learnt; `{ form, pos }` taken, null: oneself again |
-| `meal` | `{ meal, on }` eaten, or it has worn off |
+| `potion-made` `potion-gulp` | `{ potion, slot, first }` three bottles brewed; `{ potion, slot, fight }` one is being drunk |
+| `potion` `potion-broke` | `{ potion, on }` it works, or has worn off (coffee too); `{ potion, pos, n, element }` the bottle on the ground, and how many it hit |
 | `mix` | `{ kind, tone, step }` something goes into the still |
 | `other-tick` | `{ pos }` on the other side all the clocks tick once, because you stopped |
 | `gate-open` `gate-cross` `gate-done` | `{ pos }` the third is lit; `{ in, pos }` walked through, in or back; `{ world, star, page }` back through the door with the thing from the other side, page 1.. of the letter |

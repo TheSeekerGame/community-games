@@ -1,7 +1,7 @@
 # The Sieve
 
 Explore a foggy, endless universe in a small dark ship. Land on worlds large enough to be lost in, gather
-plants, fell trees with a cutting beam, scan strange animals, fish, cook, and build better tools from what
+plants, fell trees with a cutting beam, scan strange animals, fish, brew potions, and build better tools from what
 you find. Fight what hunts there with blades you make, shots you win and forms you learn. Drink coffee at the window on the way to the next star.
 
 The universe is a hollow pyramid of suns laid out on a prime number spiral. It has no end: past the first
@@ -32,7 +32,7 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | E | use, pick; hold to cut or scan |
 | F | scan the area |
 | Space | hold to run, tap to jump; swim up |
-| X | swim down |
+| X, Z | drink a potion; X in water: swim down |
 | 1 2 3 | take out a weapon, again to put it away |
 | 4 5 6 | take a form you have learnt, again to change back |
 | Mouse, R, Q, Shift | with a weapon out: hit and shoot, second shot, throw back, dash |
@@ -74,7 +74,7 @@ addresses in general.
 
 ## Where things are
 
-`DESIGN.md` is the idea, `CRAFT.md` how gathering, tools and cooking work, `ARCHITECTURE.md` the contracts
+`DESIGN.md` is the idea, `CRAFT.md` how gathering, tools and potions work, `ARCHITECTURE.md` the contracts
 between the parts. `src/core` holds the number line and small tools, `src/universe` suns and worlds from their
 numbers, `src/planet` ground and plants, `src/gfx` light, air and the frame, `src/craft` tools and materials,
 `src/essence`, `src/life`, `src/ruins`, `src/ship`, `src/seeker`, `src/crew`, `src/space`, `src/audio`, `src/ui`

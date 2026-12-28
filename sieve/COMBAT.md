@@ -26,6 +26,9 @@ An addition to exploring, not a replacement: fast, readable, tactile. One explor
 ## Hands
 Only while something hostile is near (`fight.armed`): left mouse three blows, right mouse shot 1, R shot 2, Q throw back (turns shots), Shift dash (nothing touches one for 0.26 s). Elsewhere the keys do what they always did. A blow that meets a shot sends it back, twice as strong. Hold F on a beast while it attacks: its form is learnt. 1 to 4: forms. K: the arsenal. Pad: X blow, RT shot 1, LT shot 2, B throw back, RB dash.
 
+## Potions
+X and Z drink what hangs at the belt, in the middle of anything (`game/potions.js`, rules in CRAFT.md). `potions.E` works in `fight.js`: `harm()` (elements, damage, healing, the first hit out of the shadow), `kit()` (shots split, repeated, sooner ready), `_strike()` (speed, a giant's reach), `update()` (time slower for the other side, nobody to see). On a pad, armed: up and the right stick.
+
 ## What `Fight` offers to the interface
 - `fight.hud(s)` puts `s.fight = { hp, max, hurt 0..1, armed, cool [shot1, shot2, throw back] seconds left, slots, foe, nums }` or null. `fight.kit(i)?.cool` is the whole wait. `foe` is a beast: `hp max shield elite gauge { ice stun shock } burn acid frozen stun spec { name hide element cls level } mid reach up`. `nums`: `{ p, up, n, t seconds, k: 2 weak, 1, -1 tough, 0 small, x, tint }`, gone after 0.9 s. `fight.hurtFrom`: where the last hit came from.
 - `fight.shots` (each `{ name, base, element, traits, power, level, n, mods [3], child, tint }`), `fight.slots [key, key]`, `keyOf`, `words(shot)`, `stats(ready(shot, {}))`, `modOf(item)`, `modWords`, `canFuse`, `fuse`, `costOf` of `fight/shots.js`. `fight.set(slot, shot)`, `fight.mod(shot, i, item)`, `fight.join(a, b)`, `fight.scrap(shot)` change things and save; each returns true if it happened.

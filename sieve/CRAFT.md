@@ -32,9 +32,12 @@ parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands f
 The satchel has no end: a limit only got in the way. There is no storage aboard; what an older journey kept there is carried (`Work._oneBag()`).
 An item: as in `essence/self.js`, and `species` (id of the plant or stone), `count`, `tint` (linear colour), `name`.
 
-## Cooking, rules done: `src/craft/cook.js`, `dev/cook.test.mjs`
-Up to three plants, caps, kelp or fish. Every ingredient has one effect, always the same and always shown; the same one twice or three times adds up; a fish makes the
-meal last longer. Hard cuts faster, light swims faster, springy jumps higher, live runs faster, clear scans further. Coffee needs nothing and is a small one of these.
+## Potions: `src/craft/potion.js` (rules), `src/game/potions.js`, `src/ui/cook.js`, `src/ui/potion-signs.js`, `dev/potion.test.mjs`
+Brewed at the cooker aboard or a hearth in a base. A plant or a fish decides what a potion does, always the same for the same plant and always shown: 19 effects, 14 for a fight, 5 for the way.
+A piece of a creature makes it stronger (a fine one twice), a mineral makes it last longer; both can be left out. One brew is three bottles. Two kinds hang at the belt, three bottles of each
+(X and Z); the rest stays in the ship and fills the belt up at the cooker. Two work at once, a third takes the place of the oldest. Those for a fight last about 20 seconds, those for the way three minutes.
+Drinking takes half a second with the left hand and stops nothing: `potions.gulp` 0..1 goes to `seeker/poses.js gulp()`. The empty bottle flies at whoever is near and breaks: fire, ice, shock and acid leave a pool, others push.
+`potions.E` is the sum of what is at work, as multipliers: the fight (`game/fight.js`), the body (`work.apply()`) and the tools read it there. Coffee needs nothing and is a small one of these.
 
 ## Riding: `src/game/ride.js`, `dev/ride.test.mjs`
 H anywhere on foot: the hoverbike is there, H again: gone. It moves the walker, so everything else (compass, animals, weather) goes on as on foot. Water is a road.

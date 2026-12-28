@@ -7,7 +7,7 @@
 //   goals.hud()          { id, text, how: [{ key, hold, text, count }], done, ask: { text, count } } | null         goals.page()   { list: [{ text, done, here }], more } for the pause menu
 // Says `goal` { kind: id, text } on the bus when the one on the screen is done.
 import { PLANS } from '../craft/plans.js';
-import { edible } from '../craft/cook.js';
+import { edible } from '../craft/potion.js';
 import { fromWhat, wanted } from '../craft/uses.js';
 import { word } from '../craft/matter.js';
 import { START } from './home-sun.js';
@@ -29,14 +29,14 @@ export const GOALS = [
   { id: 'cave', text: 'Go into a cave', when: (g) => !!g.place?.parts.caves?.any, has: (g) => (g.known.tally?.caves || 0) > 0, how: (g) => (g.place?.parts.caves?.known(g.walker.pos, 1100)[0] ? [{ text: 'Walk to the sign' }, { ...M, text: 'map: cave' }] : [{ ...F, text: 'scan to find one' }]) },
   { id: 'rod', text: 'Build a fishing rod', plan: 'rod' },
   { id: 'fish', text: 'Catch a fish', on: 'catch', has: (g) => knew(g, (x) => x.kind === 'fish') || [...g.satchel, ...g.shelf].some((x) => x.kind === 'fish'), how: () => [{ ...E, text: 'stand by water' }] },
-  { id: 'meal', text: 'Cook a meal', on: 'meal', ok: (d) => d.on && d.meal?.key !== 'coffee', how: (g) => [{ text: g.satchel.some(edible) ? 'Cooker, in the ship' : 'Bring fish or plants to the ship' }] },
+  { id: 'potion', text: 'Brew a potion', on: 'potion-made', ok: () => true, how: (g) => [{ text: g.satchel.some(edible) ? 'Cooker, in the ship' : 'Bring plants to the ship' }] },
   { id: 'animal', text: 'Scan an animal', on: 'scanned', has: (g) => knew(g, (x) => x.life), how: () => [{ ...E, hold: true, text: 'stand close' }] },
   { id: 'refine', text: 'Refine a material', on: 'refined', has: (g) => knew(g, (x) => x.refined), how: () => [{ text: 'Workshop, in the ship: Refine' }] },
   { id: 'bike', text: 'Build the hoverbike', plan: 'bike' },
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, how: () => [{ ...H, text: 'get on, outside' }] },
   { id: 'builder', text: 'Build the builder', plan: 'builder' },
   { id: 'dome', text: 'Build a small dome', of: (g) => made(g, ['dome1', 'dome2', 'dome3'], 1), how: () => [{ ...B, text: 'take out the builder, outside' }, { ...E, text: 'build' }] },
-  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: workshop. Hearth: cooking' }] },
+  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: workshop. Hearth: potions' }] },
   { id: 'collector', text: 'Build a collector near the dome', of: (g) => made(g, ['collector'], 1), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'machines' }, { text: 'It collects while you are away' }] },
   { id: 'belt', text: 'Join it to a box by belt', has: (g) => (g.known.pieces?.belt || 0) > 0 && (g.known.pieces?.box || 0) > 0, how: () => [{ text: 'Build a box, then the belt' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
@@ -68,7 +68,7 @@ export const MORE = [
   { id: 'giants', text: (n) => (n === 1 ? 'Scan a giant animal' : `Scan ${n} giant animals`), steps: [1, 4], of: (g) => life(g, (x) => ['giant', 'colossus', 'leviathan'].includes(x.role)) },
   { id: 'fishes', text: (n) => `Catch ${n} kinds of fish`, steps: [3, 8, 20], of: (g) => fish(g).length },
   { id: 'long', text: (n) => `Catch a fish of ${n} cm`, steps: [100, 200, 300], of: (g) => Math.max(0, ...fish(g)) },
-  { id: 'meals', text: (n) => `Cook ${n} different meals`, steps: [4, 12, 30], of: (g) => Object.keys(g.known).filter((k) => /^m\d/.test(k)).length },
+  { id: 'potions', text: (n) => `Brew ${n} different potions`, steps: [4, 10, 18], of: (g) => Object.keys(g.known).filter((k) => k.startsWith('p_')).length },
   { id: 'refined', text: (n) => `Refine a material ${n} times over`, steps: [2, 3], of: (g) => Math.max(0, ...Object.values(g.work.C.known).map((x) => x.refined || 0)) },
   { id: 'heart', text: () => 'Cut a giant tree', steps: [1], of: (g) => +knew(g, (x) => x.kind === 'heart') },
   { id: 'lands', text: (n) => `Land on ${n} worlds`, steps: [5, 15, 40], of: (g) => worlds(g).length },

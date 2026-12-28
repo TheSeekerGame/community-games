@@ -13,11 +13,11 @@ import { word } from './matter.js';
 const more = (v, base = 1) => { const p = Math.round((v / base - 1) * 100); return p === 0 ? 'normal' : `${p > 0 ? '+' : ''}${p}%`; };
 export const CUTS = ['', 'soft wood, loose stone', 'hard wood, rock, metal', 'hard crystal', 'giant trees'];
 export const ABOUT = {
-  cutter: 'Cuts trees, stones and crystals. Hold E.', rod: 'Catches fish. Stand by water and press E. Fish make meals last longer.', lamp: 'Lights the way at night and under water. Press G.',
+  cutter: 'Cuts trees, stones and crystals. Hold E.', rod: 'Catches fish. Stand by water and press E. Fish go into potions too.', lamp: 'Lights the way at night and under water. Press G.',
   scanner: 'F shows what you can gather. Hold E to scan an animal.', boots: 'You jump higher and walk faster.', wing: 'Jump, then hold Space to glide.',
   bike: 'Fast travel on land and over water. Press H anywhere to get on or off.', scooter: 'You carry it with you. Hold Space in water and it pulls you.',
   drive: 'The ship flies faster, near planets and between stars.', jets: 'The ship climbs, brakes, turns and lands faster.',
-  builder: 'Build domes, furniture and machines, on any world.', glove: 'Pick one plant and you pick all of its kind around you.', radar: 'The map shows caves, rich veins and old machines.', cooker: 'Your meals last longer and work better.', refinery: 'Refining gives you more pieces.',
+  builder: 'Build domes, furniture and machines, on any world.', glove: 'Pick one plant and you pick all of its kind around you.', radar: 'The map shows caves, rich veins and old machines.', cooker: 'Your potions last longer and work better.', refinery: 'Refining gives you more pieces.',
   blade: 'A quick weapon. The edge decides which creatures it hurts most.', lance: 'A weapon that reaches far, in a narrow line.', maul: 'A slow, heavy weapon. It throws creatures back and stuns them.', plating: 'Armour. You take less damage and have more health.',
 };
 // said once, when such a thing has been built for the first time and one is back outside the page
@@ -40,7 +40,7 @@ export const ROWS = {
   builder: [{ key: 'reach', label: 'Reach', say: (v) => (v ? `${v.toFixed(1)} m` : 'none'), by: ['live', 'light'] }],
   glove: [{ key: 'pick', label: 'Reach', say: (v) => `${v.toFixed(1)} m`, by: ['springy', 'light'] }],
   radar: [{ key: 'range', label: 'Range', say: (v) => (v ? `${(v / 1000).toFixed(1)} km` : 'none'), by: ['clear', 'light'] }],
-  cooker: [{ key: 'long', label: 'Meals last', say: (v) => more(v), by: ['live'] }, { key: 'rich', label: 'Meals work', say: (v) => more(v), by: ['hard'] }],
+  cooker: [{ key: 'long', label: 'Potions last', say: (v) => more(v), by: ['live'] }, { key: 'rich', label: 'Potions work', say: (v) => more(v), by: ['hard'] }],
   refinery: [{ key: 'makes', label: 'Pieces from refining', say: (v) => `${v}`, by: ['hard'] }],
   blade: weapon(['light'], ['live']), lance: weapon(['light'], ['springy']), maul: weapon(['light', 'live'], []),
   plating: [{ key: 'guard', label: 'Damage taken', say: (v) => `${v > 0 ? '-' : ''}${Math.round(v * 100)}%`, by: ['hard'] }, { key: 'life', label: 'Health', say: (v) => `${Math.round(v)}`, by: ['springy', 'live'] }, { key: 'nimble', label: 'Dash again sooner', say: (v) => more(v), by: ['light'] }],

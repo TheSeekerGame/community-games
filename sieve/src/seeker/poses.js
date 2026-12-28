@@ -191,6 +191,12 @@ export class Animator {
   }
 
   // ---- things in the hands: how they are carried
+  // a potion in the middle of whatever else goes on: the left hand from the belt to the mouth, the head back, and the empty bottle thrown away ahead. The right hand and the legs know nothing of it
+  gulp(T) {
+    const P = this.P, w = seg(0, 0.12, T) * (1 - seg(0.84, 1, T)), up = seg(0.05, 0.28, T), tip = seg(0.24, 0.36, T) * (1 - seg(0.5, 0.58, T)), go = seg(0.54, 0.7, T), fp = this.fp ? 1 : 0, K = this.kept || (this.kept = new Float32Array(NS)); for (let i = 0; i < NS; i++) K[i] = P[L + i];
+    const x = lerp(lerp(0.05, -0.085, up), 0.06, go), y = lerp(lerp(-0.34, 0.125 + 0.035 * tip, up), 0.16, go), z = lerp(lerp(0.10, 0.19 + 0.05 * fp, up), 0.46, go); this.hand(L, x, y, z, 0.95, -0.55, 0.05); this.grip(L, 0, lerp(lerp(1, -0.35, tip), 0.5, go), lerp(-0.95 * tip, 0.85, go), lerp(1.15, 0.15, seg(0.62, 0.68, T))); P[L + SH] = 0.10 * up;
+    for (let i = 0; i < NS; i++) P[L + i] = lerp(K[i], P[L + i], w); P[nrx] -= 0.34 * tip * w; P[srx] -= 0.10 * tip * w; P[sry] += (0.16 * up - 0.42 * go) * w; P[open] = Math.max(P[open], 0.5 * w);
+  }
   carry(tool, t, m) {
     const P = this.P, up = this.mode === 'sit' || this.mode === 'seat', free = this.mode === 'foot' || up; if (!free) { if (tool) P[R + CURL] = 1.3; return; } const run = smooth(2.5, 4.5, this.speed), br = sin(t * 1.4) * 0.004;
     if (tool === 'fork') { if (up) return; const w = 1 - run * 0.8; P[R + X] = lerp(P[R + X], 0.10, w); P[R + Y] = lerp(P[R + Y], -0.40, w); P[R + Z] = lerp(P[R + Z], 0.16, w); this.grip(R, 0.10, lerp(-0.25, 0.35, run), 0.95, 1.35); P[open] = Math.max(P[open], 0.16); }
@@ -271,6 +277,7 @@ export class Animator {
     this.mode = mode; this.action = m.action || ''; if (mode === 'fall' || mode === 'glide') this.vyPrev = m.vy || 0;
     (this[mode] && mode !== 'foot' ? this[mode] : this.walk).call(this, dt, t, m);
     if (tool) this.carry(tool, t, m); if (this.guard > 0 && (!m.action || fast)) this.ready(this.guard * (tool ? 0 : 1), t); if (m.action) this.act(m.action, clamp(m.actionT || 0, 0, 1), t, dt, m);
+    if (m.gulp > 0) this.gulp(m.gulp);
     if (m.lean && mode === 'foot') P[srz] -= m.lean * 0.3;
     // hit: thrown away from where it came, the free arm up, the head down between the shoulders
     if (this.wince > 0.01) { const e = this.wince, x = m.from ? m.from[0] : 0, z = m.from ? m.from[1] : 1; P[hrx] -= 0.32 * z * e; P[srx] -= 0.50 * z * e; P[hrz] += 0.24 * x * e; P[srz] += 0.38 * x * e; P[sry] += 0.20 * e; P[nrx] += 0.55 * e; P[hz] -= 0.06 * z * e; P[hx] -= 0.06 * x * e; if (mode === 'foot') P[hy] -= 0.10 * e; for (const o of [L, R]) P[o + SH] += 0.20 * e; if (!P[L + RW]) { P[L + X] = lerp(P[L + X], 0.02, e * 0.8); P[L + Y] = lerp(P[L + Y], 0.06, e * 0.8); P[L + Z] = lerp(P[L + Z], 0.27, e * 0.8); P[L + CURL] = 1.2; } }

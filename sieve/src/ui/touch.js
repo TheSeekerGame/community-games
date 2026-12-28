@@ -5,6 +5,7 @@
 //   Without it: use / ring from state.touch, and jump.
 import { el, clear } from './dom.js';
 
+const TAPS = '.fslot, .bpiece, .bldpart, .bldtabs > span';
 export class Touch {
   constructor(ui) {
     this.ui = ui; this.root = el('div', 'touch', ui.root); this.pad = el('div', 'tpad', this.root); this.stick = el('div', 'tstick', this.root); this.nub = el('i', '', this.stick); this.btns = el('div', 'tbtns', this.root); this.more = el('div', 'tmore', this.root); this.f = new Map(); this.k = ''; this.ship = this._btn(this.root, 'alt2', 'ship'); this.ship.classList.add('tship');
@@ -13,7 +14,9 @@ export class Touch {
   _say(o) { this.ui.input?.touch?.(o); this.ui.bus.emit('ui-touch', o); }
   _btn(parent, id, label) { const b = el('button', 'tb', parent); b.type = 'button'; b._id = id; el('span', '', b, label); b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('down'); b._t = performance.now(); clearTimeout(id === 'sense' ? this.wayT : 0); this._say({ press: id }); }); for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { if (b.classList.contains('down')) { b.classList.remove('down'); if (id === 'sense' && performance.now() - b._t < 350) { clearTimeout(this.wayT); this.wayT = setTimeout(() => this._say({ release: id }), 4000); } else this._say({ release: id }); } }); return b; }
   resize() { this.k = null; }
-  _down(e) { if (e.pointerType === 'mouse') return; this.pad.setPointerCapture(e.pointerId); const left = e.clientX < innerWidth * 0.42 && ![...this.f.values()].some((q) => q.left); this.f.set(e.pointerId, { left, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), far: 0 }); if (left) { const b = this.root.getBoundingClientRect(); this.stick.style.left = `${e.clientX - b.left}px`; this.stick.style.top = `${e.clientY - b.top}px`; this.stick.classList.add('on'); this._nub(0, 0); } }
+  // what lies under the pad and wants a tap itself: weapons, forms and bottles in a fight, pieces when building
+  _under(e) { const o = document.elementsFromPoint(e.clientX, e.clientY).map((x) => x.closest?.(TAPS)).find(Boolean); if (!o) return false; o.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: e.pointerType, pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY })); return true; }
+  _down(e) { if (e.pointerType === 'mouse' || this._under(e)) return; this.pad.setPointerCapture(e.pointerId); const left = e.clientX < innerWidth * 0.42 && ![...this.f.values()].some((q) => q.left); this.f.set(e.pointerId, { left, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), far: 0 }); if (left) { const b = this.root.getBoundingClientRect(); this.stick.style.left = `${e.clientX - b.left}px`; this.stick.style.top = `${e.clientY - b.top}px`; this.stick.classList.add('on'); this._nub(0, 0); } }
   _nub(x, y) { this.nub.style.transform = `translate(${x * 34}px,${y * 34}px)`; }
   _move(e) { const q = this.f.get(e.pointerId); if (!q) return; if (q.left) { let x = (e.clientX - q.x0) / 46, y = (e.clientY - q.y0) / 46; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this._nub(x, y); this._say({ move: [x, -y] }); } else { this._say({ look: [(e.clientX - q.x) * 1.9, (e.clientY - q.y) * 1.9] }); q.far += Math.abs(e.clientX - q.x) + Math.abs(e.clientY - q.y); q.x = e.clientX; q.y = e.clientY; } }
   _up(e) { const q = this.f.get(e.pointerId); if (!q) return; this.f.delete(e.pointerId); if (q.left) { this.stick.classList.remove('on'); this._say({ move: [0, 0] }); } else if (q.far < 8 && performance.now() - q.t < 260) this.ui.hud.hush(); }

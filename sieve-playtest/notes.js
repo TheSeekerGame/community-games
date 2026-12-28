@@ -4,7 +4,7 @@
 // While one fights, neither shows itself: both wait until it is over.
 import { store } from './watch.js';
 const ASKED = 'playtest.asked', FIRST = 60, GAP = 300, MOST = 5, SHOWN = 14, STILL = 420;
-const AFTER = { cutter: 'How was the Workshop?', fish: 'How was fishing?', meal: 'How was cooking?', ride: 'How is the hoverbike?', moon: 'How was the flight?', star: 'How was the star chart?' };
+const AFTER = { cutter: 'How was the Workshop?', fish: 'How was fishing?', potion: 'How was brewing?', ride: 'How is the hoverbike?', moon: 'How was the flight?', star: 'How was the star chart?' };
 export const MAX = 600;
 export const plain = (s) => String(s ?? '').replace(/\S+@\S+\.\S+/g, '@').replace(/0x[0-9a-f]{6,}/gi, '0x').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX);
 

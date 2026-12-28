@@ -1,11 +1,15 @@
 // Writing to us from inside the game. A quiet "Tell us" in the upper right, N opens it, also over a window; what was open comes back.
 // Once, after the first minute of play, a large window says so; closed, it shrinks into that corner, so that one sees where it went.
 // Now and then the same corner asks about something: never more than one question in five minutes, five in a visit, and it covers nothing.
+// While one fights, neither shows itself: both wait until it is over.
 import { store } from './watch.js';
 const ASKED = 'playtest.asked', FIRST = 60, GAP = 300, MOST = 5, SHOWN = 14, STILL = 420;
 const AFTER = { cutter: 'How was the Workshop?', fish: 'How was fishing?', meal: 'How was cooking?', ride: 'How is the hoverbike?', moon: 'How was the flight?', star: 'How was the star chart?' };
 export const MAX = 600;
 export const plain = (s) => String(s ?? '').replace(/\S+@\S+\.\S+/g, '@').replace(/0x[0-9a-f]{6,}/gi, '0x').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX);
+
+// a fight, or its last few seconds; F: game.fight. Its clock stands still off the planets, so there it does not count
+export const fighting = (F) => !!F?.place && (F.armed || F.lostT > 0 || (!F.you?.away && F.calm < 5));
 
 // when to ask, and what. t: seconds of play
 export class Asks {
@@ -15,6 +19,8 @@ export class Asks {
     if (type === 'goal' && AFTER[d?.kind]) this.wait = { text: AFTER[d.kind], at: t + 12 };
   }
   _ask(text, t, now = false) { if (this.on || this.n >= MOST || (t - this.last < (now ? 90 : GAP) * (this.told ? 2 : 1) && this.n)) return false; this.on = { text, end: t + SHOWN }; this.last = t; this.n++; return true; }
+  // what is being asked keeps its time for later
+  hold(dt) { if (this.on) this.on.end += dt; if (this.wait) this.wait.at += dt; }
   sent(t) { this.told = true; this.last = t; this.on = null; this.wait = null; }
   // the question for this moment, or ''
   line(t, goal) {
@@ -65,6 +71,6 @@ export async function notes(g, watch) {
   };
   const down = (e) => { const t = e.target; if (e.code !== 'KeyN' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || !ready()) return; e.preventDefault(); e.stopImmediatePropagation(); open(); };
   keyed = down; const b = el('button', 'tellus', ui.root); b.type = 'button'; b.tabIndex = -1; b.hidden = true; b.onclick = open; let was = null; const paint = (line) => { const k = `${line}|${ui.touchscreen}`; if (k === was) return; was = k; clear(b); if (line) el('span', 'tellq', b, line); if (!ui.touchscreen) key(b, 'N'); el('span', '', b, 'Tell us'); b.classList.toggle('asks', !!line); }; const off = g.bus.on('*', (type, d) => asks.event(type, d, watch.t, ui.name));
-  const tick = setInterval(() => { const on = ready() && !g.bare; b.hidden = !on; if (!on) return; if (!document.hidden) played += 0.3; if (played > FIRST && !store.get(ASKED)) { if (free() || (played > FIRST * 3 && !ui.name && !g.acts?.fish && !g.ring?.on && !g.work?.on && g.mode !== 'helm')) { store.set(ASKED, 1); asks.last = watch.t; if (!asks.n) asks.n = 1; b.hidden = true; ui.open('invite', {}); } return; } if (!leaving) paint(asks.line(watch.t, g.goals?.at?.id)); }, 300);
+  const tick = setInterval(() => { const on = ready() && !g.bare; b.hidden = !on; if (!on) return; if (!document.hidden) played += 0.3; if (fighting(g.fight)) { asks.hold(0.3); if (!leaving) paint(''); return; } if (played > FIRST && !store.get(ASKED)) { if (free() || (played > FIRST * 3 && !ui.name && !g.acts?.fish && !g.ring?.on && !g.work?.on && g.mode !== 'helm')) { store.set(ASKED, 1); asks.last = watch.t; if (!asks.n) asks.n = 1; b.hidden = true; ui.open('invite', {}); } return; } if (!leaving) paint(asks.line(watch.t, g.goals?.at?.id)); }, 300);
   return () => { keyed = null; clearInterval(tick); off?.(); b.remove(); if (ui.name === 'note') ui.close(); };
 }

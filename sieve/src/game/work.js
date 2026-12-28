@@ -6,7 +6,7 @@
 //   use(T)                      E on one of them        update(dt, t) -> true while it keeps the hands busy
 //   scan()                      F: a wave runs out, and what can be taken near by shows its mark
 //   hud(state)                  the signs: mark, found, plan          bench() opens the analyser
-import { NOW, GROUPS, groupOf, whereOf } from '../craft/uses.js';
+import { NOW, GROUPS, groupOf, whereOf, tells } from '../craft/uses.js';
 import { refine, canRefine, NEEDS, ADDS } from '../craft/refine.js';
 import { scrapItem } from '../craft/scrap.js';
 import { askOf, fitsAsk, giftOf, pick } from '../craft/asks.js';
@@ -16,7 +16,7 @@ import { START } from './home-sun.js';
 import { Craft, fits } from '../craft/bench.js';
 import { cook, edible, stats as mealStats, COFFEE } from '../craft/cook.js';
 import { PLANS } from '../craft/plans.js';
-import { bandOf, kindOf, lootOf, propsOf, tintOf } from '../craft/matter.js';
+import { bandOf, kindOf, lootOf, propsOf, tintOf, word } from '../craft/matter.js';
 import { clamp, damp, norm, len, dot, cross } from '../core/math.js';
 import { hash3, hash2, unit } from '../core/hash.js';
 import { ranked } from '../essence/essence.js';
@@ -101,7 +101,7 @@ export class Work {
     const g = this.g, same = [g.satchel, g.shelf].map((L) => L.find((x) => x.species === item.species && x.kind === item.kind)), it = same[0] || (aboard && same[1]); if (it) it.count = (it.count || 1) + item.count; else if (g.satchel.length < this.room) g.satchel.push(item); else if (aboard && g.shelf.length < this.store) g.shelf.push(item); else return false; this.changed = true; this.ideas(this.C.meet(item), 1.1); return true;
   }
   scrap(T) {
-    const g = this.g, h = T.heap, P = g.place, w = g.body.world, it = scrapItem(h.prop, h.n, { n: w.n, sun: w.sun }); if (!this.keep(it)) { g.face.tell('Satchel full'); return; } P.parts.scrap.take(h.id); (P.memory.scrap || (P.memory.scrap = [])).push(h.id); g.acts.act('reach', 0.8); g.face.tell(`${it.name}, ${h.prop} ${it.props[h.prop]} +${h.n}`); g.bus.emit('picked', { pos: h.pos, item: it }); g.bus.emit('gather', { item: it, spec: null, world: w, first: false }); g.save();
+    const g = this.g, h = T.heap, P = g.place, w = g.body.world, it = scrapItem(h.prop, h.n, { n: w.n, sun: w.sun }); if (!this.keep(it)) { g.face.tell('Satchel full'); return; } P.parts.scrap.take(h.id); (P.memory.scrap || (P.memory.scrap = [])).push(h.id); g.acts.act('reach', 0.8); g.face.tell(`${it.name}, ${word(h.prop)} ${it.props[h.prop]} +${h.n}`); g.bus.emit('picked', { pos: h.pos, item: it }); g.bus.emit('gather', { item: it, spec: null, world: w, first: false }); g.save();
   }
   // the old machines: each wants so many pieces of something, once. What it has had is kept with the world: memory.asks[id] = { p, v, n, k (in already), t, done, owes }
   ask(m) {
@@ -115,7 +115,7 @@ export class Work {
     it.count = (it.count || 1) - n; this._spent(); a.k += n; this.changed = true; g.acts.act('reach', 0.9); g.fxs?.play?.('gather', { pos: T.pos, colors: it.colors, chord: it.chord }); if (a.k >= a.n) { a.done = 1; a.owes = 1; const M = g.place.memory; if (M.found) M.found = M.found.filter((x) => x.id !== m.id || x.kind !== 'machine'); const q = g.place.parts.ruins.next(m.pos, (id) => M.asks[id]?.done); this.later(1.6, () => { this._owed(m, a); if (q && g.place?.memory === M) { g.face.found('machine', q.id, q.pos); this.later(2.6, () => g.bus.emit('notice', { text: 'Another old machine is on your map' })); } }); }
     g.bus.emit('machine-fed', { kind: `${a.p} ${a.v}`, left: a.n - a.k, pos: T.pos, item: it }); g.goals.t = 0; g.save();
   }
-  _owed(m, a) { const g = this.g; if (!a.owes || !g.place) return; const it = giftOf(m.site, a); if (!this.keep(it)) { g.face.tell('Satchel full'); return; } a.owes = 0; const top = Object.entries(it.props).filter(([, v]) => v === 5).map(([p]) => `${p} 5`).join(', '); g.face.tell(`${it.name}, ${top} +${it.count}`); g.bus.emit('gather', { item: it, spec: null, world: g.body?.world, first: false }); g.save(); }
+  _owed(m, a) { const g = this.g; if (!a.owes || !g.place) return; const it = giftOf(m.site, a); if (!this.keep(it)) { g.face.tell('Satchel full'); return; } a.owes = 0; const top = Object.entries(it.props).filter(([, v]) => v === 5).map(([p]) => `${word(p)} 5`).join(', '); g.face.tell(`${it.name}, ${top} +${it.count}`); g.bus.emit('gather', { item: it, spec: null, world: g.body?.world, first: false }); g.save(); }
   // the request one met last in this world and has not answered, for the corner of the screen; what one carries counts
   get asked() { const L = this.g.body && this.g.place?.memory.asks; let b = null; if (L) for (const id in L) if (!L[id].done && (!b || L[id].t >= b.t)) b = L[id]; if (!b) return null; const q = { prop: b.p, v: b.v }, have = this.g.satchel.reduce((s, x) => s + (fitsAsk(q, x) ? x.count || 1 : 0), b.k); return { prop: b.p, v: b.v, n: b.n, have: Math.min(have, b.n) }; }
   later(s, f) { this.late.push({ s, f }); }
@@ -149,7 +149,7 @@ export class Work {
   _heaps() { const g = this.g; for (const x of g.satchel) { const i = g.shelf.findIndex((y) => y.kind === x.kind && y.species === x.species); if (i >= 0) x.count = (x.count || 1) + (g.shelf.splice(i, 1)[0].count || 1); } return [...g.satchel, ...g.shelf]; }
   _spent() { const g = this.g; for (const L of [g.satchel, g.shelf]) for (let i = L.length - 1; i >= 0; i--) if ((L[i].count ?? 1) <= 0) L.splice(i, 1); g.face.contents(); }
   refine() {
-    const g = this.g, data = () => ({ items: this._heaps(), tabs: this.tabs(), makes: this.C.stat('refinery', 'makes', 2), onTab: (id) => this.tab(id), onRefine: (base, add) => { if (!canRefine(base, add)) return null; const it = refine(base, add, this.C.stat('refinery', 'makes', 2)), a = base.count, b = add.count; base.count -= NEEDS; add.count = (b || 1) - ADDS; this._spent(); if (!this.keep(it, true)) { base.count = a; add.count = b; for (const x of [base, add]) if (![...g.satchel, ...g.shelf].includes(x)) g.satchel.push(x); return null; } g.bus.emit('refined', { item: it, prop: it.gave }); g.save(); return it; }, onClose: () => { this.changed = true; g.save(); } }); g.ui.source('refine', data); g.ui.open('refine', data());
+    const g = this.g, data = () => ({ items: this._heaps(), tabs: this.tabs(), tells: (it) => tells({ kind: it.kind, props: propsOf(it) }, this.C.ideas), makes: this.C.stat('refinery', 'makes', 2), onTab: (id) => this.tab(id), onRefine: (base, add) => { if (!canRefine(base, add)) return null; const it = refine(base, add, this.C.stat('refinery', 'makes', 2)), a = base.count, b = add.count; base.count -= NEEDS; add.count = (b || 1) - ADDS; this._spent(); if (!this.keep(it, true)) { base.count = a; add.count = b; for (const x of [base, add]) if (![...g.satchel, ...g.shelf].includes(x)) g.satchel.push(x); return null; } g.bus.emit('refined', { item: it, prop: it.gave }); g.save(); return it; }, onClose: () => { this.changed = true; g.save(); } }); g.ui.source('refine', data); g.ui.open('refine', data());
   }
   bench(plan = null) {
     const g = this.g, C = this.C; let open = null; if (!g.ui) return; for (const x of g.satchel) { const i = g.shelf.findIndex((y) => y.kind === x.kind && y.species === x.species); if (i >= 0) x.count = (x.count || 1) + (g.shelf.splice(i, 1)[0].count || 1); } const items = [...g.satchel, ...g.shelf], used = () => { for (const L of [g.satchel, g.shelf]) for (let i = L.length - 1; i >= 0; i--) if ((L[i].count ?? 1) <= 0) L.splice(i, 1); g.face.contents(); };      /* what is in the storage can be used too */

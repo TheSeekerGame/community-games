@@ -8,7 +8,8 @@
 // Says `goal` { kind: id, text } on the bus when the one on the screen is done.
 import { PLANS } from '../craft/plans.js';
 import { edible } from '../craft/cook.js';
-import { fromWhat } from '../craft/uses.js';
+import { fromWhat, wanted } from '../craft/uses.js';
+import { word } from '../craft/matter.js';
 import { START } from './home-sun.js';
 import { giftItem } from '../craft/asks.js';
 
@@ -35,7 +36,9 @@ export const GOALS = [
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, how: () => [{ ...H, text: 'get on, outside' }] },
   { id: 'builder', text: 'Build the builder', plan: 'builder' },
   { id: 'dome', text: 'Build a small dome', of: (g) => made(g, ['dome1', 'dome2', 'dome3'], 1), how: () => [{ ...B, text: 'take out the builder, outside' }, { ...E, text: 'build' }] },
-  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }] },
+  { id: 'cozy', text: 'Furnish it', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Shelf: storage. Table: workshop. Hearth: cooking' }] },
+  { id: 'collector', text: 'Build a collector near the dome', of: (g) => made(g, ['collector'], 1), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'machines' }, { text: 'It collects while you are away' }] },
+  { id: 'belt', text: 'Join it to a box by belt', has: (g) => (g.known.pieces?.belt || 0) > 0 && (g.known.pieces?.box || 0) > 0, how: () => [{ text: 'Build a box, then the belt' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star chart' }] : [{ ...M, text: 'star chart' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
@@ -49,8 +52,6 @@ export const GOALS = [
   { id: 'vein', text: 'Cut a rich vein', has: (g) => g.hunt.count('V') > 0, how: () => [{ ...M, text: 'map: rich vein' }, { ...E, hold: true, text: 'cut' }] },
   { id: 'refinery', text: 'Build the refinery', plan: 'refinery' },
   { id: 'joined', text: 'Join two domes by a tube', of: (g) => made(g, ['tube'], 1), how: () => [{ ...B, text: 'builder' }, { text: 'Build a dome near the first' }] },
-  { id: 'collector', text: 'Build a collector', of: (g) => made(g, ['collector'], 1), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'machines' }, { text: 'Best on a rich vein' }] },
-  { id: 'belt', text: 'Join it to a box by belt', has: (g) => (g.known.pieces?.belt || 0) > 0 && (g.known.pieces?.box || 0) > 0, how: () => [{ text: 'Build a box, then the belt' }] },
   { id: 'refiner', text: 'Build a refiner', of: (g) => made(g, ['refiner'], 1), how: () => [{ text: 'It needs belts from two materials' }] },
   { id: 'scanner', text: 'Build a better scanner', plan: 'scanner' },
 ];
@@ -101,13 +102,13 @@ export class Goals {
   more() { const g = this.g, L = []; for (const q of MORE) { if (q.when && !q.when(g)) continue; const s = q.steps.find((x) => !this.done[`${q.id}-${x}`]), n = Math.floor(q.of(g)); L.push(s === undefined ? { text: q.text(q.steps[q.steps.length - 1]), done: true, here: false } : { text: `${q.text(s)}${s > 1 ? `, ${Math.min(n, s)}/${s}` : ''}`, done: false, here: false }); } return L.sort((a, b) => a.done - b.done); }
   _say(q) {
     const g = this.g, pad = g.input?.last === 'pad', touch = !!g.ui?.touchscreen; let how, s = q.plan ? this.shape(q.plan) : null;
-    if (q.plan) how = !s || s.ready ? [{ text: 'Workshop, in the ship' }] : s.slots.filter((x) => !x.full).map((x) => { const [p, v] = Object.entries(x.needs)[0]; return { text: `${fromWhat(p, v)}, ${p} ${v}`, count: `${x.have}/${x.n}` }; }); else how = q.how(g);
+    if (q.plan) how = !s || s.ready ? [{ text: 'Workshop, in the ship' }] : s.slots.filter((x) => !x.full).map((x) => { return { text: `${x.slot}: ${wanted(x).text}`, count: `${x.have}/${x.n}` }; }); else how = q.how(g);
     const n = q.of?.(g); return { id: q.id, text: n ? `${q.text} ${n[0]}/${n[1]}` : q.text, done: false, how: how.map((h) => ({ text: h.text, count: h.count || '', hold: !!h.hold && !touch, key: touch || !h.key ? '' : pad ? h.pad : h.key })) };
   }
   // an old machine's request stands under the goal, or in its place when there is none left
   hud() {
-    const o = this.flash ? { id: 'done', text: this.flash.text, how: [], done: true } : this.o || null, a = this.g.work.asked; if (!a) return o; const count = `${a.have}/${a.n}`; if (!o) return { id: 'ask', text: `Old machine wants ${a.prop} ${a.v}`, how: [{ text: fromWhat(a.prop, a.v), count, hold: false, key: '' }], done: false }; return { ...o, ask: { text: `Old machine: ${a.prop} ${a.v}`, count } };
+    const o = this.flash ? { id: 'done', text: this.flash.text, how: [], done: true } : this.o || null, a = this.g.work.asked; if (!a) return o; const count = `${a.have}/${a.n}`; if (!o) return { id: 'ask', text: `Old machine wants ${word(a.prop)} ${a.v}`, how: [{ text: fromWhat(a.prop, a.v), count, hold: false, key: '' }], done: false }; return { ...o, ask: { text: `Old machine: ${word(a.prop)} ${a.v}`, count } };
   }
-  _asks() { const g = this.g, L = []; for (const w of Object.values(g.worlds || {})) for (const id in w.asks || {}) { const a = w.asks[id]; if (!a.done) L.push({ text: `${g.face._eco?.(w.n)[0]?.name || 'Old machine'}: ${a.p} ${a.v}, ${a.k}/${a.n}`, done: false, here: false }); } return L.slice(-12); }
+  _asks() { const g = this.g, L = []; for (const w of Object.values(g.worlds || {})) for (const id in w.asks || {}) { const a = w.asks[id]; if (!a.done) L.push({ text: `${g.face._eco?.(w.n)[0]?.name || 'Old machine'}: ${word(a.p)} ${a.v}, ${a.k}/${a.n}`, done: false, here: false }); } return L.slice(-12); }
   page() { const at = this.at?.id, C = this.g.work.C, main = new Set(GOALS.map((q) => q.plan)); return { list: GOALS.filter((q) => !q.when || q.when(this.g) || this.done[q.id]).map((q) => ({ text: q.text, done: !!this.done[q.id], here: q.id === at })), more: C.ideas.filter((p) => !main.has(p)).map((p) => ({ text: named(p), done: built(this.g, p), here: at === `make-${p}` })), asks: this._asks(), longer: this.done.cutter ? this.more() : [] }; }
 }

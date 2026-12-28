@@ -9,6 +9,7 @@
 //   C.wants(items)    the shape that is nearest to being made: for the analyser itself -> one of shapes() | null
 import { PLANS, GEAR0 } from './plans.js';
 import { PROPS, propsOf } from './matter.js';
+import { upOf } from './refine.js';
 import { hash2, hashStr } from '../core/hash.js';
 
 export const fits = (slot, item) => { if (!item || item.kind === 'water' || item.kind === 'brew' || slot.not?.includes(item.kind)) return false; const p = propsOf(item); return Object.entries(slot.needs).every(([k, v]) => p[k] >= v); };
@@ -23,7 +24,7 @@ export class Craft {
   has(id) { return !!this.gear[id]; }
   get basic() { return !this.gear.cutter?.parts?.length; }      // still the cutter one set out with: the first thing to do something about
   _think(test) { const out = []; for (const p of Object.values(PLANS)) if (!this.ideas.includes(p.id) && test(p.idea)) { this.ideas.push(p.id); out.push(p.id); } return out; }
-  meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null, ...(item.find ? { find: true } : {}), ...(item.refined ? { refined: item.refined, plain: item.plain, of: item.of } : {}) }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
+  meet(item) { const id = item.species ?? item.seed, p = propsOf(item); if (this.known[id]) return []; this.known[id] = { kind: item.kind, props: p, name: item.name || '', tint: item.tint || null, ...(item.find ? { find: true } : {}), ...(item.refined ? { refined: item.refined, plain: item.plain, of: item.of, up: upOf(item), root: item.root } : {}) }; return this._think((i) => i?.prop && p[i.prop] >= i.least); }
   scanned(role) { return this._think((i) => i?.scan === role); }
   shapes(items) {
     const L = this.ideas.map((id) => {
@@ -32,7 +33,7 @@ export class Craft {
     });
     const at = (s) => (s.plan === 'cutter' && this.basic ? -9 : 0) + (s.ready && s.better ? 0 : s.ready ? 3 : 1) + (s.owned && !s.ready ? 0.5 : 0) - s.slots.reduce((a, q) => a + q.have / q.n, 0) / s.slots.length * 0.9; return L.sort((a, b) => at(a) - at(b));
   }
-  parts(id, picks) { return PLANS[id].slots.map((s) => { const x = picks[s.id]; return { slot: s.id, kind: x.kind, species: x.species ?? x.seed, name: x.name || '', props: propsOf(x), tint: x.tint || null, n: s.n }; }); }
+  parts(id, picks) { return PLANS[id].slots.map((s) => { const x = picks[s.id]; return { slot: s.id, kind: x.kind, species: x.species ?? x.seed, name: x.name || '', props: propsOf(x), tint: x.tint || null, n: s.n, ...(upOf(x) ? { up: upOf(x) } : {}) }; }); }
   preview(id, picks) { return PLANS[id].does(this.parts(id, picks)); }
   can(id, picks) { const need = new Map(); for (const s of PLANS[id].slots) { const x = picks?.[s.id]; if (!x || !fits(s, x)) return false; need.set(x, (need.get(x) || 0) + s.n); } return [...need].every(([x, n]) => (x.count || 1) >= n); }
   make(id, picks, items) {

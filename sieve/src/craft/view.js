@@ -147,7 +147,7 @@ export class CutView {
 
   // ---- the tool
   setTool(gear) {
-    if (!gear) return; const key = JSON.stringify([gear.seed || 0, gear.stats?.band, (gear.parts || []).map((p) => [p.kind, p.tint])]); if (key === this.key) return; this.key = key; this.gear = gear; this.col = beamColor(gear); const T = toolGeometry(gear); this.tipAt = T.tip;
+    if (!gear) return; const key = JSON.stringify([gear.seed || 0, gear.stats?.band, (gear.parts || []).map((p) => [p.kind, p.tint, p.up])]); if (key === this.key) return; this.key = key; this.gear = gear; this.col = beamColor(gear); const T = toolGeometry(gear); this.tipAt = T.tip;
     if (this.tool) { this.tool.geometry.dispose(); this.tool.geometry = T.geometry; } else { this.tool = cast(new THREE.Mesh(T.geometry, lit({ name: 'cutter' }))); this.tool.frustumCulled = false; this.tool.visible = false; const s = this.body?.sockets?.handR; if (s) s.add(this.tool); }
   }
   show(on) {

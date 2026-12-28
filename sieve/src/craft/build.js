@@ -5,6 +5,7 @@
 //   belts        { t: 'belt', a, b, m, n }     from piece number a to b
 //   round        domes, tubes and their doors: craft/dome.js. They have a number too
 //   what is `old` is not built any more; what was built of it still stands and can be taken down
+//   POWER[dome] -> how many times as fast the machines within NEAR m of it run      power(plot, piece)      the best dome counts
 //   PIECES[id] -> { name, group, slot, n (pieces of matter), needs }     GROUPS     fitsPiece(id, item, part)
 //     a dome is of three matters, parts: { m, f, c } how many of each: shell, frame and core (craft/design.js). What it needs, its frame needs
 //   given(piece) -> [[number in mats, how many]]      what it was built of
@@ -15,15 +16,16 @@ import { propsOf } from './matter.js';
 import { DOMES, isDome, solidsOf as roundOf, sight as shell, inside } from './dome.js';
 
 export const TILE = 4, STOREY = 3.25, WALL = 3, SLAB = 0.25, THICK = 0.2, RISE = 1.7;
+export const POWER = { dome1: 1.5, dome2: 2, dome3: 3 }, NEAR = 30;
 export const GROUPS = [['build', 'Base'], ['home', 'Furniture'], ['works', 'Machines']];
 export const PIECES = {
-  dome1: { name: 'small dome', group: 'build', slot: 'o', n: 8, parts: { m: 4, f: 2, c: 2 }, does: 'Joins a dome nearby' }, dome2: { name: 'dome', group: 'build', slot: 'o', n: 16, parts: { m: 8, f: 5, c: 3 }, needs: { hard: 4 }, does: 'Joins a dome nearby' }, dome3: { name: 'large dome', group: 'build', slot: 'o', n: 30, parts: { m: 15, f: 9, c: 6 }, needs: { hard: 5 }, does: 'Joins a dome nearby' },
+  dome1: { name: 'small dome', group: 'build', slot: 'o', n: 8, parts: { m: 4, f: 2, c: 2 }, does: 'Machines near it work 50% faster' }, dome2: { name: 'dome', group: 'build', slot: 'o', n: 16, parts: { m: 8, f: 5, c: 3 }, needs: { hard: 4 }, does: 'Machines near it work twice as fast' }, dome3: { name: 'large dome', group: 'build', slot: 'o', n: 30, parts: { m: 15, f: 9, c: 6 }, needs: { hard: 5 }, does: 'Machines near it work 3 times as fast' },
   tube: { name: 'tube', group: 'build', slot: 'l', n: 2, does: 'Joins two domes. Look at the other one' }, lock: { name: 'door', group: 'build', slot: 'k', n: 2, does: 'One more door for a dome' }, mast: { name: 'light mast', group: 'build', slot: 'x', n: 3, does: 'Seen from far away' },
   floor: { name: 'floor', group: 'build', slot: 'f', n: 2 }, wall: { name: 'wall', group: 'build', slot: 'e', n: 2 }, window: { name: 'window', group: 'build', slot: 'e', n: 2 }, door: { name: 'doorway', group: 'build', slot: 'e', n: 2 }, stairs: { name: 'stairs', group: 'build', slot: 'v', n: 2 },
   roof: { name: 'roof', group: 'build', slot: 'v', n: 2 }, corner: { name: 'roof corner', group: 'build', slot: 'v', n: 2 }, gable: { name: 'gable', group: 'build', slot: 'e', n: 1 }, rail: { name: 'railing', group: 'build', slot: 'e', n: 1 }, pillar: { name: 'pillar', group: 'build', slot: 'c', n: 1 },
-  lamp: { name: 'lamp', group: 'home', slot: 'x', n: 1 }, table: { name: 'table', group: 'home', slot: 'x', n: 2 }, chair: { name: 'chair', group: 'home', slot: 'x', n: 1 }, bench: { name: 'bench', group: 'home', slot: 'x', n: 2 }, bed: { name: 'bed', group: 'home', slot: 'x', n: 3 },
-  rug: { name: 'rug', group: 'home', slot: 'x', n: 2 }, shelf: { name: 'shelf', group: 'home', slot: 'x', n: 2 }, plant: { name: 'plant pot', group: 'home', slot: 'x', n: 1 }, hearth: { name: 'hearth', group: 'home', slot: 'x', n: 4, does: 'Cook here' }, stand: { name: 'keepsake stand', group: 'home', slot: 'x', n: 1, does: 'Shows a keepsake' },
-  collector: { name: 'collector', group: 'works', slot: 'x', n: 6, needs: { hard: 4 }, does: 'Collects what is around it. Best on a rich vein' }, box: { name: 'box', group: 'works', slot: 'x', n: 4, does: 'Holds 8 materials, 200 of each' },
+  lamp: { name: 'lamp', group: 'home', slot: 'x', n: 1 }, table: { name: 'table', group: 'home', slot: 'x', n: 2, does: 'Workshop here, as in the ship' }, chair: { name: 'chair', group: 'home', slot: 'x', n: 1 }, bench: { name: 'bench', group: 'home', slot: 'x', n: 2 }, bed: { name: 'bed', group: 'home', slot: 'x', n: 3 },
+  rug: { name: 'rug', group: 'home', slot: 'x', n: 2 }, shelf: { name: 'shelf', group: 'home', slot: 'x', n: 2, does: 'Opens the storage of your ship' }, plant: { name: 'plant pot', group: 'home', slot: 'x', n: 1 }, hearth: { name: 'hearth', group: 'home', slot: 'x', n: 4, does: 'Cook here' }, stand: { name: 'keepsake stand', group: 'home', slot: 'x', n: 1, does: 'Shows a keepsake' },
+  collector: { name: 'collector', group: 'works', slot: 'x', n: 6, needs: { hard: 4 }, does: 'Collects what is around it, also while you are away' }, box: { name: 'box', group: 'works', slot: 'x', n: 4, does: 'Holds 8 materials, 200 of each' },
   refiner: { name: 'refiner', group: 'works', slot: 'x', n: 8, needs: { hard: 4 }, does: 'Refines two materials that belts bring' }, belt: { name: 'belt', group: 'works', slot: 'b', n: 2, does: 'Choose where from, then where to' },
 };
 for (const k in PIECES) PIECES[k].id = k; for (const k of ['floor', 'wall', 'window', 'door', 'stairs', 'roof', 'corner', 'gable', 'rail', 'pillar']) PIECES[k].old = true;
@@ -34,6 +36,7 @@ const FOR = new Set(['wood', 'heart', 'stone', 'metal', 'crystal', 'fibre', 'scr
 export const buildable = (it) => !!it && FOR.has(it.kind);
 export const given = (p) => { const P = PIECES[p.t].parts; return P ? Object.entries(P).map(([k, n]) => [p[k] ?? p.m, n]) : [[p.m, PIECES[p.t].n]]; };
 export const fitsPiece = (id, it, part = null) => buildable(it) && Object.entries((part && part !== 'f' && PIECES[id].needs) ? {} : PIECES[id].needs || {}).every(([p, v]) => propsOf(it)[p] >= v);
+export function power(plot, p) { let k = 1; for (const q of plot.d.p) if (POWER[q.t] > k && Math.hypot(q.x - p.x, q.z - p.z) < NEAR) k = POWER[q.t]; return k; }
 export const DIR = [[0, 1], [1, 0], [0, -1], [-1, 0]];              // r: the way a stair or a roof rises
 const FULL = new Set(['wall', 'window', 'door']), mod = (a, n) => ((a % n) + n) % n;
 export const keyOf = (p) => { const s = PIECES[p.t].slot; return s === 'e' ? `e${p.i},${p.j},${p.k},${p.r & 1}` : NUMBERED.has(s) ? `x${p.n}` : `${s}${p.i},${p.j},${p.k}`; };
@@ -85,6 +88,10 @@ export class Plot {
   }
   // the first floor, or thing that stands on one, that a look from a along d meets, or null
   ray(a, d, far = 14) { for (let l = 0.4; l < far; l += 0.08) { const x = a[0] + d[0] * l, y = a[1] + d[1] * l, z = a[2] + d[2] * l; for (const s of this.solids(x, z)) if (s.floor && Math.hypot(x - s.x, z - s.z) <= s.r && y <= s.y1 && y >= s.y1 - 0.4) return { l, x, y: s.y1, z, floor: true, p: s.p }; else if (!s.soft && !s.r && !s.dome && !s.yaw && s.y2 === undefined && Math.abs(x - s.x) <= s.w / 2 && Math.abs(z - s.z) <= s.d / 2 && y <= s.y1 && y >= s.y0) return { l, x, y: s.y1, z, floor: PIECES[s.p.t].slot === 'f' && y > s.y1 - 0.2, p: s.p }; } return null; }
+  // is one in a dome, a tube or a doorway of theirs?
+  indoors(p) { for (const s of this.solids(p[0], p[2])) if (s.dome ? inside(s, p) : s.roof && s.y0 > p[1] + 1 && Math.hypot(p[0] - s.x, p[2] - s.z) < 1.3) return true; return false; }
+  // how fast a machine runs, worked out anew only when something was built
+  power(p) { if (this._pv !== this.v) { this._pv = this.v; this._p = new Map(); } let k = this._p.get(p); if (!k) this._p.set(p, k = power(this, p)); return k; }
   // is one under a roof there? for the rain, and for how it sounds
   under(p) { for (const s of this.solids(p[0], p[2])) if (s.dome ? inside(s, p) : s.roof ? s.y0 > p[1] + 1 && Math.hypot(p[0] - s.x, p[2] - s.z) < 1.3 : !s.soft && !s.r && Math.min(s.w, s.d) > 2 && s.y0 > p[1] + 1 && Math.abs(p[0] - s.x) < 2.1 && Math.abs(p[2] - s.z) < 2.1) return true; return false; }
 }

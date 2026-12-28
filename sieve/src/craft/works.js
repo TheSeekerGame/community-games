@@ -1,6 +1,7 @@
 // The machines of a plot, and what goes from one to the other. Pure, in steps, so that it can run for the hours one was away.
 //   collector  s: { it (item it collects), every (seconds for one), t, n }       box  s: { L: [items] }        refiner  s: { L: [items], t, out }
 //   belt       s: { on: [{ it, k }] }     k: 0..1 how far along
+//   a dome near by makes the collectors and refiners faster (plot.power, craft/build.js)
 //   run(plot, secs, makes) -> how much was made        give(piece, item, n) -> n taken in       offered(piece) -> item | null      take(piece, n) -> item | null
 import { canRefine, refine, NEEDS, ADDS } from './refine.js';
 
@@ -20,8 +21,8 @@ export function take(p, n = 1) {
 export const lengthOf = (a, b) => Math.max(1, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) - 1.4);
 export function step(plot, dt, makes = 2) {
   let made = 0; for (const p of plot.d.p) {
-    if (p.t === 'collector') { const s = state(p); if (!s.it || s.n >= HOLD) { s.t = 0; continue; } s.t += dt; while (s.t >= s.every && s.n < HOLD) { s.t -= s.every; s.n++; made++; } }
-    else if (p.t === 'refiner') { const s = state(p); if (s.L.length === 2) { const q = pair(s.L[0], s.L[1]); if (q && q[0].count >= NEEDS && q[1].count >= ADDS) { const r = refine(q[0], q[1], makes); if (!s.out || (same(s.out, r) && s.out.count < HOLD)) { s.t += dt; while (s.t >= COOK && q[0].count >= NEEDS && q[1].count >= ADDS && (s.out?.count || 0) < HOLD) { s.t -= COOK; q[0].count -= NEEDS; q[1].count -= ADDS; if (s.out) s.out.count += makes; else s.out = r; made += makes; } if (s.L.some((x) => x.count <= 0)) s.L = s.L.filter((x) => x.count > 0); } } } }
+    if (p.t === 'collector') { const s = state(p); if (!s.it || s.n >= HOLD) { s.t = 0; continue; } s.t += dt * plot.power(p); while (s.t >= s.every && s.n < HOLD) { s.t -= s.every; s.n++; made++; } }
+    else if (p.t === 'refiner') { const s = state(p); if (s.L.length === 2) { const q = pair(s.L[0], s.L[1]); if (q && q[0].count >= NEEDS && q[1].count >= ADDS) { const r = refine(q[0], q[1], makes); if (!s.out || (same(s.out, r) && s.out.count < HOLD)) { s.t += dt * plot.power(p); while (s.t >= COOK && q[0].count >= NEEDS && q[1].count >= ADDS && (s.out?.count || 0) < HOLD) { s.t -= COOK; q[0].count -= NEEDS; q[1].count -= ADDS; if (s.out) s.out.count += makes; else s.out = r; made += makes; } if (s.L.some((x) => x.count <= 0)) s.L = s.L.filter((x) => x.count > 0); } } } }
   }
   for (const p of plot.d.p) if (p.t === 'belt') { const a = plot.piece(p.a), b = plot.piece(p.b), s = state(p); if (!a || !b) continue; const l = lengthOf(a, b), v = SPEED / l * dt, gap = GAP / l; let front = 2; for (let i = 0; i < s.on.length; i++) { const o = s.on[i]; o.k = Math.min(1, front - gap, o.k + v); if (o.k >= 1 && give(b, o.it, 1)) { s.on.splice(i--, 1); continue; } front = o.k; } const last = s.on[s.on.length - 1]; if ((!last || last.k >= gap) && s.on.length < 40) { const o = offered(a); if (o && wants(b, o)) { const it = take(a, 1); if (it) s.on.push({ it, k: 0 }); } } }
   return made;

@@ -7,13 +7,13 @@ import { Grid } from './grid.js';
 import { nameOfItem } from './text.js';
 import { propMark } from './signs.js';
 import { tellMatter } from './matter.js';
-import { PROPS, propsOf } from '../craft/matter.js';
+import { PROPS, propsOf, word } from '../craft/matter.js';
 
 export class Materials {
   constructor(ui, d, keep) {
     this.ui = ui; this.d = d; this.by = keep?.by || null; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Materials'); heading(ui, r, 'materials'); this.page = pages(ui, 'materials'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.told = el('div', 'told', this.right); this.acts = el('div', 'acts', this.right);
     const cols = ui.tall ? Math.floor((ui.W - 24) / 30) : Math.min(9, Math.floor((ui.W * 0.5 - 24) / 30)), rows = ui.tall ? 5 : Math.min(7, Math.floor((ui.H - 116) / 30)); const all = d.list || [];
-    if (all.length) { const f = el('div', 'props', left); for (const p of PROPS) { const b = button(f, `pick ${this.by === p ? 'here' : ''}`, null, () => { ui.pick(); this.by = this.by === p ? null : p; ui.reopen(); }); b.append(propMark(p)); el('span', '', b, p); b.setAttribute('aria-pressed', String(this.by === p)); } } else el('p', 'empty', left, 'Nothing yet');
+    if (all.length) { const f = el('div', 'props', left); for (const p of PROPS) { const b = button(f, `pick ${this.by === p ? 'here' : ''}`, null, () => { ui.pick(); this.by = this.by === p ? null : p; ui.reopen(); }); b.append(propMark(p)); el('span', '', b, word(p)); b.setAttribute('aria-pressed', String(this.by === p)); } } else el('p', 'empty', left, 'Nothing yet');
     this.list = this.by ? all.filter((x) => propsOf(x.item)[this.by] > 0).sort((a, b) => propsOf(b.item)[this.by] - propsOf(a.item)[this.by]) : all; this.grid = new Grid(ui, left, { cols, rows, cell: 30, items: this.list, sel: Math.min(keep?.sel || 0, Math.max(0, this.list.length - 1)), draw: (x) => ui.icon(x.item), label: (x) => nameOfItem(x.item), dim: (x) => !x.here, onSelect: (x) => this.show(x), onChoose: (x) => this.track(x) });
     this._mark(); footing(ui, r, []); if (this.list.length) this.grid.pick(this.grid.sel);
   }

@@ -5,7 +5,7 @@
 import * as THREE from '../three.js';
 import { frame, setFrame, toWorld, stoneMat, solidTop, solidPush, build, Glows } from '../ruins/parts.js';
 import { chunk, rotor, itemShape } from '../ruins/built.js';
-import { Plot, PIECES, GROUPS, TILE, STOREY, fitsPiece, middle, keyOf, girth, given } from '../craft/build.js';
+import { Plot, PIECES, GROUPS, TILE, STOREY, fitsPiece, middle, keyOf, girth, given, power } from '../craft/build.js';
 import { PARTS } from '../craft/design.js';
 import { stuff } from '../craft/tool-model.js';
 import { mix } from '../core/color.js';
@@ -14,6 +14,7 @@ import { state, step, run, give, take, offered, lengthOf, HEAPS } from '../craft
 import { cast, LAYER } from '../gfx/materials.js';
 import { DRAWN, sheet } from '../gfx/drawn.js';
 import { bandOf, kindOf, lootOf } from '../craft/matter.js';
+import { upOf } from '../craft/refine.js';
 import { matterOf } from '../craft/finds.js';
 import { veinsOf, spotOf } from '../ruins/finds.js';
 import { clamp, norm, dot, len } from '../core/math.js';
@@ -21,7 +22,7 @@ import { hash3 } from '../core/hash.js';
 
 const SEE = 900, WARM = [1, 0.62, 0.3], ROOM = [0.95, 0.76, 0.55], COOL = [0.55, 0.85, 1], AWAY = 4 * 3600, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), cellOf = (p) => { const c = p.t === 'belt' ? [0, 0, 0] : middle(p); return p.t === 'belt' ? 'belts' : `${Math.floor(c[0] / 16)},${Math.floor(c[2] / 16)}`; };
 const RED = (it) => ({ ...(it || {}), kind: it?.kind || 'scrap', tint: [0.75, 0.1, 0.06] }), END = (d) => ({ t: d.t, x: d.x, y: d.y, z: d.z, m: d.m, f: d.f, c: d.c });
-const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.refined ? { refined: it.refined, plain: it.plain, of: it.of } : {}) });
+const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.refined ? { refined: it.refined, plain: it.plain, of: it.of, up: upOf(it), root: it.root } : {}) });
 
 export class Built {
   constructor({ stage, terra, world, planet, bus, kept, game }) {
@@ -94,12 +95,13 @@ export class Built {
     if (!best) { let x = c[0], z = c[2] - 3; for (let i = 0; i < 24; i++) { const q = [x, this.ground(o, x, z), z], w = q.slice(); solidPush(o.plot.solids(x, z), q, 0.6); if (Math.hypot(q[0] - w[0], q[2] - w[2]) < 0.01) break; z -= 1; } best = [x, this.ground(o, x, z), z]; }
     const to = Math.hypot(c[0] - best[0], c[2] - best[2]) > 0.8 ? [c[0], best[1], c[2]] : [best[0], best[1], best[2] + 1], p = this.world3(o, [best[0], best[1] + 0.05, best[2]]); return { pos: p, look: norm(this.world3(o, to).map((x, i) => x - p[i])) };
   }
+  indoors(p) { for (const o of this.L) if (far(p, o.o) < 300 && o.plot.indoors(this.local(o, p))) return true; return false; }
   under(p) { return this.L.some((o) => far(p, o.o) < 300 && o.plot.under(this.local(o, p))); }
   // ---- what E does here
   targets(pos, reach, add) {
     for (const o of this.L) { if (far(pos, o.o) > 300) continue; const q = this.local(o, pos); for (const x of o.d.p) {
       const s = PIECES[x.t]; if (s.slot !== 'x' || Math.abs(x.x - q[0]) > 4 || Math.abs(x.z - q[2]) > 4 || Math.abs(x.y - q[1]) > 3) continue; const at = (h) => this.world3(o, [x.x, x.y + h, x.z]); if (x.t === 'chair' || x.t === 'bench' || x.t === 'bed') { const a = x.r * Math.PI / 180; add({ type: 'seat', pos: at(0.47), reach: reach + 0.6, bias: 0.4, ruin: { pos: at(0.47), seat: true, facing: [0, 1, 2].map((i) => o.F.x[i] * Math.sin(a) + o.F.z[i] * Math.cos(a)) } }); }
-      else if (x.t === 'hearth') add({ type: 'hearth', pos: at(0.7), reach: reach + 0.8, bias: 0.6, name: 'Hearth', verb: 'cook' }); else if (x.t === 'box') add({ type: 'chest', pos: at(0.6), reach: reach + 0.8, bias: 0.6, name: 'Box', verb: 'open', o, x });
+      else if (x.t === 'hearth') add({ type: 'hearth', pos: at(0.7), reach: reach + 0.8, bias: 0.6, name: 'Hearth', verb: 'cook' }); else if (x.t === 'shelf') add({ type: 'stores', pos: at(1.1), reach: reach + 0.8, bias: 0.5, name: 'Storage', verb: 'open' }); else if (x.t === 'table') add({ type: 'works', pos: at(0.8), reach: reach + 0.9, bias: 0.4, name: 'Workshop', verb: 'open' }); else if (x.t === 'box') add({ type: 'chest', pos: at(0.6), reach: reach + 0.8, bias: 0.6, name: 'Box', verb: 'open', o, x });
       else if (x.t === 'collector' || x.t === 'refiner') { const it = offered(x), st = state(x); add({ type: 'output', pos: at(1), reach: reach + 1, bias: 0.6, name: x.t === 'collector' ? `Collector: ${st.it?.name || 'nothing here'}` : `Refiner: ${st.L.length === 2 ? st.L.map((y) => y.name).join(' + ') : 'bring two materials by belt'}`, verb: it ? `take ${it.count} ${it.name}` : '', o, x }); }
     } }
   }
@@ -113,8 +115,8 @@ export class Builder {
   get can() { return this.g.work.C.has('builder'); }
   get B() { return this.g.place?.parts.build || null; }
   get type() { return this.sel[this.group]; }
-  // the furniture comes with the first room, the machines with the refinery
-  get groups() { const n = this.count, W = n.collector || n.box || this.g.goals?.done?.roof || this.g.work.C.has('refinery'); return GROUPS.filter(([id]) => id === 'build' || (id === 'works' ? W : W || n.dome1 || n.dome2 || n.dome3 || this.g.goals?.done?.dome || n.floor)); }
+  // the furniture and the machines come with the first room, the refiner with the refinery
+  get groups() { const n = this.count, W = n.collector || n.box || n.floor || this._first1 || this.g.goals?.done?.roof || this.g.work.C.has('refinery'); return GROUPS.filter(([id]) => id === 'build' || W); }
   get count() { return this.g.known.pieces || (this.g.known.pieces = {}); }
   toggle(on = !this.on) { const g = this.g; if (on && (!this.can || g.mode !== 'foot' || g.walker.inside || !this.B || g.ride?.on)) return false; if (on === this.on) return true; this.on = on; this.from = null; g.work.stop(); g.acts.target = null; g.walker.sitting = false; this._show(null); g.bus.emit(on ? 'ui-open' : 'ui-close', { name: 'build' }); if (!on) g.save(); return true; }
 
@@ -140,7 +142,7 @@ export class Builder {
     else if (I.hit('use') || (I.down.has('use') && this.wait <= 0 && this.held === this.type && c?.ok && PIECES[this.type].old)) { this.held = this.type; this.wait = I.hit('use') ? 0.34 : 0.1; if (c?.ok) this.place(c); else if (I.hit('use')) { g.bus.emit('ui-no', {}); if (c?.why) g.face.tell(c.why); } } if (!I.down.has('use')) this.held = null; g.acts.lookAt = c?.w || null; return true;
   }
   pick(id) { this.part = id; this.g.bus.emit('ui-move', {}); }
-  get list() { const has = this.g.known.keep?.length; return Object.keys(PIECES).filter((id) => PIECES[id].group === this.group && !PIECES[id].old && (id !== 'stand' || has) && ((id !== 'tube' && id !== 'lock' && id !== 'mast') || this._first1)); }
+  get list() { const has = this.g.known.keep?.length; return Object.keys(PIECES).filter((id) => PIECES[id].group === this.group && !PIECES[id].old && (id !== 'stand' || has) && (id !== 'refiner' || this.count.refiner || this.g.work.C.has('refinery')) && ((id !== 'tube' && id !== 'lock' && id !== 'mast') || this._first1)); }
   // what goes with a dome is shown when there has been one
   get _first1() { const n = this.count; return n.dome1 || n.dome2 || n.dome3 || this.g.goals?.done?.dome; }
   choose(id) { this.sel[this.group] = id; this.from = null; this.g.bus.emit('ui-move', {}); }
@@ -228,6 +230,6 @@ export class Builder {
   // ---- for the screen
   _three(c) { if (!PIECES[this.type].parts) return {}; const T = c?.T || this.trio(), x = T.find((q) => q.id === this.part); return { parts: T.map((q) => ({ id: q.id, name: q.name, n: q.n, it: q.h?.it || null, few: q.has < q.n })), part: this.part, n: x.n, mat: x.h ? { it: x.h.it, count: x.has } : null, pick: (id) => this.pick(id) }; }
   hud() {
-    if (!this.on) return null; const t = this.type, S = PIECES[t], h = this.matter, c = this.c; return { groups: this.groups, group: this.group, go: (id) => { this.group = id; this.from = null; this.g.bus.emit('ui-move', {}); }, list: this.list.map((id) => ({ id, name: PIECES[id].name })), sel: t, name: S.name, n: c?.n || S.n, does: t === 'collector' && c?.src ? `Collects ${c.src.spec.find ? c.src.spec.name : this.g.face.nameSpecies(c.src.spec, this.g.body.world)}, ${Math.round(60 / c.src.every)} a minute` : t === 'belt' && this.from ? 'Now choose where to' : S.does || '', mat: h ? { it: h.it, count: h.count } : null, ...this._three(c), more: this.heaps().length > 1, why: c?.why || '', turn: t === 'collector' ? 'other material' : t === 'stand' ? 'other keepsake' : 'turn', turns: t !== 'belt' && t !== 'tube' && t !== 'lock' && t !== 'pillar' && (t !== 'floor' || !this.o) && !['wall', 'window', 'door', 'rail'].includes(t) };
+    if (!this.on) return null; const t = this.type, S = PIECES[t], h = this.matter, c = this.c; return { groups: this.groups, group: this.group, go: (id) => { this.group = id; this.from = null; this.g.bus.emit('ui-move', {}); }, list: this.list.map((id) => ({ id, name: PIECES[id].name })), sel: t, name: S.name, n: c?.n || S.n, does: t === 'collector' && c?.src ? `Collects ${c.src.spec.find ? c.src.spec.name : this.g.face.nameSpecies(c.src.spec, this.g.body.world)}, ${Math.round(60 / c.src.every * (c.o ? power(c.o.plot, c.p) : 1))} a minute` : t === 'belt' && this.from ? 'Now choose where to' : S.does || '', mat: h ? { it: h.it, count: h.count } : null, ...this._three(c), more: this.heaps().length > 1, why: c?.why || '', turn: t === 'collector' ? 'other material' : t === 'stand' ? 'other keepsake' : 'turn', turns: t !== 'belt' && t !== 'tube' && t !== 'lock' && t !== 'pillar' && (t !== 'floor' || !this.o) && !['wall', 'window', 'door', 'rail'].includes(t) };
   }
 }

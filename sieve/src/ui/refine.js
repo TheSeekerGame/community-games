@@ -6,6 +6,7 @@ import { Grid } from './grid.js';
 import { cap, nameOfItem } from './text.js';
 import { bars } from './matter.js';
 import { propsOf } from '../craft/matter.js';
+import { changed } from '../craft/uses.js';
 import { gives, refine, canRefine, refinable, helps, NEEDS, ADDS, MAKES, MOST } from '../craft/refine.js';
 
 export class Refine {
@@ -31,7 +32,7 @@ export class Refine {
   _mark() { for (const c of this.grid.cells) { const x = this.items[c._i]; c.classList.toggle('used', x === this.base || x === this.add); c.classList.toggle('dim', x !== this.base && x !== this.add && (this.base ? !gives(this.base, x) : this.add ? !gives(x, this.add) : !refinable(x))); c.classList.toggle('few', !this.base && refinable(x) && (x.count || 1) < NEEDS); } }
   _show(done = false) {
     const { base: a, add: b, ui } = this, p = a && b ? gives(a, b) : null, out = p ? refine(a, b) : null; this.can = !!a && !!b && canRefine(a, b); for (const [box, x, n] of [[this.A, a, NEEDS], [this.B, b, ADDS]]) { clear(box._ic); if (x) box._ic.append(ui.icon(x)); box._n.textContent = x ? `${Math.min(n, x.count || 1)}/${n}` : `${n}`; box.classList.toggle('few', !!x && (x.count || 1) < n); box.setAttribute('aria-label', x ? nameOfItem(x) : 'empty'); }
-    const res = done && this.got ? this.got : out; clear(this.C._ic); if (res) this.C._ic.append(ui.icon(res)); this.C.classList.toggle('on', !!res); const told = res || a || b; this.name.textContent = told ? cap(nameOfItem(told)) : ''; clear(this.props); if (told) bars(this.props, done && this.got ? propsOf(this.got) : propsOf(a || b), !done && out ? out.props : null, p);
+    const res = done && this.got ? this.got : out; clear(this.C._ic); if (res) this.C._ic.append(ui.icon(res)); this.C.classList.toggle('on', !!res); const told = res || a || b; this.name.textContent = told ? cap(nameOfItem(told)) : ''; clear(this.props); if (told) bars(this.props, done && this.got ? propsOf(this.got) : propsOf(a || b), !done && out ? out.props : null, p, p ? { [p]: changed(this.d.tells?.(a)[p], this.d.tells?.(out)[p]) } : this.d.tells?.(told));
     this.go.disabled = !this.can; this.go.classList.toggle('off', !this.can); this.lack.textContent = done && this.got ? `Refined: ${this.d.makes || MAKES} pieces` : this.can ? '' : !a ? 'Choose a material' : (a.refined || 0) >= MOST ? 'This cannot get any better' : (a.count || 1) < NEEDS ? `${NEEDS} pieces needed, you have ${a.count || 1}` : !b ? 'Choose what to add' : !p ? 'This adds nothing. Its properties are no higher' : ''; this._mark();
   }
   make() { const { base: a, add: b } = this; if (!a || !b || !canRefine(a, b)) return; const it = this.d.onRefine?.(a, b); if (!it) return this._no('No room for it'); this.got = it; this.ui.refresh(); }

@@ -8,12 +8,15 @@
 //       bag                  hangs from its strap at the origin        boots  stand on y = 0, a pair, toes to +z
 //       wing                 spread upright as worn on the back, about two meters across, its harness at the origin, its back to +z
 //       bike scooter drive jets hold      see big-model.js
+//   A part made of a refined material carries the marks of it: marks.js
 //   A cutter carries its bands as rungs of light between its two rails: as many as it has.
 import { Mesher, bezier } from '../gfx/kit.js';
 import { Rng, hashStr } from '../core/hash.js';
 import { INK, mix, shift, toLab } from '../core/color.js';
 import { clamp, lerp, TAU } from '../core/math.js';
 import { bigs } from './big-model.js';
+import { upOf } from './refine.js';
+import { Marked, dress, mark, tone } from './marks.js';
 
 // ---- materials: how each kind takes the light, and what a rod, a splinter and a sheet of it look like
 const FEEL = { wood: { gloss: 0.22, sides: 7 }, heart: { gloss: 0.45, sides: 7, vein: 1.5 }, stone: { gloss: 0.12, sides: 5 }, metal: { gloss: 0.72, sides: 10 }, crystal: { gloss: 0.95, sides: 6, lit: 0.42 }, fibre: { gloss: 0.12, twist: true }, kelp: { gloss: 0.6, twist: true }, fish: { gloss: 0.75, sides: 8 }, flower: { gloss: 0.15, twist: true, lit: 0.18 }, fungus: { gloss: 0.1, twist: true, lit: 0.12 } };
@@ -21,7 +24,7 @@ const calm = (c, k) => { const q = toLab(c), l = Math.hypot(q[1], q[2]); return 
 const between = (c, a, b) => { const l = toLab(c)[0]; return l < a ? shift(c, { l: a - l }) : l > b ? shift(c, { l: b - l }) : c; };      // never lost in the dark, never plain white
 export function stuff(p, worn) {
   if (!p) return { kind: 'old', c: worn, dark: mix(worn, INK.void, 0.45), pale: mix(worn, INK.bone, 0.35), glow: INK.core, gloss: 0.3, sides: 7 };
-  const f = FEEL[p.kind] || FEEL.wood, c = calm(between(p.tint || worn, 0.36, f.lit > 0.3 ? 0.74 : 0.62), f.lit > 0.3 ? 0.11 : 0.07); return { kind: p.kind, c, dark: between(shift(c, { l: -0.17, c: 0.9 }), 0.2, 0.5), pale: shift(c, { l: 0.12, c: 0.85 }), glow: between(shift(c, { l: 0.18, c: 1.35 }), 0.72, 0.86), ...f };
+  const f = FEEL[p.kind] || FEEL.wood, c0 = calm(between(p.tint || worn, 0.36, f.lit > 0.3 ? 0.74 : 0.62), f.lit > 0.3 ? 0.11 : 0.07), up = upOf(p), c = up ? tone(c0, up) : c0, S = { kind: p.kind, c, up, dark: between(shift(c, { l: -0.17, c: 0.9 }), 0.2, 0.5), pale: shift(c, { l: 0.12, c: 0.85 }), glow: between(shift(c, { l: 0.18, c: 1.35 }), 0.72, 0.86), ...f }; if (up) { S.gloss = Math.max(S.gloss, up.hard ? 0.7 : up.clear ? 0.95 : 0); mark(S, [S.c, S.dark, S.pale, S.glow]); } return S;
 }
 // a long piece along points
 function shaft(m, P, R, S, r, o = {}) {
@@ -119,7 +122,7 @@ const MAKE = {
 
 Object.assign(MAKE, bigs({ stuff, ring }));
 export function toolGeometry(gear) {
-  const id = MAKE[gear?.id] ? gear.id : 'cutter', parts = gear?.parts || [], g = { ...gear, id, parts }, m = new Mesher(), r = new Rng(parts.length ? gear.seed >>> 0 : hashStr(`old ${id}`), 'tool'), o = MAKE[id](m, g, r, (slot) => parts.find((p) => p.slot === slot) || null);
+  const id = MAKE[gear?.id] ? gear.id : 'cutter', parts = gear?.parts || [], g = { ...gear, id, parts }, m = new Marked(), r = new Rng(parts.length ? gear.seed >>> 0 : hashStr(`old ${id}`), 'tool'), o = MAKE[id](m, g, r, (slot) => parts.find((p) => p.slot === slot) || null); dress(m);
   return { geometry: m.build({ crease: 38 }), tip: o.tip, grip: [0, 0, 0], length: o.y1 - o.y0 };
 }
 // the colour of a cutter's light: its head's own, or the pale one everybody sets out with

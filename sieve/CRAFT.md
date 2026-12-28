@@ -26,7 +26,7 @@ tools open what could not be taken before; everything shown, not told; it all lo
   is the engine: E there opens the ship's page.
 
 ## Rules, done: `src/craft/matter.js` `plans.js` `bench.js` (read their headers), `dev/craft.test.mjs`
-Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear.
+Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear. On the screen `live` is called electric (`word()` in matter.js); a place that every metal or crystal fits names only the kind (`wanted()` in uses.js).
 Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, bag, scanner, boots, wing; vehicles `bike`, `scooter`;
 parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands faster), `hold` (more room in the storage). A plan may come from another: `idea: { made }`.
 What is in the storage can be built with too, from the workshop.
@@ -42,7 +42,7 @@ The sea scooter comes by itself when Space is held under water.
 
 ## What it all leads to: building
 The first tools lead to the moon and to another star; from there the goals ask for a machine's gift or sky iron, a cutter of hard 5, the ship scanner, a cave, a rich vein and the refinery. The builder comes early (2026-12-28), right after the hoverbike: metal and something live.
-With it: domes of three sizes, tubes between them, doors, a mast (`src/craft/dome.js`, shapes `src/ruins/domes.js`, `dev/dome.test.mjs`); after the first dome the furniture, after the refinery the machines.
+With it: domes of three sizes, tubes between them, doors, a mast (`src/craft/dome.js`, shapes `src/ruins/domes.js`, `dev/dome.test.mjs`); after the first dome the furniture and the machines, the refiner with the refinery. What a base is for: machines within 30 m of a dome run 1.5, 2 or 3 times as fast (`POWER` in `src/craft/build.js`), a shelf opens the ship's storage, a table the workshop, a hearth cooks. In domes, tubes and their doors one looks through one's own eyes (`game.housed`).
 A dome is of three materials: shell, frame, core. What it looks like comes from them alone, `src/craft/design.js` (skin: `src/ruins/shell.js`): the shell's kind gives the outline, its nature the plan; the frame's kind the joints, its nature what stands round the dome; the core's kind the windows, its nature the top; the species of each give numbers and sizes, and every two together one detail more. The same three always give the same dome, in another order another one. Only the frame has to be hard for the larger two.
 A new kind or nature needs a line in every table there, and the outline must leave room to stand by the wall (`dev/dome.test.mjs` walks through all 168).
 A dome stands before whoever builds it and is joined to the nearest one by a tube. The square floors, walls and roofs of before are not built any more (`old` in `build.js`), but those that stand stay. Machines only do what hands already do (collect, refine, store), more slowly, and go on while one is away. Rules `src/craft/finds.js` `build.js` `works.js`, `dev/build.test.mjs`.
@@ -82,3 +82,9 @@ new Analyser({ ship, bus }) .set({ plan, ready, fresh }) .update(dt, t)      sta
 **Lead**: `src/game/*`, `src/craft/{matter,plans,bench}.js`, words, saves, hiding what comes later, `dev/craft.test.mjs`.
 
 For everybody: work only in your files; others work in the same folder at the same time. House rules in ARCHITECTURE.md. Nothing committed.
+
+## What an upgrade looks like, and what a number says (2026-12-28)
+
+A refined material carries `up: { prop: times }` and `root`, the seed of what it was made from (`upOf` in `src/craft/refine.js`; what was kept before that tells it by its name). Its lump keeps the shape it had. Hard is plates, light is holes, springy a coil, electric glowing veins, clear lets the light through, and each further time there is more of it: on the icon (`upgraded` in `src/ui/icons.js`), and on whatever is made of it (`src/craft/marks.js`: `stuff()` changes the colour, `dress()` lays the marks on tools, vehicles, parts of the ship, machines and furniture, `dressDome()` on domes). To look at them: `dev/viewer.html?scene=marks&plan=bike`, or `plan=icons`. Test: `dev/marks.test.mjs`.
+
+A number is never shown alone. `tells(it, ideas)` in `src/craft/uses.js` says for each property what that much of it does, in the plainest thing one already knows how to make ("hoverbike engine: top speed 81 km/h"); the satchel, the page of materials and refining show it. `ladder(plan, slot, picks)` gives every step of a property in one place of a plan; the workshop shows it under the heap one is at, its own step marked, the next one, an upgrade away, in green. Both are worked out from `PLANS[].does`, so they are right when the numbers change.

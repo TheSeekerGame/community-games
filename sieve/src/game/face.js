@@ -17,8 +17,8 @@ import { ABOARD } from './acts.js';
 import { isGift } from '../craft/asks.js';
 import { PLANS } from '../craft/plans.js';
 import { fits } from '../craft/bench.js';
-import { kindOf, propsOf, tintOf } from '../craft/matter.js';
-import { whereOf } from '../craft/uses.js';
+import { kindOf, propsOf, tintOf, word } from '../craft/matter.js';
+import { whereOf, tells } from '../craft/uses.js';
 import { helps, strongest } from '../craft/refine.js';
 import * as Save from './save.js';
 
@@ -80,10 +80,10 @@ export class Face {
   // everything one has had in hand, the newest first, as the book tells it: what grows or lies in worlds, what others left, what one has made
   materials() {
     const g = this.g, C = g.work.C, here = g.body?.world, out = [], had = new Set(); for (const s of this.species()) { if (!s.world || alive(s.spec)) continue; const k = kindOf(s.spec); had.add(String(s.spec.id)); out.push({ item: { kind: k, seed: s.spec.seed, species: s.spec.id, chord: s.spec.chord, colors: s.spec.colors, tint: tintOf(s.spec, s.world), props: propsOf(s.spec), name: s.name }, where: `${s.place}, ${whereOf(s.spec, s.world)}`, here: !!here && here.seed === s.world.seed }); }
-    const made = []; for (const [id, x] of Object.entries(C.known)) if (x.props && !had.has(id) && (x.refined || x.kind === 'scrap' || x.find)) made.push({ item: { kind: x.kind, seed: +id, species: +id, chord: [1, 0, 0, 0, 0, 0, 0, 0], tint: x.tint, props: x.props, name: x.name, refined: x.refined }, where: x.kind === 'scrap' ? leftBy(+id) : x.find ? WHERE[x.name] || '' : '', of: x.of || null, here: false });
+    const made = []; for (const [id, x] of Object.entries(C.known)) if (x.props && !had.has(id) && (x.refined || x.kind === 'scrap' || x.find)) made.push({ item: { kind: x.kind, seed: +id, species: +id, chord: [1, 0, 0, 0, 0, 0, 0, 0], tint: x.tint, props: x.props, name: x.name, refined: x.refined, up: x.up, root: x.root }, where: x.kind === 'scrap' ? leftBy(+id) : x.find ? WHERE[x.name] || '' : '', of: x.of || null, here: false });
     return [...made.reverse(), ...out].map((x) => ({ ...x, ...this.good(x.item) }));
   }
-  good(it) { const C = this.g.work.C, uses = C.ideas.filter((id) => PLANS[id].slots.some((s) => fits(s, it))).map((id) => PLANS[id].name), p = propsOf(it), top = strongest(it); return { uses: uses.length > 4 ? [...uses.slice(0, 4), `${uses.length - 4} more`] : uses, gives: helps(it) && p[top] > 2 ? `${top}, up to ${p[top]}` : '' }; }
+  good(it) { const C = this.g.work.C, uses = C.ideas.filter((id) => PLANS[id].slots.some((s) => fits(s, it))).map((id) => PLANS[id].name), p = propsOf(it), top = strongest(it); return { uses: uses.length > 4 ? [...uses.slice(0, 4), `${uses.length - 4} more`] : uses, does: tells({ kind: it.kind, props: p }, C.ideas), gives: helps(it) && p[top] > 2 ? `${word(top)}, up to ${p[top]}` : '' }; }
   matter(it) { const g = this.g; if (!g.early || !it || it.kind === 'water') return null; const x = it.kind === 'scrap' || it.refined ? null : this.species().find((s) => s.spec.id === it.species); return { where: x ? `${x.place}, ${whereOf(x.spec, x.world)}` : it.kind === 'scrap' ? leftBy(it.species) : '', of: it.of, ...this.good(it) }; }
   contents() { this.g.home?.refresh(); }
   // walked away from what is written there: its words go too

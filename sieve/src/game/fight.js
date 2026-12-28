@@ -7,7 +7,7 @@
 //   What helps one to hit depends on what the hands hold (AIM): on glass whoever is near the middle is met and the view follows it while one attacks, on a pad less so, with a mouse a little
 import { Vector3 } from '../three.js';
 import { Rng } from '../core/hash.js';
-import { clamp, lerp, norm, dot, len } from '../core/math.js';
+import { clamp, lerp, smooth, norm, dot, len } from '../core/math.js';
 import { flat, far } from '../life/creature-move.js';
 import { FightFx } from '../fight/fx.js';
 import { Arms } from '../fight/arms.js';
@@ -38,9 +38,16 @@ export class Fight {
   alt(p, air = false) { const T = this.terra, a = T.ground(p).alt; return air && T.sea !== null ? Math.max(a, T.sea) : a; }
   above(p) { return this.terra.height(p); }
   normal(p) { return this.terra.ground(p).normal.slice(); }
-  wall(p) { const c = this.place?.parts.caves; return !!c?.inside && c.room(p) <= .06; }
+  wall(p) { const c = this.place?.parts.caves; return !!c?.any && c.room(p) <= .06; }
   drop(p) { const h = this.terra.height(p), l = len(p), k = (l - h) / l; p[0] *= k; p[1] *= k; p[2] *= k; return p; }
-  keep(b, p) { const c = this.place?.parts.caves; if (c?.inside) c.push(p, Math.min(1.4, b.half)); const s = this.g.flight; if (s.landed && s.pos) { const d = far(p, s.pos), R = 13 + b.half; if (d < R && d > .1) for (let i = 0; i < 3; i++) p[i] = s.pos[i] + (p[i] - s.pos[i]) * R / d; } }
+  // the walls of a cave hold whoever is in it, wherever the player is. What lives in there never comes out: it stops where the day begins
+  keep(b, p) {
+    const c = this.place?.parts.caves, own = b.spec?.where === 'cave'; b.den = null; if (c && !c.held) { const H = c.of(b.pos); if (H) { b.foot_ = b.foot_ || {}; const was = H.way(b.pos, b.foot_); H.push(p, Math.min(1.4, b.half), false, b.foot_); const now = H.way(p, b.foot_), out = !H.holds(p); if ((out && (own || was > 1.5)) || (own && now < 4 && now < was)) { for (let i = 0; i < 3; i++) p[i] = b.pos[i]; b.homing = own; } b.den = H; } else if (own) b.gone = true; } const s = this.g.flight; if (s.landed && s.pos) { const d = far(p, s.pos), R = 13 + b.half; if (d < R && d > .1) for (let i = 0; i < 3; i++) p[i] = s.pos[i] + (p[i] - s.pos[i]) * R / d; }
+  }
+  // can it know that one is there? Not through the rock of a cave: only in the same one, or close behind whoever has just gone in
+  knows(b) { const c = this.place?.parts.caves; if (!c || (!c.here && !b.den)) return true; if (b.den === c.here) return true; return !b.den && b.spec.where !== 'cave' && b.state === 'fight' && c.depth < 14; }
+  // is there nothing between them? Asked in caves only: out in the open they hear one anyway
+  open(b, T) { return !b.den || !T || b.den.sees(b.mid, T.mid); }
   // at most so many come at one at a time: the others circle
   turnOf(b) { let n = 0; for (const o of this.actors) if (o !== b && o.move && !o.dead && o.side === 'wild') n += o.spec.cls === 'small' ? .6 : 1; return n < 2.2; }
   // a shot with what one has drunk in it
@@ -124,7 +131,7 @@ export class Fight {
   // ---- every frame
   update(dt, t) {
     const g = this.g, w = g.walker, Y = this.you; this.t += dt; if (g.place !== this.place || !!g.place?.living !== !!this.on_) { this.on_ = !!g.place?.living; if (g.place?.living) this.enter(g.place); else this.leave(); } this.hurtT = Math.max(0, (this.hurtT || 0) - dt * 2); this.noT = Math.max(0, (this.noT || 0) - dt); if (!this.place) { this.X.update(dt); return; }
-    this.night = g.sky.clock?.night ?? 0; Y.up[0] = w.up.x; Y.up[1] = w.up.y; Y.up[2] = w.up.z; Y.vel[0] = w.vel.x; Y.vel[1] = w.vel.y; Y.vel[2] = w.vel.z; for (let i = 0; i < 3; i++) { Y.sph[0].p[i] = w.pos[i] + Y.up[i] * .75; Y.sph[1].p[i] = w.pos[i] + Y.up[i] * 1.4 * (1 + g.potions.big); Y.mid[i] = w.pos[i] + Y.up[i] * (1 + .8 * g.potions.big); } Y.safe = Math.max(0, Y.safe - dt); Y.since += dt; { const m = this.g.work?.C.stat('plating', 'life', MAXHP) || MAXHP; if (m !== Y.max) { Y.hp *= m / Y.max; Y.max = m; } } if (Y.since > 6) this.heal(dt * 7); for (let i = 0; i < 3; i++) this.cool[i] = Math.max(0, this.cool[i] - dt); this.dashC -= dt; this.foeT = (this.foeT || 0) - dt; if (this.foeT < 0 || this.foe?.gone) this.foe = null; { const home = g.mode !== 'foot' || w.inside; if (!this.lostT && !home && (this.home || !this.pack)) this.pack = this._count(); this.home = home; Y.away = home || this.lostT > 0; } w.chill = this.chill = Math.max(0, (this.chill || 0) - dt);
+    this.night = 1 - smooth(-0.24, -0.12, g.sky.clock?.sun ?? 1); /* the creatures' night: only once it is dark to look at, not at sunset */ Y.up[0] = w.up.x; Y.up[1] = w.up.y; Y.up[2] = w.up.z; Y.vel[0] = w.vel.x; Y.vel[1] = w.vel.y; Y.vel[2] = w.vel.z; for (let i = 0; i < 3; i++) { Y.sph[0].p[i] = w.pos[i] + Y.up[i] * .75; Y.sph[1].p[i] = w.pos[i] + Y.up[i] * 1.4 * (1 + g.potions.big); Y.mid[i] = w.pos[i] + Y.up[i] * (1 + .8 * g.potions.big); } Y.safe = Math.max(0, Y.safe - dt); Y.since += dt; { const m = this.g.work?.C.stat('plating', 'life', MAXHP) || MAXHP; if (m !== Y.max) { Y.hp *= m / Y.max; Y.max = m; } } if (Y.since > 6) this.heal(dt * 7); for (let i = 0; i < 3; i++) this.cool[i] = Math.max(0, this.cool[i] - dt); this.dashC -= dt; this.foeT = (this.foeT || 0) - dt; if (this.foeT < 0 || this.foe?.gone) this.foe = null; { const home = g.mode !== 'foot' || w.inside; if (!this.lostT && !home && (this.home || !this.pack)) this.pack = this._count(); this.home = home; Y.away = home || this.lostT > 0; } w.chill = this.chill = Math.max(0, (this.chill || 0) - dt);
     this.busy += dt; this._follow(dt); this._strike(dt); w.thrust = null; if (this.dash > 0) { this.dash -= dt; w.thrust = T3; T3[0] = this.dd[0] * 21; T3[1] = this.dd[1] * 21; T3[2] = this.dd[2] * 21; } else if (this.lunge) { const L = this.lunge; L.t -= dt; if (L.t > 0) { w.thrust = T3; for (let i = 0; i < 3; i++) T3[i] = L.d[i] * L.s; } else this.lunge = null; }
     if (this.worn) { if (Y.away) this.wear(-1); else this.worn.place(dt, t); } w.beastly = this.worn?.pace || 1; if (this.learn && Y.since < dt * 1.5 && this.learn.at !== this.t) { this.learn.k = Math.max(0, this.learn.k - .12); this.learn.at = this.t; }
     for (let i = this.acts.length - 1; i >= 0; i--) { const a = this.acts[i]; if ((a.s -= dt) <= 0) { this.acts.splice(i, 1); a.f(); } }

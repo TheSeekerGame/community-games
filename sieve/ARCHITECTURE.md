@@ -107,7 +107,7 @@ The rules behind the late game (doors, lamps, the other side):
 - **essence/pairs.js** the twenty-eight pair gifts; `acts.mods` holds what the held ones change, read where it happens.
 - How it looks: `ruins/gate.js`, `ruins/otherside.js`, `ruins/holds.js`, `ship/string.js`, `planet.ghosts/find/grow`. The letter: `story/letter.js`.
 
-Caves (`src/caves`): `plan.js` says where they are, two nets of cells: `K`, large, one try in 700 m, and `J`, small, between those, so that one is usually within 150 to 350 m.
+Caves (`src/caves`): `kinds.js` says what sort each one is (seven large sorts, from narrow warrens to one space 90 m wide, and four small ones) and what all caves of a world have in common: which sorts are usual, how the stone breaks, what they are dressed with. `growths.js` puts together what grows there, six kinds to a world. What walks and floats there is in `beings.js`, what fights there in `beasts/wild.js` (`where: 'cave'`; it never leaves the cave, `fight.js keep()`). `plan.js` says where they are, two nets of cells: `K`, large, one try in 700 m, and `J`, small, between those, so that one is usually within 150 to 350 m.
 The ids are in saves: never move a `K` or a `J`. `worker.js` builds them and also finds out where they are (`survey`), `mouth.js` is what is seen of one from afar (standing rock, breath, small lights,
 one draw call for all that shines), `caves.js` streams at most four, and has `scan()`, `known()` and `signs()`: a cave that was scanned or seen is in `memory.found` as `cave`, which the map and the compass read.
 

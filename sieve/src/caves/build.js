@@ -8,6 +8,7 @@ import { Terra } from '../planet/terrain.js';
 import { Builder } from '../planet/build.js';
 import { Noise } from '../core/noise.js';
 import { mix } from '../core/color.js';
+import { hash2, unit } from '../core/hash.js';
 import { clamp, lerp, smooth } from '../core/math.js';
 import { planOf, frameOf, ZONE, ZONE_Z } from './plan.js';
 import { decorOf } from './decor.js';
@@ -19,31 +20,42 @@ const smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)); return M
 
 export function buildCave(world, site) {
   const T = new Terra(world), plan = planOf(site, T); if (!plan) return null; const fr = frameOf(site, T.R), F = fieldOf(world, site, plan, T, fr), way = wayOf(F, plan), hues = huesOf(world, plan), D = decorOf(world, site, plan, F, way, hues), chunks = skin(world, plan, F, way, fr, D.glows, hues), stand = standOf(world, site, plan, T, hues);
-  const { rooms, ways, lip, mood, hall, end, first } = plan, pt = (q) => ({ x: q.x, y: q.y, z: q.z, r: q.r, h: q.h, k: q.k });
-  return { site, glows: D.glows, plan: { mood, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, solids: [...D.solids, ...stand.solids], stand: { geo: stand.geo, buds: stand.buds }, hues };
+  const { rooms, ways, lip, mood, hall, end, first, kind } = plan, pt = (q) => ({ x: q.x, y: q.y, z: q.z, r: q.r, h: q.h, k: q.k });
+  return { site, glows: D.glows, plan: { kind, mood, lip, hall: pt(hall), end: pt(end), first: pt(first), rooms: rooms.map(pt), ways: ways.map((w) => ({ a: pt(w.a), b: pt(w.b), r: w.r, h: w.h, loop: !!w.loop })) }, grid: F.grid, way, land: F.land, chunks, decor: D.decor, spots: D.spots, stars: D.stars, solids: [...D.solids, ...stand.solids], stand: { geo: stand.geo, buds: stand.buds }, hues };
 }
 
+// how the stone breaks here: every world has its own way (kinds.js ROCKS)
+function broken(rock, x, y, z, n1, n2) {
+  switch (rock) {
+    case 'shelf': return n1 * 0.9 + n2 * 0.2 + Math.max(-0.5, Math.min(0.5, Math.sin(y * 1.55 + n1 * 1.6) * 1.6)) * 1.1;
+    case 'smooth': return n1 * 0.95 + n2 * 0.06;
+    case 'cells': return n1 * 0.6 + Math.abs(Math.sin(x * 0.8 + n1 * 2) * Math.sin(y * 0.8 + 1) * Math.sin(z * 0.8 - n1 * 2)) * 2.1 - 0.7;
+    case 'columns': { const j = Math.round(z / 1.35), i = Math.round(x / 1.55 + (j & 1) * 0.5); return n1 * 0.8 + (unit(hash2(i, j)) - 0.5) * 1.9; }
+    default: return n1 * 0.75 + n2 * 0.2 + Math.sin(y * 1.5 + x * 0.75 + z * 0.3 + n1 * 4.5) * 0.62;
+  }
+}
 export function fieldOf(world, site, plan, T, fr) {
-  const N = new Noise(site.seed), { rooms, ways, pillars, rocks, lip, raise, lift, fall, mood } = plan; let x0 = -ZONE - 4, x1 = ZONE + 4, y0 = 1e9, y1 = 0, z0 = ZONE_Z - ZONE - 4, z1 = ZONE_Z + ZONE + 4;
-  const blobs = []; for (const q of rooms) { blobs.push({ x: q.x, z: q.z, y: q.y, r: q.r, h: q.h }); for (const l of q.lobes) blobs.push({ x: l.x, z: l.z, y: q.y, r: l.r, h: l.h }); } for (const q of blobs) { x0 = Math.min(x0, q.x - q.r - 4); x1 = Math.max(x1, q.x + q.r + 4); z0 = Math.min(z0, q.z - q.r - 4); z1 = Math.max(z1, q.z + q.r + 4); y0 = Math.min(y0, q.y - 3.5); y1 = Math.max(y1, q.y + q.h + 4); }
+  const N = new Noise(site.seed), { rooms, ways, pillars, rocks, lip, raise, lift, fall, mood, rock, beams } = plan; let x0 = -ZONE - 4, x1 = ZONE + 4, y0 = 1e9, y1 = 0, z0 = ZONE_Z - ZONE - 4, z1 = ZONE_Z + ZONE + 4;
+  const blobs = []; for (const q of rooms) { blobs.push(q); for (const l of q.lobes) blobs.push({ x: l.x, z: l.z, y: q.y, r: l.r, h: l.h, hill: q.hill }); } for (const q of blobs) { x0 = Math.min(x0, q.x - q.r - 4); x1 = Math.max(x1, q.x + q.r + 4); z0 = Math.min(z0, q.z - q.r - 4); z1 = Math.max(z1, q.z + q.r + 4); y0 = Math.min(y0, q.y - (q.hill ? 5 : 3.5)); y1 = Math.max(y1, q.y + q.h + (q.r > 20 ? 6 : 4)); }
   const nx = Math.ceil((x1 - x0) / S / B) * B + 1, nz = Math.ceil((z1 - z0) / S / B) * B + 1;
   // the ground: roughly everywhere, finely about the mouth
   const LS = S * 4, lx = Math.ceil(nx / 4) + 2, lz = Math.ceil(nz / 4) + 2, h = new Float32Array(lx * lz), d = [0, 0, 0]; for (let j = 0; j < lz; j++) for (let i = 0; i < lx; i++) h[j * lx + i] = T.alt(fr.dir(x0 + i * LS, z0 + j * LS, d)) - site.alt; const land = { x0, z0, nx: lx, nz: lz, s: LS, h };
   const inZone = (x, z) => Math.hypot(x, z - ZONE_Z) < ZONE + RIM + 1.5, near = new Float32Array(nx * nz).fill(NaN); for (let k = 0; k < nz; k++) for (let i = 0; i < nx; i++) { const x = x0 + i * S, z = z0 + k * S; if (inZone(x, z)) { near[k * nx + i] = T.alt(fr.dir(x, z, d)) - site.alt + raise * lift(x, z); y1 = Math.max(y1, near[k * nx + i] + 2.5); y0 = Math.min(y0, near[k * nx + i] - 2); } }
   for (const o of rocks) y1 = Math.max(y1, o.y + o.ry + 1.5); const ny = Math.ceil((y1 - y0) / S / B) * B + 1, G = new Float32Array(nx * ny * nz).fill(-8), under = (x, z) => { const u = clamp((x - x0) / LS, 0, lx - 1.01), v = clamp((z - z0) / LS, 0, lz - 1.01), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * lx + i; return (h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + lx] * (1 - a) + h[k + lx + 1] * a) * b; };
   // every shape and the box it is in
-  const box = (o, ax, bx, ay, by, az, bz, m) => { o.b = [ax - m, bx + m, ay - m, by + m, az - m, bz + m]; return o; }, shapes = [...ways.map((w) => box({ w }, Math.min(w.a.x, w.b.x) - w.r, Math.max(w.a.x, w.b.x) + w.r, Math.min(w.a.y, w.b.y), Math.max(w.a.y, w.b.y) + w.h, Math.min(w.a.z, w.b.z) - w.r, Math.max(w.a.z, w.b.z) + w.r, 2.6)), ...blobs.map((q) => box({ q }, q.x - q.r, q.x + q.r, q.y, q.y + q.h, q.z - q.r, q.z + q.r, 2.6))];
+  const box = (o, ax, bx, ay, by, az, bz, m) => { o.b = [ax - m, bx + m, ay - m, by + m, az - m, bz + m]; return o; }, shapes = [...ways.map((w) => box({ w }, Math.min(w.a.x, w.b.x) - w.r, Math.max(w.a.x, w.b.x) + w.r, Math.min(w.a.y, w.b.y) - (w.solid ? 60 : 0), Math.max(w.a.y, w.b.y) + w.h, Math.min(w.a.z, w.b.z) - w.r, Math.max(w.a.z, w.b.z) + w.r, 2.6)), ...blobs.map((q) => box({ q }, q.x - q.r, q.x + q.r, q.y, q.y + q.h, q.z - q.r, q.z + q.r, q.r > 20 ? 5 : 2.6))], arches = beams.map((o) => ({ ...o, dx: o.b.x - o.a.x, dy: o.b.y - o.a.y, dz: o.b.z - o.a.z }));
   const rough = mood === 'glass' ? 0.8 : mood === 'drops' ? 1.15 : 1, ledge = mood === 'ribs' ? 0.42 : mood === 'drops' ? 0.12 : 0.24, live = [];
   const at = (x, y, z, L, hg, zone) => {
-    let D = -8, core = -8, ramp = 99; const n1 = N.n(x / 6.3, y / 5.2, z / 6.3), n2 = N.n(x / 2.4 + 9, y / 2.1, z / 2.4), bump = N.n(x / 4.6, 31, z / 4.6) * 0.24 + N.n(x / 1.9, 57, z / 1.9) * 0.08, out = (n1 * 1.05 + n2 * 0.38) * rough + Math.sin(y * 2.5 + n1 * 3) * ledge;
+    let D = -8, core = -8, ramp = 99, wall_ = 99; const n1 = N.n(x / 6.3, y / 5.2, z / 6.3), n2 = N.n(x / 2.4 + 9, y / 2.1, z / 2.4), bump = N.n(x / 4.6, 31, z / 4.6) * 0.24 + N.n(x / 1.9, 57, z / 1.9) * 0.08, out = rock === 'worn' ? (n1 * 1.05 + n2 * 0.38) * rough + Math.sin(y * 2.5 + n1 * 3) * ledge : broken(rock, x, y, z, n1, n2) * rough;
     for (const s of L) {
       if (s.w) {
         const { a, b, r, h: hh, mouth } = s.w, dx = b.x - a.x, dz = b.z - a.z, t = clamp(((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz), 0, 1), q = Math.hypot(x - a.x - dx * t, z - a.z - dz * t), f = lerp(a.y, b.y, s.w.t1 === undefined ? t : clamp((t - s.w.t0) / Math.max(0.01, s.w.t1 - s.w.t0), 0, 1)), over = y - f, e = Math.hypot(q / r, (over - hh * 0.4) / (hh * 0.6)), k = mouth ? 0.35 : 0.85, wall = (1 - e) * Math.min(r, hh * 0.6) * 1.05 + out * k;
-        D = smax(D, smin(wall, over - bump, 0.6), 1.1); const c = Math.min(1.25 - q, 2.6 - over); if (c > core - 1 && c > -2) core = Math.max(core, Math.min(c, over - bump)); if (over > -4) ramp = Math.min(ramp, over - bump + Math.max(0, q - r * 0.75) * 1.3);      // the way lies on rock, also where a deeper room comes under it
-      } else { const q = s.q, u = Math.hypot(x - q.x, z - q.z), over = y - q.y, e = Math.hypot(u / q.r, (over - q.h * 0.36) / (q.h * 0.64)), wall = (1 - e) * Math.min(q.r, q.h * 0.64) + out * 1.25; D = smax(D, smin(wall, over - bump * 1.3, 0.8), 1.3); }
+        D = smax(D, smin(wall, over - bump, 0.6), 1.1); const c = Math.min(1.25 - q, 2.6 - over); if (c > core - 1 && c > -2) core = Math.max(core, Math.min(c, over - bump)); if (over > -4) ramp = Math.min(ramp, over - bump + Math.max(0, q - r * 0.75) * 1.3); else if (s.w.solid) wall_ = Math.min(wall_, over + n2 * 0.6 + Math.max(0, q - r * 0.75) * 1.3);      // the way lies on rock, also where a deeper room comes under it
+      } else { const q = s.q, u = Math.hypot(x - q.x, z - q.z), over = y - q.y - (q.hill ? N.n(x / 13, 90, z / 13) * q.hill * 1.5 : 0), e = Math.hypot(u / q.r, (over - q.h * 0.36) / (q.h * 0.64)), wall = q.shaft ? Math.min(q.r - u, (q.h - over) * 0.8) + out * 1.1 : (1 - e) * Math.min(q.r, q.h * 0.64) + out * 1.25 + (q.r > 20 ? N.n(x / 21, y / 16 + 7, z / 21) * 3.4 : 0); D = smax(D, smin(wall, over - bump * 1.3, 0.8), 1.3); }
     }
     for (const p of pillars) { const u = Math.hypot(x - p.x, z - p.z); if (u > p.r + 5 || y < p.y - 3 || y > p.y + p.h + 3) continue; const v = clamp((y - p.y) / p.h, 0, 1), w = p.whole ? p.r * (0.62 + 1.7 * (v - 0.42) ** 2 * (v < 0.42 ? 2 : 1.6)) : p.r * 1.25 * (1 - clamp((y - p.y) / p.top, 0, 1.4)); D = smin(D, u - w - n2 * 0.22 - Math.sin(y * 3.1 + p.x) * 0.06, 0.9); }
-    if (core > -2) D = Math.max(D, core); D = Math.min(D, ramp);
+    if (D > -3) for (const o of arches) { const t = clamp(((x - o.a.x) * o.dx + (y - o.a.y) * o.dy + (z - o.a.z) * o.dz) / (o.dx * o.dx + o.dy * o.dy + o.dz * o.dz), 0, 1), q = Math.hypot(x - o.a.x - o.dx * t, y - o.a.y - o.dy * t, z - o.a.z - o.dz * t) - o.r * (1 + 0.9 * (2 * t - 1) ** 4); if (q < 6) D = smin(D, q + n1 * 0.7 + n2 * 0.25, 1.2); }      // stone lying across
+    D = Math.min(D, wall_); if (core > -2) D = Math.max(D, core); D = Math.min(D, ramp);
     D = Math.min(D, hg - y - (zone ? lerp(-9, 1.5, smooth(lip - 0.4, lip + 1.6, z)) : 2.4));      // never through the hill, but at the mouth
     if (zone) {
       const g = y - hg - N.n(x / 1.7, y / 1.7, z / 1.7) * 0.16 * smooth(8, 4, Math.hypot(x, z - ZONE_Z)); let A = Math.max(D, g); if (z < lip + 3.5) { let k = 9; for (const o of rocks) { const c = Math.cos(o.t), s = Math.sin(o.t), u = x - o.x, v = z - o.z, e = Math.hypot((u * c - v * s) / o.rx, (y - o.y) / o.ry, (u * s + v * c) / o.rz); k = smin(k, (e - 1) * Math.min(o.rx, o.ry, o.rz), 0.5); } A = Math.min(A, k + n2 * 0.35); }

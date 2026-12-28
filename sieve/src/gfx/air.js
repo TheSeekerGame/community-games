@@ -51,13 +51,15 @@ export function light(air, o) {
   const night = 1 - day, moon = [0.021, 0.027, 0.041].map((v, i) => v * (0.55 + 0.45 * air.pal.sky[i] / Math.max(...air.pal.sky)) * (o.nightLight ?? 1));
   const grey = luma(h) * 0.9, over = 0.75 * cl; let sky = add(z.map((v, i) => lerp(v, h[i], 0.5) * 2.0), moon), hor = add(h.map((v) => v * 1.55), moon, 0.8);
   sky = sky.map((v, i) => lerp(v, grey * 1.25 + moon[i], over * 0.6)); hor = hor.map((v, i) => lerp(v, grey * 1.35 + moon[i] * 0.8, over * 0.4));
+  // the night is dark, and it falls soon after the sun is down: the eye gets used to it (exposure), so without this it would look like a grey day, in fog most of all
+  const dim = lerp(1, 0.36, smooth(0.0, -0.16, mu)); sky = sky.map((v) => v * dim); hor = hor.map((v) => v * dim);
   const g = air.pal.g0, gnd = g.map((v, i) => v * (luma(sky) * 0.5 + sunCol[i] * Math.max(0, mu) * 0.55 + moon[i] * 0.3));
   set(U.uSunCol, sunCol); set(U.uSkyCol, sky); set(U.uHorCol, hor); set(U.uGndCol, gnd);
-  set(A.uSunI, sunI); set(A.uBetaR, beta); A.uBetaM.value = mie; A.uHr.value = H; A.uAirTop.value = top; U.uR.value = R;
+  set(A.uSunI, sunI.map((v) => v * dim)); set(A.uBetaR, beta); A.uBetaM.value = mie; A.uHr.value = H; A.uAirTop.value = top; U.uR.value = R;
   set(A.uSunDisc, sunI.map((v) => v * 3.2 * (1 - 0.7 * smooth(0.5, 1, cl))));
   // fog takes the colour of the world, lit by the same sky
   const fk = W.fog ?? 1, L = luma(hor) * 0.62 + luma(sky) * 0.38, fc = air.fog, fm = luma(fc) || 1; const tint = fc.map((v) => lerp(1, v / fm, 0.75));
-  const fogAmb = tint.map((t, i) => t * lerp(L, hor[i], 0.35) * 1.02); set(A.uFogAmb, fogAmb); set(A.uFogSun, sunCol.map((v, i) => v * 0.16 * tint[i]));
+  const fogAmb = tint.map((t, i) => t * lerp(L, hor[i], 0.35) * 1.02 * lerp(1, 0.75, smooth(0.0, -0.16, mu))); set(A.uFogAmb, fogAmb); set(A.uFogSun, sunCol.map((v, i) => v * 0.16 * tint[i]));
   A.uSigma.value = air.sigma * lerp(0.55, 1.9, clamp(fk - 0.4, 0, 1)) * (W.haze ?? 1); A.uHazeH.value = air.hazeH; const aa = air.air;
   A.uMist.value.set(clamp(0.0006 + 0.0046 * aa.valley * fk * fk, 0, 0.05) * (W.mist ?? 1), aa.fogTop * lerp(0.6, 1.3, fk), 0.85, 0); A.uFogBase.value = o.ground ?? 0;
   U.uCloud.value.set(aa.cloudHeight, clamp(cl, 0, 1), W.storm ?? 0, 0); const cs = be.map((b) => Math.exp(-Math.min(60, b * Math.exp(-aa.cloudHeight / H) * H * chap((R + aa.cloudHeight) / H, mu + 0.03))));

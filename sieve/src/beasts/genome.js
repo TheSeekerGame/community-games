@@ -79,5 +79,6 @@ export function rosterOf(w) {
   add('small', { when: 'night' }); add('medium', { when: 'night' }); add('medium', { when: 'night', hide: 'dark' }); add('large', { when: 'night' });
   add('small', { where: 'cave' }); add('medium', { where: 'cave' }); add('medium', { where: 'cave' }); add('large', { where: 'cave' });
   if (!dark) { add('medium', { when: w.wet > .35 ? 'rain' : 'fog' }); add(q.chance(.5) ? 'large' : 'medium', { when: w.heat < -.25 ? 'snow' : 'storm', element: w.heat < -.25 ? 'ice' : 'shock' }); if (w.land?.sea !== null) add('medium', { where: 'shore', frames: ['crab', 'worm', 'floater'] }); }
-  add('medium', { where: 'high' }); add('mighty', { when: q.chance(.4) ? 'night' : 'any' }); return L;
+  add('medium', { where: 'high' }); add('mighty', { when: q.chance(.4) ? 'night' : 'any' });
+  for (const cls of ['small', 'small', 'medium', 'medium', 'medium', 'large', 'large']) add(cls, { where: 'cave' }); add('mighty', { where: 'cave' }); return L;      // beneath: more kinds than any one cave has (wild.js _cave), and one that only the largest hold
 }

@@ -119,7 +119,7 @@ export class Acts {
       (P.memory.opened = P.memory.opened || []).push(s.id); const m = g.memory(W); if (!m.visits) m.told = Math.round(Date.now() / 1000); g.ledger.add({ type: 'unearth', n: P.world.n, seed: s.seed, from: W.n }); g.face.did('cache'); if (!g.gate.quiet) g.bus.emit('notice', { text: `${it.name[0].toUpperCase()}${it.name.slice(1)}, from ${W.name}. That world is in your book now.` }); g.bus.emit('cache-open', { item: it, from: W, world: P.world }); g.save(); return true;
     });
   }
-  make(spec, clean, kind = null, n = 0) { const g = this.g, w = g.body.world, c = g.sky; const it = gather(g.self, spec, w, { hour: c.clock.hour, sky: c.weather.sky, clean: Math.round(clean * 2) / 2, kind, n }); it.name = g.face.nameThing(it, spec, w); return it; }
+  make(spec, clean, kind = null, n = 0) { const g = this.g, w = g.body.world, c = g.sky; const it = gather(g.self, spec, w, { hour: c.clock.hour, sky: c.weather.sky, clean: Math.round(clean * 2) / 2, kind, n }); it.name = g.face.nameThing(it, spec, w); if (spec.find) it.find = true; return it; }
   gain(item, spec, T = null) {
     const g = this.g, S = g.satchel, same = S.find((x) => x.seed === item.seed && x.kind === item.kind), first = !g.known[`s${item.species}`]; g.known[`s${item.species}`] = 1; const twice = this.mods?.twice && T && T.type === 'plant' ? 2 : 1; if (twice > 1) item.count = 2; if (same) same.count += twice; else S.push(item);
     g.face.got(item, same ? same.count : 1, first);

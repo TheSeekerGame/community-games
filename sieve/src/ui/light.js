@@ -5,14 +5,14 @@
 // yes or no, "is this piece lighter than so much?", in four rounds, each half as coarse as the last.
 // Such answers (occlusion queries) come by themselves some frames later, and nobody waits for them.
 //   new Light(canvas)     canvas.three: the renderer that draws on it (gfx/pipeline.js), or a flat 2d canvas
-//   light.at(x0, x1, y) -> 0..1, fractions of the window
+//   light.at(x0, x1, y) -> 0..1, fractions of the window    light.hold: no picture is made in this frame, so there is none to look at
 import * as THREE from '../three.js';
 const ROWS = [0.06, 0.15, 0.29, 0.5, 0.7, 0.9], COLS = 12, TAPS = 10, ROUNDS = 4, N = ROWS.length * COLS;
 export class Light {
   constructor(canvas) { this.cv = canvas; this.t = -1; this.sums = null; this.n = 0; this.fresh = 0; this.round = 0; this.got = N; }
   tick(dt) {                                                   // from the game's own frame, before it draws: the picture is taken just after
     this.t += dt; if (!this.cv || this.off) return; if (this.got < N) { this._hear(); return; } if (this.round) { this._round(); return; }
-    if (this.t < 0.45) return; this.t = 0; queueMicrotask(() => { try { this._ask(); } catch (e) { console.warn('light:', e); this.off = true; } });
+    if (this.t < 0.45 || this.hold) return; this.t = 0; queueMicrotask(() => { try { this._ask(); } catch (e) { console.warn('light:', e); this.off = true; } });
   }
   _ask() {
     const w = this.cv.width, h = this.cv.height; if (w < 8 || h < 8) return;

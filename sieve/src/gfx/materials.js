@@ -34,7 +34,7 @@ export const U = {
   uSkyCol: C(0.5, 0.6, 0.7), uHorCol: C(0.4, 0.45, 0.5), uGndCol: C(0.12, 0.12, 0.12),     // light from above, around, below
   uCabAmb: C(0.05, 0.06, 0.08), uCabUp: C(0, 1, 0),
   uWind: { value: new THREE.Vector4(1, 0, 0, 0.4) },   // direction (scene space), strength 0..1
-  uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 0)) },    // xyz, radius (0 = off)
+  uLightPos: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector4(0, 0, 0, 0)) },    // xyz, radius (0 = off, and so are all that come after it)
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
   tShadow: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 1024 }, uShadowGrid: { value: 0.1 },       // uShadowGrid: meters across one point of the shadow map
  
@@ -126,7 +126,7 @@ uniform vec3 uSunCol, uSkyCol, uHorCol, uGndCol, uCabAmb, uCabUp; uniform float 
 uniform vec4 uLightPos[${MAX_LIGHTS}]; uniform vec3 uLightCol[${MAX_LIGHTS}];
 vec3 lampLight(vec3 P, vec3 N, float wrap){
   vec3 s = vec3(0.0);
-  for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) continue; vec3 d = l.xyz - P; float r2 = dot(d, d); if (r2 > l.w * l.w) continue; float k = 1.0 - r2 / (l.w * l.w); s += uLightCol[i] * (max(0.0, (dot(N, d) / sqrt(r2 + 1e-4) + wrap) / (1.0 + wrap)) * k * k / (1.0 + r2 * 0.35)); }
+  for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) break; vec3 d = l.xyz - P; float r2 = dot(d, d); if (r2 > l.w * l.w) continue; float k = 1.0 - r2 / (l.w * l.w); s += uLightCol[i] * (max(0.0, (dot(N, d) / sqrt(r2 + 1e-4) + wrap) / (1.0 + wrap)) * k * k / (1.0 + r2 * 0.35)); }
   return s;
 }
 // albedo, normal, place, gloss, ao, sun visibility, softness

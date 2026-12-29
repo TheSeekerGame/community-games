@@ -13,6 +13,8 @@ import { U, LAYER, NOISE_GLSL, casters } from './materials.js';
 import { A, COMPOSITE_FRAG } from './composite.js';
 import { noiseTexture } from './noise3d.js';
 import { DRAWN, Drawn, FINE } from './drawn.js';
+import { Mist, FOG_GLSL } from './mist.js';
+import { CHEAPER } from './cheaper.js';
 
 const FS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const BLUR = `precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uPx; uniform float uThresh;
@@ -110,7 +112,7 @@ export class Pipeline {
     this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), null); this.quad.frustumCulled = false;
     this.qs = new THREE.Scene(); this.qs.matrixWorldAutoUpdate = false; this.qs.add(this.quad); this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     const sm = (frag, uniforms, o = {}) => new THREE.ShaderMaterial({ vertexShader: FS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false, ...o });
-    this.composite = sm(COMPOSITE_FRAG, { ...U, ...A }); this.composite.name = 'air';
+    this.composite = sm(COMPOSITE_FRAG, { ...U, ...A }); this.composite.name = 'air'; this.mist = null; this.airFine = null;      // the same with its fog from a table (mist.js): only the drawn look has it, and only if asked for (cheaper.js)
     const black = new THREE.WebGLCubeRenderTarget(1); this.blackCube = black.texture; A.tStars.value = this.blackCube;
     this.blur = sm(BLUR, { tIn: { value: null }, uPx: { value: new THREE.Vector2() }, uThresh: { value: 0 } });
     this.post = sm(POST, { tIn: { value: null }, tB1: { value: null }, tB2: { value: null }, tB3: { value: null }, uRes: { value: new THREE.Vector2() }, uExp: { value: 1 }, uBloom: { value: 0.22 }, uLevels: { value: 50 }, uDither: { value: 0.85 }, uFade: { value: 0 }, uFadeCol: { value: new THREE.Vector3(0.027, 0.031, 0.047) }, uVig: { value: 0.3 }, uTime: U.uTime, uSat: { value: 0.96 }, uGrain: { value: 0.012 }, uWarp: { value: 0 }, uLift: { value: new THREE.Vector3(0.012, 0.016, 0.026) }, uGain: { value: new THREE.Vector3(1, 1, 1) } });
@@ -131,8 +133,9 @@ export class Pipeline {
   // choose a whole number of device pixels per picture pixel, so the picture has about `lines` lines
   resize() {
     const dpr = window.devicePixelRatio || 1, w = Math.max(320, Math.round(this.canvas.parentElement ? this.canvas.parentElement.clientWidth : innerWidth) || innerWidth), h = Math.max(200, Math.round(this.canvas.parentElement ? this.canvas.parentElement.clientHeight : innerHeight) || innerHeight);
-    const on = DRAWN.on = this.wants && !this.flat, whole = Math.max(1, Math.round(h * dpr / this.lines)), k = on ? Math.max(1, h * dpr / (this.lines * FINE)) : whole; this.scale = (on ? Math.max(1, Math.round(h * dpr / (this.base || this.lines))) : whole) / dpr;      // scale: a pixel of the interface. Drawn, it does not grow when the picture gets coarser
+    const on = DRAWN.on = this.wants && !this.flat, whole = Math.max(1, Math.round(h * dpr / this.lines)), fine = Math.min(this.lines * FINE * (CHEAPER.lines ? 0.86 : 1), CHEAPER.phone && h < 480 ? h * 1.9 : 1e9), k = on ? Math.max(1, h * dpr / fine) : whole; this.scale = (on ? Math.max(1, Math.round(h * dpr / (this.base || this.lines))) : whole) / dpr;      // scale: a pixel of the interface. Drawn, it does not grow when the picture gets coarser
     if (on && !this.drawn) this.drawn = new Drawn(this);
+    if (on && CHEAPER.fog && !this.mist) { this.mist = new Mist(this); this.airFine = new THREE.ShaderMaterial({ name: 'air', vertexShader: FS, fragmentShader: '#define FOGGED\n' + COMPOSITE_FRAG.replace('FOG_GLSL', FOG_GLSL), uniforms: { ...U, ...A, ...this.mist.uniforms }, depthTest: false, depthWrite: false }); }
     const W = Math.ceil(w * dpr / k), H = Math.ceil(h * dpr / k);
     const CW = on && k > 1.01 ? Math.round(W * k) : W, CH = on && k > 1.01 ? Math.round(H * k) : H, z = on ? CW / W : k; Object.assign(this.canvas.style, { width: `${W * z / dpr}px`, height: `${CH === H ? H * z / dpr : CH / dpr}px`, imageRendering: on ? 'auto' : 'pixelated' }); if (W === this.w && H === this.h && CW === this.W && CH === this.H) return; this.w = W; this.h = H; this.W = CW; this.H = CH;      // W, H: the canvas. Drawn, it has every point of the screen, and drawn.js brings the picture up to it
     this.renderer.setSize(CW, CH, false); this.drawn?.resize();
@@ -144,7 +147,8 @@ export class Pipeline {
     this.b1 = s(1); this.b2 = s(2); this.b3 = s(3);
     this.camera.aspect = W / H; this.camera.updateProjectionMatrix(); A.uRes.value.set(W, H); this.look.uRes.value.set(W, H);
   }
-  _full(mat, target) { this.quad.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.qs, this.qc); }
+  // every point of the target is painted over. Cleared first, a card that works in tiles (Apple's, any phone's) need not fetch what was there before only to lose it
+  _full(mat, target) { const r = this.renderer; this.quad.material = mat; r.setRenderTarget(target); r.state.buffers.color.setMask(true); r.clear(true, false, false); r.render(this.qs, this.qc); }
 
   // the picture so far, turned the other way round, into a target of its own
   _other() {
@@ -166,6 +170,7 @@ export class Pipeline {
     };
     const W = this.waits || (this.waits = []), t = performance.now(), wait = (m, late) => { if (late && m.visible && this._made(m) === false) { m.visible = false; W.push({ m, t }); } };
     for (const x of list) x.traverse((o) => { if (!o.material || Array.isArray(o.material)) return; const late = x.userData.late; one(o, o.material, this.camera); wait(o.material, late); if ((late || casters.has(o) || o.userData.casts) && o.material.userData?.shadow) { const m = o.material.userData.shadow(); one(o, m, this.sun); wait(m, late); } });
+    if (this.airFine && !this._airs) { this._airs = true; r.setRenderTarget(this.rtB); for (const m of [this.composite, this.airFine]) { this.quad.material = m; r.compile(this.qs, this.qc); } }      // both are used in one flight: neither may be made in the middle of it
     list.length = 0; r.setRenderTarget(was);
   }
   // What is marked userData.late is left out of the picture until its shaders are there, for to draw it sooner is to wait for them, up to a second.
@@ -181,7 +186,7 @@ export class Pipeline {
     const st = r.state.buffers; st.depth.setMask(true); st.color.setMask(true);      // clears obey the last material's masks
     r.setRenderTarget(this.rtA); r.setClearColor(0x000000, 1); r.setClearAlpha(60000); r.clear(true, true, false);
     cam.layers.set(LAYER.WORLD); r.render(scene, cam);
-    A.tScene.value = this.rtA.texture; this._full(this.composite, this.rtB);
+    A.tScene.value = this.rtA.texture; const soft = D && CHEAPER.fog && this.mist.able(); if (soft) this.mist.draw(); this._full(soft ? this.airFine : this.composite, this.rtB);
     OTHER.uInv.value = 1 / Math.max(0.05, this.look.uExp.value); if (OTHER.warm) { this._other(); r.setRenderTarget(this.rtB); }
     const B = this.look.uOther.value > 0 ? this._other() : this.rtB;
     const fa = A.uFogAmb.value, fs = A.uFogSun.value, m0 = B === this.rtC ? Math.max(0, 1 - this.look.uOther.value) : 1; if (m0 < 1) { this._fa = (this._fa || new THREE.Vector3()).copy(fa); this._fs = (this._fs || new THREE.Vector3()).copy(fs); fa.multiplyScalar(m0); fs.multiplyScalar(m0); }      // drifting mist is daylight: there is none there
@@ -205,7 +210,7 @@ export class Pipeline {
     const m = U.uShadowMat.value.multiplyMatrices(s.projectionMatrix, s.matrixWorldInverse), b = this._bias || (this._bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, this.reversed ? 1 : 0.5, this.reversed ? 0 : 0.5, 0, 0, 0, 1)); m.premultiply(b);
     for (const o of casters) { if (!o.visible) continue; o.userData._m = o.material; o.material = o.material.userData.shadow ? o.material.userData.shadow() : o.material; }
     U.tShadow.value = null; const tl = U.uShadowOn.value; U.uShadowOn.value = 0;
-    r.setRenderTarget(this.rtShadow); r.state.buffers.depth.setMask(true); r.clear(false, true, false); r.render(scene, s);
+    r.setRenderTarget(this.rtShadow); r.state.buffers.depth.setMask(true); r.state.buffers.color.setMask(true); r.clear(true, true, false); r.render(scene, s);      // its colour is nobody's: cleared, it is not fetched
     for (const o of casters) if (o.userData._m) { o.material = o.userData._m; o.userData._m = null; }
     U.tShadow.value = this.rtShadow.depthTexture; U.uShadowOn.value = tl;
   }

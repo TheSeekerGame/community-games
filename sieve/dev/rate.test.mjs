@@ -1,0 +1,5 @@
+// How often a picture is made (src/game/rate.js), on screens of several speeds.
+import assert from 'node:assert'; import { Rate } from '../src/game/rate.js';
+const run = (hz, want, cost = 0) => { const r = new Rate(); let t = 0, n = 0, from = 0, worst = 0, last = 0; const beat = 1000 / hz; for (let i = 0; i < 2000; i++) { const j = (i * 7919 % 13 - 6) * 0.03; const on = r.due(t + j, want); if (i === 1000) { from = t; n = 0; last = 0; } if (on) { n++; if (last) worst = Math.max(worst, t - last); last = t; } let next = t + beat; if (on && cost > beat) next = t + Math.ceil(cost / beat) * beat; t = next; } return { fps: n / (t - from) * 1000, worst }; };
+for (const [hz, want, fps] of [[60, 60, 60], [120, 60, 60], [144, 60, 72], [240, 60, 60], [90, 60, 90], [75, 60, 75], [59.94, 60, 59.94], [60, 30, 30], [120, 30, 30], [30, 60, 30]]) { const r = run(hz, want); assert(Math.abs(r.fps - fps) < 1, `${hz} Hz, ${want} wished: ${r.fps}`); assert(r.worst < 1000 / fps * 1.1, `uneven on ${hz}: ${r.worst}`); }
+assert(run(60, 60, 25).fps > 29.5); assert(run(120, 60, 14).fps > 59);      // a slow machine is not made slower

@@ -19,16 +19,8 @@ export const A = {                                             // the air's own 
 U.uTile = A.uTile;
 A.tCells = { value: cellTexture() }; A.uShore = { value: new THREE.Vector4(0, 1, 0, 0) }; A.uShoreC = C(); A.uAxis = { value: new THREE.Vector4(0, 1, 0, 2) };      // the edge of the sea (planet/planet.js): ice, foam, how much its foam glows by night, and in what colour. uAxis: where its poles are, and from where on they are white
 
-export const COMPOSITE_FRAG = /* glsl */`
-precision highp float; precision highp sampler3D;
-${NOISE_GLSL}
-${SUN_GLSL}
-uniform float uRelief; uniform vec2 uVeil; uniform vec4 uHalo, uGlim; uniform vec3 uGlimC; uniform vec3 uBowA, uBowB, uDuskB; uniform vec4 uDuskA; uniform vec4 uCaveAt, uCaveFog; uniform vec3 uCaveN; uniform sampler2D tScene; uniform samplerCube tStars; uniform mat3 uStarRot; uniform float uStarPow;
-uniform vec3 uRight, uUpv, uFwd, uBetaR, uSunI, uSunDisc, uFogAmb, uFogSun, uTile, uWater, uAur1, uAur2, uSkyCol, uHorCol, uGndCol, uSunCol, uCloudLit, uCloudDark; uniform vec2 uTan, uRes;
-uniform float uAlt, uAirTop, uHr, uBetaM, uSunCos, uSigma, uHazeH, uFogBase, uAurora, uAurKind, uTime, uMs, uReflect, uSpace, uUnder, uFlash, uLampFog, uMirror; uniform vec4 uMist, uSea; uniform int uSteps;
-uniform vec4 uLightPos[${MAX_LIGHTS}]; uniform vec3 uLightCol[${MAX_LIGHTS}];
-varying vec2 vUv;
-const float PI = 3.14159265;
+// which way a point of the picture looks, and where that way meets the shells of the round world
+export const RAY_GLSL = /* glsl */`
 float r0; vec3 up0;
 
 vec3 rayAt(vec2 uv){ vec2 q = (uv * 2.0 - 1.0) * uTan; return normalize(uFwd + uRight * q.x + uUpv * q.y); }
@@ -40,7 +32,30 @@ vec2 shell(vec3 d, float h){
   return vec2(t1, t2);
 }
 float altAt(float mu, float t){ float q = 2.0 * r0 * mu * t + t * t; return uAlt + q / (sqrt(max(0.0, r0 * r0 + q)) + r0); }
-float chap(float x, float mu){ float c = sqrt(1.5708 * x), m = c / ((c - 1.0) * abs(mu) + 1.0); if (mu >= 0.0) return m; float x0 = x * sqrt(max(0.0, 1.0 - mu * mu)); return 2.0 * sqrt(1.5708 * x0) * exp(min(40.0, x - x0)) - m; }
+`;
+export const MIST_GLSL = /* glsl */`
+float mistAt(vec3 p, float h, float dt){                       // dt: how long the piece of the way is it is asked for
+  float e = h - uFogBase; if (e > uMist.y * 8.0) return 0.0;   // up there it is a three thousandth of itself
+  float m = uMist.x * (e < 0.0 ? 1.0 : exp(-e / uMist.y)); if (m * dt < 0.0015) return m;      // too little of it to be seen: no need to ask where its banks are
+  vec3 q = (p + uTile) / 512.0 + vec3(uTime * 0.0011, -uTime * 0.0002, uTime * 0.0007);
+  float n = texture(tNoise, q).r * 0.62 + texture(tNoise, q * 3.0 + vec3(0.0, uTime * 0.001, 0.0)).r * 0.38;
+  return m * max(0.0, 1.0 + (n - 0.48) * 4.2 * uMist.z);
+}`;
+
+export const COMPOSITE_FRAG = /* glsl */`
+precision highp float; precision highp sampler3D;
+${NOISE_GLSL}
+${SUN_GLSL}
+uniform float uRelief; uniform vec2 uVeil; uniform vec4 uHalo, uGlim; uniform vec3 uGlimC; uniform vec3 uBowA, uBowB, uDuskB; uniform vec4 uDuskA; uniform vec4 uCaveAt, uCaveFog; uniform vec3 uCaveN; uniform sampler2D tScene; uniform samplerCube tStars; uniform mat3 uStarRot; uniform float uStarPow;
+uniform vec3 uRight, uUpv, uFwd, uBetaR, uSunI, uSunDisc, uFogAmb, uFogSun, uTile, uWater, uAur1, uAur2, uSkyCol, uHorCol, uGndCol, uSunCol, uCloudLit, uCloudDark; uniform vec2 uTan, uRes;
+uniform float uAlt, uAirTop, uHr, uBetaM, uSunCos, uSigma, uHazeH, uFogBase, uAurora, uAurKind, uTime, uMs, uReflect, uSpace, uUnder, uFlash, uLampFog, uMirror; uniform vec4 uMist, uSea; uniform int uSteps;
+uniform vec4 uLightPos[${MAX_LIGHTS}]; uniform vec3 uLightCol[${MAX_LIGHTS}];
+varying vec2 vUv;
+#ifdef FOGGED
+FOG_GLSL
+#endif
+const float PI = 3.14159265;
+${RAY_GLSL}float chap(float x, float mu){ float c = sqrt(1.5708 * x), m = c / ((c - 1.0) * abs(mu) + 1.0); if (mu >= 0.0) return m; float x0 = x * sqrt(max(0.0, 1.0 - mu * mu)); return 2.0 * sqrt(1.5708 * x0) * exp(min(40.0, x - x0)) - m; }
 
 // light scattered by the air between ta and tb; T: what is left of what is behind
 vec3 scatter(vec3 d, float ta, float tb, inout vec3 T, float open){
@@ -153,14 +168,7 @@ vec3 background(vec3 d){
   float rr = (1.0 - s) / w; c += uSunDisc * (smoothstep(1.04, 0.96, rr) * (0.55 + 0.45 * sqrt(max(0.0, 1.0 - min(rr, 1.0)))) + 0.02 / (0.25 + rr * rr * 0.6) * step(0.0, s));
   return c;
 }
-float mistAt(vec3 p, float h, float dt){                       // dt: how long the piece of the way is it is asked for
-  float e = h - uFogBase; if (e > uMist.y * 8.0) return 0.0;   // up there it is a three thousandth of itself
-  float m = uMist.x * (e < 0.0 ? 1.0 : exp(-e / uMist.y)); if (m * dt < 0.0015) return m;      // too little of it to be seen: no need to ask where its banks are
-  vec3 q = (p + uTile) / 512.0 + vec3(uTime * 0.0011, -uTime * 0.0002, uTime * 0.0007);
-  float n = texture(tNoise, q).r * 0.62 + texture(tNoise, q * 3.0 + vec3(0.0, uTime * 0.001, 0.0)).r * 0.38;
-  return m * max(0.0, 1.0 + (n - 0.48) * 4.2 * uMist.z);
-}
-
+${MIST_GLSL}
 // the sea: found on the ray, never built
 uniform sampler3D tCells; uniform vec4 uShore; uniform vec3 uShoreC; uniform vec4 uAxis;
 vec3 sea(vec3 d, float tw, vec3 under, float tFloor, bool sky){
@@ -245,7 +253,7 @@ void main(){
     float zc = dot(d, uCaveN), tp = dot(uCaveAt.xyz, uCaveN) / (abs(zc) < 1e-4 ? 1e-4 : zc); vec3 q = d * tp - uCaveAt.xyz;
     if (!(zc > 0.0 && tp > 0.0 && t > tp && dot(q, q) < uCaveAt.w * uCaveAt.w)) {
       if (sky) { c = vec3(0.0); t = 60.0; } else c *= mix(1.0, occlusion(vUv, d, t), 0.75); float left = exp(-t * uCaveFog.w); c = c * left + uCaveFog.rgb * (1.0 - left);
-      for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) continue; float b = dot(l.xyz, d), q2 = max(0.3, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * 0.0032 * (1.0 - q1 / l.w); }
+      for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) break; float b = dot(l.xyz, d), q2 = max(0.3, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * 0.0032 * (1.0 - q1 / l.w); }
       gl_FragColor = vec4(max(c, vec3(0.0)), 1.0); return;
     }
   }
@@ -267,6 +275,9 @@ void main(){
     hTop = uFogBase + max(uHazeH * 4.0, uMist.y * 5.0); vec2 f = shell(d, hTop); fa = uAlt > hTop ? f.x : 0.0; float fb = min(t, f.y);
     if (f.y > 0.0 && fa >= 0.0 && fb > fa) {
       fog = true; float cs = dot(d, uSunDir), g = 0.72, ph = 0.35 + 0.65 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cs, 1.5) * 0.5;
+#ifdef FOGGED                                                  // from what gfx/mist.js has worked out before
+      float reach = min(fb, uLayer.z); vec3 F = fogTo(vUv, reach); L = uFogAmb * F.x + uFogSun * (ph * F.y); tau = F.z;
+#else
       float inCloud = uCloud.y > 0.02 ? 1.0 - smoothstep(120.0, 420.0, abs(uCloud.x - uAlt)) : 0.0;
       float reach = min(fb - fa, 5.2 / (uSigma + uMist.x * 0.25)), prev = 0.0; int N = min(uSteps, 6 + int(reach * 0.08)); float n = float(N);      // a short way needs few steps
      
@@ -278,6 +289,7 @@ void main(){
         if (a > 0.006 && x < 900.0 && lit) was = shadowFar3(p, 10.0 + 16.0 * jit); else if (x >= 900.0) was = 1.0;       // shafts, where there is fog to show them
         L += a * (uFogAmb * (0.5 + 0.5 * smoothstep(-60.0, 260.0, h - uFogBase + mu * 220.0)) + uFogSun * ph * was * mix(clNear, clFar, u)); tau += den * dt;
       }
+#endif
       if (fb - fa > reach) { float x = fb - fa - reach, h = altAt(mu, fa + reach + x * 0.3), den = uSigma * exp(-max(0.0, h - uFogBase) / uHazeH); float a = exp(-tau) * (1.0 - exp(-den * x)); L += a * (uFogAmb * (0.5 + 0.5 * smoothstep(-60.0, 260.0, h - uFogBase + mu * 220.0)) + uFogSun * ph * 0.8); tau += den * x; }
       vk = sky || t > 4e4 ? mix(1.0, uVeil.x, smoothstep(0.0, 0.35, mu)) : 1.0; gone = exp(-tau * vk);
     }
@@ -322,7 +334,7 @@ void main(){
       // seen from above and past the edge of the world, a ray goes through the fog twice, and half of the lit air stands before the far half of it
       if (sky && fa > 0.0) c += S * max(0.0, mix(exp(-tau * 0.5), 1.0, 0.15) - exp(-tau * vk)) * smoothstep(hTop, max(uAirTop, hTop + 1.0), uAlt);
       // lamps in the fog, in closed form
-      for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0 || uLampFog < 0.01) continue; float b = dot(l.xyz, d), q2 = max(0.04, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * uLampFog * min(0.012, uSigma * 4.0 + uMist.x * 1.1 + 0.0006) * (1.0 - q1 / l.w); }
+      for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0 || uLampFog < 0.01) break; float b = dot(l.xyz, d), q2 = max(0.04, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * uLampFog * min(0.012, uSigma * 4.0 + uMist.x * 1.1 + 0.0006) * (1.0 - q1 / l.w); }
   }
   gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
 }`;

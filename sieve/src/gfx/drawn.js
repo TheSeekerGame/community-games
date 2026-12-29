@@ -7,6 +7,7 @@
 import * as THREE from '../three.js';
 import { U, NOISE_GLSL } from './materials.js';
 import { A } from './composite.js';
+import { CHEAPER } from './cheaper.js';
 
 export const DRAWN = { on: false, dusk: 0 }, FINE = 2;
 const SUN = 1.2, SKY = 1.35, OVER = [U.uSkyCol, U.uHorCol, U.uGndCol];
@@ -27,11 +28,12 @@ void main(){
   float x0 = near(g - wx), x1 = near(g + wx), y0 = near(g - wy), y1 = near(g + wy), s = 0.015 * z0, za = z0, zb = z0, zc = z0; bool odd = false;
   if (min(min(x0, x1), min(y0, y1)) > z0 + s || max(max(x0, x1), max(y0, y1)) < z0 - s) { odd = true; c = (texture2D(tIn, g - wx).rgb + texture2D(tIn, g + wx).rgb + texture2D(tIn, g - wy).rgb + texture2D(tIn, g + wy).rgb) * 0.25; x0 = x1 = y0 = y1 = z0; }
   else {
-    za = near(g + wx - wy); zb = near(g - wx + wy); zc = near(g + w); bool a = abs(near(g - w) - z0) < s, e = abs(za - z0) < s, f = abs(zb - z0) < s, h = abs(zc - z0) < s;
-    if (a && f && abs(x0 - z0) > s) { x0 = z0; odd = true; } if (e && h && abs(x1 - z0) > s) { x1 = z0; odd = true; } if (a && e && abs(y0 - z0) > s) { y0 = z0; odd = true; } if (f && h && abs(y1 - z0) > s) { y1 = z0; odd = true; }
+    bool cut = max(max(abs(x0 - z0), abs(x1 - z0)), max(abs(y0 - z0), abs(y1 - z0))) > s; if (cut || t < 90.0) { za = near(g + wx - wy); zb = near(g - wx + wy); zc = near(g + w); }      // on one even thing far off nobody asks for the corners
+    if (cut) { bool a = abs(near(g - w) - z0) < s, e = abs(za - z0) < s, f = abs(zb - z0) < s, h = abs(zc - z0) < s;
+    if (a && f && abs(x0 - z0) > s) { x0 = z0; odd = true; } if (e && h && abs(x1 - z0) > s) { x1 = z0; odd = true; } if (a && e && abs(y0 - z0) > s) { y0 = z0; odd = true; } if (f && h && abs(y1 - z0) > s) { y1 = z0; odd = true; } }
   }
   vec3 b = texture2D(tB1, uv).rgb * 0.5 + texture2D(tB2, uv).rgb * 0.7 + texture2D(tB3, uv).rgb * 0.9;
-  c = pow(tone(c * uExp), vec3(1.0 / 2.2)); c = 1.0 - (1.0 - c) * (1.0 - pow(tone(b * uBloom * 0.45 * uExp), vec3(1.0 / 1.6)) * 0.6);
+  c = pow(tone(c * uExp), vec3(1.0 / 2.2)); if (max(b.r, max(b.g, b.b)) > 0.0) c = 1.0 - (1.0 - c) * (1.0 - pow(tone(b * uBloom * 0.45 * uExp), vec3(1.0 / 1.6)) * 0.6);
   float lift = 0.05 * (1.0 - uDusk); c = lift * vec3(0.95, 0.95, 1.1) + (1.0 - lift) * pow(c, vec3(mix(0.82, 0.97, uDusk))); float l = dot(c, LU);
   c = mix(vec3(l), c, 1.08); c = clamp((c - 0.5) * 1.04 + 0.5, 0.0, 1.0);
   c = mix(c, mix(vec3(0.36, 0.36, 0.45) * (0.35 + l * 1.5), vec3(1.0, 0.97, 0.92) * (0.25 + l * 0.85), smoothstep(0.2, 0.75, l)), 0.12 * (1.0 - uDusk * 0.6));
@@ -39,7 +41,7 @@ void main(){
   float top = max(z0, max(max(x0, x1), max(y0, y1))), low = min(z0, min(min(x0, x1), min(y0, y1)));
   float edge = smoothstep(0.05, 0.16, max(abs(x0 + x1 - 2.0 * z0), abs(y0 + y1 - 2.0 * z0)) / top) * mix(0.3, 1.0, smoothstep(0.15, 1.6, 1.0 / low - 1.0 / top)), turn = 0.0;      // a leaf before the ground: a faint one. A thing before the distance: a full one. A moon by day: none, it would be a ring round nothing
   if (!odd && edge < 0.5 && t < 90.0) { vec3 c0 = at(g, z0), r = at(g + wx, x1), l = at(g - wx, x0), u = at(g + wy, y1), v = at(g - wy, y0), ru = at(g + w, zc), n = slope(c0, r, l, u, v); float m = min(dot(n, slope(r, at(g + 2.0 * wx, near(g + 2.0 * wx)), c0, ru, at(g + wx - wy, za))), dot(n, slope(u, ru, at(g - wx + wy, zb), at(g + 2.0 * wy, near(g + 2.0 * wy)), c0))); turn = (1.0 - smoothstep(0.7, 0.9, m)) * 0.6 * (1.0 - smoothstep(30.0, 90.0, t)); }
-  float k = max(edge, turn) * 0.5 * clamp(uRes.y / 700.0, 0.5, 1.0) * mix(1.0, 0.12, smoothstep(8.0, 220.0, 1.0 / top)) * (1.0 - (1.0 - uDusk) * smoothstep(2e4, 4e4, 1.0 / top)) * (0.8 + 0.5 * (texture(tNoise, vec3(uv * uRes / (uRes.y * 0.06), 0.37)).g - 0.5));
+  float k = max(edge, turn); if (k > 0.0) k = k * 0.5 * clamp(uRes.y / 700.0, 0.5, 1.0) * mix(1.0, 0.12, smoothstep(8.0, 220.0, 1.0 / top)) * (1.0 - (1.0 - uDusk) * smoothstep(2e4, 4e4, 1.0 / top)) * (0.8 + 0.5 * (texture(tNoise, vec3(uv * uRes / (uRes.y * 0.06), 0.37)).g - 0.5));
   if (uSea.x > 0.5 && uAlt > uSea.y && k > 0.0) { vec3 p = at(g, z0); float r0 = length(uPlanet), h = uAlt + (dot(p, p) - 2.0 * dot(uPlanet, p)) / (2.0 * r0); k *= 1.0 - smoothstep(0.0, 0.6, uSea.y - h); }      // what lies under water has no line
   c = mix(c, mix(c * 0.28, vec3(0.09, 0.085, 0.13), 0.55), clamp(k, 0.0, 1.0));
   q.x *= uRes.x / uRes.y * 0.72; c *= 1.0 - uVig * 0.6 * smoothstep(0.2, 1.15, dot(q, q) * 2.0); c = mix(c, uFadeCol, uFade);
@@ -47,8 +49,13 @@ void main(){
 }`;
 const SOFT = `precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uRes; float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){
-  vec2 p = 1.0 / uRes; vec3 m = texture2D(tIn, vUv).rgb; float a = L(texture2D(tIn, vUv - p).rgb), b = L(texture2D(tIn, vUv + vec2(p.x, -p.y)).rgb), c = L(texture2D(tIn, vUv + vec2(-p.x, p.y)).rgb), d = L(texture2D(tIn, vUv + p).rgb), e = L(m), lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
-  if (hi - lo < max(0.03, hi * 0.09)) { gl_FragColor = vec4(m, 1.0); return; }
+  vec2 p = 1.0 / uRes; vec3 m = texture2D(tIn, vUv).rgb, A = texture2D(tIn, vUv - p).rgb, B = texture2D(tIn, vUv + vec2(p.x, -p.y)).rgb, C = texture2D(tIn, vUv + vec2(-p.x, p.y)).rgb, D = texture2D(tIn, vUv + p).rgb; float a = L(A), b = L(B), c = L(C), d = L(D), e = L(m), lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
+  #ifdef EVEN
+  vec3 r3 = max(m, max(max(A, B), max(C, D))) - min(m, min(min(A, B), min(C, D))); float most = max(r3.r, max(r3.g, r3.b)), busy = most > 0.0255 ? 1.0 : most > 0.0098 ? 0.2 : 0.0;      // under three steps of colour: nothing to do here for those that come after. Under seven: GROW need not look for edges
+  #else
+  float busy = 1.0;
+  #endif
+  if (hi - lo < max(0.03, hi * 0.09)) { gl_FragColor = vec4(m, busy); return; }
   vec2 r = vec2((c + d) - (a + b), (a + c) - (b + d)); r = clamp(r / (min(abs(r.x), abs(r.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -8.0, 8.0) * p;
   vec3 x = 0.5 * (texture2D(tIn, vUv - r / 6.0).rgb + texture2D(tIn, vUv + r / 6.0).rgb), y = x * 0.5 + 0.25 * (texture2D(tIn, vUv - r * 0.5).rgb + texture2D(tIn, vUv + r * 0.5).rgb); float ly = L(y); gl_FragColor = vec4(ly < lo || ly > hi ? x : y, 1.0);
 }`;
@@ -64,6 +71,9 @@ void tap(inout vec3 s, inout float sw, vec2 o, vec2 dir, vec2 l, float lob, floa
   vec2 v = vec2(o.x * dir.x + o.y * dir.y, o.y * dir.x - o.x * dir.y) * l; float d2 = min(dot(v, v), clp), b = 0.4 * d2 - 1.0, a = lob * d2 - 1.0; b *= b; a *= a; b = 1.5625 * b - 0.5625; float w = b * a; s += c * w; sw += w;
 }
 void main(){
+  #ifdef EVEN
+  vec4 m = texture2D(tIn, vUv); if (m.a < 0.203) { gl_FragColor = vec4(m.rgb, min(1.0, m.a * 255.0)); return; }      // nearly one colour all about: no edge to look for
+  #endif
   vec2 pp = vUv * uRes - 0.5, fp = floor(pp), q = 1.0 / uRes; pp -= fp; vec2 o = (fp + 0.5) * q;
   #define T(x, y) texture2D(tIn, o + vec2(x, y) * q).rgb
   vec3 b = T(0.0, -1.0), c = T(1.0, -1.0), e = T(-1.0, 0.0), f = T(0.0, 0.0), g = T(1.0, 0.0), h = T(2.0, 0.0), i = T(-1.0, 1.0), j = T(0.0, 1.0), k = T(1.0, 1.0), l = T(2.0, 1.0), n = T(0.0, 2.0), r = T(1.0, 2.0);
@@ -77,14 +87,18 @@ void main(){
 }`;
 const CRISP = `precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uOut;
 void main(){
-  vec2 p = 1.0 / uOut; vec3 b = texture2D(tIn, vUv - vec2(0.0, p.y)).rgb, d = texture2D(tIn, vUv - vec2(p.x, 0.0)).rgb, e = texture2D(tIn, vUv).rgb, f = texture2D(tIn, vUv + vec2(p.x, 0.0)).rgb, h = texture2D(tIn, vUv + vec2(0.0, p.y)).rgb;
+  vec4 u = texture2D(tIn, vUv);
+  #ifdef EVEN
+  if (u.a <= 0.0) { gl_FragColor = vec4(u.rgb, LEFT); return; }
+  #endif
+  vec2 p = 1.0 / uOut; vec3 b = texture2D(tIn, vUv - vec2(0.0, p.y)).rgb, d = texture2D(tIn, vUv - vec2(p.x, 0.0)).rgb, e = u.rgb, f = texture2D(tIn, vUv + vec2(p.x, 0.0)).rgb, h = texture2D(tIn, vUv + vec2(0.0, p.y)).rgb;
   vec3 lo = min(min(b, d), min(f, h)), hi = max(max(b, d), max(f, h)), a = lo / max(4.0 * hi, 1e-3), z = (1.0 - hi) / min(4.0 * lo - 4.0, -1e-3), m = max(-a, z); float k = clamp(max(m.r, max(m.g, m.b)), -0.1875, 0.0) * 0.4;      /* more than this, and thin things glitter when one walks */
-  gl_FragColor = vec4(clamp(((b + d + f + h) * k + e) / (4.0 * k + 1.0), 0.0, 1.0), 1.0);
+  gl_FragColor = vec4(clamp(((b + d + f + h) * k + e) / (4.0 * k + 1.0), 0.0, 1.0), LEFT);
 }`;
 
 export class Drawn {
   constructor(pipe) {
-    const L = pipe.look, sm = (name, frag, uniforms) => new THREE.ShaderMaterial({ name, vertexShader: FS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false }), n = pipe.camera.near, f = pipe.camera.far;
+    const L = pipe.look, sm = (name, frag, uniforms) => new THREE.ShaderMaterial({ name, defines: { LEFT: CHEAPER.crisp ? 'u.a' : '1.0', ...(CHEAPER.even ? { EVEN: 1 } : {}) }, vertexShader: FS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false }), n = pipe.camera.near, f = pipe.camera.far;
     this.pipe = pipe; this.rt = null; this.was = [U.uSunCol, ...OVER].map((u) => u.value.clone()); this.tDepth = { value: null }; this.dusk = { value: 0 };
     this.draw = sm('drawn', DRAW, { tIn: L.tIn, tB1: L.tB1, tB2: L.tB2, tB3: L.tB3, tDepth: this.tDepth, tNoise: U.tNoise, uRes: L.uRes, uTan: A.uTan, uZ: { value: pipe.reversed ? new THREE.Vector2(0, 1 / n) : new THREE.Vector2(1 / n, 1 / f - 1 / n) }, uRight: A.uRight, uUpv: A.uUpv, uFwd: A.uFwd, uExp: L.uExp, uBloom: L.uBloom, uFade: L.uFade, uFadeCol: L.uFadeCol, uVig: L.uVig, uWarp: L.uWarp, uDusk: this.dusk, uAlt: A.uAlt, uSea: A.uSea, uPlanet: U.uPlanet });
     this.soft = sm('soft', SOFT, { tIn: { value: null }, uRes: L.uRes }); this.grow = sm('grow', GROW, { tIn: { value: null }, uRes: L.uRes }); this.crisp = sm('crisp', CRISP, { tIn: { value: null }, uOut: { value: new THREE.Vector2() } });
@@ -93,8 +107,8 @@ export class Drawn {
   before() { const k = 1 - DRAWN.dusk, W = this.was; W[0].copy(U.uSunCol.value); U.uSunCol.value.multiplyScalar(1 + (SUN - 1) * k); for (let i = 0; i < 3; i++) { W[i + 1].copy(OVER[i].value); OVER[i].value.multiplyScalar(1 + (SKY - 1) * k); } }
   after() { U.uSunCol.value.copy(this.was[0]); for (let i = 0; i < 3; i++) OVER[i].value.copy(this.was[i + 1]); }
   show() {
-    const P = this.pipe, big = P.W > P.w; if (!this.rt) { const t = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }); this.rt = t(P.w, P.h); this.soft.uniforms.tIn.value = this.rt.texture; if (big) { this.rt2 = t(P.w, P.h); this.rt3 = t(P.W, P.H); this.grow.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.tIn.value = this.rt3.texture; this.crisp.uniforms.uOut.value.set(P.W, P.H); } }
-    this.dusk.value = Math.max(DRAWN.dusk, Math.min(1, P.look.uOther.value)); this.tDepth.value = P.rtA.depthTexture; P._full(this.draw, this.rt); P._full(this.soft, big ? this.rt2 : null); if (big) { P._full(this.grow, this.rt3); P._full(this.crisp, null); }
+    const P = this.pipe, big = P.W > P.w; if (!this.rt) { const t = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }); this.rt = t(P.w, P.h); this.soft.uniforms.tIn.value = this.rt.texture; if (big) { this.rt2 = t(P.w, P.h); this.rt3 = t(P.W, P.H); this.grow.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.tIn.value = this.rt3.texture; this.crisp.uniforms.uOut.value.set(P.W, P.H); if (CHEAPER.crisp) { this.rt3.setSize(P.w, P.h); this.crisp.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.uOut.value.set(P.w, P.h); this.grow.uniforms.tIn.value = this.rt3.texture; } } }
+    this.dusk.value = Math.max(DRAWN.dusk, Math.min(1, P.look.uOther.value)); this.tDepth.value = P.rtA.depthTexture; P._full(this.draw, this.rt); P._full(this.soft, big ? this.rt2 : null); if (big) { const first = CHEAPER.crisp ? this.crisp : this.grow; P._full(first, this.rt3); P._full(first === this.grow ? this.crisp : this.grow, null); }
   }
   resize() { this.rt?.dispose(); this.rt2?.dispose(); this.rt3?.dispose(); this.rt = this.rt2 = this.rt3 = null; }
 }

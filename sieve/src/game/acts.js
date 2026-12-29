@@ -13,7 +13,7 @@ const v = new THREE.Vector3();
 const MISS = (r) => (r.early ? 'Too soon' : 'Too late');
 const _m = new THREE.Matrix4(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion();
 export class Acts {
-  constructor(game) { this.g = game; this.target = null; this.list = []; this.gesture = null; this.fish = null; this.lookAt = null; this.homing = 0; this.zoom = false; this.wait = 0; this.hold = 0; this._l = []; this.tick = 0; this.idleT = 0; this.sat = 0; this.pourT = 0; this.hints = {}; }
+  constructor(game) { this.g = game; this.target = null; this.list = []; this.gesture = null; this.fish = null; this.lookAt = null; this.zoom = false; this.wait = 0; this.hold = 0; this._l = []; this.tick = 0; this.idleT = 0; this.sat = 0; this.pourT = 0; this.hints = {}; }
   opening() { const g = this.g; g.mode = 'helm'; g.view = 'in'; g.first.start(); }
 
   // ---- keys that work anywhere
@@ -76,7 +76,7 @@ export class Acts {
     const R = g.ring; if (R.on) { const T = R.target; this.lookAt = T.pos; if (T.site) g.place?.parts.elsewhere?.hold(T.site); if (T.being?.pos && !T.giant) T.pos = T.being.pos; const far = Math.hypot(...sub(T.pos, g.mode === 'cabin' ? g.shipWorld(w.pos) : w.pos)) > (T.reach || 3) + 3; let r = R.update(dt); if (!r && (I.let('use') || !I.down.has('use') || far)) r = far ? (R.cancel(), null) : R.release(); if (r) this.rung(r); else if (R.on) { g.bus.emit('ring-hold', { target: T, near: R.near, beat: R.beat }); if (!this.gesture || this.gesture.name !== 'ring') this.act('ring', 3); this.gesture.t = Math.min(0.55, this.gesture.t); } else if (this.gesture?.name === 'ring') this.gesture = null; return; }
     if (g.face.offering) { this.target = null; return; }
     // one key or button, held for a moment: back at the ship
-    if (this.faraway() && !this.gesture && (I.down.has('alt2') || (I.last === 'pad' && I.down.has('land')))) { this.homing += dt / 0.8; if (this.homing >= 1) { this.homing = 0; this.travel(null); return; } } else this.homing = Math.max(0, this.homing - dt * 3);
+    if (g.trip.hold(this.faraway() && !this.gesture && (I.down.has('alt2') || (I.last === 'pad' && I.down.has('land'))), dt)) return;
     if ((this.tick & 3) === 0) this._find(); const T = this.target; this.lookAt = T && T.type !== 'water' && T.d < 4 ? T.pos : null;
     if (T && I.hit('use') && !this.gesture && !(g.ui?.hud?.letter?.s > 0)) this.use(T); if (T?.type === 'water' && !g.early && I.hit('land')) this.fill();
   }
@@ -122,7 +122,7 @@ export class Acts {
   make(spec, clean, kind = null, n = 0) { const g = this.g, w = g.body.world, c = g.sky; const it = gather(g.self, spec, w, { hour: c.clock.hour, sky: c.weather.sky, clean: Math.round(clean * 2) / 2, kind, n }); it.name = g.face.nameThing(it, spec, w); if (spec.find) it.find = true; return it; }
   gain(item, spec, T = null) {
     const g = this.g, S = g.satchel, same = S.find((x) => x.seed === item.seed && x.kind === item.kind), first = !g.known[`s${item.species}`]; g.known[`s${item.species}`] = 1; const twice = this.mods?.twice && T && T.type === 'plant' ? 2 : 1; if (twice > 1) item.count = 2; if (same) same.count += twice; else S.push(item);
-    g.face.got(item, same ? same.count : 1, first);
+    g.face.got(item, twice, first);
     g.ledger.add({ type: 'gather', n: g.body?.world.n || 0, kind: item.kind, species: item.species, seed: item.seed, depth: item.depth, self: g.self.seed }); if (T) g.fxs?.play?.('gather', { pos: T.pos, dir: null, chord: item.chord, scale: 1, to: g.walker.pos }); g.bus.emit('gather', { item, spec, world: g.body?.world, veiled: item.veil >= 0, first }); return true;
   }
   fill() { const g = this.g; if (this.gesture) return; g.face.did('water'); this.act('reach', 1.1); const it = waterOf(g.body.world, g.self); it.name = g.face.nameThing(it, null, g.body.world); this.gain(it, null); }

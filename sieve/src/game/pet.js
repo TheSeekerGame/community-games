@@ -40,7 +40,7 @@ export class Pets {
     const L = this.live; if (!L) return; const g = this.g, name = g.face.nameSpecies(L.spec, g.body.world), at = L.m.pos.map((c, i) => c + L.m.up[i] * L.spec.size * 0.6); if (L.own) { if (L.own.has) add({ type: 'pet', pos: at, reach: 4 + L.spec.size, bias: 1.6, name, verb: `take ${L.own.has.it.name}`, L }); return; } const p = this._plant(); if (p && !(L.glad > 0)) add({ type: 'pet', pos: at, reach: 4 + L.spec.size, bias: 1.6, name, verb: `give ${p.name}`, L });
   }
   use(T) {
-    const g = this.g, L = T.L; if (L !== this.live) return; g.acts.act('reach', 0.9); if (L.own?.has) { const it = L.own.has.it; g.work.keep(it); g.face.tell(`${it.name} +${it.count}`); g.bus.emit('gather', { item: it, spec: null, world: g.body.world, first: false }); L.own.has = null; L.own.at = Date.now() / 1000 + this.r.range(...FINDS); g.save(); return; }
+    const g = this.g, L = T.L; if (L !== this.live) return; g.acts.act('reach', 0.9); if (L.own?.has) { const it = L.own.has.it; g.work.keep(it); g.face.gain(it, it.count); g.bus.emit('gather', { item: it, spec: null, world: g.body.world, first: false }); L.own.has = null; L.own.at = Date.now() / 1000 + this.r.range(...FINDS); g.save(); return; }
     const p = this._plant(); if (!p) return; p.count = (p.count || 1) - 1; g.work._spent(); L.fed++; L.glad = 5; L.left = Math.max(L.left, 60); g.fight.burst('heal', L.m.pos.map((c, i) => c + L.m.up[i] * L.spec.size), [1, 0.8, 0.45], 0.8); g.bus.emit('pet', { fed: L.fed, pos: L.m.pos, spec: L.spec, stays: L.fed >= NEED });
     if (L.fed >= NEED) { const M = g.place.memory.pets || (g.place.memory.pets = {}); L.own = M[L.d.o.d.id] = { spec: L.spec.id, at: Date.now() / 1000 + 240, has: null }; L.left = 1e9; g.face.tell('It stays with you'); g.save(); }
   }

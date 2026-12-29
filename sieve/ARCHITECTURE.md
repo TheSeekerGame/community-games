@@ -165,6 +165,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `guild` | `{ kind }` join, give or news of one's own guild (game/guild.js). Its notices carry `guild: 1`, so the playtest leaves their names out |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |
+| `gained` `tally` `trip-home` `home-go` `home-cut` `home-gone` `fight-shatter` | the list of what one gathers, the summary of a trip, the way back, a beast that comes apart: `COMBAT.md`, Death |
 | `fight-armed` `fight-eased` | `{ pos }` something hostile is near, so the hands fight; nothing is any more. Fighting: `COMBAT.md`; all of these come from `game/fight.js` `said()`; what is shown of it `ui/fight.js`, placed by `face.js _fight()`; the page `ui/arsenal.js`, its signs `ui/arms-signs.js` |
 | `fight-rouse` `fight-wind` | `{ by, pos }` a beast has seen one; `{ by, move }` it is about to do that |
 | `fight-swing` `fight-fire` | `{ by, pos, size }` it struck; `{ by, S, pos }` a shot of anybody's sets off |

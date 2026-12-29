@@ -29,7 +29,7 @@ export class Pocket {
   }
   // one of them back into the satchel, wherever it was, with what it has gathered
   home({ d, w, here }, said) {
-    const g = this.g, B = g.place?.parts.build, o = here && B?.L.find((x) => x.d === d), plot = o?.plot || new Plot(d); if (!o) run(plot, Math.min(4 * 3600, Math.max(0, Date.now() / 1000 - (d.at || 0)))); const p = d.p[0], it = p && offered(p); if (it) { const x = take(p, it.count); g.work.keep(x); g.face.tell(`${x.name} +${x.count}`); g.bus.emit('gather', { item: x, spec: null, world: g.body?.world, first: false }); } else if (said) g.face.tell('Small collector taken back');
+    const g = this.g, B = g.place?.parts.build, o = here && B?.L.find((x) => x.d === d), plot = o?.plot || new Plot(d); if (!o) run(plot, Math.min(4 * 3600, Math.max(0, Date.now() / 1000 - (d.at || 0)))); const p = d.p[0], it = p && offered(p); if (it) { const x = take(p, it.count); g.work.keep(x); g.face.gain(x, x.count); g.bus.emit('gather', { item: x, spec: null, world: g.body?.world, first: false }); } else if (said) g.face.tell('Small collector taken back');
     if (o) { g.bus.emit('piece', { kind: 'pocket', matter: d.mats[0]?.kind, pos: o.o, on: false }); B.close(o); } else { const i = w.built.indexOf(d); if (i >= 0) w.built.splice(i, 1); } if (said) { g.acts.act('reach', 0.8); g.save(); } return true;
   }
   // E on one: what is in it; an empty one comes along

@@ -10,7 +10,6 @@ import { norm, len } from '../core/math.js';
 import { far } from '../life/creature-move.js';
 import { rosterOf, dangerOf } from './genome.js';
 import { Beast, ELITES } from './beast.js';
-import { word } from '../craft/matter.js';
 import { beastItem } from './matter.js';
 
 const SIZE = 100, SLOT = 240, SEE = 170, LOSE = 230, MOST = [18, 32], HERDS = [6, 12], LONE = [40, 18], DAY = .85, NIGHT = 1;      // two numbers: by day and by night, or on foot and on the hoverbike
@@ -66,7 +65,7 @@ export class Wild {
   fell(b) { const L = this.live.get(b.cell); if (L && --L.n <= 0) this.done[b.cell] = this.F.g.t + 900; }
   calm() { for (const b of this.F.actors) if (b.side === 'wild') b.gone = true; for (const k of this.live.keys()) this.done[k] = this.F.g.t + 90; this.live.clear(); }
   lootOf(b) { const s = b.spec, r = this.F.r, L = [], have = this.F.shots.length; if (r.chance(s.cls === 'mighty' ? 1 : b.elite ? .8 : have < 2 ? .9 : { small: .22, medium: .4, large: .65 }[s.cls])) L.push({ kind: 'shot', shot: { ...s.shot, power: Math.round(s.shot.power * (1 + .14 * (s.level - 1)) * (b.elite ? 1.2 : 1) * 20) / 20, traits: s.shot.traits.slice(), mods: [null, null, null] } }); if (r.chance({ small: .5, medium: .8, large: 1, mighty: 1 }[s.cls])) L.push({ kind: 'matter', spec: s, fine: s.cls === 'large' || s.cls === 'mighty' || !!b.elite, n: { small: 1, medium: 2, large: 4, mighty: 12 }[s.cls], color: s.colors.glow }); return L; }
-  take(L) { if (L.kind === 'shot') return this.F.take(L.shot); const g = this.F.g, it = beastItem(L.spec.hide, L.fine, L.n, { n: this.world.n, sun: this.world.sun }), top = Object.entries(it.props).reduce((a, x) => (x[1] > a[1] ? x : a)); if (!g.work?.keep(it)) { g.face?.tell('Satchel full'); return; } g.face?.tell(`${it.name}, ${word(top[0])} ${top[1]} +${L.n}`); this.F.said('matter', { name: it.name, n: L.n, spec: L.spec, item: it }); }
+  take(L) { if (L.kind === 'shot') return this.F.take(L.shot); const g = this.F.g, it = beastItem(L.spec.hide, L.fine, L.n, { n: this.world.n, sun: this.world.sun }); if (!g.work?.keep(it)) return; g.face?.gain(it, L.n); this.F.said('matter', { name: it.name, n: L.n, spec: L.spec, item: it }); }
   dispose() { for (const b of this.F.actors) if (b.side === 'wild') b.dispose(); this.live.clear(); }
 }
 const hashOf = (k) => { let h = 7; const s = String(k); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193); return h; };

@@ -189,7 +189,7 @@ export class Pipeline {
     const bl = this.blur.uniforms, down = (src, dst, th) => { bl.tIn.value = src.texture; bl.uPx.value.set(1 / src.width, 1 / src.height); bl.uThresh.value = th; this._full(this.blur, dst); };
     down(B, this.b1, 1.1 / Math.max(0.05, this.look.uExp.value)); down(this.b1, this.b2, 0); down(this.b2, this.b3, 0);
     const p = this.look; p.tIn.value = B.texture; p.tB1.value = this.b1.texture; p.tB2.value = this.b2.texture; p.tB3.value = this.b3.texture;
-    if (D) { D.show(); D.after(); } else this._full(this.post, null);
+    if (D) { D.show(); D.after(); } else this._full(this.post, null); this.over?.(r);      // over: what stands on the glass (gfx/showcase.js)
   }
   _shadow(scene) {
     const on = this.shadows && casters.size > 0 && U.uSunCol.value.y > 0.004; U.uShadowOn.value = on ? 1 : 0; if (!on) return;

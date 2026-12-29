@@ -6,6 +6,7 @@
 import { NAME } from '../essence/tones.js';
 
 export const HINT = {
+  carry: 'What you carry is safe in the ship and in a dome.',
   ring: 'Hold E to gather. Let go as the ring closes.', steep: 'The closer your timing, the better the quality.', mix: 'Two things in one brew make a third.', cast: 'Cast, and wait until the float goes under.',
   drink: 'Look out of the window.', ringed: 'What you drink changes what you see and can do.', invite: 'Companions can come outside with you.', companion: 'Companions can come outside with you.', fold: 'Hold Space to travel faster.', chart: 'Pick any star on the chart to go there.',
   space: 'Point at any star and press E to go there.', cabin: 'What you find is used here, aboard.', back: 'The door is still open.',

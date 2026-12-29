@@ -12,6 +12,8 @@
 import { el, veil } from './dom.js';
 import { Nav, focusables } from './nav.js';
 import { Hud } from './hud.js';
+import { Feed } from './feed.js';
+import { Tally } from './tally.js';
 import { Touch } from './touch.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { useWords } from './text.js';
@@ -44,7 +46,7 @@ export class UI {
     this.settings = loadSettings(); this.root = el('div', 'ui', root); this.nav = new Nav(this);
     if (words) useWords(words); else import('./words.js').then(useWords).catch(() => {});       // the writer's, when it is there
     this.touchscreen = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
-    this.hud = new Hud(this); this.touch = new Touch(this); this.shade = el('canvas', 'shade', this.root); this.shade.setAttribute('aria-hidden', 'true'); this.stage = el('div', 'stage', this.root);
+    this.hud = new Hud(this); this.touch = new Touch(this); this.shade = el('canvas', 'shade', this.root); this.shade.setAttribute('aria-hidden', 'true'); this.stage = el('div', 'stage', this.root); this.feed = new Feed(this); this.tally = new Tally(this); this.show = null;      // show: gfx/showcase.js, when there is a picture to show things over
     addEventListener('keydown', (e) => this._down(e), true); addEventListener('keyup', (e) => this.nav.up(e), true); addEventListener('blur', () => this.nav.up({ code: 'Enter' })); addEventListener('resize', () => this.resize());
     addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') this.root.classList.remove('bykeys'); }, { passive: true });
     addEventListener('touchstart', () => { if (!this.touchscreen) { this.touchscreen = true; this.resize(); } }, { passive: true, once: true });
@@ -52,7 +54,7 @@ export class UI {
     this.resize(); document.fonts?.ready?.then(() => this.resize(true));
     Promise.all(["30px 'Tektur Pixel 30'", "10px 'Seeker Pixel'"].map((f) => document.fonts?.load(f))).then(() => { this.fonts = true; this.resize(true); }).catch(() => {});
   }
-  get busy() { return !!this.win; }
+  get busy() { return !!this.win || !!this.tally?.holds; }
   icon(item) { let c = null; try { c = this.iconOf?.(item); } catch { c = null; } if (!c) return itemIcon(item); const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); o.className = 'px'; o.style.width = `calc(var(--u) * ${o.width})`; o.style.height = `calc(var(--u) * ${o.height})`; return o; }
   headOf(token) { return headOf(this, token); }
   source(name, f) { this.sources[name] = f; return this; }
@@ -66,7 +68,7 @@ export class UI {
     const tall = h > w * 1.05, W1 = tall ? 270 : 500, H1 = tall ? 560 : 280; while (k > Math.ceil(dpr) && (w * dpr / k < W1 || h * dpr / k < H1)) k--;      // never so large that a window no longer fits
     const u = k / dpr, W = Math.floor(w / u), H = Math.floor(h / u); if (!force && u === this.u && W === this.W && H === this.H && this.touchscreen === this._ts) return;
     this.u = u; this.W = W; this.H = H; this._ts = this.touchscreen; doc.style.setProperty('--u', `${u}px`); doc.style.fontSize = `${u * 10}px`;
-    this.root.style.width = `${W * u}px`; this.root.style.height = `${H * u}px`; this.root.style.left = `${Math.floor((w - W * u) / 2 * dpr) / dpr}px`;
+    this.root.style.width = `${W * u}px`; this.root.style.height = `${H * u}px`; this.left = Math.floor((w - W * u) / 2 * dpr) / dpr; this.root.style.left = `${this.left}px`;
     this.tall = H > W * 1.05; const c = this.root.classList; c.toggle('tall', this.tall); c.toggle('low', !this.tall && H < 330); c.toggle('slim', !this.tall && W < 620); c.toggle('thin', !this.tall && W < 560); c.toggle('glass', this.touchscreen); c.toggle('calm', this.calm);
     this.root.style.setProperty('--pad', `${Math.max(0, Math.floor((W - 700) / 2)) / 10}rem`);          // on a very wide screen a window keeps together
     this._cursor(); this.hud.resize(); this.touch.resize(); if (this.win) this.reopen();
@@ -105,6 +107,6 @@ export class UI {
   update(dt, t = this.t + dt, own = false) {
     if (!own) this._at = performance.now(); this.t = t;
     if (this._later && --this._later === 0) this.resize(true); if (this.win) { this.nav.poll(performance.now() / 1000); this.win?.update?.(dt, t); } else if (this.hud.speech.cur || this.hud.turned.s) this.nav.hushPad();
-    this.hud.update(dt, t); this.touch.update(dt, t);
+    this.hud.update(dt, t); this.touch.update(dt, t); if (!own) { this.show?.begin(); this.tally.update(dt); this.feed.update(dt); }
   }
 }

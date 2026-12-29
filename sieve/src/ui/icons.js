@@ -11,12 +11,12 @@ import { upOf } from '../craft/refine.js';
 import { Pix, ramp, pick, bayer, srgb, size as sized } from './pix.js';
 
 const TAU = Math.PI * 2, S = 24;
-function coloursOf(it) {                                        // linear a, b, glow, bark for a thing, from what the game knows of it
+export function coloursOf(it) {                                        // linear a, b, glow, bark for a thing, from what the game knows of it
   const r = ranked(it.chord || [1, 0, 0, 0, 0, 0, 0, 0]), t0 = TINT[r[0] ?? STILL], t1 = TINT[r[1] ?? r[0] ?? STILL], c = it.colors || {};
   const near = (x, t, k) => (x ? mix(x, t, k) : t);
   return { a: near(c.a || c.body, t0, it.medium ? 0.25 : 0.55), b: near(c.b || c.belly, t1, it.medium ? 0.15 : 0.4), glow: near(c.glow, t0, 0.3), bark: c.bark || hex('#4A4A44'), tint: it.tint || null };
 }
-const lighter = (c) => { const l = toLab(c)[0]; return l < 0.5 ? shift(c, { l: 0.5 - l }) : c; };          // dark bark still has to be seen on the dark
+export const lighter = (c) => { const l = toLab(c)[0]; return l < 0.5 ? shift(c, { l: 0.5 - l }) : c; };          // dark bark still has to be seen on the dark
 const KIND = {
   flower(P, r, C) {
     const A = ramp(C.a), B = ramp(C.b), G = ramp(C.glow), st = ramp(mix(C.bark, hex('#55694A'), 0.6)), cx = 12 + r.int(-1, 1), cy = 8, bend = r.range(-2, 2), form = r.int(0, 3), n = r.int(5, 8), sp = r.next() * TAU;

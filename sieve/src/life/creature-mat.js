@@ -96,3 +96,7 @@ export function lightGeometry(L, color) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aAt', new THREE.BufferAttribute(at, 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setIndex(idx);
   return g;
 }
+
+// what is left of one: the same markings on pieces that lie still, hollow, a last trace of its light inside (fight/remains.js). aB: where a point was in the living body
+export const huskMat = ({ size, mark, pat, inner }) => lit({ name: 'husk', wrap: 0.2, doubleSide: true, fade: [-2, -1, 185, 220], uniforms: { uSize: { value: size }, uMark: { value: new THREE.Vector4(...mark) }, uPat: { value: new THREE.Vector4(...pat) }, uInner: { value: new THREE.Vector3(...inner) } },
+  extra: { parsV: `attribute vec4 aSkin; attribute vec3 aB; uniform float uSize; uniform vec4 uMark, uPat; ${VARY}`, parsF: `uniform vec3 uInner; ${VARY}`, vert: 'vI1 = vec4(0.3, 0.0, 0.0, 0.42); vI2 = uMark; vI3 = uPat; vSkin = vec4(min(aSkin.x, 0.6), aSkin.yzw); vB = aB / uSize;', frag: `${FRAG} if (!gl_FrontFacing) { alb = mix(alb * 0.3, uInner, 0.3); glow = 0.16; }` } });

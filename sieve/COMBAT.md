@@ -48,7 +48,16 @@ Health 100, back by itself after 6 s without a hit. Blows 10, 12, 22. Beasts: sm
 
 ## Death
 
-- `_down()`: the picture fades, one wakes in the ship at the coffee machine with full health. Half of each material gathered since one last left the ship (or a dome) is lost (`_lose()`, `pack` in the save); a single piece is never lost. Shots, forms, gear and what is aboard stay (the user's decision, 2026-12-28).
+- One trip is `src/game/trip.js`: from the ramp or the door of a dome until one is back in either. What was gathered on it is carried (`carried()`), and is safe the moment one is home: in the ship, in the seat, or in a dome (`g.housed`). Test: `dev/trip.test.mjs`.
+- `_down()` in `game/fight.js`: all goes black; half of each material carried is lost (`trip.lose()`, saved at once), a single piece never. Shots, forms, gear and what is aboard stay (the user's decision, 2026-12-28). On the black it stands what was lost (`ui/tally.js`, kind `lost`); it waits for a key, the game reads none meanwhile (`ui.busy`), then one wakes in the ship with full health.
+- Home with something: the same page, kind `home`, over a dimmed picture; it goes by itself, any key hurries it, one can walk meanwhile. A handful from beside the door (under a minute, three kinds or fewer, nothing new) is only said in the list. Events: `trip-home { rows, won, t, kills, where }`, `tally { what: 'rise' | 'burn' | 'drop', i, fresh, kind }`.
+- The way back (hold T; the map uses the same, `trip.homeward(h)`) takes 2.4 s. A hit breaks it off, and the key has to be let go first. Events `home-go`, `home-cut`, `home-gone`.
+
+## What is left, and what comes out
+
+- A beast comes apart a moment after the last blow (`BREAKS` in `beasts/beast.js`, event `fight-shatter`). `src/fight/remains.js` cuts its skin into 2 to 18 pieces, once for each kind; they fall, and then lie as one still mesh with one cheap material (`huskMat`). Nothing runs for it. Records `{ s, p, f, k, r }` are kept with the world (`memory.remains`, the last 90), meshes only within 190 m (56 at most), and they are laid out again exactly the same.
+- `src/fight/loot.js`: what it leaves leaps out as a small body of its own, lies a second and flies to the hand. The bodies are `src/craft/pieces.js` (`pieceOf(item)`), the same ones as in the list and the summaries, drawn over the finished picture by `src/gfx/showcase.js`.
+- `src/ui/feed.js`: the list at the right, for everything gathered (`face.gain(item, n)`), new weapons too.
 
 ## Hands and the bar (2026-12-28, after the user's first play)
 

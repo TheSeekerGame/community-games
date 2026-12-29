@@ -1,7 +1,7 @@
 // What things are made of, and how hard they are to take. Pure rules over species (essence/ecology.js) and items.
 //
 //   PROPS                      what a material can be: hard, light, springy, live (it carries a charge), clear. Each 0..5
-//   word(prop)                 what it is called on the screen: `live` reads as alive, so it is `electric` there
+//   word(prop)                 what it is called on the screen: `live` reads as alive, so it is `electric` there, and `springy` is `elastic`, a word most languages have
 //   kindOf(spec)               what one gets from it: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp ...
 //   propsOf(spec | item)       -> { hard, light, springy, live, clear }, whole numbers. The same species, always the same
 //   bandOf(spec)               0 by hand, 1..4 bands: how hard it is. A tool with as many bands or more can take it
@@ -11,7 +11,7 @@ import { clamp } from '../core/math.js';
 import { mix, shift } from '../core/color.js';
 import { unit, hash2 } from '../core/hash.js';
 
-export const PROPS = ['hard', 'light', 'springy', 'live', 'clear'], word = (p) => (p === 'live' ? 'electric' : p);
+export const PROPS = ['hard', 'light', 'springy', 'live', 'clear'], word = (p) => (p === 'live' ? 'electric' : p === 'springy' ? 'elastic' : p);
 //               hard light springy live clear
 const BASE = {
   wood: [1.2, 2, 2.7, 0, 0], heart: [3.1, 1, 2.2, 0.8, 0], stone: [3.5, 0, 0, 0.2, 0], crystal: [3.3, 1, 0, 2.6, 3.4], metal: [4, 1, 1, 2.8, 0], fibre: [0, 3.6, 3, 0, 0.3],

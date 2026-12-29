@@ -9,7 +9,14 @@ tools open what could not be taken before; everything shown, not told; it all lo
 
 - **Hands**: flowers, caps, reeds, small bushes come with one short press.
 - **The cutter**: hold the key and a thin beam runs from the tool to a tree, a stone, a vein of metal, a crystal. A bright **seam** wanders
-  over the thing. Keep the beam on the seam and it goes much faster and gives more. Then a tree comes down; a stone falls apart. The pieces fly to you.
+  over it, and keeping the beam on it goes faster and gives more. Then a tree comes down; a stone falls apart. The pieces fly to you.
+- **From close up**: large and rare things have **cut lines**, one to four, and the picture comes near them (made by antoni-minkiewicz). Aim along the line; each is graded rough (pieces x0.95), clean
+  (1.2) or perfect (1.5), and a sure hand is quicker. Letting go rests, and what is cut stays cut; R (pad: left, touch: a button) starts the line again. If all of it was perfect the thing glows for a breath, then falls apart.
+  *Where the border lies* (`craft/cut.js` `wayOf`): ore, crystals of a metre and more, trees of 20 m and more (one in twenty at the first landing), giants, and every rare matter: rich veins, fallen stars, what lies deep in
+  caves and seas. Loose and plain stone, ordinary trees and small crystals are cut by the hundred on the way to something else, so they stay one press and the picture does not move. The cutter one sets out with
+  knows no lines: they come with the first tool one has made, and the first metal is the first of them. Each level the cutter has to spare past the first takes a line away, and three levels above a common thing it is cut from
+  where one stands again and never comes apart worse than clean (1.2 to 1.5): what has become routine is quick, what is rare keeps its moment, always. The mark of a thing with lines has a small wave under its bands.
+  While something hostile is near, or a weapon is out, everything is cut the simple way; an attack brings the picture back at once. Settings > Mining > Large and rare things: up close, or simple, which is the old way for all of them.
 - **Bands** show how hard a thing is: 1 to 4 short lines, on the thing's mark and on the tool itself. Too few on the tool: the beam **glances off**
   in sparks with a dull sound, the thing's upper lines blink, nothing else. No words.
 - **The scanner** (F): a wave runs out over the ground, and what can be taken near you shows its mark for a while; what fits an empty place comes first.
@@ -26,7 +33,7 @@ tools open what could not be taken before; everything shown, not told; it all lo
   is the engine: E there opens the ship's page.
 
 ## Rules, done: `src/craft/matter.js` `plans.js` `bench.js` (read their headers), `dev/craft.test.mjs`
-Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear. On the screen `live` is called electric (`word()` in matter.js); a place that every metal or crystal fits names only the kind (`wanted()` in uses.js).
+Kinds: wood, heart (of a giant), stone, metal, crystal, fibre, flower, fungus, kelp, fish. Properties 0..5: hard, light, springy, live, clear. On the screen `live` is called electric and `springy` elastic (`word()` in matter.js); a place that every metal or crystal fits names only the kind (`wanted()` in uses.js).
 Starting gear: a cutter of 1 band, a scanner of level 1, a dim lamp. Plans now: cutter, rod, lamp, scanner, boots, wing; vehicles `bike`, `scooter`;
 parts of the ship `drive` (flies faster), `jets` (climbs, brakes, turns, lands faster). A plan may come from another: `idea: { made }`.
 The satchel has no end: a limit only got in the way. There is no storage aboard; what an older journey kept there is carried (`Work._oneBag()`).
@@ -80,6 +87,7 @@ Whoever gives a visiting animal a plant three times keeps it. No goal and no mes
 |---|---|
 | `cut-start` `cut-stop` | `{ pos, spec, band, tool }`; `{ done }` the beam goes on, or off |
 | `cut` | every frame while it runs: `{ pos, seam:[x,y,z], on: bool (the beam is on the seam), k: 0..1 how far, spec }` |
+| `cut-grade` | `{ grade 0..2, i, n, pos, last, fine }` after every line, from close up only; fine: the last one, and all were perfect |
 | `cut-glance` | `{ pos, band, tool }` too hard: several times a second while held |
 | `felled` | `{ pos, spec, size, item, n }` it is down, or apart |
 | `picked` | `{ pos, item }` taken by hand |
@@ -93,7 +101,7 @@ Whoever gives a visiting animal a plant three times keeps it. No goal and no mes
 ```
 toolGeometry(gear) -> { geometry, tip:[x,y,z], grip:[x,y,z], length }     any plan's thing, from its parts: their tints are its colours, their kinds its
    materials, its seed its shape. Bands glow on a cutter as that many short lines. parts: [] is the old worn one. Used in the hand, by the analyser and the shelf
-new CutView({ stage, bus, planet, body }) .setTool(gear) .show(bool) .beam({ from, to, on, k } | null) .glance(pos) .fell(hit, dir) .pick(hit) .light .update(dt, t, player) .dispose()
+new CutView({ stage, bus, planet, body }) .setTool(gear) .show(bool) .beam({ from, to, on, k, close, eye } | null) .glance(pos) .lineDone(grade) .fell(hit, dir, job, fine) .pick(hit) .light .update(dt, t, player) .dispose()
    fell: a tree tips over, slowly, along dir, and comes apart in dust and light when it meets the ground; a stone or crystal cracks and falls into pieces; then
    the pieces (few, pretty, in the thing's own colours) fly into the satchel
 ```

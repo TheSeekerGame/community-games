@@ -4,9 +4,11 @@
 //   guild.on      somebody has said yes      guild.can      may one come here at all: it takes a better engine
 //   guild.bonus('engine' | 'map' | 'hull')    guild.near: the artefact beside the ship, or null; guild.ahead: the same, while the nose points at it      guild.page() for ui.open('guild')
 import { kept, keep } from '../core/keep.js';
-import { artefacts, season, count, sound, worth, standing, solo, guildName, whoName, tint, dayOf, TINTS, SIGNS, LOAD, MOST, HOLDOUT, LENGTH, BONUS } from '../guild/rules.js';
+import { artefacts, season, count, sound, worth, standing, solo, guildName, whoName, tint, dayOf, TINTS, SIGNS, LOAD, MOST, HOLDOUT, LENGTH } from '../guild/rules.js';
 import { propsOf } from '../craft/matter.js';
 import { signRows } from '../guild/sign.js';
+// what holding one gives, for the page: the rules (guild/rules.js) only know the keys
+const SAYS = { engine: 'twice as fast between stars', map: 'the map shows rich rocks and caves farther away', hull: 'your ship glows in your color' };
 export const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://nostr.mom', 'wss://relay.nostr.net', 'wss://relay.damus.io', 'wss://offchain.pub'];
 const ME = 'sieve.guild', HEARD = 'sieve.guild.heard', secs = () => Math.floor(Date.now() / 1000), any = (n) => Math.floor(Math.random() * n), ABC = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const here = () => { try { const u = new URL(location.href), r = u.searchParams.get('relays'); return r && /^(localhost|127\.0\.0\.1)$/.test(u.hostname) ? r.split(',') : RELAYS; } catch { return RELAYS; } };      // another relay only for tests on one's own computer
@@ -88,17 +90,17 @@ export class Guild {
   }
   // the season before: who held longest in all. Whoever gave for it keeps its sign for good
   crown() {
-    const n = this.S.n - 1; if (n < 1 || this.me.crowned === n || !this.st.ready) return; const P = count([...this.heard.values()], secs(), n), first = standing(P)[0]; this.me.crowned = n; const w = first && P.news.some((x) => x.what === 'give' && x.guild === first.id && x.pk === this.pk); if (w) { (this.me.won = this.me.won || []).push({ n, name: first.guild.name, sign: first.guild.sign, tint: first.guild.tint }); this.g.bus.emit('notice', { guild: 1, text: `Your guild won season ${n}. Its sign is on your ship` }); this.look = ''; } else if (first) this.g.bus.emit('notice', { guild: 1, text: `${first.guild.name} won season ${n}. New artefacts are here` }); this.store();
+    const n = this.S.n - 1; if (n < 1 || this.me.crowned === n || !this.st.ready) return; const P = count([...this.heard.values()], secs(), n), first = standing(P)[0]; this.me.crowned = n; const w = first && P.news.some((x) => x.what === 'give' && x.guild === first.id && x.pk === this.pk); if (w) { (this.me.won = this.me.won || []).push({ n, name: first.guild.name, sign: first.guild.sign, tint: first.guild.tint }); this.g.bus.emit('notice', { guild: 1, text: `Your guild won season ${n}. Its sign is on your ship` }); this.look = ''; } else if (first) this.g.bus.emit('notice', { guild: 1, text: `${first.guild.name} won season ${n}. New artifacts are here` }); this.store();
   }
 
   // ---- the page
   page() {
     const g = this.g, now = secs(), se = season(now); if (this.on) this.count(); const S = this.S, me = this.mine, G = me ? S.guilds.get(me) : null, pts = (i, id) => Math.round(S?.points[i].get(id) || 0);
     const list = this.list.map((a) => { const h = S?.held[a.i] || null, over = h ? [...S.over[a.i]].sort((x, y) => x[1] - y[1])[0] : null, ours = !!h && h.guild === me, left = over ? hours(Math.max(0, over[1] + HOLDOUT - now)) : ''; const best = h ? pts(a.i, h.guild) : 0, own = me ? pts(a.i, me) : 0;
-      return { i: a.i, name: a.name, prop: a.prop, says: BONUS[a.bonus], tint: this.tintOf(a.i), sign: h ? S.guilds.get(h.guild)?.sign : null, holder: h ? (ours ? 'You hold it' : `Held by ${this.nameOf(h.guild)}`) : this.on ? 'Nobody holds it' : '', ours, points: best, own, state: !over ? '' : over[0] === me ? `Yours in ${left} if you stay ahead` : ours ? `${this.nameOf(over[0])} takes it in ${left}` : `${this.nameOf(over[0])} takes it in ${left}`, danger: ours && !!over, far: g.deep.distTo(-1 - a.i), here: this.near?.i === a.i }; });
+      return { i: a.i, name: a.name, prop: a.prop, says: SAYS[a.bonus], tint: this.tintOf(a.i), sign: h ? S.guilds.get(h.guild)?.sign : null, holder: h ? (ours ? 'You hold it' : `Held by ${this.nameOf(h.guild)}`) : this.on ? 'Nobody holds it' : '', ours, points: best, own, state: !over ? '' : over[0] === me ? `Yours in ${left} if you stay ahead` : ours ? `${this.nameOf(over[0])} takes it in ${left}` : `${this.nameOf(over[0])} takes it in ${left}`, danger: ours && !!over, far: g.deep.distTo(-1 - a.i), here: this.near?.i === a.i }; });
     return { on: this.on, joined: !!this.me.said, line: !this.on ? '' : this.st.ready ? '' : this.st.up ? 'Reading messages' : 'No connection', season: se.n, left: Math.ceil((se.to - now) / 86400), list, given: this.given, near: this.near?.i ?? null, loads: this.near ? this.loads(this.near.i) : [], me: { name: whoName(this.me.n || this.pick.n), n: this.me.n || null }, code: this.me.code || null,
       guild: this.me.s && this.me.code ? { name: G && !G.solo ? G.name : guildName(this.me.s), tint: tint(this.me.s), sign: this.me.s[3], members: (G?.members || []).map((p) => ({ name: S.players.get(p)?.name || '', me: p === this.pk })) } : null, ranks: S ? standing(S).slice(0, 6).map((x) => ({ name: x.guild.name, tint: x.guild.tint, sign: x.guild.sign, time: hours(x.secs), me: x.id === me })) : [], news: S ? S.news.filter((x) => x.at <= now).slice(-40).reverse().map((x) => ({ text: this.line(x), ago: hours(now - x.at) })).filter((x) => x.text).slice(0, 8) : [], won: this.me.won || [],
-      canFly: g.mode === 'helm' || g.flight.landed, onJoin: (o) => this.join(o), onLeave: () => this.leave(), onGive: (i, x) => this.give(i, x), onFly: (i) => { g.ui.close(); g.goTo(-1 - i); if (g.flight.landed || g.mode !== 'helm') g.bus.emit('notice', { guild: 1, text: 'Course set. Take the helm and lift off' }); } };
+      canFly: g.mode === 'helm' || g.flight.landed, onJoin: (o) => this.join(o), onLeave: () => this.leave(), onGive: (i, x) => this.give(i, x), onFly: (i) => { g.ui.close(); g.goTo(-1 - i); if (g.flight.landed || g.mode !== 'helm') g.bus.emit('notice', { guild: 1, text: 'Target set. Sit in the pilot seat and take off' }); } };
   }
 }
 const tintMine = (q) => q.S?.guilds.get(q.mine)?.tint || (q.me.s ? tint(q.me.s) : [1, 1, 1]);

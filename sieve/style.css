@@ -147,7 +147,6 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .from { color: var(--muted); }
 .line { margin-top: .8rem !important; }
 .nature { display: flex; gap: 1.6rem; align-items: center; margin-top: 1.2rem; }
-.natures li { display: flex; gap: .5rem; margin-bottom: .3rem; color: var(--text); } .natures .much { color: var(--muted); } .natures .mark { margin-top: .1rem; }
 .place { font: 3rem/3.2rem var(--title) !important; color: var(--text); margin-left: -.1rem !important; text-wrap: balance; overflow-wrap: anywhere; }
 
 .you .left { position: relative; } .figure { display: flex; gap: .7rem; } .lines { pointer-events: auto; } .lines:focus { outline: none; } .twomarks { margin: 1.4rem 0 1rem; width: 12.1rem; } .twomarks > div { display: flex; justify-content: space-between; margin-top: .3rem; color: var(--soft); } .pairline { color: var(--text); max-width: 24rem; } .path { position: relative; height: 1.4rem; margin-top: .4rem; cursor: inherit; pointer-events: auto; touch-action: none; }
@@ -340,3 +339,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 .fine body { -webkit-font-smoothing: antialiased; font-smooth: auto; } .fine .px.smooth { image-rendering: auto; } .fine .key { line-height: 1em; } .making .fname { display: flex; flex-direction: column; align-items: flex-start; } .making .fname i { margin: 0; }
 .fine .ui { text-shadow: 0 .05rem .12rem rgba(7, 8, 12, .85), 0 0 .8rem rgba(7, 8, 12, .5); } .fine .frow, .fine .tally, .fine .win-boot { text-shadow: 0 .05rem .15rem rgba(7, 8, 12, .85); } .fine .win:not(.win-boot) { text-shadow: none; }
 .fine .hud, .fine .touch, .fine .hud .ink { text-shadow: 0 0 .1rem var(--e), 0 0 .15rem var(--e), 0 .05rem .3rem var(--e); } .fine .touch.ink .tb { text-shadow: none; }
+/* cutting from close up: the line, how well each went, and on glass a button to cut it again (ui/cutting.js) */
+.cutline { left: 0; top: 0; pointer-events: none; } .hud > .cutline { transition: opacity .12s, visibility 0s .12s; }
+.cutword { left: 0; top: 0; pointer-events: none; color: var(--text); font-size: 1.4em; text-shadow: 0 0 .15rem #07080c, 0 0 .4rem #07080c, 0 0 1rem rgba(7, 8, 12, .8); } .hud > .cutword { transition: opacity .15s, visibility 0s .15s; }
+.hud > .cutagain { left: 2.4rem; bottom: 2.4rem; display: block; pointer-events: auto; touch-action: none; min-width: 44px; min-height: 44px; padding: 0 16px; color: var(--text); background: rgba(7, 8, 12, .5); border: .1rem solid rgba(240, 242, 232, .32); border-radius: .4rem; font: inherit; } .touch.near .tb:not(.down) { opacity: .3; }
+.hud.near > .tip { text-shadow: 0 0 .2rem #07080c, 0 0 .5rem #07080c, 0 0 1rem rgba(7, 8, 12, .8); }      /* the beam is bright behind it */

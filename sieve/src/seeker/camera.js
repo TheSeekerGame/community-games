@@ -4,7 +4,8 @@ import * as THREE from '../three.js';
 import { clamp, damp, lerp, smooth } from '../core/math.js';
 const f = new THREE.Vector3(), r = new THREE.Vector3(), u = new THREE.Vector3(), t = new THREE.Vector3(), z = new THREE.Vector3(), m = new THREE.Matrix4();
 export class Eye {
-  constructor() { this.eye = [0, 0, 0]; this.q = new THREE.Quaternion(); this.dist = 4.6; this.want = 4.6; this.first = 0; this.side = 0.55; this.sit = 0; this.drift = 0; this.bob = 0; this.fov = 62; this.sway = 0; this.lead = new THREE.Vector3(); this.sm = [0, 0, 0]; this.at = [0, 0, 0]; this.free = 1; this.close = false; this.duck = this.rise = 0; this.H = [0, 0, 0]; this.B = [0, 0, 0]; this.fresh = true; }
+  constructor() { this.eye = [0, 0, 0]; this.q = new THREE.Quaternion(); this.dist = 4.6; this.want = 4.6; this.first = 0; this.side = 0.55; this.sit = 0; this.drift = 0; this.bob = 0; this.fov = 62; this.sway = 0; this.lead = new THREE.Vector3(); this.sm = [0, 0, 0]; this.at = [0, 0, 0]; this.free = 1; this.close = false; this.duck = this.rise = 0; this.H = [0, 0, 0]; this.B = [0, 0, 0]; this.fresh = true; this.nk = this.nt = 0; this.nat = [0, 0, 0]; }
+  // o.near: null | { eye }: a place close to something, for as long as it is given (game/cutting.js), o.rush: back from it in a hurry; nk: how far it is on its way there, 0..1
   // o: { firstPerson, sitting, target (bool: something held), zoom, reduce }
   update(dt, w, env, o) {
     if (o.wheel) { this.want = clamp(this.want * Math.exp(o.wheel * 0.09), 1.2, 11); if (this.want < 1.5 && o.wheel < 0) o.onFirst?.(true); }
@@ -22,6 +23,11 @@ export class Eye {
     if (d > 0.3) { const h = env.floor(E, true).h + lerp(0.45, 0.3, this.sit), l = env.level(E), need = Math.max(0, h - l); this.rise = this.rise > need ? damp(this.rise, need, 8, dt) : env.f?.surface === 'metal' ? need : 0; const k2 = Math.max(need, this.rise); if (k2 > 0) { E[0] += u.x * k2; E[1] += u.y * k2; E[2] += u.z * k2; } env.push(E, 0.3, true); }
     if (env.meet) { const B = this.B; for (let i = 0; i < 3; i++) B[i] = E[i] - u.getComponent(i) * 1.1; const k = this.duck = damp(this.duck, w.inside || d > 0.9 ? 0 : env.meet(E, B, 0.35, true) * 1.1 * smooth(0.9, 0.3, d), 14, dt); if (k > 1e-3) for (let i = 0; i < 3; i++) E[i] -= u.getComponent(i) * k; }      // under the belly one ducks
     if (o.sitting && !o.touched) { this.drift += dt * 0.012; }
+    // in and out softly at both ends, and without camera sway in one step. From one such place to the next it glides
+    { const N = o.near; this.nt = w.inside ? 0 : o.reduce ? (N ? 1 : 0) : clamp(this.nt + (N ? dt / 0.5 : -dt / (o.rush ? 0.2 : 0.5)), 0, 1); if (N) for (let i = 0; i < 3; i++) this.nat[i] = this.nk < 0.02 || o.reduce ? N.eye[i] : damp(this.nat[i], N.eye[i], 8, dt); this.nk = smooth(0, 1, this.nt); }
+    if (this.nk > 0.002) {      // past the shoulder in a bow, never through whoever stands there, and over the ground. The place itself has been looked at before (cutting.js _stand)
+      const k = this.nk, bow = 0.62 * 4 * k * (1 - k) * near; for (let i = 0; i < 3; i++) E[i] = lerp(E[i], this.nat[i], k) + r.getComponent(i) * bow; if (k < 1) { const up = Math.max(0, env.floor(E, true).h + 0.25 - env.level(E)); if (up > 0) for (let i = 0; i < 3; i++) E[i] += u.getComponent(i) * up; }
+    }
     // look a little above the shoulder line
     z.copy(f).negate(); r.crossVectors(u, z).normalize(); t.crossVectors(z, r); m.makeBasis(r, t, z); this.q.setFromRotationMatrix(m); this.fov = damp(this.fov, (o.zoom ? 18 : o.fov ?? 62) + (w.speed > 8 && !o.reduce ? 5 : 0) - this.sit * 8, o.zoom ? 6 : 3, dt);
   }

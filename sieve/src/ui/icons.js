@@ -12,15 +12,17 @@ import { shape, hasShape } from './strokes.js';
 import { Pix, ramp, pick, bayer, sift, srgb, finer, FINE, size as sized } from './pix.js';
 
 const TAU = Math.PI * 2, S = 24;
+// the petals of a flower: the colour of its name, a little fuller, or a pale one is only white so small
+export const petals = (C) => [0.55, 0.75].map((k) => shift(mix(C.b, C.glow, k), { c: 1.2, l: -0.02 }));
 export function coloursOf(it) {                                        // linear a, b, glow, bark for a thing, from what the game knows of it
   const r = ranked(it.chord || [1, 0, 0, 0, 0, 0, 0, 0]), t0 = TINT[r[0] ?? STILL], t1 = TINT[r[1] ?? r[0] ?? STILL], c = it.colors || {};
-  const near = (x, t, k) => (x ? mix(x, t, k) : t);
-  return { a: near(c.a || c.body, t0, it.medium ? 0.25 : 0.55), b: near(c.b || c.belly, t1, it.medium ? 0.15 : 0.4), glow: near(c.glow, t0, 0.3), bark: c.bark || hex('#4A4A44'), tint: it.tint || null };
+  const near = (x, t) => x || t;          // its own colours, those of its name; without any, those of its nature
+  return { a: near(c.a || c.body, t0), b: near(c.b || c.belly, t1), glow: near(c.glow, t0), bark: c.bark || hex('#4A4A44'), tint: it.tint || null };
 }
 export const lighter = (c) => { const l = toLab(c)[0]; return l < 0.5 ? shift(c, { l: 0.5 - l }) : c; };          // dark bark still has to be seen on the dark
 const KIND = {
   flower(P, r, C) {
-    const A = ramp(C.a), B = ramp(C.b), G = ramp(C.glow), st = ramp(mix(C.bark, hex('#55694A'), 0.6)), cx = 12 + r.int(-1, 1), cy = 8, bend = r.range(-2, 2), form = r.int(0, 3), n = r.int(5, 8), sp = r.next() * TAU;
+    const A = ramp(petals(C)[1]), B = ramp(C.b), G = ramp(C.glow), st = ramp(mix(C.bark, hex('#55694A'), 0.6)), cx = 12 + r.int(-1, 1), cy = 8, bend = r.range(-2, 2), form = r.int(0, 3), n = r.int(5, 8), sp = r.next() * TAU;
     for (let y = cy; y < 23; y++) { const k = (y - cy) / 15, x = cx + Math.sin(k * 2.4) * bend; P.set(x, y, pick(st, 0.55 - k * 0.2, x, y)); if (y > 17) P.set(x + 1, y, st[1]); }
     for (const [y, s] of [[17, 1], [14, -1]].slice(0, r.int(1, 2))) for (let i = 1; i < 5; i++) { const x = cx + bend * 0.8 + s * i; P.set(x, y - (i > 2 ? 2 : 1), st[3]); P.set(x, y - (i > 2 ? 1 : 0), st[2]); }
     const R = form === 1 ? 6 : 6.8;
@@ -42,7 +44,7 @@ const KIND = {
     if (r.chance(0.65)) one(r.pick([6, 18]), 12, 3.6, 4, 22); one(12, r.int(3, 6), r.range(6, 8.2), r.int(6, 8), 23);
   },
   crystal(P, r, C) {
-    const A = ramp(C.a, { lo: 0.62, hi: 0.8 }), G = ramp(C.glow), n = r.int(3, 5), list = Array.from({ length: n }, (_, i) => ({ x: 12 + (i - (n - 1) / 2) * r.range(3, 4.2), h: r.range(8, 13) + (Math.abs(i - (n - 1) / 2) < 0.8 ? 7 : 0), w: r.range(2, 3.4), t: (i - (n - 1) / 2) * r.range(0.1, 0.24) })).sort((a, b) => a.h - b.h);
+    const A = ramp(mix(C.b, C.glow, 0.6), { lo: 0.62, hi: 0.8 }), G = ramp(C.glow), n = r.int(3, 5), list = Array.from({ length: n }, (_, i) => ({ x: 12 + (i - (n - 1) / 2) * r.range(3, 4.2), h: r.range(8, 13) + (Math.abs(i - (n - 1) / 2) < 0.8 ? 7 : 0), w: r.range(2, 3.4), t: (i - (n - 1) / 2) * r.range(0.1, 0.24) })).sort((a, b) => a.h - b.h);
     for (const q of list) for (let y = 0; y < q.h; y++) { const k = y / q.h, w = q.w * (k > 0.72 ? (1 - k) / 0.28 : 0.72 + k * 0.38); for (let x = Math.floor(-w); x <= w; x++) { const X = Math.round(q.x + q.t * y + x), Y = 22 - y, f = x < -w * 0.15 ? 0.82 : x < w * 0.35 ? 0.55 : 0.24; P.set(X, Y, pick(A, f + k * 0.2 + (Math.abs(x + w * 0.15) < 0.5 ? 0.25 : 0), X, Y)); } }
     for (let x = 5; x < 20; x++) if (r.chance(0.6)) P.set(x, 22, G[0]);
   },
@@ -117,7 +119,7 @@ function upgraded(P, up) {
 const cache = new Map(); FINE.look(() => { cache.clear(); discs.clear(); });
 export function itemPix(it) {
   const up = upOf(it), seed = it.root ?? it.seed, key = `${it.kind}|${seed}|${up ? `${it.tint}|${ORDER.map((k) => up[k] || 0)}` : ''}`; let P = cache.get(key);
-  if (!P) { P = new Pix(S); (it.find && /pearl$/.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (up) upgraded(P, up); if (cache.size > 600) cache.clear(); cache.set(key, P); }
+  if (!P) { P = new Pix(S); (it.find && /pearl$/i.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (up) upgraded(P, up); if (cache.size > 600) cache.clear(); cache.set(key, P); }
   return P;
 }
 export const itemIcon = (it) => itemPix(it).canvas();

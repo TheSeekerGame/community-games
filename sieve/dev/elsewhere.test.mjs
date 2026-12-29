@@ -11,14 +11,14 @@ import { ecologyOf } from '../src/essence/ecology.js';
 import { norm, dot } from '../src/core/math.js';
 import { Rng } from '../src/core/hash.js';
 import { Elsewhere, elsewhereOf, treasureOf, drawn, SENSE } from '../src/ruins/elsewhere.js';
-import { FORMS, shapeOf, turning, flat, nameOfEcho, lineOfEcho } from '../src/ruins/shapes.js';
+import { FORMS, shapeOf, turning, flat, nameOfEcho } from '../src/ruins/shapes.js';
 Num.build(); let bad = 0; const A = (c, m) => { if (!c) { bad++; if (bad < 30) console.error('FAIL', m); process.exitCode = 1; } }, W = (n) => makeWorld(n, Num.sunOf(n));
 
 // the forms
 let most = 0; for (const f of FORMS.all) for (let s = 1; s < 30; s++) {
   const seed = s * 7919, tone = s % 8, S = shapeOf(f, seed, tone), M = turning(f, seed, s * 3.7), n = S.V.length; most = Math.max(most, S.E.length); A(S.E.length > 9 && S.E.length < 900, `${f} lines ${S.E.length}`);
   for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { let d = 0; for (let k = 0; k < 4; k++) d += M[a * 4 + k] * M[b * 4 + k]; A(Math.abs(d - (a === b ? 1 : 0)) < 1e-5, `${f} is bent, not turned`); }
-  A(S.E.every(([i, j]) => i !== j && i < n && j < n) && S.F.every((q) => q.length === 4 && q.every((i) => i < n)), `${f} points`); for (const v of S.V) { const q = flat(v, M); A(q.every((x) => Math.abs(x) < 1.8), `${f} flies apart`); } const G = drawn(S, 0.02); for (const g of [G.L, G.F]) if (g) for (const k in g.attributes) A(g.attributes[k].array.every(Number.isFinite), `${f} ${k}`); A(nameOfEcho(f, seed).length < 46 && lineOfEcho(f, seed, tone).every((l) => l.length > 9), `${f} words`);
+  A(S.E.every(([i, j]) => i !== j && i < n && j < n) && S.F.every((q) => q.length === 4 && q.every((i) => i < n)), `${f} points`); for (const v of S.V) { const q = flat(v, M); A(q.every((x) => Math.abs(x) < 1.8), `${f} flies apart`); } const G = drawn(S, 0.02); for (const g of [G.L, G.F]) if (g) for (const k in g.attributes) A(g.attributes[k].array.every(Number.isFinite), `${f} ${k}`); A(nameOfEcho(f).length < 24, `${f} words`);
 }
 
 // where they are, and that nobody has to walk far without one

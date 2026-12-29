@@ -1,0 +1,22 @@
+// The parts of the proof: file in parts/, function in it, about how long it takes (the longest begin first), what it looks at. page: it opens a page (page.mjs).
+export const PARTS = {
+  worlds: { file: 'worlds', run: 'worlds', secs: 6, about: 'numbers, names, systems, 40 worlds of all kinds, their ground, ecology, sky, weather and clock' },
+  ground: { file: 'worlds', run: 'ground', secs: 6, about: 'pieces of ground, where plants and stones stand on them, height maps, the map, the picture of a world from space' },
+  places: { file: 'places', secs: 12, about: 'landmarks, small places, works, wrecks, great ones, hard places, echoes, caves, finds, veins: where, what, how large' },
+  plants: { file: 'grown', run: 'plants', secs: 12, about: 'every kind of plant and stone, all levels, and how near turns into far' },
+  animals: { file: 'grown', run: 'animals', secs: 10, about: 'animals, fish, the singular, counters: plans and skins; how they move' },
+  beasts: { file: 'grown', run: 'beasts', secs: 14, about: 'all bodies and frames of beasts, their weapons, rosters, moves; how they walk and strike' },
+  ruins: { file: 'made', run: 'ruins', secs: 12, about: 'all landmarks, small places, works, wrecks, holds, gates, the other side, echoes, answers, scrap' },
+  caves: { file: 'made', run: 'caves', secs: 12, about: 'caves of every sort: rock, grid, ways, what grows and lives in them' },
+  bases: { file: 'made', run: 'bases', secs: 8, about: 'domes, tubes, furniture, machines, pieces, what turns, tools and vehicles, upgrades' },
+  ship: { file: 'made', run: 'ship', secs: 8, about: 'the ship inside and out, its glass, the coffee machine; the Seeker, tools in the hand, crew, artefacts' },
+  looks: { file: 'looks', run: 'looks', page: true, secs: 5, about: 'the words of all shaders and the numbers of all materials; air and light; textures of noise' },
+  rules: { file: 'rules', run: 'rules', secs: 6, about: 'natures, names, brews, making, refining, levels, potions, shots, hides, goals, guilds, building, machines' },
+  tales: { file: 'rules', run: 'tales', secs: 4, about: 'inscriptions, the letter, what the crew says, words of the interface' },
+  tables: { file: 'tables', page: true, secs: 5, about: 'every list, word, colour and piece of shader that a module gives away' },
+  sounds: { file: 'sounds', page: true, secs: 12, about: 'every drawn sound as numbers; songs, voices, what is asked of the sound card' },
+  signs: { file: 'signs', page: true, secs: 8, about: 'signs, icons, glyphs, discs in both looks' },
+  first: { file: 'play', run: 'first', page: true, secs: 30, about: 'the whole game played by somebody new: start, landing, walk, scan, windows, in the drawn look' },
+  full: { file: 'play', run: 'full', page: true, secs: 35, about: 'the whole game with everything in hand: building, a fight, a ride, windows, in the pixel look' },
+  away: { file: 'play', run: 'away', page: true, secs: 35, about: 'the whole game from sun to sun: flight, chart, fold, another world, a cave, aboard' },
+};

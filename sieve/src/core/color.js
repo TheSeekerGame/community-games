@@ -36,6 +36,14 @@ export function shift(c, { l = 0, c: k = 1, h = 0 } = {}) {
   const q = toLab(c), C = Math.hypot(q[1], q[2]) * k, H = Math.atan2(q[2], q[1]) + h;
   return fromLab([clamp01(q[0] + l), C * Math.cos(H), C * Math.sin(H)]);
 }
+// the plain word for a colour, one of twelve, as a child would say it. Names are made with it (essence/names.js)
+export function colorWord(c) {
+  const [L, a, b] = toLab(c), C = Math.hypot(a, b), h = (Math.atan2(b, a) * 57.2958 + 360) % 360;
+  if (L < 0.24 || (L < 0.32 && C < 0.04)) return 'Black'; if (C < 0.028 || (L > 0.9 && C < 0.05)) return L > 0.8 ? 'White' : 'Gray';
+  if (h < 10 || h >= 340) return L > 0.62 || (C > 0.13 && L > 0.5) ? 'Pink' : C < 0.09 ? 'Purple' : 'Red'; if (h < 46) return L > 0.74 ? (h > 30 && C > 0.06 ? 'Orange' : 'Pink') : C < 0.08 ? 'Brown' : 'Red';
+  if (h < 76) return L < 0.62 || (C < 0.08 && L < 0.78) ? 'Brown' : C < 0.04 ? 'White' : C < 0.08 && h > 70 ? 'Yellow' : 'Orange'; if (h < 110) return L < 0.6 ? 'Brown' : 'Yellow';
+  if (h < 188) return 'Green'; if (h < 288) return 'Blue'; return L > 0.72 && h > 325 ? 'Pink' : 'Purple';
+}
 export const scale = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 export const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 

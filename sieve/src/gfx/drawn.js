@@ -47,7 +47,7 @@ void main(){
   q.x *= uRes.x / uRes.y * 0.72; c *= 1.0 - uVig * 0.6 * smoothstep(0.2, 1.15, dot(q, q) * 2.0); c = mix(c, uFadeCol, uFade);
   c += (bayer8(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
-const SOFT = `precision highp float; varying vec2 vUv; uniform sampler2D tIn; uniform vec2 uRes; float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
+const SOFT = `precision highp float; varying vec2 vUv; uniform float uLast; uniform sampler2D tIn; uniform vec2 uRes; float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main(){
   vec2 p = 1.0 / uRes; vec3 m = texture2D(tIn, vUv).rgb, A = texture2D(tIn, vUv - p).rgb, B = texture2D(tIn, vUv + vec2(p.x, -p.y)).rgb, C = texture2D(tIn, vUv + vec2(-p.x, p.y)).rgb, D = texture2D(tIn, vUv + p).rgb; float a = L(A), b = L(B), c = L(C), d = L(D), e = L(m), lo = min(e, min(min(a, b), min(c, d))), hi = max(e, max(max(a, b), max(c, d)));
   #ifdef EVEN
@@ -55,7 +55,7 @@ void main(){
   #else
   float busy = 1.0;
   #endif
-  if (hi - lo < max(0.03, hi * 0.09)) { gl_FragColor = vec4(m, busy); return; }
+  if (hi - lo < max(0.03, hi * 0.09)) { gl_FragColor = vec4(m, max(busy, uLast)); return; }
   vec2 r = vec2((c + d) - (a + b), (a + c) - (b + d)); r = clamp(r / (min(abs(r.x), abs(r.y)) + max((a + b + c + d) * 0.03125, 0.0078)), -8.0, 8.0) * p;
   vec3 x = 0.5 * (texture2D(tIn, vUv - r / 6.0).rgb + texture2D(tIn, vUv + r / 6.0).rgb), y = x * 0.5 + 0.25 * (texture2D(tIn, vUv - r * 0.5).rgb + texture2D(tIn, vUv + r * 0.5).rgb); float ly = L(y); gl_FragColor = vec4(ly < lo || ly > hi ? x : y, 1.0);
 }`;
@@ -101,13 +101,14 @@ export class Drawn {
     const L = pipe.look, sm = (name, frag, uniforms) => new THREE.ShaderMaterial({ name, defines: { LEFT: CHEAPER.crisp ? 'u.a' : '1.0', ...(CHEAPER.even ? { EVEN: 1 } : {}) }, vertexShader: FS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false }), n = pipe.camera.near, f = pipe.camera.far;
     this.pipe = pipe; this.rt = null; this.was = [U.uSunCol, ...OVER].map((u) => u.value.clone()); this.tDepth = { value: null }; this.dusk = { value: 0 };
     this.draw = sm('drawn', DRAW, { tIn: L.tIn, tB1: L.tB1, tB2: L.tB2, tB3: L.tB3, tDepth: this.tDepth, tNoise: U.tNoise, uRes: L.uRes, uTan: A.uTan, uZ: { value: pipe.reversed ? new THREE.Vector2(0, 1 / n) : new THREE.Vector2(1 / n, 1 / f - 1 / n) }, uRight: A.uRight, uUpv: A.uUpv, uFwd: A.uFwd, uExp: L.uExp, uBloom: L.uBloom, uFade: L.uFade, uFadeCol: L.uFadeCol, uVig: L.uVig, uWarp: L.uWarp, uDusk: this.dusk, uAlt: A.uAlt, uSea: A.uSea, uPlanet: U.uPlanet });
-    this.soft = sm('soft', SOFT, { tIn: { value: null }, uRes: L.uRes }); this.grow = sm('grow', GROW, { tIn: { value: null }, uRes: L.uRes }); this.crisp = sm('crisp', CRISP, { tIn: { value: null }, uOut: { value: new THREE.Vector2() } });
+    // uLast: this is what the screen shows, so nothing may be seen through it
+    this.soft = sm('soft', SOFT, { tIn: { value: null }, uRes: L.uRes, uLast: { value: 0 } }); this.grow = sm('grow', GROW, { tIn: { value: null }, uRes: L.uRes }); this.crisp = sm('crisp', CRISP, { tIn: { value: null }, uOut: { value: new THREE.Vector2() } });
   }
   // by day the light is stronger than the pixels have it, and more of it comes from the sky. Put back after the picture: others read these
   before() { const k = 1 - DRAWN.dusk, W = this.was; W[0].copy(U.uSunCol.value); U.uSunCol.value.multiplyScalar(1 + (SUN - 1) * k); for (let i = 0; i < 3; i++) { W[i + 1].copy(OVER[i].value); OVER[i].value.multiplyScalar(1 + (SKY - 1) * k); } }
   after() { U.uSunCol.value.copy(this.was[0]); for (let i = 0; i < 3; i++) OVER[i].value.copy(this.was[i + 1]); }
   show() {
-    const P = this.pipe, big = P.W > P.w; if (!this.rt) { const t = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }); this.rt = t(P.w, P.h); this.soft.uniforms.tIn.value = this.rt.texture; if (big) { this.rt2 = t(P.w, P.h); this.rt3 = t(P.W, P.H); this.grow.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.tIn.value = this.rt3.texture; this.crisp.uniforms.uOut.value.set(P.W, P.H); if (CHEAPER.crisp) { this.rt3.setSize(P.w, P.h); this.crisp.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.uOut.value.set(P.w, P.h); this.grow.uniforms.tIn.value = this.rt3.texture; } } }
+    const P = this.pipe, big = P.W > P.w; this.soft.uniforms.uLast.value = big ? 0 : 1; if (!this.rt) { const t = (w, h) => new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, depthBuffer: false }); this.rt = t(P.w, P.h); this.soft.uniforms.tIn.value = this.rt.texture; if (big) { this.rt2 = t(P.w, P.h); this.rt3 = t(P.W, P.H); this.grow.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.tIn.value = this.rt3.texture; this.crisp.uniforms.uOut.value.set(P.W, P.H); if (CHEAPER.crisp) { this.rt3.setSize(P.w, P.h); this.crisp.uniforms.tIn.value = this.rt2.texture; this.crisp.uniforms.uOut.value.set(P.w, P.h); this.grow.uniforms.tIn.value = this.rt3.texture; } } }
     this.dusk.value = Math.max(DRAWN.dusk, Math.min(1, P.look.uOther.value)); this.tDepth.value = P.rtA.depthTexture; P._full(this.draw, this.rt); P._full(this.soft, big ? this.rt2 : null); if (big) { const first = CHEAPER.crisp ? this.crisp : this.grow; P._full(first, this.rt3); P._full(first === this.grow ? this.crisp : this.grow, null); }
   }
   resize() { this.rt?.dispose(); this.rt2?.dispose(); this.rt3?.dispose(); this.rt = this.rt2 = this.rt3 = null; }

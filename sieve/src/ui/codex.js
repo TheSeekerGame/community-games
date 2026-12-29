@@ -9,11 +9,9 @@ import { el, clear, button } from './dom.js';
 import { heading, footing, pages } from './frame.js';
 import { Grid } from './grid.js';
 import { worldDisc, sunDisc } from './icons.js';
-import { chordGlyph } from './glyph.js';
-import { natures } from './satchel.js';
-import { ask, cap, lean, nameOfItem } from './text.js';
+import { ask, cap, nameOfItem } from './text.js';
 import { paper } from './signs.js';
-import { toneOf, NAME } from '../essence/tones.js';
+import { toneOf } from '../essence/tones.js';
 import * as Num from '../core/numbers.js';
 import { makeWorld } from '../universe/world.js';
 import { Pix, srgb } from './pix.js';
@@ -41,17 +39,17 @@ export class Worlds {
   }
   go(n, kind, sun) { this.ui.pick(); this.d.onCourse?.(n, kind, sun); }
   acts(r, w, name) {
-    const a = el('div', 'acts', r); if (w.here) el('span', 'aside', a, 'You are here'); else if (w.course || (this.d.course && this.d.course === w.n)) button(a, 'act', 'Clear course', () => this.go(null)); else button(a, 'act', 'Set course', () => this.go(w.n, 'world', w.sun)); if (w.alsoSun) button(a, 'act', 'Set course to the star', () => this.go(w.n, 'sun'));
+    const a = el('div', 'acts', r); if (w.here) el('span', 'aside', a, 'You are here'); else if (w.course || (this.d.course && this.d.course === w.n)) button(a, 'act', 'Clear target', () => this.go(null)); else button(a, 'act', 'Set as target', () => this.go(w.n, 'world', w.sun)); if (w.alsoSun) button(a, 'act', 'Set the star as target', () => this.go(w.n, 'sun'));
     const c = button(a, 'act', 'Copy name', async () => { this.ui.pick(); c.textContent = (await copy(name)) ? 'Copied' : name; setTimeout(() => { c.textContent = 'Copy name'; }, 2200); });
   }
   show(w) {
-    if (!w) return; const g = this.genome(w), r = clear(this.right), S = this.ui.tall ? 73 : this.ui.H < 330 ? 89 : 121; el('h1', 'place', r, g.name); const m = el('div', 'nature', r); m.append(worldDisc(g, S)); const q = el('div', '', m); if (g.nature.length) natures(q, g.chord); const f = el('ul', 'facts', q); el('li', '', f, `under ${Num.nameOf(g.sun)}`); const when = typeof w.last === 'number' ? (w.last > 1e9 ? `first seen ${new Date(w.last < 1e12 ? w.last * 1000 : w.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : '') : w.last; if (w.visited === false && !w.told) el('li', '', f, 'not landed'); for (const x of [when, w.life, w.left, w.planted && `${w.planted} planted`]) if (x) el('li', '', f, x); if (w.told) el('li', '', f, 'not visited');
+    if (!w) return; const g = this.genome(w), r = clear(this.right), S = this.ui.tall ? 73 : this.ui.H < 330 ? 89 : 121; el('h1', 'place', r, g.name); const m = el('div', 'nature', r); m.append(worldDisc(g, S)); const q = el('div', '', m); const f = el('ul', 'facts', q); el('li', '', f, `Star: ${Num.nameOf(g.sun)}`); const when = typeof w.last === 'number' ? (w.last > 1e9 ? `first seen ${new Date(w.last < 1e12 ? w.last * 1000 : w.last).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}` : '') : w.last; if (w.visited === false && !w.told) el('li', '', f, 'you did not land here'); for (const x of [when, w.life, w.left, w.planted && `${w.planted} planted`]) if (x) el('li', '', f, x); if (w.told) el('li', '', f, 'not visited');
     if (w.grew) { const it = el('div', 'grew', r); it.append(this.ui.icon(w.grew)); el('span', '', it, `It grew ${nameOfItem(w.grew)}.`); } this.acts(r, w, g.name);
   }
-  sun(n) { const r = clear(this.right), t = n > 2 ? toneOf(n) : 0; el('h1', 'place', r, Num.nameOf(n)); el('p', 'line', r, `${/^[AEIOU]/.test(NAME[t]) ? 'An' : 'A'} ${NAME[t]} sun.`); const m = el('div', 'nature', r); m.append(sunDisc(t, 97)); const a = el('div', 'acts', r); button(a, 'act', 'Set course', () => this.go(n, 'sun')); }
+  sun(n) { const r = clear(this.right), t = n > 2 ? toneOf(n) : 0; el('h1', 'place', r, Num.nameOf(n)); const m = el('div', 'nature', r); m.append(sunDisc(t, 97)); const a = el('div', 'acts', r); button(a, 'act', 'Set as target', () => this.go(n, 'sun')); }
 }
 
-const ROLE = { critter: 'small, quick', grazer: 'walks slowly', stalker: 'follows', flyer: 'of the air', drifter: 'drifts', giant: 'very large', fish: 'of the water', leviathan: 'very large, under the water', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'cap', tuft: 'grass', reed: 'reed', kelp: 'ribbon', crystal: 'crystal', stone: 'stone' };
+const ROLE = { critter: 'small, fast', grazer: 'walks slowly', stalker: 'follows', flyer: 'flies', drifter: 'floats', giant: 'very large', fish: 'lives in water', leviathan: 'very large, lives in the sea', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'mushroom', tuft: 'grass', reed: 'water grass', kelp: 'water plant', crystal: 'crystal', stone: 'stone' };
 export const asThing = (s, world = null) => ({ ...s, world, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
 export class Life {
   constructor(ui, d, keep) {
@@ -60,12 +58,12 @@ export class Life {
   }
   dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
   keep() { return this.grid.sel; } move(d) { return this.grid.move(d); }
-  show(s) { const r = clear(this.right), h = el('div', 'thing', r), p = el('div', 'pic', h); p.append(this.ui.icon(s.item || asThing(s.spec, s.world))); const w = el('div', '', h); el('h3', '', w, cap(s.name || s.spec.role)); el('div', 'from', w, [ROLE[s.spec.role], s.place].filter(Boolean).join(', ')); const g = el('div', 'nature', r); g.append(chordGlyph(s.spec.chord, { size: this.ui.H < 330 || this.ui.tall ? 81 : 97, seed: s.spec.seed })); natures(g, s.spec.chord); if (s.note === 'taken') el('p', 'line', r, 'Call recorded'); }
+  show(s) { const r = clear(this.right), h = el('div', 'thing', r), p = el('div', 'pic', h); p.append(this.ui.icon(s.item || asThing(s.spec, s.world))); const w = el('div', '', h); el('h3', '', w, cap(s.name || s.spec.role)); el('div', 'from', w, [ROLE[s.spec.role], s.place].filter(Boolean).join(', ')); if (s.note === 'taken') el('p', 'line', r, 'You have its voice'); }
 }
 
 export class Words {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Words'); heading(ui, r, 'words'); this.page = pages(ui, 'words'); const body = el('div', 'body two words', r), left = el('div', 'left list', body); this.right = el('div', 'right stone', body); this.left = left;
+    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Texts'); heading(ui, r, 'words'); this.page = pages(ui, 'words'); const body = el('div', 'body two words', r), left = el('div', 'left list', body); this.right = el('div', 'right stone', body); this.left = left;
     this.letter = (d.letter || []).filter((p) => p?.lines?.length).slice().sort((a, b) => a.n - b.n); this.leaf = keep?.leaf ?? this.letter.length - 1; this.list = [...(this.letter.length ? [{ letter: true, place: 'The letter' }] : []), ...(d.remainders || [])]; this.per = ui.tall ? 8 : Math.floor((ui.H - 96) / 17); this.at = Math.min(keep?.at || 0, Math.max(0, this.list.length - 1));
     if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); this.fill(); footing(ui, r, this.letter.length > 1 ? [['A D', 'turn the page']] : []);
   }
@@ -90,14 +88,13 @@ function sketch(P, e, t, size) {
 }
 export class Elsewhere {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Elsewhere'); heading(ui, r, 'elsewhere'); this.page = pages(ui, 'elsewhere'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.echoes || []; const cols = ui.tall ? Math.floor((ui.W - 24) / 34) : Math.min(8, Math.floor((ui.W * 0.5 - 24) / 34)), rows = ui.tall ? 5 : Math.min(7, Math.floor((ui.H - 84) / 34));
+    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Strange things'); heading(ui, r, 'elsewhere'); this.page = pages(ui, 'elsewhere'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.echoes || []; const cols = ui.tall ? Math.floor((ui.W - 24) / 34) : Math.min(8, Math.floor((ui.W * 0.5 - 24) / 34)), rows = ui.tall ? 5 : Math.min(7, Math.floor((ui.H - 84) / 34));
     this.grid = new Grid(ui, left, { cols, rows, cell: 34, items: this.list, sel: keep || 0, draw: (e) => sketch(new Pix(28), e, 3, 28).canvas(), label: (e) => e.name, onSelect: (e) => this.show(e) }); if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); footing(ui, r, []); if (this.list.length) this.grid.pick(this.grid.sel);
   }
   dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
   keep() { return this.grid.sel; } move(d) { return this.grid.move(d); }
   show(e) {
-    if (!e) return; const r = clear(this.right), size = this.ui.H < 330 ? 120 : 160; el('h1', 'place', r, cap(e.name)); el('p', 'line', r, [e.place, { dawn: 'at dawn', day: 'by day', dusk: 'at dusk', night: 'at night' }[e.hour]].filter(Boolean).join(', ')); const P = new Pix(size), cv = P.canvas(); cv.classList.add('sketch'); cv.setAttribute('aria-hidden', 'true'); r.append(cv);
+    if (!e) return; const r = clear(this.right), size = this.ui.H < 330 ? 120 : 160; el('h1', 'place', r, cap(e.name)); if (e.place) el('p', 'line', r, `From ${e.place}`); const P = new Pix(size), cv = P.canvas(); cv.classList.add('sketch'); cv.setAttribute('aria-hidden', 'true'); r.append(cv);
     const t0 = performance.now(), me = this.now = {}; let last = 0; const turn = (now) => { if (this.now !== me || !cv.isConnected && now - t0 > 500) return; if (now - last > 45) { last = now; sketch(P, e, 3 + (now - t0) / 1000, size).into(cv); } requestAnimationFrame(turn); }; turn(t0);
   }
 }
-export const plainLean = lean;

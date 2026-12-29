@@ -53,7 +53,7 @@ const around = (b, c, x, y, z, k, o = {}) => ({ nose: { p: [c[0], c[1], c[2] + z
 const is = (X, v, o) => Object.assign(X, { pace: [Math.min(v * .4, .9 + .5 * Math.sqrt(X.size)), v] }, o);
 
 // four or six great thorns, no two the same way: however it falls it stands on some of them
-BODY.caltrop = { noun: 'caltrop', speed: 6, fits: ['lens', 'core', 'glands', 'spike', 'guns'], build(X) {
+BODY.caltrop = { noun: 'Star', speed: 6, fits: ['lens', 'core', 'glands', 'spike', 'guns'], build(X) {
   const H = X.size, C = X.C, c = X.r[0] < .6 ? 2 : 3, n = c * 2, R = H / (2 * Math.cos(PI / n)), y = H / 2, sp = lerp(.5, .72, X.r[1]) * (c === 2 ? 1 : .85), th0 = R * lerp(.17, .24, X.r[2]) * (c === 2 ? 1 : .82), k = R * .24; is(X, 6, { BR: R * .34, HS: k, length: R * 2, radius: R, hip: y, root: bone(X, -1, [0, y, 0]) });
   const pod = bone(X, X.root, [0, y, 0]), hub = [1, -1].map(() => bone(X, X.root, [0, y, 0])), L = [], T = roller(Array.from({ length: n }, (_, i) => { const a = PI + (i + .5) * TAU / n; return [Math.sin(a) * R, Math.cos(a) * R]; })); X.head = pod;
   for (let i = 0; i < n; i++) { const a = PI + (i + .5) * TAU / n, g = i % 2 ? -1 : 1, p = [g * R * .16, y + Math.cos(a) * R * .06, Math.sin(a) * R * .06], t = [g * R * sp, y + Math.cos(a) * R, Math.sin(a) * R]; L.push({ b: bone(X, hub[i % 2], p, add3(t, p, -1), X1), p, t, g, d: [0, Math.cos(a), Math.sin(a)] }); }
@@ -64,7 +64,7 @@ BODY.caltrop = { noun: 'caltrop', speed: 6, fits: ['lens', 'core', 'glands', 'sp
 } };
 
 // a ball of armour while it rolls; at rest its plates stand off from what they hide
-BODY.husk = { noun: 'husk', speed: 9, fits: ['guns', 'core', 'doors', 'lens'], build(X) {
+BODY.husk = { noun: 'Ball', speed: 9, fits: ['guns', 'core', 'doors', 'lens'], build(X) {
   const H = X.size, C = X.C, n = 7 + Math.floor(X.r[0] * 3.99), R = H / 2.62, E = R * .34, gap = lerp(.12, .42, X.r[1]), y = H * .5, wx = lerp(1.25, 1.7, X.r[2]), k = R * .4, open = (d) => (d < 0 ? -1 : 1) * (gap + (PI - gap) * Math.abs(d) / PI), al = (i) => PI + (i + .5) * TAU / n; is(X, 9, { BR: R * .7, HS: k, length: R * 2.5, radius: R * 1.3, hip: y, root: bone(X, -1, [0, y, 0]) });
   const T = roller(Array.from({ length: n }, (_, i) => [Math.sin(al(i)) * R, Math.cos(al(i)) * R])), L = Array.from({ length: n }, (_, i) => { const f = open(wrap(al(i) - PI / 2)) + PI / 2, d = [0, Math.cos(f), Math.sin(f)]; return { a: al(i), d, g: E * (i % 2 ? .55 : 1.15), b: bone(X, X.root, add3([0, y, 0], d, E * (i % 2 ? .55 : 1.15)), d, X1) }; }), eye = bone(X, X.root, [0, y, 0]); X.head = eye;
   X.mounts = around(X.root, [0, y, 0], R * wx * 1.02, R * .4, R * .5, k * .7); for (const s of ['nose', 'chest']) X.mounts[s].bone = eye; X.hit = [{ bone: X.root, p: [0, y, 0], r: R * .8 }, ...[0, Math.floor(n / 2), n - 2].map((i) => ({ bone: L[i].b, p: add3([0, y, 0], L[i].d, R * 1.1), r: R * .5 }))]; lamp(X, X.root, [0, y, 0], R * 2.2, .4);
@@ -75,7 +75,7 @@ BODY.husk = { noun: 'husk', speed: 9, fits: ['guns', 'core', 'doors', 'lens'], b
 } };
 
 // a drill that is all there is of it: two halves that turn against each other, and a saddle between them that does not
-BODY.borer = { noun: 'borer', speed: 6.5, fits: ['cannon', 'quills', 'guns', 'mast', 'lens'], build(X) {
+BODY.borer = { noun: 'Drill', speed: 6.5, fits: ['cannon', 'quills', 'guns', 'mast', 'lens'], build(X) {
   const H = X.size, C = X.C, R = H * lerp(.36, .42, X.r[0]), rc = R * .56, y = R, Lf = R * lerp(3, 4.6, X.r[1]), Lb = R * lerp(1.8, 3, X.r[2]), pitch = R * lerp(.8, 1.25, X.r[3]), ka = TAU / pitch; is(X, 6.5, { BR: R * .8, HS: R * .6, length: Lf + Lb, radius: (Lf + Lb) * .5, hip: R, root: bone(X, -1, [0, y, 0]) }); const f = bone(X, X.root, [0, y, R * .3]), b = bone(X, X.root, [0, y, -R * .3]), fs = bone(X, f, [0, y, R * .3]), bs = bone(X, b, [0, y, -R * .3]); X.head = f;
   const top = R * 1.25; X.mounts = around(X.root, [0, y, 0], R * .95, top * .82, R * .6, R * .5); X.mounts.nose = { p: [0, y + top * .7, R * .55], n: [0, 0, 1], bone: X.root, k: R * .42 }; X.hit = [{ bone: X.root, p: [0, y + R * .1, 0], r: R }, { bone: f, p: [0, y, Lf * .35], r: R * .9 }, { bone: f, p: [0, y, Lf * .75], r: R * .6 }, { bone: b, p: [0, y, -Lb * .6], r: R * .8 }]; lamp(X, X.root, [0, y + top * .7, R * .6], R, .25);
   const thread = (S, bn, z0, z1, ro, hand) => { const tn = Math.abs(z1 - z0) / pitch, q = Math.max(4, Math.round(tn * (S.low ? 6 : 14))), i0 = S.idx.length, N = S.n, w = pitch * .15; for (let j = 0; j <= q; j++) { const z = lerp(z0, z1, j / q), a = hand * ka * z, r = ro(j / q), x = Math.cos(a), v = Math.sin(a); for (const [rr, dz] of [[r * .5, -w], [r, 0], [r * .5, w]]) S.v([x * rr, y + v * rr, z + dz], rr === r ? C.bone : C.dark, { gloss: .75, ao: rr === r ? 1 : .6 }, bn); } for (let j = 0; j < q; j++) { const m = N + j * 3, z = lerp(z0, z1, (j + .5) / q), a = hand * ka * z, c = [Math.cos(a) * ro(j / q) * .5, y + Math.sin(a) * ro(j / q) * .5, z]; face(S, [m, m + 3, m + 4, m + 1], c); face(S, [m + 1, m + 4, m + 5, m + 2], c); } S.facet(i0); };
@@ -86,7 +86,7 @@ BODY.borer = { noun: 'borer', speed: 6.5, fits: ['cannon', 'quills', 'guns', 'ma
 } };
 
 // a heavy head on a spring on a claw: down, then away
-BODY.spring = { noun: 'spring', speed: 7, fits: ['horns', 'spike', 'lens', 'cannon', 'jaws'], build(X) {
+BODY.spring = { noun: 'Jumper', speed: 7, fits: ['horns', 'spike', 'lens', 'cannon', 'jaws'], build(X) {
   const H = X.size, C = X.C, N = 7, y0 = H * .06, y1 = H * lerp(.62, .7, X.r[0]), rb = H * lerp(.17, .24, X.r[1]), rt = rb * lerp(.55, .85, X.r[2]), turns = lerp(3.2, 5.2, X.r[3]), two = X.r[4] > .5, k = H * lerp(.15, .19, X.r[5]), D = H * 1.5, ST = .42; is(X, 7, { BR: k, HS: k, length: H * .7, radius: H * .4, hip: H * .5, root: bone(X, -1, [0, y1, 0]) }); const foot = bone(X, -1, [0, 0, 0], [0, 1, 0], [0, 0, -1]), hy = y1 + k * .7, coil = Array.from({ length: N }, (_, i) => bone(X, -1, [0, lerp(y0, y1, i / (N - 1)), 0], [0, 1, 0], [0, 0, -1])), toes = 3 + Math.floor(X.r[6] * 2.99);
   X.mounts = around(X.root, [0, hy, 0], k * 1.1, k * .8, k * 1.5, k); X.head = X.root; X.hit = [{ bone: X.root, p: [0, hy, 0], r: k * 1.7 }, { bone: coil[4], p: [0, lerp(y0, y1, .6), 0], r: rb * 1.2 }, { bone: coil[1], p: [0, lerp(y0, y1, .2), 0], r: rb * 1.3 }]; lamp(X, X.root, [0, hy, k * 1.4], k * 1.5);
   X.parts.push((S) => { for (const o of two ? [0, PI] : [0]) { const q = Math.round(turns * (S.low ? 6 : 11)), P = []; for (let i = 0; i <= q; i++) { const u = i / q, a = u * turns * TAU + o, r = lerp(rb, rt, u) * (1 + .12 * swell(u)); P.push([Math.cos(a) * r, lerp(y0, y1, u), Math.sin(a) * r, H * (two ? .02 : .028), H * (two ? .02 : .028)]); } S.loft(P.map((p, i) => [...p, p[4], i]), { sides: S.low ? 3 : 5, side: [0, 1, 0], cap0: .3, cap1: .3, col: (u) => l3(C.bone, C.dark, .35 + .4 * u), mat: { gloss: .8 }, bone: (c, u) => { const v = clamp(u * (N - 1), 0, N - 1.001), i = Math.floor(v); return [coil[i], coil[i + 1], v - i]; } }); }
@@ -98,7 +98,7 @@ BODY.spring = { noun: 'spring', speed: 7, fits: ['horns', 'spike', 'lens', 'cann
 } };
 
 // one leg under a beam, a weight behind that swings against it
-BODY.hopper = { noun: 'hopper', speed: 8, fits: ['horns', 'jaws', 'guns', 'spike', 'cannon', 'lens'], build(X) {
+BODY.hopper = { noun: 'Jumper', speed: 8, fits: ['horns', 'jaws', 'guns', 'spike', 'cannon', 'lens'], build(X) {
   const H = X.size, C = X.C, hy = H * .7, k = H * lerp(.12, .16, X.r[0]), bl = H * lerp(.75, 1.15, X.r[1]), cw = H * lerp(.1, .15, X.r[2]), l1 = H * .4, l2 = H * .42, D = H * 1.7, ST = .4, hip = [0, hy, 0], ank = [0, H * .19, -H * .1], kn = knee(hip, ank, l1, l2, 0, 0, 1, [0, 0, 0]); is(X, 8, { BR: k, HS: k, length: bl + H * .5, radius: bl * .8, hip: hy, root: bone(X, -1, hip) });
   const th = bone(X, -1, hip, add3(kn, hip, -1), X1), sh = bone(X, -1, kn, add3(ank, kn, -1), X1), ft = bone(X, -1, ank, [0, -.19, .1], X1), t1 = bone(X, X.root, [0, hy, -k * 1.2], [0, 0, -1]), t2 = bone(X, t1, [0, hy + H * .06, -bl * .55], [0, 0, -1]), hd = bone(X, X.root, [0, hy + k * .2, k * 1.4]); X.head = hd; X.mounts = around(hd, [0, hy + k * .3, k * 1.7], k * .7, k * .9, k * 1.3, k * .85); X.mounts.top = { p: [0, hy + k * 1.1, 0], n: [0, 1, 0], bone: X.root, k }; X.mounts.rump = { p: [0, hy + H * .08, -bl], n: [0, .4, -1], bone: t2, k: cw };
   X.hit = [{ bone: X.root, p: [0, hy, 0], r: k * 1.6 }, { bone: hd, p: [0, hy, k * 2], r: k * 1.2 }, { bone: t2, p: [0, hy + H * .08, -bl], r: cw * 1.3 }, { bone: sh, p: l3(kn, ank, .4), r: k }]; lamp(X, hd, [0, hy + k * .2, k * 3.2], k * 1.3); const toe = 3;
@@ -115,7 +115,7 @@ function reach(P, b1, b2, q, hx, hy, hz, l1, l2, px, py, pz) { at(P, q, hx, hy, 
 // a limb's length between two joints
 
 // arms and nothing they belong to: a knot, and what comes out of it
-BODY.tangle = { noun: 'tangle', speed: 6, fits: ['core', 'lens', 'glands', 'lashes', 'cannon'], build(X) {
+BODY.tangle = { noun: 'Octopus', speed: 6, fits: ['core', 'lens', 'glands', 'lashes', 'cannon'], build(X) {
   const H = X.size, C = X.C, n = 7 + Math.floor(X.r[0] * 2.99), fr = 3, N = 5, R = H * lerp(.75, 1.05, X.r[1]), yk = H * lerp(.36, .48, X.r[2]), th = H * lerp(.05, .075, X.r[3]), D = H * .85, ST = .62, k = H * .14, A = []; is(X, 6, { BR: H * .3, HS: k, length: R * 1.8, radius: R, hip: yk, root: bone(X, -1, [0, yk, 0]) });
   // arm i at t: where it is (o) and where it goes (d), its tip at x, y, z
   const arm = (A, t, x, y, z, ky, kz, o, d) => { const s = 1 - t, c0 = s * s * s, c1 = 3 * s * s * t, c2 = 3 * s * t * t, c3 = t * t * t, e0 = -3 * s * s, e1 = 3 * s * s - 6 * s * t, e2 = 6 * s * t - 3 * t * t, e3 = 3 * t * t, ax = A.x * k * .5, az = A.z * k * .5 + kz, bx = A.x * R * .42 + A.tw * A.z * R * .3, by = A.h + (ky - yk) * .6, bz = A.z * R * .42 - A.tw * A.x * R * .3 + kz * .6, cx = A.free ? x * .7 : x * .82, cy = A.free ? y * .9 : y + H * A.bow, cz = A.free ? z * .5 : z * .82 + kz * .2; o[0] = c0 * ax + c1 * bx + c2 * cx + c3 * x; o[1] = c0 * ky + c1 * by + c2 * cy + c3 * y; o[2] = c0 * az + c1 * bz + c2 * cz + c3 * z; d[0] = e0 * ax + e1 * bx + e2 * cx + e3 * x; d[1] = e0 * ky + e1 * by + e2 * cy + e3 * y; d[2] = e0 * az + e1 * bz + e2 * cz + e3 * z; }, I = [0, 0, 0], J = [0, 0, 0];
@@ -129,7 +129,7 @@ BODY.tangle = { noun: 'tangle', speed: 6, fits: ['core', 'lens', 'glands', 'lash
 } };
 
 // a chain that throws one end over the other: it stands as an arch and goes as a whip
-BODY.chain = { noun: 'chain', tall: 2.3, speed: 7.5, size: [1.2, 15], fits: ['lens', 'guns', 'core', 'spike', 'glands'], build(X) {
+BODY.chain = { noun: 'Chain', tall: 2.3, speed: 7.5, size: [1.2, 15], fits: ['lens', 'guns', 'core', 'spike', 'glands'], build(X) {
   const H = X.size, C = X.C, n = 9 + 2 * Math.floor(X.r[0] * 2.99), br = H * lerp(.085, .115, X.r[1]), y0 = H * .08, L = (H - y0 - br * 1.5) * PI, D = 2 * L / PI, d = L / (n - 1), c = n >> 1, k = br * 1.75, lag = .85, px = new Float32Array(n * 2); is(X, 7.5, { BR: k, HS: k, length: D + br * 2, radius: D * .55, hip: H * .5, root: bone(X, -1, [0, H - k, 0]) });
   const shape = (u) => { let z = 0, y = 0, a = 0; px[0] = px[1] = 0; for (let j = 1; j < n; j++) { const s = (j - .5) / (n - 1), f = sm(0, 1, u * (1 + lag) - lag * s), da = PI / (n - 1) * (2 * f - 1); a += da * .5; z += Math.sin(a) * d; y += Math.cos(a) * d; a += da * .5; px[j * 2] = z; px[j * 2 + 1] = y; } px.a = a; }; shape(0); const B = []; for (let i = 0; i < n; i++) { const p = [0, y0 + px[i * 2 + 1], D / 2 + px[i * 2]], i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), t = i === 0 ? [0, 1, 0] : i === n - 1 ? [0, -1, 0] : [0, px[i1 * 2 + 1] - px[i0 * 2 + 1], px[i1 * 2] - px[i0 * 2]]; B.push({ p, t: norm(t), b: i === c ? bone(X, -1, p) : bone(X, -1, p, t, [0, t[2], -t[1]]) }); }
   const hd = B[c]; X.head = hd.b; X.mounts = around(hd.b, hd.p, k * .9, k * .7, k * 1.3, k * .8); X.hit = [{ bone: hd.b, p: hd.p, r: k * 1.4 }, ...[0, c - 3, c + 3, n - 1].map((i) => ({ bone: B[i].b, p: B[i].p, r: br * 1.8 }))]; lamp(X, hd.b, add3(hd.p, [0, 0, k * 1.2]), k * 1.5);
@@ -142,7 +142,7 @@ BODY.chain = { noun: 'chain', tall: 2.3, speed: 7.5, size: [1.2, 15], fits: ['le
 
 
 // a pool that stands up in points: they rise where it is about to go
-BODY.slick = { noun: 'slick', speed: 5, fits: ['lens', 'core', 'glands', 'quills', 'spike'], build(X) {
+BODY.slick = { noun: 'Slime', speed: 5, fits: ['lens', 'core', 'glands', 'quills', 'spike'], build(X) {
   const H = X.size, C = X.C, n = 26 + Math.floor(X.r[0] * 10), R = H * lerp(.75, 1.05, X.r[1]), ex = lerp(1, 1.4, X.r[2]), dy = H * lerp(.16, .24, X.r[3]), M = 8, dome = (r) => dy * Math.max(0, 1 - r ** 2.2), L = [], E = [], sharp = lerp(.75, 1.25, X.r[4]), am = H * .14; is(X, 5, { BR: R * .6, HS: H * .2, length: R * 2 * ex, radius: R * ex, hip: H * .35, root: bone(X, -1, [0, 0, 0]) }); X.head = X.root;
   for (let i = 0; i < M; i++) { const a = i / M * TAU; E.push({ a, b: bone(X, X.root, [Math.sin(a) * R * .8, 0, Math.cos(a) * R * .8 * ex]) }); } for (let i = 0; i < n; i++) { const r = Math.sqrt((i + .15) / n) * .9, a = i * 2.39996, x = Math.sin(a) * r * R, z = Math.cos(a) * r * R * ex, h = (H - dy) * (i ? lerp(.92, .2, Math.pow(r, .8)) * lerp(.75, 1.1, X.h(i, 2)) : 1), ln = norm([x * .45, H * .9, z * .45 / ex]); L.push({ x, z, r, h, y: dome(r) * .8, d: ln, b: bone(X, X.root, [x, dome(r) * .8, z], ln, [0, 0, -1]), w: H * lerp(.12, .075, r) * lerp(.9, 1.15, X.h(i, 3)) }); }
   X.mounts = around(X.root, [0, dy, 0], R * .7, dy * .8, R * ex * .72, H * .17); X.mounts.nose.p[1] = dy * .95; X.mounts.nose.n = [0, .25, 1]; X.hit = [{ bone: X.root, p: [0, H * .3, 0], r: R * .55 }, { bone: X.root, p: [0, H * .14, R * ex * .55], r: R * .4 }, { bone: X.root, p: [0, H * .14, -R * ex * .55], r: R * .4 }, { bone: L[0].b, p: [0, H * .7, 0], r: H * .16 }]; lamp(X, X.root, [0, dy * .8, R * ex * .7], H * .45);

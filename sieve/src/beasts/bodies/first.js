@@ -2,7 +2,7 @@
 import { BODY, bone, hull, flat, leg, base, skin, paint, lit, l3, lerp, tube, swell, TAU } from './kit.js';
 
 // a hoop with something slung in its middle that never turns over
-BODY.wheel = { noun: 'wheel', speed: 8.5, fits: ['guns', 'spike', 'lens', 'horns', 'core'], build(X) {
+BODY.wheel = { noun: 'Wheel', speed: 8.5, fits: ['guns', 'spike', 'lens', 'horns', 'core'], build(X) {
   const R = X.size * .5, C = X.C, w = R * lerp(.16, .34, X.r[0]), n = 7 + Math.floor(X.r[1] * 7), k = R * lerp(.26, .36, X.r[2]); X.BR = k; X.length = R * 2; X.radius = R; X.hip = R;
   X.root = bone(X, -1, [0, R, 0]); const rim = bone(X, X.root, [0, R, 0]), pod = bone(X, X.root, [0, R, 0]); X.pace = [2.4, 9]; X.head = pod; X.HS = k; X.mounts = { nose: { p: [0, R, k * 1.1], n: [0, 0, 1], bone: pod, k: k * .8 }, top: { p: [0, R + k * .8, 0], n: [0, 1, 0], bone: pod, k: k * .7 }, chest: { p: [0, R - k * .3, k], n: [0, -.2, 1], bone: pod, k: k * .7 }, belly: { p: [0, R - k, 0], n: [0, -1, 0], bone: pod, k: k * .7 }, left: { p: [w * 1.3, R, 0], n: [1, 0, 0], bone: pod, k: k * .6 }, right: { p: [-w * 1.3, R, 0], n: [-1, 0, 0], bone: pod, k: k * .6 } }; X.hit = [{ bone: pod, p: [0, R, 0], r: k * 1.3 }, { bone: X.root, p: [0, R * 1.7, 0], r: R * .4 }, { bone: X.root, p: [0, R * .4, 0], r: R * .45 }];
   X.parts.push((S) => {
@@ -13,7 +13,7 @@ BODY.wheel = { noun: 'wheel', speed: 8.5, fits: ['guns', 'spike', 'lens', 'horns
   X.move = (P, m) => { const a = m.act; base(P, m, X); P.turn(rim, 0, m.went / R + a.swell * 2 * m.t, 0); P.turn(pod, m.yaw * .5, m.nod * .4 + .04 * Math.sin(m.t * 2 + m.phase) + a.head, 0); };
 } };
 // a beam between two pairs of tall legs, the body hung under it like a load
-BODY.gantry = { noun: 'gantry', speed: 4.4, fits: ['cannon', 'lens', 'lashes', 'glands', 'guns'], build(X) {
+BODY.gantry = { noun: 'Bridge', speed: 4.4, fits: ['cannon', 'lens', 'lashes', 'glands', 'guns'], build(X) {
   const H = X.size, C = X.C, L = H * lerp(.7, 1.2, X.r[0]), w = H * lerp(.34, .5, X.r[1]), y = H * .92, k = H * lerp(.13, .2, X.r[2]), py = y - k * lerp(1.6, 2.6, X.r[3]); X.BR = k; X.length = L; X.radius = L * .6; X.root = bone(X, -1, [0, y, 0]); const load = bone(X, X.root, [0, y, 0], [0, -1, 0], [0, 0, 1]); X.head = load; X.HS = k;
   for (const [z, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) leg(X, { parent: X.root, hip: [s * k * .5, y, z * L * .45], foot: [s * w, z * L * .62], kind: 'stilt', r: .7, off: z * s > 0 ? 0 : .5 });
   X.mounts = { nose: { p: [0, py, k * 1.2], n: [0, 0, 1], bone: load, k }, top: { p: [0, y + k * .3, 0], n: [0, 1, 0], bone: X.root, k: k * .8 }, chest: { p: [0, py - k * .5, k * .9], n: [0, -.4, 1], bone: load, k }, belly: { p: [0, py - k, 0], n: [0, -1, 0], bone: load, k }, left: { p: [k, py, 0], n: [1, 0, 0], bone: load, k: k * .8 }, right: { p: [-k, py, 0], n: [-1, 0, 0], bone: load, k: k * .8 } }; X.hit = [{ bone: load, p: [0, py, 0], r: k * 1.5 }, { bone: X.root, p: [0, y, L * .35], r: k }, { bone: X.root, p: [0, y, -L * .35], r: k }];

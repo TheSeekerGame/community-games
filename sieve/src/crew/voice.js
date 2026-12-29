@@ -16,8 +16,8 @@
 // Lines are shown one at a time. Nothing is said twice before its pool has run out. What is said, and what
 // was seen, lives in `memory`, so companions do not repeat each other and each remembers what it was there for.
 import { Rng, hash2, hash3, hashStr } from '../core/hash.js';
-import { NAME, HAZE } from '../essence/tones.js';
-import { nameThing, nameSpecies } from '../essence/names.js';
+import { NAME, SHOWN, HAZE } from '../essence/tones.js';
+import { nameThing, nameSpecies, low } from '../essence/names.js';
 import { TEMPERS } from './voice-script.js';
 import { TRAITS } from './voice-traits.js';
 import { PLACES } from './voice-places.js';
@@ -139,7 +139,7 @@ const PLAN = {
 };
 const EVERY = { 'gate-seen': 120, 'gate-lamp': 60, 'gate-cross': 40, ghosts: 500, made: 420, sprout: 200, 'creature-leads': 500, 'creature-there': 300, 'stalker-took': 200, 'hold-seen': 600, 'hold-rim': 240, flask: 150, 'ring-short': 240, leviathan: 1500, leave: 400, orbit: 900, 'enter-air': 1100, touch: 700, splash: 900, glide: 1100, blink: 1300, ring: 700, 'ring-out': 600, 'echo-seen': 420, 'echo-recorded': 240, 'cache-open': 300, gather: 420, cast: 1500, bite: 1100, hooked: 1100, lost: 500, catch: 400, coffee: 300, 'brew-start': 1800, 'brew-done': 1100, plant: 300, 'creature-near': 420, startle: 1100, 'giant-seen': 1500, 'singular-sign': 900, 'counter-near': 300, 'counter-gone': 500, sit: 500, idle: 600, veil: 60, ramp: 2700, engine: 3600, 'sit-helm': 3600, 'stand-helm': 3600, read: 120, invite: 0 };
 // heard on the bus, never remarked on
-export const UNSAID = ['fight-armed', 'fight-eased', 'fight-drawn', 'fight-away', 'fight-rouse', 'fight-wind', 'fight-swing', 'fight-fire', 'fight-strike', 'fight-hit', 'fight-turned', 'fight-hurt', 'fight-dash', 'fight-ring-out', 'fight-shoot', 'fight-no-shot', 'fight-fell', 'fight-shatter', 'fight-stun', 'fight-mote', 'fight-shot', 'fight-shot-again', 'fight-shot-level', 'fight-matter', 'fight-form', 'fight-wear', 'fight-down', 'fight-kit', 'home-go', 'home-cut', 'home-gone', 'trip-home', 'tally', 'gained', 'ride', 'guild', 'cave', 'cave-seen', 'step', 'jump', 'giant-step', 'counter-step', 'other-tick', 'gate-knock', 'cut-start', 'cut-stop', 'cut', 'cut-glance', 'chunk', 'felled', 'picked', 'scan-out', 'scan-hold', 'scanned', 'idea', 'built', 'refined', 'machine-fed', 'star-fall', 'star-land', 'find', 'piece', 'goal', 'potion', 'potion-made', 'potion-gulp', 'potion-broke', 'mix', 'coil', 'soar', 'breach', 'counter-asks', 'counter-left', 'stalker-near', 'ring-start', 'ring-hold', 'door', 'say', 'ui-open', 'ui-close', 'ui-move', 'ui-pick', 'notice', 'gave', 'thin-air', 'cache-seen', 'unearth', 'gate-lit', 'gun-load', 'raid', 'lure', 'lure-won', 'leveled', 'core', 'pet'];
+export const UNSAID = ['fight-armed', 'fight-eased', 'fight-drawn', 'fight-away', 'fight-rouse', 'fight-wind', 'fight-swing', 'fight-fire', 'fight-strike', 'fight-hit', 'fight-turned', 'fight-hurt', 'fight-dash', 'fight-ring-out', 'fight-shoot', 'fight-no-shot', 'fight-fell', 'fight-shatter', 'fight-stun', 'fight-mote', 'fight-shot', 'fight-shot-again', 'fight-shot-level', 'fight-matter', 'fight-form', 'fight-wear', 'fight-down', 'fight-kit', 'home-go', 'home-cut', 'home-gone', 'trip-home', 'tally', 'gained', 'ride', 'guild', 'cave', 'cave-seen', 'step', 'jump', 'giant-step', 'counter-step', 'other-tick', 'gate-knock', 'cut-start', 'cut-stop', 'cut', 'cut-glance', 'cut-grade', 'chunk', 'felled', 'picked', 'scan-out', 'scan-hold', 'scanned', 'idea', 'built', 'refined', 'machine-fed', 'star-fall', 'star-land', 'find', 'piece', 'goal', 'potion', 'potion-made', 'potion-gulp', 'potion-broke', 'mix', 'coil', 'soar', 'breach', 'counter-asks', 'counter-left', 'stalker-near', 'ring-start', 'ring-hold', 'door', 'say', 'ui-open', 'ui-close', 'ui-move', 'ui-pick', 'notice', 'gave', 'thin-air', 'cache-seen', 'unearth', 'gate-lit', 'gun-load', 'raid', 'lure', 'lure-won', 'leveled', 'core', 'pet'];
 export const SPOKEN = Object.keys(PLAN);
 const LATE = new Set(['coffee', 'sit', 'idle', 'land', 'hour', 'stand-helm']);
 const TALK = { clerk: 1, poet: 1.1, worrier: 0.8, mechanic: 1.1, mystic: 1.2, skeptic: 1, child: 0.75, soldier: 1.25 };      // how much quiet each likes between remarks
@@ -273,7 +273,7 @@ export class Voice {
     }
     return null;
   }
-  _thing(item, spec, w) { return item ? the(item.name || nameThing(item, spec, w)) : null; }
+  _thing(item, spec, w) { return item ? the(low(item.name || nameThing(item, spec, w))) : null; }
   _slot(slot, d, c, seed) { const big = slot[0] !== slot[0].toLowerCase(), v = this._fill(slot.toLowerCase(), d, c, seed); return v && big ? cap(String(v)) : v; }
   _fill(s, d, c, seed) {
     const m = this.mine, m0 = this.memory, now = this._now(c), w = d?.world || c.world, here = w?.name, aged = (list) => { const l = list.filter((x) => x.w && x.w !== here && (m.lands > x.l || now - x.t > 900)); return l.length ? l[(seed >>> 3) % l.length] : null; };
@@ -282,12 +282,12 @@ export class Voice {
       case 'me': return this.name;
       case 'world': return here;
       case 'sun': return d?.system?.sun?.name || d?.system?.name || c.sun?.name;
-      case 'nature': return NAME[w?.nature?.[0]];
+      case 'nature': return SHOWN[w?.nature?.[0]];
       case 'other': return d?.token && d.token !== this.token ? callsign(d.token) : c.others?.length ? callsign(tok(c.others[(seed >>> 5) % c.others.length])) : null;
       case 'thing': return this._thing(d?.item, d?.spec, w);
-      case 'species': return d?.spec ? the(nameSpecies(d.spec, w)) : null;
+      case 'species': return d?.spec ? the(low(nameSpecies(d.spec, w))) : null;
       case 'pair': return d?.name || null;
-      case 'need': return NAME[d?.tone] || null;
+      case 'need': return SHOWN[d?.tone] || null;
       case 'coffees': return num(this._coffees(c), 2);
       case 'rings': return num(Math.max(rings(c), c.self ? 0 : m.rings), 2);
       case 'depth': return num(d?.depth || depthOf(c), 2);

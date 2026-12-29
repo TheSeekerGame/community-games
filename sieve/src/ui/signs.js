@@ -13,9 +13,9 @@ import { drawMark } from './glyph.js';
 import { shape, shapeOn, hasShape, glowOn } from './strokes.js';
 import { piecePix } from './art.js';
 import { drawAsk } from './icons.js';
-import { gift, ask } from './text.js';
+import { gift, gone, ask } from './text.js';
 import { colorOf } from '../game/gate-kinds.js';
-import { TINT, NAME } from '../essence/tones.js';
+import { TINT } from '../essence/tones.js';
 import { mix, shift, toLab } from '../core/color.js';
 import { hash2, unit } from '../core/hash.js';
 import { clamp, smooth, damp } from '../core/math.js';
@@ -31,7 +31,7 @@ export class Turn {
   constructor(hud) { this.hud = hud; this.root = el('div', 'turn', hud.root); this.root.setAttribute('role', 'status'); this.cv = el('canvas', 'px', this.root); this.line = el('p', '', this.root); this.s = null; }
   start(change, { seed = 1, lost = false } = {}) {
     if (!change) return; const said = ask(['changeLines'], change, seed) || [], line = (c, came, own) => said.find((x) => x.tone === c.tone && x.came === came)?.text || own, came = (change.came || []).slice().sort((a, b) => b.level - a.level).slice(0, 3), went = (change.went || []).slice(0, 2);
-    const list = came.slice(0, 1).flatMap((c) => [line(c, true, `${NAME[c.tone]} has come into you.`), gift(c.tone, c.level)]); if (went.length) list.push(line(went[0], false, went[0].level ? `${NAME[went[0].tone]} thins in you.` : `${NAME[went[0].tone]} has left you.`)); if (!list.length) list.push(lost ? 'Undone' : 'No change');
+    const list = came.slice(0, 1).flatMap((c) => line(c, true, gift(c.tone, c.level))); if (went.length) list.push(line(went[0], false, gone(went[0].tone, went[0].level))); if (!list.length) list.push(lost ? 'Undone' : 'No change');
     this.s = { t: 0, at: -1, list, marks: [...came.map((c) => ({ tone: c.tone, on: true })), ...went.map((c) => ({ tone: c.tone, on: false }))] }; const n = this.s.marks.length; this.cv.hidden = !n; this.P = n ? new Pix(n * 26 - 4, 24) : null; this.f = -1; this.line.textContent = ''; this.root._h = n ? 42 : 14; fade(this.root, true); if (n) this._draw(0); centre(this.root, this.hud.ui.W / 2);
   }
   _draw(t) { const P = this.P.clear(); this.s.marks.forEach((m, i) => { const k = this.hud.ui.calm ? 1 : smooth(0.7 + i * 0.35, 2.1 + i * 0.35, t), hop = m.on && k > 0 && k < 1 ? Math.round(Math.sin(k * Math.PI) * 2) : 0; drawMark(P, m.tone, i * 26 + 2, 4 - hop, { k: 2, level: m.on ? k : 1 - k, a: m.on ? 1 : 1 - 0.45 * k, halo: true }); }); sized(P.into(this.cv)); }
@@ -165,7 +165,7 @@ export class Hold {
 // ---- the flask one carries: full in its colour with its mark on it, or running down while it works
 const DARK = [VOID, VOID, [16, 18, 26], [16, 18, 26], [16, 18, 26]], CLEAR = [186, 204, 212];
 export class Flask {
-  constructor(hud) { this.cv = canvas(19, 25); this.cv.classList.add('flask'); this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', 'the flask'); hud.root.append(this.cv); this.P = new Pix(19, 25); this.k = ''; }
+  constructor(hud) { this.cv = canvas(19, 25); this.cv.classList.add('flask'); this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', 'the drink bottle'); hud.root.append(this.cv); this.P = new Pix(19, 25); this.k = ''; }
   update(t, s, calm) {
     fade(this.cv, !!s); if (!s) return; const at = s.left !== null && s.left !== undefined, L = at ? clamp(s.left, 0, 1) : 1, k = `${s.tone}|${at ? Math.round(L * 60) : 'full'}|${at && !calm ? Math.floor(t * 8) : 0}`; if (k === this.k) return; this.k = k;
     const P = this.P.clear(), R = ramp(TINT[s.tone]), wide = (y) => (y < 3 ? 3.5 : y < 9 ? 2.5 : Math.min(8.5, 2.5 + (y - 8) * 1.25)) - Math.max(0, y - 22), top = 24 - 15 * L, low = at && !calm && L < 0.2 && Math.floor(t * 3) % 2 === 0; if (FINE.on) { P.vec((g) => { const body = () => { g.beginPath(); g.moveTo(7, 2.4); g.lineTo(7, 8.5); g.lineTo(1.6, 20.6); g.quadraticCurveTo(0.6, 24, 4, 24); g.lineTo(15, 24); g.quadraticCurveTo(18.4, 24, 17.4, 20.6); g.lineTo(12, 8.5); g.lineTo(12, 2.4); g.closePath(); }; g.lineJoin = 'round'; body(); g.lineWidth = 2.6; g.strokeStyle = css(VOID, 0.6); g.stroke(); g.fillStyle = css(VOID, 0.55); g.fill(); g.save(); g.clip(); const l = g.createLinearGradient(1, 0, 18, 0); l.addColorStop(0, css(R[3])); l.addColorStop(1, css(R[1])); g.fillStyle = l; const y = Math.max(9, top); g.beginPath(); g.moveTo(0, 26); for (let x = 0; x <= 19; x++) g.lineTo(x, y + (at && !calm ? Math.sin(x * 0.9 + t * 6) * 0.5 : 0)); g.lineTo(19, 26); g.fill(); g.strokeStyle = css(R[4]); g.lineWidth = 0.7; g.beginPath(); for (let x = 0; x <= 19; x++) g.lineTo(x, y + (at && !calm ? Math.sin(x * 0.9 + t * 6) * 0.5 : 0)); g.stroke(); if (at && !calm) for (let i = 0; i < 3; i++) { const q = (t * 0.9 + i / 3) % 1, Y = 23 - q * 14; if (Y > top + 1) { g.fillStyle = css(R[4], 0.9); g.beginPath(); g.arc(9.5 + Math.sin(i * 5 + t) * 3, Y, 0.7, 0, TAU); g.fill(); } } g.restore(); body(); g.lineWidth = 0.9; g.strokeStyle = css(CLEAR, low ? 0.5 : 0.95); g.stroke(); g.fillStyle = css([132, 112, 90]); g.beginPath(); g.roundRect(6.4, 0.4, 6.2, 2.4, 0.7); g.fill(); if (L > 0.75) shapeOn(g, `n${s.tone}`, 5.3, 13.5, 8.6, [14, 16, 24], { a: 0.85 }); }).into(this.cv); return; }
@@ -193,7 +193,7 @@ export class Letter {
   open(lines) { lines = lines.filter(Boolean); if (!lines.length) return; clear(this.page); for (const l of lines) el('p', '', this.page, l); this.k = null; this.s = { t: 0, walked: 0, long: 3 + lines.length * 1.3 }; fade(this.root, true); }
   hush() { if (!this.s || this.s.t < 0.7) return false; this.s = null; fade(this.root, false); return true; }
   update(dt, away) {
-    const s = this.s; if (!s || away) return; s.t += dt; const ui = this.hud.ui, I = ui.input, k = ui.touchscreen ? '' : I?.last === 'pad' ? 'X' : 'E'; if (k !== this.k) { this.k = k; clear(this.foot); if (k) key(this.foot, k); el('span', '', this.foot, k ? 'put it away' : 'tap to put it away'); }
+    const s = this.s; if (!s || away) return; s.t += dt; const ui = this.hud.ui, I = ui.input, k = ui.touchscreen ? '' : I?.last === 'pad' ? 'X' : 'E'; if (k !== this.k) { this.k = k; clear(this.foot); if (k) key(this.foot, k); el('span', '', this.foot, k ? 'close' : 'tap to close'); }
     if (I && Math.hypot(I.move[0], I.move[1]) > 0.3) s.walked += dt; if (s.walked > s.long || (I?.pressed.has('use') && s.t > 0.7)) this.hush();
   }
 }
@@ -300,13 +300,18 @@ export function drawNumber(P, n, x, y, c, k = 2) { if (FINE.on) return P.text(St
 export class Mark {
   constructor(hud) { this.hud = hud; this.cv = canvas(35); this.cv.classList.add('bandmark'); this.cv.setAttribute('role', 'img'); hud.root.append(this.cv); this.P = new Pix(35); this.k = ''; }
   update(t, m, calm) {
-    const on = !!m && (m.band > 0 || m.k > 0); fade(this.cv, on); if (!on) return; const { ui } = this.hud, u = ui.u, n = m.k === null || m.k === undefined ? -1 : Math.round(clamp(m.k, 0, 1) * 60), blink = m.dull ? (calm ? 1 : Math.floor(t * 7) % 2) : 2, k = `${m.band}|${m.tool}|${n}|${blink}`; if (k !== this.k) { this.k = k; this._draw(m, n / 60, blink); this.P.into(this.cv); this.cv.setAttribute('aria-label', `${m.band} lines, your tool has ${m.tool}`); }
+    const on = !!m && (m.band > 0 || m.k > 0); fade(this.cv, on); if (!on) return; const { ui } = this.hud, u = ui.u, n = m.k === null || m.k === undefined ? -1 : Math.round(clamp(m.k, 0, 1) * 60), blink = m.dull ? (calm ? 1 : Math.floor(t * 7) % 2) : 2, k = `${m.band}|${m.tool}|${n}|${blink}|${!!m.near}`; if (k !== this.k) { this.k = k; this._draw(m, n / 60, blink); if (m.near) this._wave(); this.P.into(this.cv); this.cv.setAttribute('aria-label', `${m.band} lines, your tool has ${m.tool}`); }
     this.cv.style.transform = `translate(${(clamp(Math.round(m.x / u), 18, ui.W - 18) - 17) * u}px,${(clamp(Math.round(m.y / u), 18, ui.H - this.hud.high - 20) - 17) * u}px)`;
   }
   _draw(m, k, blink) {
     if (m.band > 4) { const P = this.P.clear(), ok = m.tool >= m.band; drawNumber(P, m.band, 17, 12, ok ? [240, 242, 232] : blink === 0 ? [122, 70, 62] : [255, 150, 116]); if (!FINE.on && !ok && m.tool !== undefined) drawPlan(P, 'cutter', 26, 13, 9, [], { halo: true, miss: [224, 112, 92] }); return this._arc(P, k); }
     const P = this.P.clear(), h = m.band * 4 - 1, y = 17 + (h >> 1), miss = blink === 0 ? [92, 60, 56] : blink === 1 ? [255, 122, 92] : [224, 112, 92]; if (!FINE.on && m.band > m.tool && m.tool !== undefined) drawPlan(P, 'cutter', 25, 13, 9, [], { halo: true, miss }); drawLines(P, 12, y, { need: m.band, have: Math.min(m.band, m.tool), c: [240, 242, 232], k: 3, w: 11, miss, halo: true });
     this._arc(P, k);
+  }
+  // a line to follow: this one is cut from close up (craft/cut.js wayOf)
+  _wave() {
+    const P = this.P, y = 28; if (FINE.on) return P.vec((g) => { const way = (w, c, a) => { g.lineWidth = w; g.strokeStyle = css(c, a); g.beginPath(); for (let i = 0; i <= 24; i++) g.lineTo(11 + i * 13 / 24, y + Math.sin(i / 24 * TAU) * 1.7); g.stroke(); }; g.lineCap = g.lineJoin = 'round'; way(3, VOID, 0.7); way(1.1, [156, 240, 220], 1); });
+    for (let i = 0; i < 13; i++) { const v = y + Math.round(Math.sin(i / 12 * TAU) * 1.6); for (const d of [-1, 1]) P.set(11 + i, v + d, VOID, 0.7); } for (let i = 0; i < 13; i++) P.set(11 + i, y + Math.round(Math.sin(i / 12 * TAU) * 1.6), [156, 240, 220], 1);
   }
   _arc(P, k) {
     if (k < 0) return; if (FINE.on) return P.vec((g) => { const at = 17.5, r = 14.6, arc = (q, w, c, a) => { g.lineWidth = w; g.strokeStyle = css(c, a); g.beginPath(); g.arc(at, at, r, -TAU / 4, -TAU / 4 + TAU * q); g.stroke(); }; g.lineCap = 'round'; arc(1, 2.9, VOID, 0.45); arc(1, 0.8, [196, 204, 214], 0.45); if (k > 0) { g.shadowColor = 'rgba(255,190,110,.75)'; g.shadowBlur = 2.4 * FINE.k; arc(k, 1.9, [255, 226, 176], 1); } }); for (let i = 0; i < 96; i++) { const a = (i + 0.5) / 96 * TAU - TAU / 4, on = i / 96 < k, x = 17.5 + Math.cos(a) * 14.5, Y = 17.5 + Math.sin(a) * 14.5; if (!on && i % 4) continue; if (on) { P.set(17.5 + Math.cos(a) * 15.7, 17.5 + Math.sin(a) * 15.7, VOID, 0.45); P.set(17.5 + Math.cos(a) * 13.3, 17.5 + Math.sin(a) * 13.3, VOID, 0.45); } P.set(x, Y, on ? [255, 226, 176] : [168, 176, 188], on ? 1 : 0.7); }

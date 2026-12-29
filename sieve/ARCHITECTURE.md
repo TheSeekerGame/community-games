@@ -17,6 +17,9 @@ except the SEEKER NET atlas. Read DESIGN.md first.
 - Compact readable code, a short comment at the top of each file saying what it is for. No em dashes in
   player-facing text. Player-facing text never mentions primes, numbers theory, modulo, formulas.
 - Hidden vocabulary (chord, tone, veil index, depth) is for code. Players see names: Still Tide Ember Haze Gale Glass Loam Spark.
+- Every word a player reads is an ordinary one, of the first years of English: no poetry, no trades, no British household words (`dev/names.test.mjs` holds the list
+  for names). A species is called by its colour and one noun, "Red Mushroom" (`essence/names.js`, `core/color.js` colorWord); in a spoken sentence `low(name)`. Names are only
+  shown: ids, seeds and rules never come from them (finds, scrap and gifts keep an inner `key`), and `game/rename.js` gives old saves the new ones; raise its `NAMES` when names change.
 
 ## Shared kit (exists)
 
@@ -98,7 +101,7 @@ The rules behind the late game (doors, lamps, the other side):
 
 - **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, making. `early` (scanner below level 4) hides doors, ringing
   and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `potion.js`
-  (potions, in play `game/potions.js`); levels 5 to 12 `craft/grades.js` with the page `ui/level.js`; the base in a fight `game/ward.js`, small collectors `game/pocket.js`, the animal at the base `game/pet.js`; looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
+  (potions, in play `game/potions.js`); levels 5 to 12 `craft/grades.js` with the page `ui/level.js`; the base in a fight `game/ward.js`, small collectors `game/pocket.js`, the animal at the base `game/pet.js`; large and rare things from close up, along lines, `craft/cut.js` (which, and the rules; test `dev/cut.test.mjs`) `game/cutting.js` `ui/cutting.js`, the way in and out `seeker/camera.js` (`o.near`), all else, or everything with the setting `mining`, the simple way in `game/work.js`; looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
 - About the ship on foot: the eye asks how much of the way back from the head is free of the hull (`controller.js meet()`, never from where it is now), the doorposts are rounded (`slide()`), and on the ground the belly itself stops one (`duck()`), not what stands in the cabin. Tests: `dev/eye.test.mjs`, `dev/door.test.mjs`.
 - Old machines (`ruins/remainders.js`, about one small place in five): each wants so many pieces of one property, once, and gives a matter with two properties at 5. Rules `craft/asks.js`; `work.ask()`, `offer()`, `feed()`; kept in `memory.asks`; the sign over it `ui/asked.js`. Answered, it wakes, points at the next one (`Remainders.next`) and puts that on the map. Test: `dev/asks.test.mjs`.
 - Great things far apart (`ruins/works.js`: old works that move, ids `W..`; `ruins/wrecks.js`: hulls half in the ground, one of which one walks into, ids `X..`; `ruins/greats.js`: on one world in five something far larger, ids `G..`; `ruins/settlers.js`: what lives on them and answers a lamp): placed after everything older and clear of it, raised by one class. Where they stand is found in the ruins worker, since asking caves and hard places takes long.
@@ -125,7 +128,7 @@ one draw call for all that shines), `caves.js` streams at most four, and has `sc
 In a cave: `look.js` draws the rock in the beds it breaks along (`plan.rock`), `shapes.js drip()` gives hanging and standing stone the same form, `water.js` is every pool (one FX mesh each, it mirrors what is on the screen), `centre.js` the one large thing in a great hall, a kind to a world, `lashes.js` the small life on the walls that shuts before a lamp. New things there draw from an `Rng` of their own name: what can be taken is known by its place in the list. The centre keeps off the spot of the deep rare thing, for which `decor.js` repeats the draws of `game/hunt.js cave()`: change both or neither. `dev/cave.html` shows any cave without the game.
 
 What a ring shows is in `src/ruins/elsewhere.js` (where, how it looks, the buried cases) and `src/ruins/shapes.js` (the forms,
-their names and lines, shared with the book). `memory(world).echoes` and `.opened` hold the ids of what was recorded or dug up,
+their names, shared with the book). `memory(world).echoes` and `.opened` hold the ids of what was recorded or dug up,
 `game.echoes` what the book shows.
 
 Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. Payloads:
@@ -145,6 +148,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `gate-knock` | `{ pos, left }` somebody knocked at the shut door; so many lamps are still dark |
 | `cut-start` `cut-stop` | `{ pos, spec, band, tool }`; `{ done }` the cutter's beam goes on, or off (see CRAFT.md for all of these) |
 | `cut` | `{ pos, seam, on, k, spec }` every frame while it runs |
+| `cut-grade` | `{ grade, i, n, pos, last, fine }` a cut line is through and how well (from close up) |
 | `cut-glance` | `{ pos, band, tool }` too hard for the tool |
 | `chunk` | `{ kind, n }` one piece of what was cut has reached the hand; n: how many in a row |
 | `felled` | `{ pos, spec, size, item, n }` it is down, or apart |

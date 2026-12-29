@@ -18,6 +18,7 @@ import { bottlePix } from './potion-signs.js';
 import { costOf } from '../fight/shots.js';
 import { EFFECTS } from '../craft/potion.js';
 import { cap } from './text.js';
+import { ELITE_WORD } from '../fight/hides.js';
 import { clamp } from '../core/math.js';
 
 const VOID = [7, 8, 12], PALE = [240, 242, 232], RED = [226, 92, 74], GOOD = [150, 214, 176], LOW = [255, 150, 84], ICE = [130, 206, 240], SHIELD = [150, 200, 255], DARK = [40, 44, 54], STUN = [255, 226, 140], MOST = 24;
@@ -28,7 +29,7 @@ const lit = (c) => c.map((v) => v + (255 - v) * 0.35), pics = new Map(), pic = (
 function put(P, Q, x, y, rows = 99, dim = 1, sheer = 1) { if (FINE.on) return P.vec((c) => { const H = Q.h / Q.s, h = Math.min(rows, H); for (const [y0, y1, a] of rows > 0 && dim < 1 && rows < 99 ? [[0, h, dim], [h, H, 1]] : [[0, H, 1]]) { if (y1 <= y0) continue; c.save(); c.translate(x, y); c.beginPath(); c.rect(0, y0, Q.w / Q.s, y1 - y0); c.clip(); c.globalAlpha = a * sheer; Q.paint(c); c.restore(); } }); for (let j = 0; j < Q.h; j++) for (let i = 0; i < Q.w; i++) { const k = (j * Q.w + i) * 4, a = Q.d[k + 3] / 255; if (a) { const m = j < rows ? dim : 1; P.set(x + i, y + j, [Q.d[k] * m, Q.d[k + 1] * m, Q.d[k + 2] * m], a * sheer); } } }
 // a weapon as a picture for a slot, and a slot with something in it. on: in use; ghost: where it would go
 // what one sets out with is a tool, and in a fight a blade: here it is called and drawn as what it does
-export const gunName = (id) => (id === 'cutter' ? 'starter blade' : id);
+export const gunName = (id) => (id === 'cutter' ? 'starter sword' : id);
 const DASH = new Pix(22).ascii(['....#.....#.......', '.....#.....#......', '......#.....#.....', '.......#.....#....', '........#.....#...', '.........#.....#..', '........#.....#...', '.......#.....#....', '......#.....#.....', '.....#.....#......', '....#.....#.......'], { '#': [130, 206, 240] }, 3, 5);
 const DASH2 = { w: 22, h: 22, s: 1, paint: (g) => shapeOn(g, 'run', 3, 3, 16, [130, 206, 240]) };
 const guns = {}; export const gunPix = (id, slots = null) => { if (id === 'cutter') id = 'blade'; if (!slots && guns[id]) return guns[id]; const F = toolPix(id, null); if (F) return slots ? F : (guns[id] = F); const P = new Pix(22); drawPlan(P, id, 3, 3, 16, slots || [1, 1, 1, 1].map(() => ({ have: 1, n: 1, tint: [0.72, 0.76, 0.8] }))); if (!slots) guns[id] = P; return P; };
@@ -51,7 +52,7 @@ export function edge(P, side) {
 // ---- the bar of a beast: its kind of body, name and element, health with what was just lost, a shield over it, and what is done to it
 class Foe {
   constructor(hud, big) { this.big = big; this.root = el('div', big ? 'ffoe fboss' : 'ffoe', hud.root); this.head = el('div', 'fname', this.root); this.bar = canvas(8); this.root.append(this.bar); const s = el('div', 'fstate', this.root); this.st = canvas(44, 11); s.append(this.st); this.word = el('span', '', s); this.b = null; this.bits = -1; }
-  _meet(b, W) { const S = b.spec, w = this.w = this.big ? Math.min(260, Math.round(W * 0.42)) & ~1 : WIDE[S.cls] || 48; this.b = b; this.ghost = b.hp / b.max; this.wait = 0; this.a = this.c = this.d = this.e = this.bits = -1; clear(this.head).append(hideMark(S.hide)); el('span', '', this.head, cap(b.elite ? `${b.elite} ${S.name}` : S.name)); if (S.element) this.head.append(elementMark(S.element)); this.root.classList.toggle('elite', !!b.elite); this.h = this.big ? 10 : 7; this.P = new Pix(w + 2, this.h + 2); this.full = b.shield > 0 ? b.shield : 1; this.pw = 0; }
+  _meet(b, W) { const S = b.spec, w = this.w = this.big ? Math.min(260, Math.round(W * 0.42)) & ~1 : WIDE[S.cls] || 48; this.b = b; this.ghost = b.hp / b.max; this.wait = 0; this.a = this.c = this.d = this.e = this.bits = -1; clear(this.head).append(hideMark(S.hide)); el('span', '', this.head, b.elite ? `${ELITE_WORD[b.elite] || ''} ${S.name}` : S.name); if (S.element) this.head.append(elementMark(S.element)); this.root.classList.toggle('elite', !!b.elite); this.h = this.big ? 10 : 7; this.P = new Pix(w + 2, this.h + 2); this.full = b.shield > 0 ? b.shield : 1; this.pw = 0; }
   // x, y: where its foot goes, interface pixels; roof: nothing of it above this
   update(dt, b, x, y, ui, learn = null, roof = 8) {
     fade(this.root, !!b); if (!b) { this.b = null; return; } if (b !== this.b) this._meet(b, ui.W); const w = this.w, h = this.h, k = clamp(b.hp / b.max, 0, 1); if (k > this.ghost) this.ghost = k; else if (k < this.ghost) { if (k !== this.was) this.wait = 0.3; if ((this.wait -= dt) < 0) this.ghost = Math.max(k, this.ghost - dt * 0.9); } this.was = k; if (b.shield > this.full) this.full = b.shield;

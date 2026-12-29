@@ -129,7 +129,7 @@ export class Gate {
     const g = this.g; if (!this.m || !g.started) return; if (type === 'read') { this._read?.add(d.remainder?.id); if (d.letter) return; } const at = g.acts.last || g.walker.pos;
     if (type === 'gather') { const it = d.item, x = { tone: it.tone, chord: it.chord, seed: it.seed }; if (d.spec?.planted) this.earn('grow', x, at); if (it.kind === 'note') this.earn('note', x, at); else if (it.veil > 0 && TAKE.has(it.kind) && it.from?.n === this.P.world.n) this.earn('life', { ...x, veil: it.veil }, at); return; }
     if (type === 'drink') { if ((d.brew.parts?.length || 0) > 1) this.earn('made', { tone: d.brew.tone, chord: d.brew.chord, seed: d.brew.seed }, g.mode === 'foot' ? g.walker.pos : g.flight.pos); return; }
-    if (type === 'veil') { if (d.open && this.m.lamps.some((l, i) => l.kind === 'life' && l.tone === d.tone && !this.m.burn[i])) { this.brim = { tone: d.tone, s: 1.2 }; if (g.walker.inside && this.quiet) this.later(5, () => { if (this.brim) g.face.tell('Something grew out there because of you. Go and look.'); }); } return; }      /* it grew because of you: that is the deed */
+    if (type === 'veil') { if (d.open && this.m.lamps.some((l, i) => l.kind === 'life' && l.tone === d.tone && !this.m.burn[i])) { this.brim = { tone: d.tone, s: 1.2 }; if (g.walker.inside && this.quiet) this.later(5, () => { if (this.brim) g.face.tell('Something new grew outside for you. Go and look.'); }); } return; }      /* it grew because of you: that is the deed */
     if (type === 'sit') { if (d.on && d.where === 'seat') this.earn('sit', this._of(this.P.world.chord, 5), at); return; } const kind = DEED[type]; if (!kind) return;
     const e = d.echo, it = d.item; this.earn(kind, e ? { tone: e.tone, chord: e.chord, seed: e.seed } : it ? { tone: it.tone, chord: it.chord, seed: it.seed } : this._of(null, Math.abs(Math.round((d.remainder?.pos?.[0] || 1) * 7))), at);
   }
@@ -141,7 +141,7 @@ export class Gate {
     this.later(FLY, () => { this.flying.delete(i); this.look?.set?.(i, tone); this.look?.mix?.(this._mix()); g.bus.emit('gate-lit', { i, n, tone, pos: m.base }); if (n === 3) { g.bus.emit('gate-open', { pos: m.base }); { const X = this.P.parts.singular; if (X?.left) X.visit?.(m.base); } this.later(OPENS, () => { m.open = true; g.count.doors = this.doors + 1; this._side(); g.save(); }); } }); g.save(); void P;
   }
   // somebody knocks: it shows once more what it wants, and where that is
-  knock() { const g = this.g, n = 3 - this.m.order.length; g.bus.emit('gate-knock', { pos: this.m.base, left: n }); this.ring(g.walker.pos); g.face.tell(n === 3 ? 'Three lamps, all dark. The lights go to what they want.' : n === 2 ? 'Two lamps are still dark.' : 'One lamp is still dark.'); }
+  knock() { const g = this.g, n = 3 - this.m.order.length; g.bus.emit('gate-knock', { pos: this.m.base, left: n }); this.ring(g.walker.pos); g.face.tell(n === 3 ? 'Three dark lamps. Each light shows what its lamp needs.' : n === 2 ? 'Two lamps are still dark.' : 'One lamp is still dark.'); }
   // the three things worked into each other, in their order
   key() { const m = this.m, L = m.order.map((i) => m.burn[i]).filter(Boolean); if (!L.length) return null; let e = { seed: L[0].seed, chord: L[0].chord }; for (const x of L.slice(1)) e = cross(e, x, 0.45, 0.8, 1.2); return e; }
   _mix() { const k = this.key(); if (!k) return null; const c = [0, 0, 0]; k.chord.forEach((v, t) => { for (let i = 0; i < 3; i++) c[i] += TINT[t][i] * v * v; }); const s = Math.max(...c) || 1; return c.map((v) => v / s * 0.85); }
@@ -178,7 +178,7 @@ export class Gate {
   // ---- what can be touched here because of it
   // nothing else can be touched until the fork has been rung for the first time
   get hush() { return this.quiet && !this.m?.seen; }
-  targets(add) { const h = this.heart; if (h) add({ type: 'grown', pos: h.pos, reach: 4, kin: 0.9, weight: 1.7, bias: 1.5, spec: { id: 1, seed: 1, chord: h.chord, veil: -1, answer: true, role: 'answer' } }); else if (this.m && !this.m.open && this.m.seen && this.m.order.length < 3 && !this.in && this.shown > 0.9) { const p = this._ground([0, 0, 0.7]), y = this.F.y; add({ type: 'gate', pos: p.map((c, i) => c + y[i] * 1.5), reach: 4.2, bias: 0.6, name: 'It is shut', verb: 'knock' }); }
+  targets(add) { const h = this.heart; if (h) add({ type: 'grown', pos: h.pos, reach: 4, kin: 0.9, weight: 1.7, bias: 1.5, spec: { id: 1, seed: 1, chord: h.chord, veil: -1, answer: true, role: 'answer' } }); else if (this.m && !this.m.open && this.m.seen && this.m.order.length < 3 && !this.in && this.shown > 0.9) { const p = this._ground([0, 0, 0.7]), y = this.F.y; add({ type: 'gate', pos: p.map((c, i) => c + y[i] * 1.5), reach: 4.2, bias: 0.6, name: 'It is closed', verb: 'knock' }); }
     if (!h && this.ghosts > 0 && !this.in) { if ((this.tick & 7) === 0 || !this._gh) this._gh = this.P.planet.find?.(this.g.walker.pos, 4, (s) => TAKE.has(s.role) && !s.scenery && s.veil >= 0 && !this.g.self.sees(s.veil)) || { none: true }; const x = this._gh; if (!x.none) add({ type: 'ghost', pos: x.pos, reach: 5, spec: x.spec, bias: 0.3 }); } }
 
   // ---- every frame

@@ -186,7 +186,7 @@ export class Pipeline {
     const st = r.state.buffers; st.depth.setMask(true); st.color.setMask(true);      // clears obey the last material's masks
     r.setRenderTarget(this.rtA); r.setClearColor(0x000000, 1); r.setClearAlpha(60000); r.clear(true, true, false);
     cam.layers.set(LAYER.WORLD); r.render(scene, cam);
-    A.tScene.value = this.rtA.texture; const soft = D && CHEAPER.fog && this.mist.able(); if (soft) this.mist.draw(); this._full(soft ? this.airFine : this.composite, this.rtB);
+    A.tScene.value = this.rtA.texture; const soft = D && this.mist?.able(); if (soft) this.mist.draw(); this._full(soft ? this.airFine : this.composite, this.rtB);
     OTHER.uInv.value = 1 / Math.max(0.05, this.look.uExp.value); if (OTHER.warm) { this._other(); r.setRenderTarget(this.rtB); }
     const B = this.look.uOther.value > 0 ? this._other() : this.rtB;
     const fa = A.uFogAmb.value, fs = A.uFogSun.value, m0 = B === this.rtC ? Math.max(0, 1 - this.look.uOther.value) : 1; if (m0 < 1) { this._fa = (this._fa || new THREE.Vector3()).copy(fa); this._fs = (this._fs || new THREE.Vector3()).copy(fs); fa.multiplyScalar(m0); fs.multiplyScalar(m0); }      // drifting mist is daylight: there is none there

@@ -34,16 +34,16 @@ import { Kit, Glows, stoneMat, frame, setFrame, toWorld, toLocal, build, WIRE } 
 export const RIM = 0.16, CELL = 720, FAR = 700, AWAY = 220;    // what a rim asks; one to a cell of this size; nothing is drawn beyond; never this near to where one lands
 const WAKE = 690, GRID = 41, SPAN = 1.22, HOLD_MAX = 3;         // when one is made ready; its ground: samples a side, and how far they reach, in radii
 
-//        names a person may read                                                         asked in the middle   height of its air (of the radius)
+//        its name                                                                       asked in the middle   height of its air (of the radius)
 const KINDS = [
-  { names: ['a stopped place', 'where it stopped', 'an unfinished moment'], need: [0.30, 0.44], high: 0.62 },
-  { names: ['a standing sea', 'the sea that stayed', 'water with no shore'], need: [0.32, 0.48], high: 0.44 },
-  { names: ['a cold hollow', 'where the warmth goes', 'the cold hearths'], need: [0.30, 0.46], high: 0.55 },
-  { names: ['a deep fog', 'the fog pool', 'where the path went under'], need: [0.32, 0.50], high: 0.30 },
-  { names: ['the wind\'s own field', 'where it never lets up', 'the long gust'], need: [0.30, 0.46], high: 0.50 },
-  { names: ['a field of needles', 'the splintered ground', 'where light breaks'], need: [0.32, 0.50], high: 0.45 },
-  { names: ['breathing ground', 'where the roots meet', 'the sleeping field'], need: [0.30, 0.46], high: 0.42 },
-  { names: ['the burnt field', 'where lightning lives', 'the humming field'], need: [0.34, 0.50], high: 0.42 },
+  { name: 'the quiet place', need: [0.30, 0.44], high: 0.62 },
+  { name: 'the deep water', need: [0.32, 0.48], high: 0.44 },
+  { name: 'the hot ground', need: [0.30, 0.46], high: 0.55 },
+  { name: 'the thick fog', need: [0.32, 0.50], high: 0.30 },
+  { name: 'the strong wind', need: [0.30, 0.46], high: 0.50 },
+  { name: 'the great cold', need: [0.32, 0.50], high: 0.45 },
+  { name: 'the thick forest', need: [0.30, 0.46], high: 0.42 },
+  { name: 'the lightning field', need: [0.34, 0.50], high: 0.42 },
 ];
 
 // ---------------------------------------------------------------- where
@@ -83,7 +83,7 @@ function settle(s, world, T, W, marks, force, others) {
   }
   // Gale looks the way the wind blows here (game.js turns the wind in the same axes)
   if (!sum) return null; const b = L[r.weighted(S)], K = KINDS[b.t], k = T.R + b.h, yaw = r.next() * TAU, need = lerp(K.need[0], K.need[1], r.next());
-  return { id: s.id, tone: b.t, seed: s.seed, radius: Math.round(b.R), need: Math.round(need * 100) / 100, name: r.pick(K.names), up: b.up, pos: b.up.map((c) => c * k), F: frame(b.up, b.t === GALE ? Math.PI / 2 - world.air.windDir : yaw), yaw, taken: false };
+  return { id: s.id, tone: b.t, seed: s.seed, radius: Math.round(b.R), need: Math.round(need * 100) / 100, name: K.name, up: b.up, pos: b.up.map((c) => c * k), F: frame(b.up, b.t === GALE ? Math.PI / 2 - world.air.windDir : yaw), yaw, taken: false };
 }
 
 // ---------------------------------------------------------------- what stands there (pure; runs in the worker)

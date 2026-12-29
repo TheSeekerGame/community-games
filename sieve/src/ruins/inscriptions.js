@@ -16,7 +16,7 @@
 import { Rng, hash2, hash3, hashStr } from '../core/hash.js';
 import { STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { ecologyOf } from '../essence/ecology.js';
-import { nameSpecies } from '../essence/names.js';
+import { nameSpecies, low } from '../essence/names.js';
 import { D, tierOf } from '../core/numbers.js';
 
 const FORMS_TEXT = `
@@ -820,7 +820,7 @@ const cap = (s) => s && s[0].toUpperCase() + s.slice(1);
 
 function castOf(world) {
   const r = new Rng(world.seed, 'people'), names = r.shuffle(NAMES.slice()), own = world.nature?.length ? r.pick(OWN[world.nature[0]]) : 'stone', second = world.nature?.length > 1 ? r.pick(OWN[world.nature[1]]) : 'crew';
-  const eco = ecologyOf(world), nm = (list, other) => { const s = list.length ? list[r.int(0, list.length - 1)] : null; return s ? nameSpecies(s, world) : r.pick(other); }, of = (roles) => eco.flora.filter((s) => roles.includes(s.role) && s.veil < 0 && !s.kin);      // not what came to the worlds later: the stones say what they always said
+  const eco = ecologyOf(world), nm = (list, other) => { const s = list.length ? list[r.int(0, list.length - 1)] : null; return s ? low(nameSpecies(s, world)) : r.pick(other); }, of = (roles) => eco.flora.filter((s) => roles.includes(s.role) && s.veil < 0 && !s.kin);      // not what came to the worlds later: the stones say what they always said
   const all = r.pick(EVEN), left = r.pick(ODD.filter((x) => x < all * 0.7)), few = r.pick(FEW), m = MONTHS[own] || MONTHS.other, i = r.int(0, m.length - 1);
   const s = { world: world.name, all: word(all), half: word(all / 2), left: word(left), pairs: word((left - 1) / 2), few: word(few), few2: word(few === 5 ? 3 : 5), two: 'two', six: 'six', nth: r.pick(NTH), month: m[i], month2: m[(i + 1) % m.length], herb: nm(of(['flower', 'fungus', 'shrub']), ['nettle', 'dock', 'bindweed']), tree: nm(of(['tree', 'giant']), ['old post', 'gate post', 'thorn tree']), beast: nm(eco.fauna.filter((x) => ['critter', 'grazer', 'flyer'].includes(x.role) && x.veil < 0), ['cat', 'grey hen', 'goat']), fish: nm(eco.fish.filter((x) => x.veil < 0), ['eels', 'small fish']) };
   for (let k = 0; k < 4; k++) s['p' + (k + 1)] = names[k];

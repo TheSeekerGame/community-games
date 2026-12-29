@@ -23,12 +23,12 @@ export class Hunt {
     this.g.pets?.targets(pos, add); for (const o of this.at?.near(pos, 6) || []) {
       const lift = (h) => o.pos.map((c, i) => c + o.up[i] * h); if (o.type === 'keep') add({ type: 'keep', pos: o.pos, reach: 3, name: o.item.name[0].toUpperCase() + o.item.name.slice(1), verb: 'take', bias: 0.6, find: o });
       else if (o.type === 'core') add({ type: 'core', pos: lift(0.6), reach: 3.4, bias: 0.6, name: 'Rare core', verb: 'take', find: o });
-      else if (o.type === 'pearl') add({ type: 'pearl', pos: o.at, reach: 3.2, name: 'Giant clam', verb: o.k > 0.55 ? `take the ${matterOf(o.what).name}` : 'reach in', bias: 0.6, find: o });
+      else if (o.type === 'pearl') add({ type: 'pearl', pos: o.at, reach: 3.2, name: 'Giant shell', verb: o.k > 0.55 ? `take the ${matterOf(o.what).name}` : 'put your hand in', bias: 0.6, find: o });
       else { const spec = o.spec || matterOf(o.type === 'star' ? 'star' : o.kind), R = o.type === 'star' ? 0.9 : o.type === 'fruit' ? 0.5 : 1.2, tall = o.type === 'star' ? 1.1 : 2.4; add({ type: 'cut', pos: lift(tall * 0.55), reach: 4.8, spec, band: spec.band, R, tall, bias: 0.5, hit: { id: `${o.id}/${o.left || 0}`, i: o.left || 0, pos: o.pos, scale: 1, sp: { radius: R, height: tall }, spec, find: o } }); }
     }
   }
   // a core: into a machine with the builder, or into a weapon on the page of levels
-  core(T) { const g = this.g, o = T.find; if (!this.at || o.taken) return; g.acts.act('reach', 0.8); this.at.take(o); g.known.cores = (g.known.cores || 0) + 1; g.bus.emit('find', { kind: 'core', pos: o.pos }); g.face.tell('Rare core +1'); g.work.later(2.4, () => g.bus.emit('notice', { text: g.work.C.has('builder') ? 'A core doubles a machine: builder, point at it, press C' : 'A core makes a weapon stronger: Workshop, Levels' })); g.save(); }
+  core(T) { const g = this.g, o = T.find; if (!this.at || o.taken) return; g.acts.act('reach', 0.8); this.at.take(o); g.known.cores = (g.known.cores || 0) + 1; g.bus.emit('find', { kind: 'core', pos: o.pos }); g.face.tell('Rare core +1'); g.work.later(2.4, () => g.bus.emit('notice', { text: g.work.C.has('builder') ? 'A core makes a machine twice as fast: builder, point at it, press C' : 'A core makes a weapon stronger: Workshop, Levels' })); g.save(); }
   // deep in a large cave lies what belongs to the caves of this world: in two of three, in the third a core
   cave() {
     const P = this.g.place, H = P?.parts.caves?.here, n = P && gradesOf(P.world).cave; if (!H || !n) return null; if (H.rare !== undefined) return H.rare; H.rare = null; const c = H.c, plan = c.plan, q = plan.end?.r > 7 ? plan.end : plan.hall; if (!q || plan.hall.r < 13 ) return null; const core = hash2(c.site.seed, 0xde9) % 3 === 0; const r = new Rng(c.site.seed, 'rare');
@@ -37,7 +37,7 @@ export class Hunt {
   cut(T) { const o = T.hit.find, g = this.g; this.at?.cut(o); g.bus.emit('find', { kind: o.type, pos: o.pos }); if (o.type === 'star') this.next = this._pause(); g.goals.t = 0; }
   take(T) {
     const g = this.g, o = T.find, F = this.at; if (!F || o.taken) return; g.acts.act('reach', 0.8);
-    if (o.type === 'pearl') { if (o.k <= 0.55) { F.shut(o); g.bus.emit('ui-no', {}); g.face.tell('It shut'); return; } const s = matterOf(o.what); F.take(o); g.bus.emit('picked', { pos: T.pos, item: g.work.gain(s, 1, 0.35) }); }
+    if (o.type === 'pearl') { if (o.k <= 0.55) { F.shut(o); g.bus.emit('ui-no', {}); g.face.tell('It closed'); return; } const s = matterOf(o.what); F.take(o); g.bus.emit('picked', { pos: T.pos, item: g.work.gain(s, 1, 0.35) }); }
     else { const it = nextOf(g.body.world, this.kept) || o.item, had = this.sets.length; this.kept.push(it.id); F.take(o); const set = SETS.find((x) => x.id === it.set), n = KEEPSAKES.filter((k) => k.set === set.id && this.kept.includes(k.id)).length; g.face.tell(`${it.name}, ${set.name.toLowerCase()} set ${n}/4`); if (this.sets.length > had) { g.work.apply(); g.work.later(2.4, () => { g.bus.emit('notice', { text: `${set.name} set complete. ${set.says}` }); g.bus.emit('goal', { kind: `set ${set.id}`, text: set.name }); }); } }
     g.bus.emit('find', { kind: o.type, pos: o.pos }); g.goals.t = 0; g.save();
   }

@@ -12,7 +12,7 @@ import { propsOf } from './matter.js';
 
 export const FROM = 5, MOST = 12;
 const HOME = 2907729923;                                         // where every journey begins: 5, 7 and 9 are there, and the stone of 12 stands by the first landing
-export const PLACE = { vein: 'Rich vein in the mountains', cave: 'Deep in a large cave', sea: 'On the sea floor', guard: 'A giant guards it' };
+export const PLACE = { vein: 'Rich rocks in the mountains', cave: 'Deep in a large cave', sea: 'At the bottom of the sea', guard: 'Next to a giant creature' };
 // what grows with a level, and by how much of itself each time. What is not here stays as it is
 const GROW = { cutter: { speed: 0.12, gain: 0.08 }, blade: { edge: 'x' }, lance: { edge: 'x' }, maul: { edge: 'x' }, plating: { life: 0.16, guard: 0.09 }, rod: { far: 0.05, lure: 0.08 }, lamp: { light: 0.09 }, scanner: { far: 0.12, quick: 0.06 }, boots: { leap: 0.03, pace: 0.02 }, wing: { glide: 0.05 }, bike: { speed: 0.045, leap: 0.05 }, scooter: { swim: 0.07 }, drive: { speed: 0.12 }, jets: { jet: 0.05 }, glove: { pick: 0.1 }, radar: { range: 0.15 }, cooker: { long: 0.05, rich: 0.03 }, builder: { reach: 0.06 }, pocket: { quick: 0.12 } };
 export const EDGE = 1.24, canLevel = (id) => !!GROW[id], mainKeys = (id) => (id === 'cutter' ? ['band', 'speed'] : Object.keys(GROW[id] || {}));

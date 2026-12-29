@@ -8,9 +8,9 @@ export const have = (S, t) => (S.have ? S.have(t) : S.chord[t] || 0);
 export class Ready {
   constructor(game) { this.g = game; this.close = 0; this.was = null; this.told = new Set(); this.hs = {}; this.fs = {}; this.k = 1; }
   // ---- the flask: one mix, taken along, for three minutes
-  fill(b) { const g = this.g; g.flask = { ...b, tone: ranked(b.chord)[0] }; g.bus.emit('notice', { text: `In the flask. ${g.ui?.touchscreen ? 'Drink' : 'Z'} when you need it.` }); g.save(); }
+  fill(b) { const g = this.g; g.flask = { ...b, tone: ranked(b.chord)[0] }; g.bus.emit('notice', { text: `It is in the drink bottle. ${g.ui?.touchscreen ? 'Drink' : 'Z'} when you need it.` }); g.save(); }
   sip() {
-    const g = this.g, S = g.self, b = g.flask; if (!b || !S.sip) { if (!b) g.face.tell('The flask is empty. Fill it at the still.'); return; } const was = this._sees(); g.flask = null; S.sip(b); g.acts.act('drink', 2.2); g.bus.emit('flask', { on: true, brew: b }); this._changed(was); g.save();
+    const g = this.g, S = g.self, b = g.flask; if (!b || !S.sip) { if (!b) g.face.tell('The drink bottle is empty. Fill it at the drink machine.'); return; } const was = this._sees(); g.flask = null; S.sip(b); g.acts.act('drink', 2.2); g.bus.emit('flask', { on: true, brew: b }); this._changed(was); g.save();
   }
   _sees() { const S = this.g.self; return [0, 1, 2, 3, 4, 5, 6, 7].map((t) => S.sees(t)); }
   _changed(was) { const g = this.g, S = g.self, now = []; for (let t = 1; t < 8; t++) if (S.sees(t) !== was[t]) { g.bus.emit('veil', { tone: t, open: S.sees(t) }); if (S.sees(t)) now.push(t); } if (now.length) g.place?.planet.grow?.(g.mode === 'foot' ? g.walker.pos : g.flight.pos, now); g.body3?.setSelf(S); g.acts.pairs(); }

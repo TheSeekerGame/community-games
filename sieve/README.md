@@ -85,6 +85,8 @@ files are added or removed.
 
 ## Credits and licenses
 
+Contributors: [antoni-minkiewicz](https://github.com/antoni-minkiewicz), close-up mining, and ideas for clearer crafting.
+
 Code: MIT OR Apache-2.0, at your option. SEEKER NET art from
 [TheSeekerGame/collections](https://github.com/TheSeekerGame/collections) (MIT OR Apache-2.0); parts
 of the companions, chain reader, wallet and reverb adapted from Low Pass and Soundings

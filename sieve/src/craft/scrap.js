@@ -4,11 +4,11 @@
 import { hash3, hashStr, Rng } from '../core/hash.js';
 
 export const SCRAP = {
-  hard: { name: 'old plate', props: { hard: 5, light: 1, springy: 0, live: 0, clear: 0 }, tint: [0.2, 0.24, 0.3], tone: 0 },
-  light: { name: 'old foil', props: { hard: 0, light: 5, springy: 1, live: 0, clear: 1 }, tint: [0.62, 0.58, 0.46], tone: 4 },
-  springy: { name: 'old spring', props: { hard: 2, light: 1, springy: 5, live: 0, clear: 0 }, tint: [0.2, 0.42, 0.3], tone: 6 },
-  live: { name: 'old cell', props: { hard: 1, light: 0, springy: 0, live: 5, clear: 0 }, tint: [0.85, 0.42, 0.12], tone: 7 },
-  clear: { name: 'old lens', props: { hard: 2, light: 1, springy: 0, live: 0, clear: 5 }, tint: [0.25, 0.6, 0.72], tone: 5 },
+  hard: { name: 'Old Metal', props: { hard: 5, light: 1, springy: 0, live: 0, clear: 0 }, tint: [0.2, 0.24, 0.3], tone: 0 },
+  light: { name: 'Thin Metal', props: { hard: 0, light: 5, springy: 1, live: 0, clear: 1 }, tint: [0.62, 0.58, 0.46], tone: 4 },
+  springy: { name: 'Old Spring', props: { hard: 2, light: 1, springy: 5, live: 0, clear: 0 }, tint: [0.2, 0.42, 0.3], tone: 6 },
+  live: { name: 'Old Battery', props: { hard: 1, light: 0, springy: 0, live: 5, clear: 0 }, tint: [0.85, 0.42, 0.12], tone: 7 },
+  clear: { name: 'Old Glass', props: { hard: 2, light: 1, springy: 0, live: 0, clear: 5 }, tint: [0.25, 0.6, 0.72], tone: 5 },
 };
 const KEYS = Object.keys(SCRAP);
 export function scrapItem(prop, n = 1, from = null) { const s = SCRAP[prop], id = hashStr(`scrap ${prop}`) >>> 0; return { uid: id, kind: 'scrap', seed: id, species: id, chord: [0, 1, 2, 3, 4, 5, 6, 7].map((t) => (t === s.tone ? 1 : 0)), depth: 1, tone: s.tone, veil: -1, from, count: n, tint: s.tint, props: { ...s.props }, name: s.name }; }

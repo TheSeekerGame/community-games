@@ -16,28 +16,28 @@ import './bodies/all.js';
 
 // how it stands. role: which plan of life/ makes it; body: what that plan is told; air: it does not walk; speed over the ground, meters a second; fits: which weapons sit well on it
 export const FRAMES = {
-  strider: { noun: 'strider', role: 'stalker', body: { n: 2, kind: 'digit', g: { bulk: .3, leg: .8, neck: .3, tail: .6 } }, speed: 6.4, fits: ['blades', 'jaws', 'spike', 'guns', 'lens', 'core', 'quills'] },
-  hound: { noun: 'hound', role: 'stalker', body: { n: 4, kind: 'digit', g: { bulk: .32, leg: .62, neck: .3, tail: .5 } }, speed: 7.6, fits: ['jaws', 'spike', 'quills', 'vents', 'core', 'sting', 'horns'] },
-  ram: { noun: 'ram', role: 'grazer', body: { n: 4, kind: 'column', g: { bulk: .85, leg: .3, neck: .1, tail: .2 } }, speed: 4.6, fits: ['horns', 'doors', 'cannon', 'vents', 'core', 'mast'] },
-  crab: { noun: 'crab', role: 'grazer', body: { n: 6, kind: 'spider', g: { bulk: .6, leg: .45, neck: .05, tail: .1 } }, speed: 5.2, fits: ['blades', 'jaws', 'cannon', 'guns', 'doors', 'glands', 'sting'] },
-  spider: { noun: 'spider', role: 'stalker', body: { n: 8, kind: 'spider', g: { bulk: .4, leg: .85, neck: .05, tail: .1 } }, speed: 6.0, fits: ['blades', 'sting', 'lens', 'glands', 'quills', 'lashes'] },
-  tripod: { noun: 'tripod', role: 'grazer', body: { n: 3, kind: 'stilt', g: { bulk: .35, leg: .98, neck: .1, tail: 0 } }, speed: 4.4, fits: ['lens', 'cannon', 'guns', 'lashes', 'mast', 'rotor'] },
-  worm: { noun: 'worm', role: 'stalker', body: { n: 0, kind: 'coil', g: { bulk: .5, neck: .5, tail: .8 } }, speed: 5.4, fits: ['jaws', 'glands', 'quills', 'core', 'spike'] },
-  crawler: { noun: 'crawler', role: 'grazer', body: { n: 1, kind: 'foot', g: { bulk: .9, neck: 0, tail: .5 } }, speed: 2.4, fits: ['glands', 'cannon', 'quills', 'core', 'doors', 'mast'] },
-  floater: { noun: 'floater', role: 'drifter', body: {}, forms: ['medusa', 'lantern', 'chain', 'seed'], air: true, speed: 4.2, fits: ['lashes', 'glands', 'lens', 'core', 'quills', 'rotor'] },
-  drone: { noun: 'drone', role: 'drifter', body: {}, forms: ['ring', 'kite', 'seed'], air: true, speed: 6.6, fits: ['guns', 'lens', 'rotor', 'core', 'cannon'] },
-  wing: { noun: 'wing', role: 'flyer', body: {}, forms: ['broad', 'long', 'quills', 'pairs', 'scallop'], air: true, speed: 9.5, fits: ['spike', 'glands', 'guns', 'jaws', 'sting'] },
+  strider: { noun: 'Monster', role: 'stalker', body: { n: 2, kind: 'digit', g: { bulk: .3, leg: .8, neck: .3, tail: .6 } }, speed: 6.4, fits: ['blades', 'jaws', 'spike', 'guns', 'lens', 'core', 'quills'] },
+  hound: { noun: 'Wolf', role: 'stalker', body: { n: 4, kind: 'digit', g: { bulk: .32, leg: .62, neck: .3, tail: .5 } }, speed: 7.6, fits: ['jaws', 'spike', 'quills', 'vents', 'core', 'sting', 'horns'] },
+  ram: { noun: 'Bull', role: 'grazer', body: { n: 4, kind: 'column', g: { bulk: .85, leg: .3, neck: .1, tail: .2 } }, speed: 4.6, fits: ['horns', 'doors', 'cannon', 'vents', 'core', 'mast'] },
+  crab: { noun: 'Crab', role: 'grazer', body: { n: 6, kind: 'spider', g: { bulk: .6, leg: .45, neck: .05, tail: .1 } }, speed: 5.2, fits: ['blades', 'jaws', 'cannon', 'guns', 'doors', 'glands', 'sting'] },
+  spider: { noun: 'Spider', role: 'stalker', body: { n: 8, kind: 'spider', g: { bulk: .4, leg: .85, neck: .05, tail: .1 } }, speed: 6.0, fits: ['blades', 'sting', 'lens', 'glands', 'quills', 'lashes'] },
+  tripod: { noun: 'Tripod', role: 'grazer', body: { n: 3, kind: 'stilt', g: { bulk: .35, leg: .98, neck: .1, tail: 0 } }, speed: 4.4, fits: ['lens', 'cannon', 'guns', 'lashes', 'mast', 'rotor'] },
+  worm: { noun: 'Worm', role: 'stalker', body: { n: 0, kind: 'coil', g: { bulk: .5, neck: .5, tail: .8 } }, speed: 5.4, fits: ['jaws', 'glands', 'quills', 'core', 'spike'] },
+  crawler: { noun: 'Snail', role: 'grazer', body: { n: 1, kind: 'foot', g: { bulk: .9, neck: 0, tail: .5 } }, speed: 2.4, fits: ['glands', 'cannon', 'quills', 'core', 'doors', 'mast'] },
+  floater: { noun: 'Balloon', role: 'drifter', body: {}, forms: ['medusa', 'lantern', 'chain', 'seed'], air: true, speed: 4.2, fits: ['lashes', 'glands', 'lens', 'core', 'quills', 'rotor'] },
+  drone: { noun: 'Drone', role: 'drifter', body: {}, forms: ['ring', 'kite', 'seed'], air: true, speed: 6.6, fits: ['guns', 'lens', 'rotor', 'core', 'cannon'] },
+  wing: { noun: 'Bird', role: 'flyer', body: {}, forms: ['broad', 'long', 'quills', 'pairs', 'scallop'], air: true, speed: 9.5, fits: ['spike', 'glands', 'guns', 'jaws', 'sting'] },
 };
-// what each weapon does. near, far: moves it brings; shots: what may come out of it; name: what one calls whoever carries it
+// what each weapon does. near, far: moves it brings; shots: what may come out of it
 export const ARMED = {
-  blades: { name: 'blade', near: ['slash', 'cross', 'reap'], far: ['cutwave'], shots: ['scythe', 'wave', 'gust'] }, jaws: { name: 'biting', near: ['bite', 'pounce'], far: [], shots: ['quill', 'spit'] },
-  horns: { name: 'charging', near: ['charge', 'toss'], far: ['quake'], shots: ['wave', 'boulder'] }, spike: { name: 'lancing', near: ['thrust', 'charge'], far: ['volley'], shots: ['lance', 'quill'] },
-  cannon: { name: 'cannon', near: ['stomp'], far: ['shell', 'barrage'], shots: ['boulder', 'orb', 'nova', 'rain'] }, guns: { name: 'gun', near: ['kick'], far: ['burst', 'strafe'], shots: ['quill', 'shard', 'bolt', 'swarm'] },
-  sting: { name: 'stinging', near: ['stab', 'stab3'], far: ['lob'], shots: ['spit', 'burr', 'mine'] }, quills: { name: 'quilled', near: ['bristle'], far: ['volley', 'fan'], shots: ['quill', 'shard', 'burr'] },
-  glands: { name: 'spitting', near: ['gush'], far: ['lob', 'brood'], shots: ['spit', 'brood', 'mine', 'burr'] }, lens: { name: 'beam', near: ['pulse'], far: ['beam', 'sweep'], shots: ['beam', 'lance', 'bolt'] },
-  doors: { name: 'shielded', near: ['shove'], far: ['guard'], shots: ['gust', 'disc'] }, core: { name: 'pulsing', near: ['pulse', 'overload'], far: ['orbs'], shots: ['nova', 'orb', 'moons'] },
-  lashes: { name: 'lashing', near: ['lash', 'drag'], far: [], shots: ['bolt', 'moons'] }, rotor: { name: 'spinning', near: ['whirl'], far: ['discs'], shots: ['disc', 'scythe', 'moons'] },
-  vents: { name: 'jet', near: ['pounce', 'jet'], far: [], shots: ['gust', 'wave'] }, mast: { name: 'calling', near: [], far: ['call', 'rally'], shots: ['swarm', 'rain'] },
+  blades: { near: ['slash', 'cross', 'reap'], far: ['cutwave'], shots: ['scythe', 'wave', 'gust'] }, jaws: { near: ['bite', 'pounce'], far: [], shots: ['quill', 'spit'] },
+  horns: { near: ['charge', 'toss'], far: ['quake'], shots: ['wave', 'boulder'] }, spike: { near: ['thrust', 'charge'], far: ['volley'], shots: ['lance', 'quill'] },
+  cannon: { near: ['stomp'], far: ['shell', 'barrage'], shots: ['boulder', 'orb', 'nova', 'rain'] }, guns: { near: ['kick'], far: ['burst', 'strafe'], shots: ['quill', 'shard', 'bolt', 'swarm'] },
+  sting: { near: ['stab', 'stab3'], far: ['lob'], shots: ['spit', 'burr', 'mine'] }, quills: { near: ['bristle'], far: ['volley', 'fan'], shots: ['quill', 'shard', 'burr'] },
+  glands: { near: ['gush'], far: ['lob', 'brood'], shots: ['spit', 'brood', 'mine', 'burr'] }, lens: { near: ['pulse'], far: ['beam', 'sweep'], shots: ['beam', 'lance', 'bolt'] },
+  doors: { near: ['shove'], far: ['guard'], shots: ['gust', 'disc'] }, core: { near: ['pulse', 'overload'], far: ['orbs'], shots: ['nova', 'orb', 'moons'] },
+  lashes: { near: ['lash', 'drag'], far: [], shots: ['bolt', 'moons'] }, rotor: { near: ['whirl'], far: ['discs'], shots: ['disc', 'scythe', 'moons'] },
+  vents: { near: ['pounce', 'jet'], far: [], shots: ['gust', 'wave'] }, mast: { near: [], far: ['call', 'rally'], shots: ['swarm', 'rain'] },
 };
 // what each nature makes them of, and with which element
 const HIDE_OF = { [STILL]: ['plated', 'dark'], [TIDE]: ['jelly', 'flesh'], [EMBER]: ['flesh', 'plated'], [HAZE]: ['dark', 'jelly'], [GALE]: ['flesh', 'crystal'], [GLASS]: ['crystal', 'plated'], [LOAM]: ['plated', 'flesh'], [SPARK]: ['dark', 'crystal'] };
@@ -67,10 +67,13 @@ export function beastOf(w, i, o = {}) {
   const body = { ...F.body, g: { ...(F.body.g || {}), gloss: q.next(), square: q.next() }, head: q.pick(HEADS[hide]), grows: [...new Set([q.pick(GROWN[hide]), ...(q.chance(.45) ? [q.pick(GROWN[hide])] : [])])], gear: arms }; if (F.forms) body.form = q.pick(F.forms);
   for (const key of ['bulk', 'leg', 'neck', 'tail']) if (body.g[key] !== undefined) body.g[key] = clamp(body.g[key] + q.gauss() * .1, 0, 1);
   return { id, seed: id, beast: true, chord: pure(tone), tone, role: o.cls === 'mighty' && !F.air && !F.own ? 'giant' : F.role, veil: -1, medium: F.air ? 'air' : 'ground', temper: q.pick(['bold', 'bold', 'wary', 'frenzied', 'patient']), herd: C.pack, night: o.when === 'night', glows: .7, colors: coloursOf(w, hide, element, q),
-    size, hide, element, body, frame, arms, moves: [...new Set(moves)], cls: o.cls || 'medium', name: [element, hide, ARMED[lead].name, F.noun].filter(Boolean).join(' '),
+    size, hide, element, body, frame, arms, moves: [...new Set(moves)], cls: o.cls || 'medium', name: called({ element, hide, frame, size, cls: o.cls }).next().value,
     hp: Math.round(C.hp * k * (1 + .35 * (d - 1)) * (hide === 'plated' ? 1.15 : hide === 'jelly' ? .9 : 1)), power: C.power * (1 + .18 * (d - 1)), speed: F.speed * C.speed * q.range(.9, 1.12), pack: C.pack, when: o.when || 'any', where: o.where || 'open', level: d,
     shot: makeShot(q.pick(ARMED[lead].shots), { element, traits: traitsOf(q, traits) }), copy: o.cls === 'medium' || (o.cls === 'small' && size > .8) };
 }
+// what one is called: its element, or what it is made of, and what its body looks like. Two alike on one world: both, then how large, then what it fights with
+const MADE = { plated: 'Armored', flesh: 'Soft', crystal: 'Crystal', jelly: 'Jelly', dark: 'Dark' }, FIRE = { fire: 'Fire', ice: 'Ice', shock: 'Shock', acid: 'Acid' }, SIZE = { small: 'Small', medium: 'Big', large: 'Huge', mighty: 'Giant' };
+export function* called(s) { const n = (FRAMES[s.frame] || BODY[s.frame]).noun, e = FIRE[s.element], h = MADE[s.hide], z = SIZE[s.cls] || 'Big'; for (const t of [[e || h], [e && h], [z, e || h], [e && z, h], [z], ['Wild', e || h], ['Wild']]) if (t.some(Boolean)) yield [...t, n].filter(Boolean).join(' '); for (let i = 2; ; i++) yield `${e || h} ${n} ${i}`; }
 const LOT = ['twin', 'swift', 'great', 'seeking', 'splitting', 'echoing', 'hungry', 'bursting', 'lasting', 'heavy'];
 const traitsOf = (q, n) => { const L = []; while (L.length < n) { const t = q.pick(LOT); if (!L.includes(t)) L.push(t); } return L; };
 export function rosterOf(w) {
@@ -80,5 +83,5 @@ export function rosterOf(w) {
   add('small', { where: 'cave' }); add('medium', { where: 'cave' }); add('medium', { where: 'cave' }); add('large', { where: 'cave' });
   if (!dark) { add('medium', { when: w.wet > .35 ? 'rain' : 'fog' }); add(q.chance(.5) ? 'large' : 'medium', { when: w.heat < -.25 ? 'snow' : 'storm', element: w.heat < -.25 ? 'ice' : 'shock' }); if (w.land?.sea !== null) add('medium', { where: 'shore', frames: ['crab', 'worm', 'floater'] }); }
   add('medium', { where: 'high' }); add('mighty', { when: q.chance(.4) ? 'night' : 'any' });
-  for (const cls of ['small', 'small', 'medium', 'medium', 'medium', 'large', 'large']) add(cls, { where: 'cave' }); add('mighty', { where: 'cave' }); return L;      // beneath: more kinds than any one cave has (wild.js _cave), and one that only the largest hold
+  for (const cls of ['small', 'small', 'medium', 'medium', 'medium', 'large', 'large']) add(cls, { where: 'cave' }); add('mighty', { where: 'cave' }); { const had = new Set(); for (const s of L) for (const n of called(s)) if (n.length < 22 && !had.has(n)) { had.add(n); s.name = n; break; } } return L;      // beneath: more kinds than any one cave has (wild.js _cave), and one that only the largest hold
 }

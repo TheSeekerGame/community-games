@@ -7,7 +7,7 @@
 //   ui.refresh(data)           the open window's data changed          ui.close()        close it
 //   ui.busy                    a window has the input: the game should hold still and not read keys
 //   ui.update(dt, t)           every frame
-//   ui.settings                { sound, music, world, look, lines, fov, sensitivity, invert, talk, textSize, calm, touch }; `setting` { key, value } on the bus
+//   ui.settings                { sound, music, world, look, lines, fov, sensitivity, invert, talk, textSize, calm, touch, mining }; `setting` { key, value } on the bus
 // Windows answer through the functions in their data; each file lists what it takes at its top.
 import { el, veil } from './dom.js';
 import { Nav, focusables } from './nav.js';

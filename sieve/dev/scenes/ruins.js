@@ -1,6 +1,7 @@
 // Landmarks, small places and the Answer on rolling hills, seen from eye height.
 //   ?scene=ruins&ground=0&world=1000&kind=arch&size=60   one landmark (tone, tone2, seed, dist, side)
 //   &mode=walk     landmarks and small places as the game places them, around a walker (vx, vz, look, pitch)
+//   &mode=works    S.work(kind, {...}): an old work that moves (hull: 1 a wreck, great: 1 a great one); S.come(true) as if somebody stood by it
 //   &mode=small&kind=house     one small place      &mode=answer&rings=3&open=1    the Answer
 // Everything is also driven from the page: S.show(kind, {...}), S.cam({ x, z, h, yaw, pitch }), S.light({ h, az, cloud, fog })
 import { Noise } from '../../src/core/noise.js';
@@ -13,7 +14,7 @@ import { Bus } from '../../src/core/bus.js';
 import { Self } from '../../src/essence/self.js';
 import { norm, dot, clamp, smooth, lerp } from '../../src/core/math.js';
 import { frame, setFrame, toWorld, turn, patchOf, stoneMat, Glows } from '../../src/ruins/parts.js';
-import { buildLandmark, KINDS, Landmarks, GLOW } from '../../src/ruins/landmarks.js';
+import { buildLandmark, KINDS, Landmarks, GLOW, jointOf } from '../../src/ruins/landmarks.js';
 
 // rolling hills on a sphere, with water in the low places if the world has a sea
 export function fakeTerra(world, seed = 5) {
@@ -32,7 +33,7 @@ export function hills(ctx, terra, { crowns = 0, at = [0, 0] } = {}) {
     for (let i = 0; i <= NR; i++) { const r = 0.5 + 5200 * (i / NR) ** 2.7, row = []; for (let j = 0; j < NA; j++) { const a = j / NA * Math.PI * 2, u = dir(Math.sin(a) * r, Math.cos(a) * r), k = R + terra.alt(u); row.push([u[0] * k - org[0], u[1] * k - org[1], u[2] * k - org[2]]); } rows.push(row); }
     b.grid(rows, { wrap: true, flip: true, color: (u, v, q) => mix(mix(p.g0, p.g1, clamp(0.5 + N.fbm(q[0], 0, q[2], 60, 3), 0, 1)), p.sand, terra.sea !== null ? smooth(terra.sea + 2.5, terra.sea + 0.5, Math.hypot(q[0] + org[0], q[1] + org[1], q[2] + org[2]) - R) : 0) });
     if (mesh) { stage.remove(mesh); mesh.geometry.dispose(); } mesh = new THREE.Mesh(b.build({ crease: 80 }), mat); mesh.frustumCulled = false; stage.add(mesh, org.slice());
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = dir(((i + 0.5) / n - 0.5) * span, ((j + 0.5) / n - 0.5) * span), h = terra.alt(u), k = (j * n + i) * 4; D[k] = h; D[k + 1] = crowns && N.fbm(u[0] * R, 0, u[2] * R, 130, 2) > -0.1 ? h + crowns : h - 50; D[k + 2] = 0.5; D[k + 3] = 0.5; } tx.needsUpdate = true;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const u = dir(((i + 0.5) / n - 0.5) * span, ((j + 0.5) / n - 0.5) * span), h = terra.alt(u), k = (j * n + i) * 4; D[k] = h; D[k + 1] = crowns && N.fbm(u[0] * R, 0, u[2] * R, 130, 2) > -0.1 ? h + crowns : h - 50; D[k + 2] = 1e5; D[k + 3] = 0.5; } tx.needsUpdate = true;
   }; move(...at);
   const f = () => { const e = stage.eye; U.uLocalOrg.value.set(org[0] - e[0], org[1] - e[1], org[2] - e[2]); U.uLocalE.value.set(...F.x); U.uLocalN.value.set(...F.z); }; f.move = move; return f;
 }
@@ -60,7 +61,7 @@ export async function make(ctx) {
   // one landmark `dist` in front of the eye
   S.show = (kind, o = {}) => {
     clear(); const size = o.size ?? num('size', 50), dist = o.dist ?? size * ({ terraces: 4.2, kilns: 3, bridge: 2.6, ribs: 2.4 }[kind] || 1.9), a = o.side ?? 0, x = W.v.x + Math.sin(W.v.yaw + a) * dist, z = W.v.z + Math.cos(W.v.yaw + a) * dist, q = at(x, z), F = frame(q.up, (o.yaw ?? 0.45) - Math.PI / 2), site = { id: 'x', kind, size, scale: size, seed: o.seed ?? num('seed', 7), tone: o.tone ?? num('tone', T[0]), tone2: o.tone2 ?? num('tone2', T[1] ?? T[0]), wet: o.wet, h: patchOf(terra, q.pos, F, size * 1.6 + 20, 17) };
-    const t = performance.now(), m = buildLandmark(site, world), far = o.far ?? dist > 700, g = m.lods[far ? 1 : 0], x3 = setFrame(cast(new THREE.Mesh(g, stoneMat(world))), F); x3.material.uniforms.uGlow.value = GLOW(W.L.night); stage.add(x3, q.pos); shown.push(x3); glows.u.uNight.value = 0.12 + 0.88 * W.L.night; glows.begin(q.pos); for (const l of m.glow) glows.add(toWorld(F, q.pos, l.p), l.color, l.size, l.power); glows.end();
+    const t = performance.now(), m = buildLandmark(site, world), far = o.far ?? dist > 700, g = m.lods[far ? 1 : 0], x3 = setFrame(cast(new THREE.Mesh(g, stoneMat(world, { joint: jointOf(site) }))), F); x3.material.uniforms.uGlow.value = GLOW(W.L.night); stage.add(x3, q.pos); shown.push(x3); glows.u.uNight.value = 0.12 + 0.88 * W.L.night; glows.begin(q.pos); for (const l of m.glow) glows.add(toWorld(F, q.pos, l.p), l.color, l.size, l.power); glows.end();
     return `${kind} ${g.index.count / 3} tris, h ${m.height.toFixed(0)} r ${m.radius.toFixed(0)}, ${(performance.now() - t).toFixed(0)} ms`;
   };
   ctx.onFrame((dt, t) => { W.step(dt, t); local(); for (const f of tick) f(dt, t); });
@@ -76,6 +77,11 @@ async function more(ctx, S, tick, mode, num) {
       const put = (g, pos) => { const x = setFrame(cast(new THREE.Mesh(g, stoneMat(world, { grain: 0.55, fine: 2.4, moss: 0.55 }))), F); x.material.uniforms.uGlow.value = GLOW(W.L.night); stage.add(x, pos); shown.push(x); return x; }; put(m.lods[o.far ? 1 : 0], q.pos); if (o.machine) put(m.machine[0], toWorld(F, q.pos, [2.4, 0, 1])); G.u.uNight.value = 0.16 + 0.84 * W.L.night; G.begin(q.pos); for (const l of m.glow) G.add(toWorld(F, q.pos, l.p), l.color, l.size, l.power); G.end();
       L = m.glow.filter((g) => g.lamp).slice(0, 5).map((g) => ({ pos: toWorld(F, q.pos, g.p), radius: 9, color: g.color.map((v) => v * 0.55 * g.power) })); return `${kind} ${m.lods.map((g) => g.index.count / 3).join('/')} ${(performance.now() - t).toFixed(0)} ms`; };
     tick.push(() => lamps(L, stage.eye)); W.step(0.016, 0); if (P.get('kind')) console.log(S.small(P.get('kind')));
+  }
+  if (mode === 'works') {
+    const { Works } = await import('../../src/ruins/works.js'), X = S.X = new Works({ stage, terra, world, bus }), T = world.nature.length ? world.nature : [0]; X._look = () => {}; let clock = W.clock;
+    S.work = async (kind, o = {}) => { for (const [id, q] of [...X.live]) X._drop(id, q); const d = o.dist ?? 80, a = o.side ?? 0, q = at(W.v.x + Math.sin(W.v.yaw + a) * d, W.v.z + Math.cos(W.v.yaw + a) * d), s = { id: o.great ? 'G0' : o.hull ? 'X0' : 'W0', kind, size: o.size ?? 34, seed: o.seed ?? 7, tone: o.tone ?? T[0], tone2: o.tone2 ?? T[1] ?? T[0], yaw: 0 }; q.F = frame(q.up, o.yaw ?? 0.4); await X._raise(s, q); const l = [...X.live.values()][0]; l.seen = 1; l.k2 = o.far ? 0 : 1; return `${kind} ${l.meshes.map((m) => m.geometry.index.count / 3)} r ${l.radius.toFixed(0)} h ${l.height.toFixed(0)} glow ${l.glow.length} bones ${l.pivots.length}`; };
+    tick.push((dt, t) => { X.update(dt, t + (S.skip || 0), S.come === undefined ? W.player : { ...W.player, pos: (S.come && [...X.live.values()][0]?.F && [...X.live.values()][0].pos) || W.player.pos }, clock); lamps(X.light ? [X.light] : [], stage.eye); }); W.step(0.016, 0);
   }
   if (mode === 'fx') {                                          // one-shot effects around the walker, seen from behind at a few steps
     const { Effects } = await import('../../src/gfx/effects.js'), f = S.fx = new Effects({ stage, terra, bus }), Me = { ...W.player, pos: [0, 0, 0], facing: [0, 0, 1], speed: 0 }; S.me = Me; S.meAt = (x, z) => { const q = at(x, z); for (let i = 0; i < 3; i++) { Me.pos[i] = q.pos[i]; Me.up[i] = q.up[i]; } return q.pos; }; S.meAt(num('mx', 0), num('mz', 4)); S.at = at;

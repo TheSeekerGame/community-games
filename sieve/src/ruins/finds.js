@@ -1,7 +1,7 @@
 // The rare things of a world, drawn: rich veins, giant clams with a pearl, keepsakes by the ruins, a fallen star. The rules: craft/finds.js.
 //   const F = new Finds({ stage, terra, world, bus, planet, ruins, gone: { id: n }, have: () => [keepsake ids] });   F.update(dt, t, player)
 //   F.near(pos, r) -> [{ type: 'vein'|'pearl'|'keep'|'star', id, pos, up, ... }]      F.cut(o)  one layer off a vein, or the star      F.take(o)      F.shut(o)  a clam
-//   F.fall(pos, id)   a star comes down there      F.star -> { state: 'falls'|'lies', pos, id } | null      veinsOf(world), spotOf(terra, v) for the map
+//   F.fall(pos, id)   a star comes down there      F.star -> { state: 'falls'|'lies', pos, id } | null      veinsOf(world), spotOf(terra, v), prizesOf(terra) for the map
 import * as THREE from '../three.js';
 import { Kit, Glows, stoneMat, frame, setFrame, toWorld } from './parts.js';
 import { Cells } from './landmarks.js';
@@ -32,10 +32,18 @@ export function spotOf(terra, v) {
   s = best && best.map((c) => c * (terra.R + terra.alt(best))); S.set(v.id, s); return s;
 }
 
+// what lies at the great places of a world (planet/terrain.js _places): a rich vein at each, and at one of them a core. On the top, at the bottom, in the gap, in the middle
+export function prizesOf(terra) {
+  const S = cells(terra.world).spots; let L = S.get('great'); if (L) return L; L = []; S.set('great', L); const G = terra.land.great, r = new Rng(terra.world.seed, 'prize'), lucky = r.int(0, 2); if (!terra.great) return L;
+  terra.great.forEach((p, i) => { const seed = r.u32(), kind = VEINS[r.int(0, 2)], at = (a, b) => norm([0, 1, 2].map((k) => p.d[k] + (p.e[k] * a + p.f[k] * b) / terra.R)), from = G.kind === 'wall' ? [G.wide * 0.3, 0] : [0, 0], dry = (u) => terra.sea === null || terra.alt(u) > terra.sea + 1.5; let u = null;
+    for (let k = 0; k < 26 && !u; k++) { const a = r.next() * TAU, d = k * (G.kind === 'wall' ? 0.6 : 1.3), q = at(from[0] + Math.sin(a) * d, from[1] + Math.cos(a) * d); if (dry(q) && flat(terra, q, 4, 4.4)) u = q; } if (!u) for (let k = 0; k < 24 && !u; k++) { const a = r.next() * TAU, d = G.wide * r.range(1.03, 1.12), q = at(Math.sin(a) * d, Math.cos(a) * d); if (dry(q) && flat(terra, q, 4, 4.4)) u = q; }      // a well full of water has it on the rim
+    if (u) L.push({ id: `Vg${i}`, core: false, dir: u, seed, kind, pos: u.map((c) => c * (terra.R + terra.alt(u))) }); }); const c = L[lucky % L.length]; if (c) { c.core = true; c.id = `G${c.id}`; } return L;
+}
+
 export class Finds {
   constructor(o) { Object.assign(this, o); this.c = cells(this.world); this.live = new Map(); this.L = []; this.f1 = []; this.f2 = []; this.wait = 0; this.star = null; this.glows = new Glows(this.stage, 64, { night: false }); this.sky = null; }
   _add(id, o) { this.live.set(id, { id, ...o }); }
-  _mesh(geo, F, pos, grain = 0.5) { const m = new THREE.Mesh(geo, stoneMat(this.world, { grain, fine: 2, moss: 0.1 })); m.material.uniforms.uDissolve.value = 1; setFrame(m, F); this.stage.add(m, pos); cast(m); return m; }
+  _mesh(geo, F, pos, grain = 0.5) { const m = new THREE.Mesh(geo, stoneMat(this.world, { grain, fine: 2, moss: 0.1 })); m.material.uniforms.uDissolve.value = 1; setFrame(m, F); this.stage.add(m, pos, true); cast(m); return m; }
   _free(o) { for (const m of o.meshes || []) { cast(m, false); this.stage.remove(m); m.geometry.dispose(); m.material.userData.sm?.dispose(); m.material.dispose(); } o.meshes = null; }
   _drop(id) { const o = this.live.get(id); if (o) { this._free(o); this.live.delete(id); } }
   update(dt, t, player) {
@@ -53,6 +61,7 @@ export class Finds {
     for (const v of this.c.veins.near(u, FAR + 680, this.f1)) { const left = LAYERS - (this.gone[v.id] || 0); if (this.live.has(v.id) || left <= 0) continue; const q = spotOf(T, v); if (q && off(p, q) < FAR) { this._vein(v, q, left); break; } }
     const put = (v, q, far, guard = 0) => { const left = LAYERS - (this.gone[v.id] || 0); if (!q || left <= 0 || this.live.has(v.id) || off(p, q) > far) return false; this._vein(v, q, left, guard); return true; };
     if (this.world.seed === HOMELAND) { const q = this.first || (this.first = (() => { const w = aside(norm(FIRST.at), FIRST.a, FIRST.d, T.R); return w.map((c) => c * (T.R + T.alt(w))); })()); put(FIRST, q, FAR); }
+    for (const v of prizesOf(T)) if (v.core) { if (!this.live.has(v.id) && !this.gone[v.id] && off(p, v.pos) < 260) this._core(v); } else put(v, v.pos, FAR);
     for (const v of this.c.held.near(u, FAR + 680, this.f1)) if (!this.live.has(v.id) && put(v, spotOf(T, v), FAR, v.guard)) break;
     if (T.sea !== null && T.alt(u) < T.sea + 20) for (const v of this.c.deep.near(u, 520, this.f1)) if (!this.live.has(v.id) && put(v, sunkOf(T, v), 220)) break;
     for (const v of this.c.fruit.near(u, 640, this.f1)) { if (this.live.has(v.id) || this.gone[v.id]) continue; const q = groveOf(T, v); if (q && off(p, q) < 380) { this._tree(v, q); break; } }

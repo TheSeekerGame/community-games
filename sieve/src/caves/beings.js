@@ -42,7 +42,7 @@ export class Beings {
     if (life.grazers && S.grazers?.length) this.graze = herd('grazers', S.grazers, life.grazers, WALKER); if (life.strider && S.striders?.length) this.tall = herd('strider', S.striders, life.strider, WALKER); if (life.floaters && S.floaters?.length) this.bells = herd('floaters', S.floaters, life.floaters, BELL);
     if (life.ribbon && S.path.length > 2) this._ribbon(life.ribbon, being);
   }
-  _add(m) { this.stage.add(m, this.at); this.meshes.push(m); }
+  _add(m) { this.stage.add(m, this.at, true); this.meshes.push(m); }
   // from the cave's numbers to a place beside the middle of it, where every body is drawn from
   _rel(x, y, z, o) { this.H.F.out(x, y, z, o); o[0] -= this.at[0]; o[1] -= this.at[1]; o[2] -= this.at[2]; return o; }
   _set(C, i, x, y, z, s, yaw, tint, hash, w) { const a = C.a, o = i * 8, p = this._rel(x, y, z, T0); a[o] = p[0]; a[o + 1] = p[1]; a[o + 2] = p[2]; a[o + 3] = s; a[o + 4] = this._yaw(yaw, p); a[o + 5] = tint; a[o + 6] = hash; a[o + 7] = w; }

@@ -37,7 +37,7 @@ export class Mover {
     this.stage = stage; this.terra = terra; this.c = creature; this.pos = pos.slice(); this.up = [0, 1, 0]; this.f = facing.slice(); this.x = [1, 0, 0]; this.n = [0, 1, 0]; this.v = 0; this.w = 0; this.hover = hover; this.quick = quick; this.look = [0, 0, 0]; this.lift = hover || 0; this.wait = 0; this.trot = creature.runSpeed * 1.15; this.hops = hover === null && !creature.hugs && !creature.plan.giant; this.hop = 0; this.high = 0; this.tip = 0;
     const l = Math.hypot(...pos); for (let i = 0; i < 3; i++) this.up[i] = this.n[i] = pos[i] / l; this.alt = this._alt(this.up); flat(this.f, this.up); this._q = [0, 0, 0];
     creature.ground = (x, z) => { const q = this._q, X = this.x, F = this.f, p = this.pos; for (let i = 0; i < 3; i++) q[i] = p[i] + X[i] * x + F[i] * z; const k = Math.hypot(q[0], q[1], q[2]); q[0] /= k; q[1] /= k; q[2] /= k; return terra.alt(q); };
-    this._seat(); stage.add(creature.root, this.pos); creature.alt = this.alt; creature.settle(0.05);
+    this._seat(); stage.add(creature.root, this.pos, true); creature.alt = this.alt; creature.settle(0.05);
   }
   _alt(d) { const a = this.terra.alt(d); return this.hover === null || this.terra.sea === null ? a : Math.max(a, this.terra.sea); }
   _seat() {
@@ -82,7 +82,7 @@ export class Pools {
     this.attr = new THREE.BufferAttribute(P, 3); this.attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', this.attr); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * m * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('aI', new THREE.BufferAttribute(I, 1)); g.setIndex(X);
     // w: how near the ring round it has closed, 1..0; below 0 there is none
     this.mat = glowMat({ kind: 'flat', fogged: .75, uniforms: { uK: { value: this.k } }, pars: `attribute float aI; uniform vec4 uK[${n}]; varying vec4 vK;`, vert: 'vK = uK[int(aI + 0.5)];', frag: 'c = vK.rgb; float rr = sqrt(r2), on = max(0.0, 1.0 - r2); a = 0.55 * on * on * (0.8 + 0.2 * sin(uTime * 1.7 + rr * 5.0)); if (vK.w >= 0.0) { float e = (rr - 0.16 - 0.76 * vK.w) * 13.0; a = a * 0.6 + 0.9 * exp(-e * e) * smoothstep(1.0, 0.9, rr); }' });
-    this.mat.polygonOffset = true; this.mat.polygonOffsetFactor = -2; this.mat.polygonOffsetUnits = -8; const M = this.root = new THREE.Mesh(g, this.mat); M.frustumCulled = false; M.layers.set(LAYER.FX); M.renderOrder = 3; M.raycast = () => {}; M.visible = false; stage.add(M, this.at);
+    this.mat.polygonOffset = true; this.mat.polygonOffsetFactor = -2; this.mat.polygonOffsetUnits = -8; const M = this.root = new THREE.Mesh(g, this.mat); M.frustumCulled = false; M.layers.set(LAYER.FX); M.renderOrder = 3; M.raycast = () => {}; M.visible = false; stage.add(M, this.at, true);
   }
   // light number i lies at p, r meters wide, `over` the ground: above short grass
   lay(i, p, r, over = .1) {

@@ -30,12 +30,12 @@ export function ramp(stops, N = 24) {
 export class Loom {
   constructor(o = {}) {
     this.P = []; this.C = []; this.M = []; this.S = []; this.I = []; this.K = []; this.n = 0;
-    this.bend = 0.3; this.low = 0.5; this.dark = 1; this.core = null; this.soft = 0; this.under = 0.3; this.fat = 1; this.tint = null; Object.assign(this, o);
+    this.bend = 0.3; this.low = 0.5; this.dark = 1; this.core = null; this.soft = 0; this.under = 0.3; this.fat = 1; this.tint = null; this.sink = 0.06; Object.assign(this, o);
   }
   get tris() { return this.I.length / 3; }
   // one corner. flex: how much it moves beyond the plant it hangs on
   v(p, c, ao = 1, flex = 0, gloss = 0, glow = 0) {
-    let y = p[1], a = ao * this.dark; if (y < 0.003 && flex > 0) y = 0.003; else if (y < -0.06) y = -0.06; if (y < 0.12) a *= lerp(this.low, 1, y <= 0 ? 0 : y / 0.12);
+    let y = p[1], a = ao * this.dark; if (y < 0.003 && flex > 0) y = 0.003; else if (y < -this.sink) y = -this.sink; if (y < 0.12) a *= lerp(this.low, 1, y <= 0 ? 0 : y / 0.12);
     const q = this.core;
     if (q) { let x = p[0] - q[0], h = p[1] - q[1], z = p[2] - q[2]; const l = Math.hypot(x, h, z) || 1, k = this.soft / l; a *= 1 - this.under * (0.5 - 0.5 * h / l); this.S.push(x * k, h * k, z * k); } else this.S.push(0, 0, 0);
     this.P.push(p[0], y, p[2]); this.C.push(c[0], c[1], c[2]); this.M.push(glow, this.bend * Math.pow(y <= 0 ? 0 : y, 1.35) + flex, gloss, a);
@@ -43,10 +43,13 @@ export class Loom {
   }
   t(a, b, c) { this.I.push(a, b, c); }
   q(a, b, c, d) { this.I.push(a, b, c, a, c, d); }
+  // corner i is the edge of something thin: s, which way out from its middle, w, how far (0: it has run out to nothing there). Far off it is held as wide as a line can be seen (gfx/materials.js THREAD)
+  edge(i, s, k, w, most) { if (!this.F) this.F = []; const l = (w > most * 0.05 ? 0.5 + 0.5 * w / most : 0.5) * k; this.F.push(i, s[0] * l, s[1] * l, s[2] * l, most); return i; }
   // a flat facet of its own (hard edges): points, one colour, ao per point or one
   facet(ps, c, ao = 1, gloss = 0, glow = 0, flex = 0) { const i = this.n; for (let k = 0; k < ps.length; k++) this.v(ps[k], c, ao.length ? ao[k] : ao, flex, gloss, glow); for (let k = 2; k < ps.length; k++) this.I.push(i, i + k - 1, i + k); }
   // -> THREE.BufferGeometry like Mesher.build(): position normal color mat, indexed. s scales x and z, sy y; drop sinks it.
-  build(s = 1, sy = s, drop = 0) {
+  // thin: whatever is not wood gets normals half as long, by which the light knows a leaf (gfx/materials.js)
+  build(s = 1, sy = s, drop = 0, thin = false, line = false) {
     const n = this.n, P = new Float32Array(this.P), I = this.I, N = new Float32Array(n * 3), S = this.S, Q = new Int8Array(n * 3), M = new Uint8Array(n * 4);
     for (let i = 0; i < P.length; i += 3) { P[i] *= s; P[i + 1] = P[i + 1] * sy - drop; P[i + 2] *= s; }
     for (let i = 0; i < I.length; i += 3) {
@@ -56,13 +59,14 @@ export class Loom {
     }
     for (let i = 0; i < n * 3; i += 3) {
       let x = N[i], y = N[i + 1], z = N[i + 2], l = Math.hypot(x, y, z); if (l < 1e-20) { x = 0; y = 1; z = 0; l = 1; } x /= l; y /= l; z /= l;
-      const k = x * S[i] + y * S[i + 1] + z * S[i + 2] < 0 ? -1 : 1; x += S[i] * k; y += S[i + 1] * k; z += S[i + 2] * k; l = 127 / (Math.hypot(x, y, z) || 1);   // leaves lean to the light of the whole crown
+      const k = x * S[i] + y * S[i + 1] + z * S[i + 2] < 0 ? -1 : 1; x += S[i] * k; y += S[i + 1] * k; z += S[i + 2] * k; l = (thin && !this.K[i / 3] ? 63 : 127) / (Math.hypot(x, y, z) || 1);   // leaves lean to the light of the whole crown
       Q[i] = Math.round(x * l); Q[i + 1] = Math.round(y * l); Q[i + 2] = Math.round(z * l);
     }
     for (let i = 0; i < n * 4; i++) { const v = this.M[i] * (i & 3 ? 255 : 64); M[i] = v < 0 ? 0 : v > 255 ? 255 : v + 0.5; }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Q, 3, true));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.tint ? this.C.map((v, i) => v * this.tint[i % 3]) : this.C), 3)); g.setAttribute('mat', new THREE.BufferAttribute(M, 4, true));
+    if (line) { const F = this.F || [], T = new Int8Array(n * 4); for (let i = 0; i < F.length; i += 5) { const o = F[i] * 4; for (let j = 0; j < 3; j++) T[o + j] = Math.round(F[i + 1 + j] * 127); T[o + 3] = Math.round(clamp((Math.log2(F[i + 4] * s) + 14) / 16, 0.01, 1) * 127); } g.setAttribute('line', new THREE.BufferAttribute(T, 4, true)); }
     g.setIndex(new THREE.BufferAttribute(n < 65536 ? new Uint16Array(I) : new Uint32Array(I), 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
@@ -104,12 +108,12 @@ function keep(p, k) {
   return on;
 }
 
-// ---- wood. ax: { p: points, r: radii, ridge: { k, amp, turn }, rough, flare, flareH, toes, tone, moss, glow, far }; at most n triangles
+// ---- wood. ax: { p: points, r: radii, ridge: { k, amp, turn }, rough, flare, flareH, toes, tone, moss, glow, far, ribbon: flat below so many (15; more for what winds, which needs corners more than sides; 6 where a flat one would turn dark on the way) }; at most n triangles
 export function limb(L, ax, n, st) {
   const { p, r } = ax, m = p.length, col = st.bark, t0 = ax.tone ?? 0.4, ao0 = ax.ao ?? 1;
-  if (n < 6 || (n < 15 && ax.far)) {                             // a ribbon, set aslant so it shows from most sides
+  if (n < 6 || (n < (ax.ribbon || 15) && ax.far)) {                             // a ribbon, set aslant so it shows from most sides
     const on = keep(p, Math.min(m, Math.max(2, ((n + 1) >> 1) + 1))), K = on.length; let a = -1, b = -1;
-    for (let j = 0; j < K; j++) { const i = on[j], A = p[on[Math.max(0, j - 1)]], B = p[on[Math.min(K - 1, j + 1)]], d = norm([B[0] - A[0], B[1] - A[1], B[2] - A[2]]), e = cross([0.7, 0.02, 0.71], d), s = Math.hypot(e[0], e[1], e[2]) > 0.2 ? norm(e) : [0.71, 0, -0.7], w = r[i] * 1.3, c = col(t0 + 0.25 * j / K); if (j === K - 1) { L.t(a, b, L.v(p[i], c, ao0)); break; } const x = L.v(mad(p[i], s, -w), c, ao0 * (j ? 1 : 0.8)), y = L.v(mad(p[i], s, w), c, ao0 * (j ? 1 : 0.8)); if (j) L.q(a, b, y, x); a = x; b = y; }
+    for (let j = 0; j < K; j++) { const i = on[j], A = p[on[Math.max(0, j - 1)]], B = p[on[Math.min(K - 1, j + 1)]], d = norm([B[0] - A[0], B[1] - A[1], B[2] - A[2]]), e = cross([0.7, 0.02, 0.71], d), s = Math.hypot(e[0], e[1], e[2]) > 0.2 ? norm(e) : [0.71, 0, -0.7], w = r[i] * 1.3, c = col(t0 + 0.25 * j / K); const top = r[0] * 1.3; if (j === K - 1) { if (ax.fine === 1 && n > 1) L.q(a, b, L.edge(L.v(p[i], c, ao0), s, 1, 0, top), L.edge(L.v(p[i], c, ao0), s, -1, 0, top)); else L.t(a, b, L.v(p[i], c, ao0)); break; } const x = L.v(mad(p[i], s, -w), c, ao0 * (j ? 1 : 0.8)), y = L.v(mad(p[i], s, w), c, ao0 * (j ? 1 : 0.8)); if (ax.fine) { L.edge(x, s, -1, w, top); L.edge(y, s, 1, w, top); } if (j) L.q(a, b, y, x); a = x; b = y; }
     return;
   }
   const rk = ax.ridge ? ax.ridge.k : 0; let sides = n < 14 ? 3 : n < 34 ? 4 : n < 64 ? 5 : n < 130 ? 6 : n < 240 ? 8 : n < 420 ? 10 : 14;
@@ -203,6 +207,8 @@ export function shard(L, p, d, len, r, n, { C, c0 = 0.2, c1 = 0.9, a0 = 0.45, gl
     L.facet([B[i], B[j], end], C(c1 + f * 0.6), 1, gloss, g1 * veil, flex);
   }
 }
+// a stem as a strip that bows, and stays seen from most sides: points along it, width at the foot and at the end
+export function strip(L, P, w0, w1, st, c0, c1, glow = 0) { const K = P.length - 1; let a = -1, b = -1, was = null; for (let j = 0; j <= K; j++) { const t = j / K, A = P[Math.max(0, j - 1)], B = P[Math.min(K, j + 1)], S = norm(cross([B[0] - A[0], B[1] - A[1], B[2] - A[2]], [0.71, 0.05, -0.7])), w = lerp(w0, w1, t), c = st.leaf(lerp(c0, c1, t)); if (was && S[0] * was[0] + S[1] * was[1] + S[2] * was[2] < 0) for (let i = 0; i < 3; i++) S[i] = -S[i]; was = S; if (j === K) { L.q(a, b, L.edge(L.v(P[j], c, 1, 0, 0, glow), S, 1, 0, w0), L.edge(L.v(P[j], c, 1, 0, 0, glow), S, -1, 0, w0)); break; } const x = L.edge(L.v(mad(P[j], S, -w), c, lerp(0.5, 1, t)), S, -1, w, w0), y = L.edge(L.v(mad(P[j], S, w), c, lerp(0.5, 1, t)), S, 1, w, w0); if (j) L.q(a, b, y, x); a = x; b = y; } }
 // spend n triangles on parts by weight; each is { w, min, max, pri, draw(L, n) }. When there are too few to go round
 // the least go without (lowest pri); what a part leaves over goes to the heavier ones after it.
 export function spend(L, parts, n) {

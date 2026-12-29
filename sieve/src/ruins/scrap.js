@@ -1,4 +1,4 @@
-// Heaps of scrap about the small places (remainders.js): bent plates, coils, cells. What they are: craft/scrap.js.
+// Heaps of scrap about the small places (remainders.js) and by the wrecks (wrecks.js; `wrecks`: () => what raises them): bent plates, coils, cells. What they are: craft/scrap.js.
 //   const S = new Scrap({ stage, terra, world, ruins, taken: [ids] });   S.update()   S.near(pos, r) -> [{ id, prop, n, pos }]   S.take(id)   S.dispose()
 import * as THREE from '../three.js';
 import { Kit, stoneMat, frame, setFrame, toWorld } from './parts.js';
@@ -9,15 +9,15 @@ import { heapsOf, SCRAP } from '../craft/scrap.js';
 
 const NEAR = 150;
 export class Scrap {
-  constructor({ stage, terra, world, planet = null, ruins, taken }) { this.stage = stage; this.planet = planet; this.terra = terra; this.world = world; this.ruins = ruins; this.taken = new Set(taken || []); this.at = new Map(); this.L = []; }
+  constructor({ stage, terra, world, planet = null, ruins, wrecks = null, taken }) { this.stage = stage; this.planet = planet; this.terra = terra; this.world = world; this.ruins = ruins; this.wrecks = wrecks; this.taken = new Set(taken || []); this.at = new Map(); this.L = []; }
   update() {
-    for (const [id, o] of this.ruins.live) if (o.meshes && o.dist < NEAR && !this.at.has(id)) { this._raise(id, o); break; }
-    for (const [id, H] of this.at) { const o = this.ruins.live.get(id); if (!o || o.dist > NEAR * 1.3) { for (const h of H) this._drop(h); this.at.delete(id); } }
+    const W = this.wrecks?.()?.live; for (const L of [this.ruins.live, W]) if (L) for (const [id, o] of L) if (o.meshes && (L !== W || o.heaps) && o.dist < NEAR && !this.at.has(id)) { this._raise(id, o); break; }
+    for (const [id, H] of this.at) { const o = this.ruins.live.get(id) || W?.get(id); if (!o || o.dist > NEAR * 1.3) { for (const h of H) this._drop(h); this.at.delete(id); } }
   }
   _raise(id, o) {
-    const H = []; this.at.set(id, H); for (const h of heapsOf(o.site)) {
-      if (this.taken.has(h.id)) continue; const d = Math.min(o.radius, 9) * 0.75 + 1.4 + h.d * 3.2, u = norm(toWorld(o.F, o.pos, [Math.sin(h.a) * d, 0, Math.cos(h.a) * d])), k = this.terra.R + this.terra.alt(u); if (this.terra.sea !== null && k - this.terra.R < this.terra.sea + 0.1) continue;
-      const mesh = new THREE.Mesh(shape(h, this.world), stoneMat(this.world, { grain: 0.4, fine: 2, moss: 0.15 })); mesh.material.uniforms.uDissolve.value = 1; const pos = u.map((c) => c * k); setFrame(mesh, frame(u, h.a * 3)); this.stage.add(mesh, pos); cast(mesh); this.planet?.keepClear?.(pos, 1.5); H.push({ ...h, pos: pos.map((c, i) => c + u[i] * 0.3), mesh });
+    const H = []; this.at.set(id, H); for (const h of o.heaps || heapsOf(o.site)) {
+      if (this.taken.has(h.id)) continue; const d = Math.min(o.radius, 9) * 0.75 + 1.4 + h.d * 3.2, u = norm(toWorld(o.F, o.pos, h.x === undefined ? [Math.sin(h.a) * d, 0, Math.cos(h.a) * d] : [h.x, 0, h.z])), k = this.terra.R + this.terra.alt(u); if (this.terra.sea !== null && k - this.terra.R < this.terra.sea + 0.1) continue;
+      const mesh = new THREE.Mesh(shape(h, this.world), stoneMat(this.world, { grain: 0.4, fine: 2, moss: 0.15 })); mesh.material.uniforms.uDissolve.value = 1; const pos = h.y === undefined ? u.map((c) => c * k) : toWorld(o.F, o.pos, [h.x, h.y, h.z]); setFrame(mesh, frame(u, h.a * 3)); this.stage.add(mesh, pos, true); cast(mesh); this.planet?.keepClear?.(pos, 1.5); H.push({ ...h, pos: pos.map((c, i) => c + u[i] * 0.3), mesh });
     }
   }
   _drop(h) { if (!h.mesh) return; cast(h.mesh, false); this.stage.remove(h.mesh); h.mesh.geometry.dispose(); h.mesh.material.userData.sm?.dispose(); h.mesh.material.dispose(); h.mesh = null; }

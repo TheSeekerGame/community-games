@@ -1,12 +1,12 @@
 // node dev/ghosts.test.mjs: life behind veils, without a screen. Outlines, finding, and coming up out of the ground.
 // The workers are played by a stand-in that answers in this thread; ground and height maps are never answered.
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js';
-import { Builder } from '../src/planet/build.js'; import { buildFlora } from '../src/life/flora.js'; import { buildMineral } from '../src/life/minerals.js'; import { Stage } from '../src/core/stage.js'; import { Vector3 } from '../src/three.js';
+import { Builder, tufts } from '../src/planet/build.js'; import { buildFlora } from '../src/life/flora.js'; import { buildMineral } from '../src/life/minerals.js'; import { Stage } from '../src/core/stage.js'; import { Vector3 } from '../src/three.js';
 const raw = (g) => { const o = { index: g.index.array, attrs: {} }; for (const k in g.attributes) { const a = g.attributes[k]; o.attrs[k] = { array: a.array, size: a.itemSize, norm: a.normalized }; } return o; }, wait = () => new Promise((r) => setTimeout(r, 0));
 const built = new Map(), cells = new Map(); let mute = false;
 globalThis.Worker = class { postMessage(m) {
   if (m.type === 'world') { this.b = new Builder(m.world, m.eco); return; } let r = null;
-  if (m.type === 'scatter') { const k = [this.b.world.n, m.face, m.level, m.ix, m.iy].join(), o = cells.get(k) || this.b.scatter(m.face, m.level, m.ix, m.iy, m.species); cells.set(k, o); r = { ...o, sets: o.sets.map((x) => x.slice()) }; } else if (m.type === 'plant') { r = built.get(m.spec.id); if (!r) { const p = (m.mineral ? buildMineral : buildFlora)(m.spec, this.b.world); built.set(m.spec.id, r = { ...p, lods: p.lods.map(raw) }); } } else return;
+  if (m.type === 'scatter') { const k = [this.b.world.n, m.face, m.level, m.ix, m.iy].join(), o = cells.get(k) || this.b.scatter(m.face, m.level, m.ix, m.iy, m.species); cells.set(k, o); r = { ...o, sets: o.sets.map((x) => x.slice()) }; } else if (m.type === 'plant') { r = built.get(m.spec.id); if (!r) { const p = (m.mineral ? buildMineral : buildFlora)(m.spec, this.b.world); built.set(m.spec.id, r = { ...p, lods: p.lods.map(raw) }); } if (m.carpet) r = { ...r, carpet: m.carpet.map((c) => tufts(c[0], c[1])) }; } else return;
   queueMicrotask(() => { if (!mute) this.onmessage({ data: { job: m.job, r } }); });
 } };
 const { Planet } = await import('../src/planet/planet.js'), { waveTime } = await import('../src/gfx/materials.js');

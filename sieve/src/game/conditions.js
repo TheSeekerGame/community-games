@@ -3,21 +3,31 @@
 import { hash2, unit } from '../core/hash.js';
 import { clamp, lerp, smooth, dot } from '../core/math.js';
 const wave = (seed, t) => { const i = Math.floor(t), f = t - i, u = f * f * (3 - 2 * f); return lerp(unit(hash2(seed, i)), unit(hash2(seed, i + 1)), u); };   // 0..1, smooth, one new value per unit
+const AT = [60, 120, -60, -120], WALL = 0.3;
 export class Conditions {
-  constructor() { this.clock = { t: 0, day: 0, night: 0, hour: 'day', sun: 1, day01: 1 }; this.weather = { cloud: 0, fog: 1, storm: 0, wind: 0, rain: 0, falls: 'none', sky: 'clear', wet: 0, snow: 0, flash: 0 }; this.shift = 0; this.last = null; this.mild = 0; }      // mild 0..1: a quiet morning, whatever the sky had in mind
+  // what stands in the sky at time t: [cloud, what falls, storm]
+  _sky(a, s, t, m, o) {
+    const k = t / 170, front = lerp(wave(s, k), 0.3, m), other = lerp(wave(s ^ 77, k * 0.6 + 9), 0.3, m), cloud = clamp(a.cloud * 0.75 + (front - 0.45) * 0.95, 0, 1);
+    o[0] = cloud; o[1] = a.falls === 'none' ? 0 : a.falls === 'rain' || a.falls === 'snow' ? smooth(0.62, 0.9, cloud * 0.55 + front * 0.5) : smooth(0.5, 0.85, other); o[2] = a.storm * smooth(0.66, 0.93, front) * (cloud > 0.5 ? 1 : 0.3); return other;
+  }
+  constructor() { this.clock = { t: 0, day: 0, night: 0, hour: 'day', sun: 1, day01: 1 }; this.weather = { cloud: 0, fog: 1, storm: 0, wind: 0, rain: 0, falls: 'none', sky: 'clear', wet: 0, snow: 0, flash: 0, ahead: null }; this._ahead = { cloud: [0, 0, 0, 0], rain: [0, 0, 0, 0], wall: 0, tall: 0 }; this._o = [0, 0, 0]; this.shift = 0; this.last = null; this.mild = 0; }      // mild 0..1: a quiet morning, whatever the sky had in mind
   // somebody rang for it: 'rain' | 'clear' | 'bolt', for a while
   call(kind, secs = 90) { this.asked = kind; this.askT = secs; this.bolt = 0.6; }
   now() { return Date.now() / 1000 + this.shift; }              // shift: what sitting still has let pass
   update(world, up, sun, rising, dt) {
     const c = this.clock, w = this.weather, t = this.now(), a = world?.air, s = world?.seed || 1; c.t = t; const mu = up ? dot(up, sun) : 1; c.sun = mu; c.night = up ? 1 - smooth(-0.16, 0.1, mu) : 0; c.day01 = 1 - c.night;
     c.hour = !up ? 'day' : mu < -0.12 ? 'night' : mu > 0.22 ? 'day' : rising ? 'dawn' : 'dusk'; const h = Math.asin(clamp(mu, -1, 1)) / Math.PI; c.day = rising ? 0.0 + (h + 0.5) * 0.5 - 0.25 : 0.25 + (0.5 - h) * 0.5; c.day = (c.day + 1) % 1;
-    if (!a || !a.density) { w.cloud = w.storm = w.rain = w.wet = w.snow = 0; w.fog = 0; w.wind = 0; w.falls = 'none'; w.sky = 'clear'; return; }
-    const k = t / 170, m = this.mild, front = lerp(wave(s, k), 0.3, m), other = lerp(wave(s ^ 77, k * 0.6 + 9), 0.3, m), still = lerp(wave(s ^ 131, k * 0.43 + 3), 0.3, m);
-    const cloud = clamp(a.cloud * 0.75 + (front - 0.45) * 0.95, 0, 1), low = 1 - smooth(0.0, 0.3, Math.abs(mu)) * 0.7; w.cloud = cloud;
-    const pour = a.falls === 'none' ? 0 : a.falls === 'rain' || a.falls === 'snow' ? smooth(0.62, 0.9, cloud * 0.55 + front * 0.5) : smooth(0.5, 0.85, other); w.falls = a.falls; w.rain = pour; w.storm = a.storm * smooth(0.66, 0.93, front) * (cloud > 0.5 ? 1 : 0.3);
+    if (!a || !a.density) { w.cloud = w.storm = w.rain = w.wet = w.snow = 0; w.fog = 0; w.wind = 0; w.falls = 'none'; w.sky = 'clear'; w.ahead = null; return; }
+    const k = t / 170, m = this.mild, still = lerp(wave(s ^ 131, k * 0.43 + 3), 0.3, m), o = this._o;
+    // the weather comes over with the wind: what stands 1.6 and 4.2 km up the wind is here in one and two minutes, what stands down the wind has been. So one sees it coming (air.js)
+    const H = w.ahead = this._ahead; for (let i = 0; i < 4; i++) { this._sky(a, s, t + AT[i], m, o); H.cloud[i] = o[0]; H.rain[i] = o[1]; }
+    // dust, ash and spores come as a wall: where it stands (m), and how much of it there is
+    H.tall = 0; if (a.falls === 'dust' || a.falls === 'ash' || a.falls === 'spores') { this._sky(a, s, t, m, o); let was = o[1]; if (was < WALL) for (let i = 1; i <= 14; i++) { this._sky(a, s, t + i * 11, m, o); if (o[1] >= WALL) { H.wall = (i - (o[1] - WALL) / (o[1] - was)) * 11 * 25; let top = 0; for (let j = 1; j < 5; j++) { this._sky(a, s, t + H.wall / 25 + j * 12, m, o); top = Math.max(top, o[1]); } H.tall = smooth(WALL, 0.75, top) * smooth(3850, 2900, H.wall); break; } was = o[1]; } }
+    const other = this._sky(a, s, t, m, o), cloud = o[0], low = 1 - smooth(0.0, 0.3, Math.abs(mu)) * 0.7; w.cloud = cloud;
+    const pour = o[1]; w.falls = a.falls; w.rain = pour; w.storm = o[2];
     w.fog = clamp(0.35 + a.fogness * 0.85 + (still - 0.5) * 1.1 + low * 0.28 * a.valley + pour * 0.25, 0.12, 1.9); w.wind = clamp(a.wind * (0.45 + 0.8 * other) + w.storm * 0.4 + pour * 0.12, 0.03, 1.2);
     const wetTo = a.falls === 'rain' ? smooth(0, 0.35, pour) : 0, snowTo = a.falls === 'snow' ? smooth(0, 0.5, pour) * 0.85 : 0; w.wet += (wetTo - w.wet) * (1 - Math.exp(-dt / (wetTo > w.wet ? 25 : 90))); w.snow += (snowTo - w.snow) * (1 - Math.exp(-dt / 60)); w.flash = 0;
-    if (this.askT > 0) { this.askT -= dt; this.askK = Math.min(1, (this.askK || 0) + dt / 5); } else this.askK = Math.max(0, (this.askK || 0) - dt / 14); const q = this.askK; if (q > 0) { if (this.asked === 'rain') { if (w.falls === 'none') w.falls = 'rain'; w.rain = Math.max(w.rain, 0.7 * q); w.cloud = Math.max(w.cloud, 0.8 * q); } else if (this.asked === 'clear') { w.fog = lerp(w.fog, 0.1, q); w.cloud = lerp(w.cloud, 0.08, q); w.rain *= 1 - q; } else { w.cloud = Math.max(w.cloud, 0.75 * q); w.storm = Math.max(w.storm, 0.6 * q); } }
+    if (this.askT > 0) { this.askT -= dt; this.askK = Math.min(1, (this.askK || 0) + dt / 5); } else this.askK = Math.max(0, (this.askK || 0) - dt / 14); const q = this.askK; if (q > 0) { if (this.asked === 'rain') { if (w.falls === 'none') w.falls = 'rain'; w.rain = Math.max(w.rain, 0.7 * q); w.cloud = Math.max(w.cloud, 0.8 * q); } else if (this.asked === 'clear') { w.fog = lerp(w.fog, 0.1, q); w.cloud = lerp(w.cloud, 0.08, q); w.rain *= 1 - q; } else { w.cloud = Math.max(w.cloud, 0.75 * q); w.storm = Math.max(w.storm, 0.6 * q); } for (let i = 0; i < 4; i++) { H.cloud[i] = lerp(H.cloud[i], w.cloud, q); H.rain[i] = lerp(H.rain[i], w.rain, q); } H.tall *= 1 - q; }
     w.sky = w.storm > 0.35 ? 'storm' : pour > 0.25 ? (a.falls === 'none' ? 'cloud' : a.falls) : w.fog > 1.25 ? 'fog' : c.night > 0.8 && a.aurora > 0.45 && cloud < 0.4 ? 'aurora' : cloud > 0.62 ? 'cloud' : 'clear';
   }
 }

@@ -8,13 +8,15 @@ const S = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; r
 export const ORE = [255, 184, 119];
 let T = null, of = '';
 export function drawMap(world, { c, n, span, size }) {
-  const id = `${world.n}.${world.moonOf || 0}`; if (of !== id) { T = new Terrain(world); of = id; } const R = world.radius, p = world.pal, sea = world.land.sea, px = span / size, e = cross(n, c), rgb = new Uint8Array(size * size * 4), H = new Float32Array(size * size), K = new Uint8Array(size * size);
+  const id = `${world.n}.${world.moonOf || 0}`; if (of !== id) { T = new Terrain(world); of = id; } const R = world.radius, p = world.pal, sea = world.land.sea, sk = world.land.skin?.kind, px = span / size, e = cross(n, c), rgb = new Uint8Array(size * size * 4), H = new Float32Array(size * size), K = new Uint8Array(size * size);
   let r = 0, g = 0, b = 0; const put = (q, t) => { r += (q[0] - r) * t; g += (q[1] - g) * t; b += (q[2] - b) * t; }, C = new Float32Array(size * size * 3);
   for (let j = 0, k = 0; j < size; j++) for (let i = 0; i < size; i++, k++) {
     const x = (i + 0.5 - size / 2) * px, y = (size / 2 - j - 0.5) * px, l = Math.hypot(x, y) || 1, a = l / R; if (a > Math.PI / 2) { H[k] = NaN; continue; }
     const s = Math.sin(a) / l, q = Math.cos(a), o = T.sample(c[0] * q + (e[0] * x + n[0] * y) * s, c[1] * q + (e[1] * x + n[1] * y) * s, c[2] * q + (e[2] * x + n[2] * y) * s, px * 1.2), above = sea === null ? 99 : o.alt - sea, wet = sea === null ? 0 : S(1, -5, above);
     H[k] = sea === null ? o.alt : Math.max(o.alt, sea); K[k] = wet > 0.5 ? 0 : (rocky(o, world.kind) || 0) * 255; r = p.g0[0]; g = p.g0[1]; b = p.g0[2];
-    put(p.g1, S(0.2, 0.8, o.high * 0.75 + o.patch * 0.45)); put(o.patch > 0.5 ? p.f1 : p.f0, o.veg * 0.4); put(p.rock, S(0.12, 0.6, o.mount) * 0.6); if (sea !== null) { put(p.sand, S(16, 2, above) * 0.6); put(p.water, wet * 0.9); if (wet > 0.5) { const d = 0.75 - 0.4 * S(0, -140, above); r *= d; g *= d; b *= d; } }
+    put(p.g1, S(0.2, 0.8, o.high * 0.75 + o.patch * 0.45)); put(o.patch > 0.5 ? p.f1 : p.f0, o.veg * 0.4); if (sk) put(p.g2, T.shows(c[0] * q + (e[0] * x + n[0] * y) * s, c[1] * q + (e[1] * x + n[1] * y) * s, c[2] * q + (e[2] * x + n[2] * y) * s)); put(p.rock, S(0.12, 0.6, o.mount) * 0.6); if (sea !== null) { put(p.sand, S(16, 2, above) * 0.6); put(p.water, wet * 0.9); if (wet > 0.5) { const d = 0.75 - 0.4 * S(0, -140, above); r *= d; g *= d; b *= d; } }
+    if (world.land.sheet !== undefined) put(p.sky, S(0.3, -0.1, o.alt - world.land.sheet) * 0.7);
+    if (world.land.cap) put(p.snow, S(0.45, 0.55, T.cap(c[0] * q + (e[0] * x + n[0] * y) * s, c[1] * q + (e[1] * x + n[1] * y) * s, c[2] * q + (e[2] * x + n[2] * y) * s)) * (1 - wet * 0.5) * 0.85);
     if (world.kind === 'land') put(p.snow, S(world.land.snow - 60, world.land.snow + 90, o.alt - (sea ?? 0) - (o.patch - 0.5) * 180) * (1 - wet) * 0.8); C[k * 3] = r; C[k * 3 + 1] = g; C[k * 3 + 2] = b;
   }
   const steep = 1.1 + 0.7 * Math.log2(Math.max(1, px / 12));

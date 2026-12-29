@@ -40,3 +40,8 @@ export const PLACES = [
     P('#35433F', '#566A62', '#2A3231', '#707F78', '#2F6658', '#7FC9A8', '#20292A', '#9CFFE0', '#6C8F90', '#A2BAB8', '#12292B'),
     P('#3A3550', '#5A5478', '#29263A', '#7A7494', '#4C4A9A', '#8E8CE0', '#211E30', '#B8B0FF', '#5E5C92', '#9694BC', '#1A1836')],
 ];
+// The other ground: what lies in places over the first one, or shows through it (planet/ground.js). Two or three for each nature
+export const OTHER = [
+  ['#C6C9C2', '#2E3237', '#8A8478'], ['#24363D', '#BDB79E', '#6E8F86'], ['#3A2F33', '#B0905A', '#843D2E'], ['#B9B0C6', '#6F4C68', '#332D3E'],
+  ['#D8D0C2', '#A67F52', '#5C6B70'], ['#D3E2E8', '#2B515C', '#7FA7B0'], ['#2C261F', '#66763E', '#97694B'], ['#1F232E', '#566B9A', '#4C8475'],
+].map((l) => l.map(hex));

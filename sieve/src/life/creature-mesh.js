@@ -5,6 +5,8 @@
 //     thin     light comes through it (sails, bells, fins); above .6 it is also seen through
 //     pattern  how much the species' markings show here       along  0 tail .. 1 nose, for bands
 //     flutter  ripples along its own normal, without bones
+//   aLine = (which way out from its middle, half as long where a strip has run out to nothing; how thin: below 0 a tube, above 0 a strip), only if skin.fine: what is thinner than a point of the
+//     picture is drawn that thin and no thinner (creature-mat.js LINE), else threads and far legs break up into dots that flicker
 //
 // A node of a skin is a flat array [x, y, z, w, up, down, s]: a place on the axis, the half
 // width, the reach above and below the axis there, and s, the place in the control list.
@@ -30,7 +32,7 @@ export function rings(ctrl, per) {
 }
 
 export class Skin {
-  constructor(q = 1, low = q < 1) { this.q = q; this.low = low; this.pos = []; this.col = []; this.mat = []; this.skn = []; this.bi = []; this.bw = []; this.idx = []; this.n = 0; }
+  constructor(q = 1, low = q < 1) { this.q = q; this.low = low; this.pos = []; this.col = []; this.mat = []; this.skn = []; this.bi = []; this.bw = []; this.idx = []; this.n = 0; this.fine = false; this.lin = []; }
   // how many of something at this level of detail
   k(n, min = 3) { return this.q === 1 ? n : Math.max(min, Math.round(n * this.q)); }   // low: leave the small things out
   get triangles() { return this.idx.length / 3; }
@@ -40,9 +42,12 @@ export class Skin {
     this.pos.push(p[0], p[1], p[2]); this.col.push(c[0], c[1], c[2]);
     this.mat.push(m.glow || 0, m.sway || 0, m.gloss || 0, m.ao === undefined ? 1 : m.ao); this.skn.push(m.thin || 0, m.pat || 0, m.along || 0, m.flut || 0);
     if (typeof b === 'number') { this.bi.push(b, b); this.bw.push(1, 0); } else { this.bi.push(b[0], b[1]); this.bw.push(1 - b[2], b[2]); }
+    if (this.fine) this.lin.push(0, 0, 0, 0);
     return this.n++;
   }
   t(a, b, c) { this.idx.push(a, b, c); }
+  // the last vertex stands (x, y, z) off the middle of something w thick (half of it). kind: -1 a tube, 1 a strip
+  _line(x, y, z, w, kind, k = 1) { const l = Math.hypot(x, y, z) / (.5 + .5 * k); if (!this.fine || l < 1e-9) return; const o = this.lin.length - 4; this.lin[o] = x / l; this.lin[o + 1] = y / l; this.lin[o + 2] = z / l; this.lin[o + 3] = kind * clamp((Math.log2(Math.max(w, 1e-6)) + 14) / 16, .008, 1); }
 
   // a closed skin over nodes. a = 0 is up, a quarter turn is toward +side. col, mat (u, a, node, cos) ; bone (node, u)
   // e: how square it is (2 round, 4 a slab). warp(a, u) -> radius multiplier. cap0, cap1: how round the ends are.
@@ -59,6 +64,7 @@ export class Skin {
         if (warp) k *= warp(a, u);
         const x = sa * k * c[3], y = ca * k * (ca > 0 ? c[4] : c[5]);
         this.v([c[0] + s[0] * x + up[0] * y, c[1] + s[1] * x + up[1] * y, c[2] + s[2] * x + up[2] * y], typeof col === 'function' ? col(u, a, c, ca) : col, typeof mat === 'function' ? mat(u, a, c, ca) : mat || ZERO, b);
+        if (this.fine) this._line(s[0] * sa + up[0] * ca, s[1] * sa + up[1] * ca, s[2] * sa + up[2] * ca, Math.min(c[3], (c[4] + c[5]) / 2), -1);
       }
     }
     for (let i = 0; i < n - 1; i++) for (let j = 0; j < sides; j++) { const k = (j + 1) % sides, A = first + i * sides, B = A + sides; this.t(A + j, B + j, B + k); this.t(A + j, B + k, A + k); }
@@ -99,10 +105,10 @@ export class Skin {
   }
   // a tapering strip: hair, thread, feather, leaf. widths at each point; side: its width direction
   blade(P, W, side, o) {
-    const n = P.length, tip = W[n - 1] < 1e-5, R = tip ? n - 1 : n;
+    const n = P.length, tip = W[n - 1] < 1e-5 && !this.fine, R = tip ? n - 1 : n; let most = 0; if (this.fine) for (const w of W) most = Math.max(most, w);      // fine: a tip is two corners in one place, which can part
     for (let f = 0; f < 2; f++) {
       const first = this.n, m = (u, p) => (typeof o.mat === 'function' ? o.mat(u, p) : o.mat || ZERO), c = (u, p) => (typeof o.col === 'function' ? o.col(u, p) : o.col), b = (u, p) => (typeof o.bone === 'function' ? o.bone(u, p) : o.bone);
-      for (let i = 0; i < R; i++) { const p = P[i], u = i / (n - 1), w = W[i]; for (const g of [-1, 1]) this.v([p[0] + side[0] * w * g, p[1] + side[1] * w * g, p[2] + side[2] * w * g], c(u, p), m(u, p), b(u, p)); }
+      for (let i = 0; i < R; i++) { const p = P[i], u = i / (n - 1), w = this.fine ? Math.max(W[i], most * .004) : W[i]; for (const g of [-1, 1]) { this.v([p[0] + side[0] * w * g, p[1] + side[1] * w * g, p[2] + side[2] * w * g], c(u, p), m(u, p), b(u, p)); if (this.fine) this._line(side[0] * g, side[1] * g, side[2] * g, most, 1, most > 0 ? w / most : 0); } }
       if (tip) this.v(P[n - 1], c(1, P[n - 1]), m(1, P[n - 1]), b(1, P[n - 1]));
       for (let i = 0; i < R - 1; i++) { const a = first + i * 2; if (f) { this.t(a, a + 1, a + 3); this.t(a, a + 3, a + 2); } else { this.t(a, a + 3, a + 1); this.t(a, a + 2, a + 3); } }
       if (tip) { const a = first + (R - 1) * 2; f ? this.t(a, a + 1, a + 2) : this.t(a, a + 2, a + 1); }
@@ -135,7 +141,7 @@ export class Skin {
   facet(i0) {
     for (let i = i0; i < this.idx.length; i++) {
       const k = this.idx[i]; this.pos.push(this.pos[k * 3], this.pos[k * 3 + 1], this.pos[k * 3 + 2]); this.col.push(this.col[k * 3], this.col[k * 3 + 1], this.col[k * 3 + 2]);
-      for (let j = 0; j < 4; j++) { this.mat.push(this.mat[k * 4 + j]); this.skn.push(this.skn[k * 4 + j]); } this.bi.push(this.bi[k * 2], this.bi[k * 2 + 1]); this.bw.push(this.bw[k * 2], this.bw[k * 2 + 1]); this.idx[i] = this.n++;
+      for (let j = 0; j < 4; j++) { this.mat.push(this.mat[k * 4 + j]); this.skn.push(this.skn[k * 4 + j]); } this.bi.push(this.bi[k * 2], this.bi[k * 2 + 1]); this.bw.push(this.bw[k * 2], this.bw[k * 2 + 1]); if (this.fine) for (let j = 0; j < 4; j++) this.lin.push(this.lin[k * 4 + j]); this.idx[i] = this.n++;
     }
     return this;
   }
@@ -160,6 +166,7 @@ export class Skin {
     }
     const g = new THREE.BufferGeometry(), A = (k, a, s, nrm) => g.setAttribute(k, new THREE.BufferAttribute(a, s, nrm));
     A('position', pos, 3); A('normal', nor, 4, true); A('color', col, 3); A('mat', mat, 4, true); A('aSkin', skn, 4, true); A('skinIndex', si, 4); A('skinWeight', sw, 4, true);
+    if (this.fine) { const L = new Int8Array(m * 4); for (let i = 0; i < n; i++) if (map[i] >= 0) for (let j = 0; j < 4; j++) L[map[i] * 4 + j] = Math.round(this.lin[i * 4 + j] * 127); A('aLine', L, 4, true); }
     const idx = m < 65536 ? new Uint16Array(I.length) : new Uint32Array(I.length); for (let i = 0; i < I.length; i++) idx[i] = map[I[i]]; g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.boundingBox = new THREE.Box3(new THREE.Vector3(...lo), new THREE.Vector3(...hi)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere());
     return g;

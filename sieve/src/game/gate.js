@@ -64,12 +64,12 @@ export class Gate {
   }
   // a nature whose life here you cannot see, that something you can see here would open; else one you can
   _life() {
-    const g = this.g, E = this.P.eco, S = g.self, plants = [...E.flora, ...E.minerals].filter((s) => TAKE.has(s.role)), tones = [...new Set(plants.filter((s) => s.veil > 0).map((s) => s.veil))]; let open = null; if (this.doors === 0) tones.sort((a, b) => (b === EMBER) - (a === EMBER)); for (const t of tones) { if (S.sees(t)) { open = open ?? t; continue; } if (this._source(t)) return t; } return open;
+    const g = this.g, E = this.P.eco, S = g.self, plants = [...E.flora, ...E.minerals].filter((s) => TAKE.has(s.role) && !s.scenery), tones = [...new Set(plants.filter((s) => s.veil > 0).map((s) => s.veil))]; let open = null; if (this.doors === 0) tones.sort((a, b) => (b === EMBER) - (a === EMBER)); for (const t of tones) { if (S.sees(t)) { open = open ?? t; continue; } if (this._source(t)) return t; } return open;
   }
   // a plant one can see here whose colour is t and that would really do it: tried on a copy of you
   _source(t) {
     const g = this.g, k = `${g.self.rings.length}:${t}`; this._src = this._src?.P === this.P ? this._src : { P: this.P, m: new Map() }; if (this._src.m.has(k)) return this._src.m.get(k); let best = null;
-    for (const s of this.P.eco.flora) if (TAKE.has(s.role) && g.self.sees(s.veil) && ranked(s.chord)[0] === t) { const S = Save.selfFrom(JSON.parse(JSON.stringify(Save.selfTo(g.self)))), it = gather(S, s, this.P.world, {}); S.drink(brew([it])); if (S.sees(t) && (!best || s.role === 'flower')) best = s; }
+    for (const s of this.P.eco.flora) if (TAKE.has(s.role) && !s.scenery && g.self.sees(s.veil) && ranked(s.chord)[0] === t) { const S = Save.selfFrom(JSON.parse(JSON.stringify(Save.selfTo(g.self)))), it = gather(S, s, this.P.world, {}); S.drink(brew([it])); if (S.sees(t) && (!best || s.role === 'flower')) best = s; }
     this._src.m.set(k, best); return best;
   }
   // things from elsewhere and buried ones, close enough: where there are none, one is
@@ -90,7 +90,7 @@ export class Gate {
   _reads() { const R = this.P.parts.ruins, done = this._read || (this._read = new Set(this.g.ledger.events.filter((e) => e.type === 'read').map((e) => e.id))); return (R?.near?.(this.m?.base || this.g.flight.pos, 420) || []).filter((r) => !r.seat && (r.read || r.lines) && !done.has(r.id)); }
   _seats() { const p = this.m?.base || this.g.flight.pos, R = this.P.parts; return [...(R.ruins?.near?.(p, 420) || []), ...(R.marks?.near?.(p, 420) || [])].filter((r) => r.seat); }
   _shore() { const T = this.P.terra; if (T.sea === null) return null; const p = this.m?.base || this.g.flight.pos, y = norm(p), F = frame(y, 0); for (let d = 20; d < 420; d += 20) for (let i = 0; i < 12; i++) { const a = i * 0.5236 + d, q = norm(toWorld(F, p, [Math.sin(a) * d, 0, Math.cos(a) * d])), h = T.alt(q); if (h < T.sea - 0.6) { let lo = 0, hi = d; for (let j = 0; j < 9; j++) { const e = (lo + hi) / 2, u = norm(toWorld(F, p, [Math.sin(a) * e, 0, Math.cos(a) * e])); if (T.alt(u) < T.sea + 0.12) hi = e; else lo = e; } const u = norm(toWorld(F, p, [Math.sin(a) * lo, 0, Math.cos(a) * lo])); return u.map((c) => c * (T.R + Math.max(T.sea, T.alt(u)))); } } return null; }      // the bank, not the deep
-  _find(p, r, test) { return this.P.planet.find?.(p, r, (s) => TAKE.has(s.role) && test(s)) || null; }
+  _find(p, r, test) { return this.P.planet.find?.(p, r, (s) => TAKE.has(s.role) && !s.scenery && test(s)) || null; }
   ways(i, p) {
     const g = this.g, P = this.P, l = this.m.lamps[i], S = g.self, X = P.parts.elsewhere, two = (L, tone) => { const a = L[0]; if (!a) return []; const b = L.find((x) => tone(x) !== tone(a)); return b ? [a, b] : [a]; }, ship = () => [{ pos: g.shipWorld([-7.4, 0, 3.75]), tone: l.tone ?? 2, what: 'ship' }], plant = (h, what = 'plant') => h && { pos: h.pos.slice(), tone: h.spec.veil >= 0 && !S.sees(h.spec.veil) ? h.spec.veil : ranked(h.spec.chord)[0], what };
     let L = []; switch (l.kind) {
@@ -179,7 +179,7 @@ export class Gate {
   // nothing else can be touched until the fork has been rung for the first time
   get hush() { return this.quiet && !this.m?.seen; }
   targets(add) { const h = this.heart; if (h) add({ type: 'grown', pos: h.pos, reach: 4, kin: 0.9, weight: 1.7, bias: 1.5, spec: { id: 1, seed: 1, chord: h.chord, veil: -1, answer: true, role: 'answer' } }); else if (this.m && !this.m.open && this.m.seen && this.m.order.length < 3 && !this.in && this.shown > 0.9) { const p = this._ground([0, 0, 0.7]), y = this.F.y; add({ type: 'gate', pos: p.map((c, i) => c + y[i] * 1.5), reach: 4.2, bias: 0.6, name: 'It is shut', verb: 'knock' }); }
-    if (!h && this.ghosts > 0 && !this.in) { if ((this.tick & 7) === 0 || !this._gh) this._gh = this.P.planet.find?.(this.g.walker.pos, 4, (s) => TAKE.has(s.role) && s.veil >= 0 && !this.g.self.sees(s.veil)) || { none: true }; const x = this._gh; if (!x.none) add({ type: 'ghost', pos: x.pos, reach: 5, spec: x.spec, bias: 0.3 }); } }
+    if (!h && this.ghosts > 0 && !this.in) { if ((this.tick & 7) === 0 || !this._gh) this._gh = this.P.planet.find?.(this.g.walker.pos, 4, (s) => TAKE.has(s.role) && !s.scenery && s.veil >= 0 && !this.g.self.sees(s.veil)) || { none: true }; const x = this._gh; if (!x.none) add({ type: 'ghost', pos: x.pos, reach: 5, spec: x.spec, bias: 0.3 }); } }
 
   // ---- every frame
   update(dt, t) {

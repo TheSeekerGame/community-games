@@ -3,10 +3,13 @@
 // player are awake, and each kind asks its own thing of whoever wants to come close:
 //
 //   grazer   a herd that looks up. Heads lift one after another, a beat, then a long look. Walk while they are down
+//            by themselves they travel in a file, a wedge or a loose crowd (each kind its own way), stand in a row at the water,
+//            lie down in a ring when it is their time to sleep, with a light that goes round it; the young run about
 //   critter  runs from who walks up. Keep still and it comes to see what you are, in dashes, right to your feet
 //   drifter  too high to reach. Its light swells and a pale pool lies under it: there it will come down, in a while
 //   stalker  moves only while nobody looks at it. Only ever one. Behind you too long, it takes something and is gone
 //   giant    walks on over you. Where a foot will land a ring of light closes on the ground first
+//   and high up: at most one great one of the air (life/aloft.js); at most two swarms of very small ones and one in the sea, one round a giant (life/swarm.js), and three patches of those on the ground (life/patter.js)
 //   once rung, an animal knows you: it minds you no more, and leads you somewhere (goal), waiting when you fall behind
 //
 //   new Herd({ stage, terra, world, eco, bus, known });  update(dt, t, player, clock, weather);  dispose()
@@ -28,6 +31,10 @@ import { clamp, lerp, norm, smooth, TAU } from '../core/math.js';
 import { TINT } from '../essence/tones.js';
 import { halo } from '../gfx/materials.js';
 import { makeCreature, speciesOf, release, grown } from './fauna.js';
+import { Aloft } from './aloft.js';
+import { Patter } from './patter.js';
+import { Swarm } from './swarm.js';
+import { Haunts } from './haunt.js';
 import { makeFlockMat } from './creature-mat.js';
 import { Mover, Pools, bearing, onGround, flat, far, into, needOf } from './creature-move.js';
 
@@ -37,6 +44,7 @@ const MOST = { grazer: 17, critter: 12, drifter: 8, stalker: 1 };               
 const V = [0, 0, 0], W = [0, 0, 0], D = [0, 0, 0];
 // a herd: seconds the heads stay down (from, to), seconds they look (from, to), how much a step at the wrong moment counts
 const TEMPER = { shy: [3.2, 5.4, 2.8, 4.2, 1.2], calm: [5.5, 9, 2, 3.2, .75], curious: [4.2, 7.5, 2.4, 3.6, .85], proud: [4.5, 8, 3, 4.6, .95], hunter: [4, 7, 2, 3, 1] };
+const WAYS = ['file', 'file', 'wedge', 'loose'];               // how a herd goes from one place to the next
 const BEAT = 1.2, GRACE = .35, CREEP = .45;                    // from the first head up to the look; how long it takes anybody to stop; what counts as standing
 const SIGN = 6, SINK = 9, RISE = 8;                            // a drifter: how long it shows that it will come down, and is on its way
 const CRUMBS = 16; const LATE = 150, HOME = 75;                                   // a stalker: not before this many seconds on foot here, not this near to the ship
@@ -62,8 +70,8 @@ export class Cells {
 export class Herd {
   constructor({ stage, terra, world, eco, bus, known = [] }) {
     this.stage = stage; this.terra = terra; this.world = world; this.eco = eco; this.bus = bus; this.beings = []; this.groups = new Map(); this.out = []; this.frame = 0; this.look = 0; this.last = null; this.first = true; this.seen = new Set(); this.age = 0; this.night = 0; this.queue = [];
-    this.walkers = eco.fauna.filter((s) => ['critter', 'grazer', 'stalker', 'drifter'].includes(s.role)); this.giants = eco.fauna.filter((s) => s.role === 'giant'); this.birds = eco.fauna.filter((s) => s.role === 'flyer');
-    this.cells = new Cells(world.radius, CELL); this.fields = new Cells(world.radius, GCELL); this.rng = new Rng(world.seed, 'herd'); this.flock = null; this.see = Math.max(120, world.air?.see || 2000);
+    this.walkers = eco.fauna.filter((s) => ['critter', 'grazer', 'stalker', 'drifter'].includes(s.role)); this.giants = eco.fauna.filter((s) => s.role === 'giant' && !s.aloft); this.sky = eco.fauna.filter((s) => s.aloft); this.above = null; this.aboveAt = 0; this.birds = eco.fauna.filter((s) => s.role === 'flyer' && !s.swarm); this.tiny = eco.fauna.filter((s) => s.swarm && s.swarm !== 'tide' && s.swarm !== 'patter' && s.swarm !== 'court'); this.court = eco.fauna.find((s) => s.swarm === 'court') || null; this.feet = eco.fauna.filter((s) => s.swarm === 'patter'); this.lawns = new Cells(world.radius, 120); this.tides = terra.sea === null ? [] : eco.fauna.filter((s) => s.swarm === 'tide'); this.swarms = [];
+    this.haunts = world.land?.edges && terra.sample ? new Haunts(terra, world, eco) : null; this.cells = new Cells(world.radius, CELL); this.fields = new Cells(world.radius, GCELL); this.meadows = new Cells(world.radius, 260); this.rng = new Rng(world.seed, 'herd'); this.flock = null; this.see = Math.max(120, world.air?.see || 2000);
     this.known = known; this.goal = null; this.quiet = 0; this.afoot = 0; this.ship = null; this.hunt = null; this.rest = 0; this.heed = null; this.heedT = 0; this.knocked = 0; this.dips = 0; this.fw = null; this._fw = [0, 0, 0]; this.eye = null; this._high = [0, 0, 0]; this.pose = 'stand'; this.alert = 0; this.gaze = null; this.soft = 1; this.follow = 0; this.head = 0; this.crumbs = null; this.swims = false; this.step = 0; this.lights = []; this._lamps = [0, 1, 2].map(() => ({ pos: [0, 0, 0], color: [0, 0, 0], radius: 0 }));
     this.pools = this.walkers.length || this.giants.length ? new Pools(stage, terra, 8) : null;      // 0, 1 under drifters, 2 the place shown to you, 3 the stalker, 4.. great feet
     // whoever is being rung holds still for it
@@ -88,11 +96,11 @@ export class Herd {
       if ((this.frame + b.n) % every && b.dissolve >= 1) continue; const d = Math.min(b.wait, .12); b.wait = 0; this._live(b, d, t, player);
       if (b.gone && b.dissolve <= 0) this._remove(b, i);
     }
-    if (this.flock) { this.flock.update(dt, t, player, this); if (this.flock.gone && this.flock.fade <= 0) { this.flock.dispose(); this.flock = null; } } this.pools?.update(dt);
+    if (this.flock) { this.flock.update(dt, t, player, this); if (this.flock.gone && this.flock.fade <= 0) { this.flock.dispose(); this.flock = null; } } if (this.above) { this.above.update(dt, t, player, this); if (this.above.gone && this.above.fade <= 0) { this.above.dispose(); this.above = null; this.aboveAt = t + 40; } } for (let i = this.swarms.length - 1; i >= 0; i--) { const s = this.swarms[i]; s.update(dt, t, player, this); if (s.gone && s.fade <= 0) { s.dispose(); this.swarms.splice(i, 1); } } this.pools?.update(dt);
   }
   // the way you came, half a meter at a time
   _crumb(P) { const C = this.crumbs || (this.crumbs = new Float64Array(CRUMBS * 3)), h = this.head * 3, d = Math.hypot(P[0] - C[h], P[1] - C[h + 1], P[2] - C[h + 2]); if (d < .5) return; if (d > 8) { for (let i = 0; i < C.length; i++) C[i] = P[i % 3]; return; } this.head = (this.head + 1) % CRUMBS; for (let i = 0; i < 3; i++) C[this.head * 3 + i] = P[i]; }
-  near(pos, radius) { const o = this.out; o.length = 0; for (const b of this.beings) if (!b.gone && !b.hidden && far(b.pos, pos) - b.creature.radius < radius) o.push(b); if (this.flock && far(this.flock.pos, pos) < radius) o.push(this.flock); return o.sort((a, b) => a.dist - b.dist); }
+  near(pos, radius) { const o = this.out; o.length = 0; for (const b of this.beings) if (!b.gone && !b.hidden && far(b.pos, pos) - b.creature.radius < radius) o.push(b); if (this.flock && far(this.flock.pos, pos) < radius) o.push(this.flock); if (this.above && far(this.above.pos, pos) - this.above.creature.radius < radius) o.push(this.above); for (const s of this.swarms) if (s.fade > .5 && far(s.pos, pos) - s.creature.radius < radius) o.push(s); return o.sort((a, b) => a.dist - b.dist); }
   // the one that matters now: the one you are walking up to, that comes to you, that leads you, or that is after you
   focus(pos, look) {
     if (look) { if (!this._ff) this._ff = [0, 0, 0]; look = into(look, this._ff); } else look = this.fw; if (!look) return null; const E = this.eye || pos; let best = null, top = 0; for (const b of this.beings) {
@@ -103,6 +111,7 @@ export class Herd {
 
   // ---------------------------------------------------------------- the fork
   ring(b, clean = 1) {
+    if (b === this.above || b.kind === 'swarm') { const ok = clean > .5 && !b.rung; if (ok) b.rung = true; return { ok, spec: b.spec, again: b.rung && !ok, leads: false }; }
     if (b === this.flock) { const ok = clean > .5 && !b.rung; if (clean > .4) b.calm = this.t + 40; if (ok) b.rung = true; return { ok, spec: b.spec, again: b.rung && !ok, leads: false }; }
     this.heedT = 0; const t = this.t, no = { ok: false, spec: b.spec, again: false, leads: false }; if (b.hidden || b.state === 'shut') return no; if (clean < .3 && b.spec.temper === 'shy' && !b.rung) { this.startle(b); return no; }
     const again = b.rung, ok = clean > .45 && !again; b.group.fear = b.group.fill = b.nerve = 0; b.group.calm = Math.max(b.group.calm, t + 10); if (b.state === 'come' || b.state === 'feet') b.bored = t + 60; if (this.hunt === b) { this.hunt = null; this.rest = t + 240; }
@@ -123,11 +132,21 @@ export class Herd {
     if (this.giants.length) { let n = 0; for (const g of this.groups.values()) if (g.giant) n += g.members.length + g.due; if (n < 2) for (const key of this.fields.around(p, GIANT[1])) { if (n >= 2) break; const id = `g${key}`; if (this.groups.has(id)) continue; const r = new Rng(hash4(this.world.seed, key, 0x61a, 1), 'g'); if (!r.chance(.9)) continue; const s = r.pick(this.giants), at = this._spot(this.fields, key, r, s, true); if (!at || !sees(s)) continue; const d = far(at, p); if (d < (open ? GIANT[0] * .8 : GIANT[0] * 1.6) || d > GIANT[1]) continue; n += this._gather(id, s, at, Math.min(2 - n, r.int(s.herd[0], s.herd[1])), r, true); } }
     let count = 0; const have = { grazer: 0, critter: 0, drifter: 0, stalker: 0 }; for (const g of this.groups.values()) { const n = g.members.length + g.due; count += n; if (g.spec.role in have) have[g.spec.role] += n; } if (this.walkers.length) for (const key of this.cells.around(p, FAR)) {
       if (count >= MAX - 1) break; if (this.groups.has(key)) continue; const r = new Rng(hash4(this.world.seed, key, 0xc311, 2), 'c'); if (!r.chance(clamp(.16 + .42 * this.world.life, .16, .52))) continue;
-      const list = this.walkers, s = list[r.weighted(list.map((x) => ({ grazer: 1.3, critter: 1, drifter: .7, stalker: .45 }[x.role] * (x.veil >= 0 ? .8 : 1))))], at = this._spot(this.cells, key, r, s); if (!at || !sees(s) || have[s.role] >= MOST[s.role]) continue;
-      const d = far(at, p); if (d > reach(s) || d < (open ? 30 : NEAR) || (!open && d < 150 && this.fog < 1.5 && this._watched(at, player))) continue; { const n = this._gather(key, s, at, Math.min(r.int(s.herd[0], s.herd[1]), MAX - count, MOST[s.role] - have[s.role], s.role === 'critter' ? 6 : 7), r); count += n; have[s.role] += n; }
+      const list = this.walkers; let s = list[r.weighted(list.map((x) => ({ grazer: 1.3, critter: 1, drifter: .7, stalker: .45 }[x.role] * (x.veil >= 0 ? .8 : 1))))], from = this._spot(this.cells, key, r, s); if (from && this.haunts) s = this.haunts.who(from, s, key); if (!from || !sees(s) || have[s.role] >= MOST[s.role]) continue; const q = this.haunts?.settle(from, s, key), at = q ? q.at : from;
+      const d = far(at, p); if (d > reach(s) || d < (open ? 30 : NEAR) || (!open && d < 150 && this.fog < 1.5 && this._watched(at, player))) continue; { const n = this._gather(key, s, at, Math.min(r.int(s.herd[0], s.herd[1]), MAX - count, MOST[s.role] - have[s.role], s.role === 'critter' ? 6 : 7), r); if (q) { const g = this.groups.get(key); g.haunt = q.haunt; g.rim = q.rim; } count += n; have[s.role] += n; }
     }
     if (this.flock && (!sees(this.flock.spec) || far(this.flock.pos, p) > 900)) this.flock.gone = true;
     if (!this.flock && this.birds.length) for (const key of this.fields.around(p, 700)) { const r = new Rng(hash4(this.world.seed, key, 0xb12d, 3), 'b'), s = r.pick(this.birds); if (!sees(s) || !r.chance(.7)) continue; const at = this._spot(this.fields, key, r, s); if (!at || far(at, p) > 760) continue; if (!grown(s)) break; this.flock = new Flock(this, s, at, r); break; }
+    for (const s of this.swarms) s.gone = !sees(s.spec) || far(s.home, p) > (s.kind_ === 'patter' ? 210 : s.host ? 1100 : 420); if (this.tiny.length) for (const key of this.meadows.around(p, 300)) { let up = 0; for (const s of this.swarms) if (s.kind_ !== 'tide' && s.kind_ !== 'patter' && !s.host) up++; if (up >= 2) break; if (this.swarms.some((s) => s.key === key)) continue; const r = new Rng(hash4(this.world.seed, key, 0x5a3, 6), 'w'), s = r.pick(this.tiny); if (!r.chance(.5) || !sees(s) || this.swarms.some((x) => x.spec === s && x.kind_ === 'spire')) continue; const at = this._spot(this.meadows, key, r, s); if (!at || far(at, p) > 330 || (!open && far(at, p) < 60)) continue; const w = new Swarm(this, s, at, r); w.key = key; this.swarms.push(w); }
+    // the small ones that belong to a giant, round the nearest there is
+    if (this.court && sees(this.court) && !this.swarms.some((s) => s.host)) { let h = this.above && !this.above.gone ? this.above : null; for (const b of this.beings) if (b.giant && !b.gone && !b.hidden && (!h || b.dist < h.dist)) h = b; if (h && h.dist < 900) { const w = new Swarm(this, this.court, h.pos, new Rng(hash2(this.court.seed, h.id), 'court'), h); w.key = 'court'; this.swarms.push(w); } }
+    // patches of the ones that part round the feet, three at most. On the first world one, and not where somebody lands who has seen nothing yet
+    const first = this.world.seed === 2907729923, start = this.start || (this.start = p.slice());
+    if (this.feet.length) for (const key of this.lawns.around(p, 150)) { let n = 0; for (const s of this.swarms) if (s.kind_ === 'patter') n++; if (n >= (first ? 1 : 3)) break; const id = `f${key}`; if (this.swarms.some((s) => s.key === id)) continue; const r = new Rng(hash4(this.world.seed, key, 0xf007, 9), 'f'), s = r.pick(this.feet); if (!r.chance(.5) || !sees(s)) continue; const at = this._spot(this.lawns, key, r, s); if (!at || far(at, p) > 180 || (!open && far(at, p) < 45) || (first && far(at, start) < 90)) continue; const w = new Patter(this, s, at, r); w.key = id; this.swarms.push(w); break; }
+    // one more in the sea, if there is any near: over water that is deep enough and not too deep
+    if (this.tides.length && !this.swarms.some((s) => s.kind_ === 'tide')) for (const key of this.meadows.around(p, 330)) { const r = new Rng(hash4(this.world.seed, key, 0x71d, 8), 'tide'), s = r.pick(this.tides), T = this.terra; if (!r.chance(.75) || !sees(s)) continue; let at = null; for (let k = 0; k < 5 && !at; k++) { const d = this.meadows.center(key, r.next(), r.next(), [0, 0, 0]), w = T.sea - T.alt(d); if (w > .8 && w < 40) at = d.map((v) => v * (T.R + T.sea)); } if (!at || far(at, p) > 360) continue; const w = new Swarm(this, s, at, r); w.key = `t${key}`; this.swarms.push(w); break; }
+    if (this.above && (!sees(this.above.spec) || far(this.above.pos, p) > 1300)) this.above.gone = true;
+    if (!this.above && this.sky.length && this.now > this.aboveAt) for (const key of this.fields.around(p, 750)) { const r = new Rng(hash4(this.world.seed, key, 0xa10f, 5), 's'), s = r.pick(this.sky); if (!r.chance(.6)) continue; const at = this._spot(this.fields, key, r, s), d = at && far(at, p); if (!at || d < 220 || d > 900) continue; if (!grown(s)) break; this.above = new Aloft(this, s, at, r); break; }
   }
   _watched(at) { return this._seen(at, .35); }
   // is this place in what the eye sees? least: how far to the side still counts (.55: a little more than the picture shows)
@@ -138,12 +157,12 @@ export class Herd {
     return null;
   }
   _gather(key, spec, at, count, r, giant = false) {
-    const g = { key, spec, giant, at: at.slice(), home: at.slice(), goal: at.slice(), members: [], due: count, fear: 0, from: [0, 0, 0], calm: 0, next: 0, water: null, r, mood: 'down', moodAt: 0, until: 0, rest: -1, fill: 0, grace: 0, nigh: far(at, this.last || at), other: null, sinkAt: 0, turn: 0 }, up = norm(at), wide = spec.size * (spec.role === 'critter' ? 6 : giant ? 2.2 : 3.2) + 2, need = needOf(spec);
+    const g = { key, spec, giant, at: at.slice(), home: at.slice(), goal: at.slice(), members: [], due: count, fear: 0, from: [0, 0, 0], calm: 0, next: 0, water: null, r, mood: 'down', moodAt: 0, until: 0, rest: -1, fill: 0, grace: 0, nigh: far(at, this.last || at), other: null, sinkAt: 0, turn: 0, way: WAYS[hash2(spec.seed, 0x3a7) % WAYS.length], trek: 0, bed: null, along: null, wave: 0, haunt: null, rim: null }, up = norm(at), wide = spec.size * (spec.role === 'critter' ? 6 : giant ? 2.2 : 3.2) + 2, need = needOf(spec);
     for (let i = 0; i < count; i++) this.queue.push(Object.assign(() => {
       g.due--; if (this.groups.get(key) !== g) return; const rs = new Rng(hash2(spec.seed, hash2(typeof key === 'number' ? key | 0 : parseInt(key.slice(1), 10) | 0, i)), 'one'), young = i > 1 && rs.chance(.3), scale = young ? rs.range(.45, .65) : rs.range(.86, 1.14), c = makeCreature(spec, this.world, { scale, phase: rs.range(0, TAU), tint: rs.range(-1, 1) }), hover = spec.medium === 'air' ? 8.6 + spec.size * .45 + (i % 3) * 1.6 : null;
-      const p = i || !giant ? onGround(this.terra, at, bearing(up, i * 2.4 + rs.range(0, .8)), i ? wide * Math.sqrt(i) * rs.range(.6, 1.1) : 0, 0, [0, 0, 0], hover === null) : at, m = new Mover(this.stage, this.terra, c, p, bearing(up, rs.range(0, TAU)), { hover, quick: spec.role === 'critter' ? 2.6 : 1 }), id = hash2(rs.seed, i + 1), rung = this.known.includes(id);
+      const p = i || !giant ? onGround(this.terra, at, bearing(up, i * 2.4 + rs.range(0, .8)), i ? wide * Math.sqrt(i) * rs.range(.6, 1.1) : 0, 0, [0, 0, 0], hover === null) : at; if (g.haunt === 'brink' && this.haunts.deep(p) > spec.size * .3) onGround(this.terra, at, up, 0, 0, p); const m = new Mover(this.stage, this.terra, c, p, bearing(up, rs.range(0, TAU)), { hover, quick: spec.role === 'critter' ? 2.6 : 1 }), id = hash2(rs.seed, i + 1), rung = this.known.includes(id);
       const b = { id, spec, role: spec.role, need, creature: c, body: m, pos: m.pos, facing: m.f, up: m.up, group: g, n: this.beings.length * 7 + i, i, giant, hover, r: rs, state: 'idle', until: 0, think: rs.range(0, .3), dist: far(p, this.last || p), wait: 0, dissolve: 0, gone: false, hidden: false, calm: 0, rung, met: false, height: c.height, goal: null, dir: [0, 0, 0], bored: 0, turn: rs.sign(), go: 0, offset: bearing(up, rs.range(0, TAU)), spread: wide * Math.sqrt(i + .3) * rs.range(.7, 1.3),
-        wary: 0, mind: 0, nerve: 0, late: 0, lit: 0, glow: 0, fast: 0, short: 0, grace: 0, to: null, there: false, waits: false, best: 0, bestAt: 0, pause: 0, dash: 0, veer: 0, dip: 0, stay: 0, low: spec.medium === 'air' ? clamp(spec.size * .55, c.radius + .6, 3.1) : 0, hid: 0, since: 0, said: 0, back: 0, lamp: null, air: 0, feet: null, file: -1, asleep: false };
+        wary: 0, mind: 0, nerve: 0, late: 0, lit: 0, glow: 0, fast: 0, short: 0, grace: 0, to: null, there: false, waits: false, best: 0, bestAt: 0, pause: 0, dash: 0, veer: 0, dip: 0, stay: 0, low: spec.medium === 'air' ? clamp(spec.size * .55, c.radius + .6, 3.1) : 0, hid: 0, since: 0, said: 0, back: 0, lamp: null, air: 0, feet: null, file: -1, asleep: false, young, ahead: null, play: 0 };
       // what asks something of you carries a light of that colour, to be seen from far enough away to turn round
       if (b.low) { const h = b.lamp = halo(spec.colors.glow, 0, spec.size * .75, { fogged: .5 }); h.visible = false; c.root.add(h); }
       if (need) { const col = TINT[need.tone], h = b.lamp = halo(col, 0, giant ? spec.size * .17 : .5 + spec.size * .12, { fogged: giant ? .45 : .6 }); c.root.add(h); } if (giant) b.feet = Array.from({ length: 4 }, () => [0, 0, 0]);
@@ -160,11 +179,11 @@ export class Herd {
     for (const b of g.members) {
       if (b.rung || b.to || b.file >= 0 || b.state === 'charmed') continue; any = true; const c = b.creature; b.nerve = .4; b.dip = 0; b.think = b.r.range(0, .35) * (role === 'critter' ? .4 : 1); if (c.hugs && c.runSpeed < 1.6) { this._set(b, 'shut', b.r.range(8, 12)); continue; }      // what cannot run closes up
       b.fast = role === 'critter' ? Math.max(6.6, this.step * 1.3 + 1.2) : b.hover !== null ? 3.2 : c.hugs ? clamp(c.runSpeed * 1.4, 2.6, 5) : clamp(c.runSpeed * 1.7, 6.2, 8.6); this._set(b, 'flee', role === 'critter' ? b.r.range(1.5, 2.6) : b.r.range(4, 7));
-    } if (any) this.bus?.emit('startle', { spec: g.spec, pos: g.at, dist: this.last ? far(g.at, this.last) : 30 }); if (this.flock) this.flock.scare(g.at, 90);
+    } if (any) this.bus?.emit('startle', { spec: g.spec, pos: g.at, dist: this.last ? far(g.at, this.last) : 30 }); if (this.flock) this.flock.scare(g.at, 90); for (const s of this.swarms) s.scare(g.at, 20);
   }
   _live(b, dt, t, player) {
     const c = b.creature, m = b.body, s = b.spec, near = b.dist < Math.max(55, b.height * 9);
-    b.dissolve = clamp(b.dissolve + (b.gone || b.hidden ? -dt * .7 : dt * .45), 0, 1); c.fade = b.dissolve; c.near(near); c.shadow(b.dist < 62 + b.height); b.glow += (b.lit - b.glow) * Math.min(1, dt * 2.4); c.light = lerp(.5, 1.1, this.night) + b.glow; c.root.visible = b.dissolve > 0; if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 0.8); c.flash = (b.flash || 0) ** 2;
+    b.dissolve = clamp(b.dissolve + (b.gone || b.hidden ? -dt * .7 : dt * .45), 0, 1); c.fade = b.dissolve; c.near(near); c.shadow(b.dist < 62 + b.height); b.glow += (b.lit - b.glow) * Math.min(1, dt * 2.4); c.light = lerp(.5, 1.1, this.night) + b.glow; c.wavelit += ((b.wavelit || 0) * clamp(this.night * 1.6 + .25, 0, 1) - c.wavelit) * Math.min(1, dt * 4); c.root.visible = b.dissolve > 0; if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 0.8); c.flash = (b.flash || 0) ** 2;
     if (b.lamp && b.low) { const e = b.dip ? t - b.dip : 1e9, p = e < SIGN + SINK ? smooth(0, 3, e) * (.75 + .3 * Math.sin(e * 2.1)) : e < SIGN + SINK + b.stay ? .35 : 0, u = b.lamp.material.uniforms.uPower; u.value += (p * b.dissolve - u.value) * Math.min(1, dt * 2); b.lamp.visible = u.value > .01; }
     else if (b.lamp) { const L = b.lamp, k = 1 / c.scale; c.head(V); L.position.set(V[0] * k, V[1] * k + (b.giant ? s.size * .03 : .05), V[2] * k); L.material.uniforms.uPower.value = b.dissolve * (b.giant ? .42 + .34 * this.night : .75 + .25 * this.night) * (b.rung ? .4 : 1) * (.85 + .15 * Math.sin(t * .9 + b.i)) * (1 + b.glow); }
     if (!b.met && b.dist < Math.max(13, c.radius * 2.4) && b.dissolve > .8 && !b.hidden) { b.met = true; this.bus?.emit('creature-near', { being: b, spec: s, dist: b.dist }); }
@@ -185,12 +204,12 @@ export class Herd {
   _clear(b, reach, ways = 5, wade = .3) {
     const T = this.terra, hip = b.creature.plan.hip * b.creature.scale; if (b.hover === null) for (let k = 0; k < ways; k++) {
       const a = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * .7 * b.turn, cs = Math.cos(a), sn = Math.sin(a), u = b.up, d = b.dir, cx = u[1] * d[2] - u[2] * d[1], cy = u[2] * d[0] - u[0] * d[2], cz = u[0] * d[1] - u[1] * d[0]; V[0] = d[0] * cs + cx * sn; V[1] = d[1] * cs + cy * sn; V[2] = d[2] * cs + cz * sn;
-      let l = 0; for (let i = 0; i < 3; i++) { W[i] = b.pos[i] + V[i] * reach; l += W[i] * W[i]; } l = Math.sqrt(l); for (let i = 0; i < 3; i++) W[i] /= l; const al = T.alt(W), rise = Math.abs(al - b.body.alt) / reach, deep = T.sea !== null ? T.sea - al : -1; if (deep < hip * (b.giant ? .5 : wade) && rise < (b.giant ? .55 : .75)) { for (let i = 0; i < 3; i++) b.dir[i] = V[i]; if (k > 2) b.turn = -b.turn; break; } if (k === ways - 1) { b.go = 0; return false; }
+      let l = 0; for (let i = 0; i < 3; i++) { W[i] = b.pos[i] + V[i] * reach; l += W[i] * W[i]; } l = Math.sqrt(l); for (let i = 0; i < 3; i++) W[i] /= l; const al = T.alt(W), rise = Math.abs(al - b.body.alt) / reach, deep = T.sea !== null ? T.sea - al : -1; if (deep < hip * (b.giant ? .5 : b.group.haunt === 'brink' ? Math.max(wade, .8) : wade) && rise < (b.giant ? .55 : .75)) { for (let i = 0; i < 3; i++) b.dir[i] = V[i]; if (k > 2) b.turn = -b.turn; break; } if (k === ways - 1) { b.go = 0; return false; }
     }
     for (const o of b.group.members) { if (o === b) continue; const d = far(o.pos, b.pos), r = (o.creature.radius + b.creature.radius) * .8; if (d < r && d > .01) for (let i = 0; i < 3; i++) b.dir[i] += (b.pos[i] - o.pos[i]) / d * (1.2 - d / r); } flat(b.dir, b.up); return true;
   }
   _mind(b, t, player) {
-    const g = b.group, c = b.creature, m = b.body, P = player.pos, d = b.dist, r = b.r; b.face = false; b.go = 0; b.lit = 0; this.pose = 'stand'; this.alert = 0; this.gaze = null; if (g.members[0] === b && t > g.next) this._wander(g, t);
+    const g = b.group, c = b.creature, m = b.body, P = player.pos, d = b.dist, r = b.r; b.face = false; b.go = 0; b.lit = b.wavelit = 0; this.pose = 'stand'; this.alert = 0; this.gaze = null; if (g.members[0] === b && t > g.next) this._wander(g, t);
     if (this.heed === b && t < this.heedT) { this.gaze = P; this._toward(b, P); b.face = d > 1.4; b.lit = .5; }
     else if (t < b.short) this._unmoved(b, t, P);
     else if (b.state === 'flee') this._away(b, t, P);
@@ -209,16 +228,39 @@ export class Herd {
   }
   // what it does when it is by itself
   _life(b, t) {
-    const g = b.group, s = b.spec, c = b.creature, r = b.r, walk = c.walkSpeed;
-    if (b.state === 'walk') { onGround(this.terra, g.goal, b.offset, b.spread, 0, W); const w = this._over(b, W); if (w < 2 + c.radius || t > b.until) this._set(b, 'graze', r.range(6, 22)); else { this._toward(b, W); b.go = walk * clamp(w / 8, .6, 1.15); if (!this._clear(b, 3 + c.length)) this._set(b, 'graze', 6); } }
-    else if (b.state === 'graze') { this.pose = g.water && far(g.water, b.pos) < 5 + c.length ? 'drink' : b.hover === null ? 'graze' : 'stand'; if (t > b.until) r.chance(.25) ? this._set(b, 'idle', r.range(2, 7)) : this._set(b, 'walk', 30); }
+    const g = b.group, s = b.spec, c = b.creature, r = b.r, walk = c.walkSpeed; this._ripple(b, g, t); if (g.trek && this._trek(b, g, t)) return; if (b.young && this._romp(b, g, t)) return;
+    if (b.state === 'walk') { if (g.water && g.along) onGround(this.terra, g.goal, g.along, (b.i - (g.members.length - 1) / 2) * (c.radius * 2.1 + .5), 0, W); else onGround(this.terra, g.goal, b.offset, b.spread, 0, W); const w = this._over(b, W); if (w < 2 + c.radius || t > b.until) this._set(b, 'graze', r.range(6, 22)); else { this._toward(b, W); b.go = walk * clamp(w / 8, .6, 1.15); if (!this._clear(b, 3 + c.length)) this._set(b, 'graze', 6); } }
+    else if (b.state === 'graze') { const drinks = g.water && far(g.water, b.pos) < 5 + c.length + (g.along ? g.members.length * (c.radius + .3) : 0); this.pose = drinks ? 'drink' : b.hover === null ? 'graze' : 'stand'; if (drinks && g.brink) { for (let i = 0; i < 3; i++) b.dir[i] = g.brink[i]; flat(b.dir, b.up); b.face = true; } if (t > b.until) r.chance(.25) ? this._set(b, 'idle', r.range(2, 7)) : this._set(b, 'walk', 30); }
     else if (t > b.until) { const k = r.next(); if (k < .12) this._set(b, 'shake', 1.1); else if (k < .5) this._set(b, 'graze', r.range(8, 26)); else this._set(b, 'walk', 30); }
     if (b.state === 'shake') this.pose = 'shake'; void s;
   }
+  // on the way somewhere together: the first goes ahead, each of the others keeps its place behind the one before it (file) or to the side of it (wedge)
+  _trek(b, g, t) {
+    const M = g.members, k = M.indexOf(b), lead = M[0], c = b.creature, gap = c.radius * 1.5 + b.spec.size * .55 + .6; if (t > g.trek || lead.state === 'flee' || lead.to || lead.rung) { g.trek = 0; return false; }
+    if (k === 0) { this._toward(b, g.goal); const w = this._over(b, g.goal), last = this._before(M, M.length), lag = far(last.pos, b.pos) > gap * M.length * 1.7 + 4; if (w < 2.5 + c.radius) { g.trek = 0; for (const o of M) if (o.state !== 'flee') this._set(o, 'walk', 24); return false; } b.go = c.walkSpeed * (lag ? .35 : clamp(w / 6, .6, 1.05)); if (!this._clear(b, 3 + c.length)) g.trek = 0; return true; }
+    const wedge = g.way === 'wedge', q = wedge ? this._before(M, Math.max(1, k - 1)) : this._before(M, k), f = q.facing, u = q.up, s = wedge ? (k % 2 ? 1 : -1) * gap * .8 : Math.sin(k * 1.9) * .3; for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, l = (i + 2) % 3; W[i] = q.pos[i] - f[i] * gap + (u[j] * f[l] - u[l] * f[j]) * s; }
+    const w = this._over(b, W); if (w < .4) { for (let i = 0; i < 3; i++) b.dir[i] = f[i]; b.face = true; b.go = 0; return true; } this._toward(b, W); b.go = Math.min(c.walkSpeed * 2.1, q.body.v * .9 + w * .45); this._clear(b, 2 + c.length * .6); return true;
+  }
+  _before(M, k) { while (--k > 0 && (M[k].asleep || M[k].to)); return M[Math.max(0, k)]; }
+  // a young one runs a few rounds about somebody grown, and is still again
+  _romp(b, g, t) {
+    if (t > b.play + 5) { if (b.state === 'walk' || b.r.next() > .02) return false; b.play = t; b.ahead = g.members.find((o) => !o.young && !o.asleep) || null; } if (!b.ahead || b.ahead.gone) return false; const a = b.ahead, c = b.creature, k = (t - b.play) * 1.3 * b.turn + b.i; bearing(b.up, k, V); for (let i = 0; i < 3; i++) W[i] = a.pos[i] + V[i] * (a.creature.radius * 1.3 + c.radius + 1); this._toward(b, W); b.go = clamp(c.runSpeed * .75, .8, 4.2); this._clear(b, 2); return true;
+  }
+  // now and then, in the dusk and the dark, a light goes through them from one to the next
+  _ripple(b, g, t) { if (g.members.length < 2 || !(this.dusk || this.night > .4)) return; if (g.members[0] === b && t > g.wave) g.wave = t + g.r.range(14, 34); const e = t - g.wave + 14 - (b.asleep ? b.i * .55 : far(b.pos, g.members[0].pos) * .12); if (e > 0 && e < 1.6) b.lit = b.wavelit = .85 * Math.sin(e / 1.6 * Math.PI); }
+  // a ring to lie down in, each looking out
+  _bed(b, g, t) {
+    const n = g.members.length; if (n < 3 || g.spec.role !== 'grazer') return; if (!g.bed) { g.bed = [0, 0, 0]; onGround(this.terra, g.at, b.up, 0, 0, g.bed); g.bedAt = t; } const c = b.creature, a = b.i / n * TAU, R = Math.max(c.radius * 1.3 + .8, n * (c.radius * 1.1 + .35) / Math.PI); bearing(norm(g.bed), a, V); onGround(this.terra, g.bed, V, R, 0, W); const w = this._over(b, W);
+    if (w > .9 && t < g.bedAt + 45 && !(this.terra.sea !== null && this.terra.depth(W) > .1)) { this._toward(b, W); b.go = c.walkSpeed * clamp(w * .5, .4, 1); this.pose = 'stand'; this._clear(b, 1 + c.length * .5); } else if (t < g.bedAt + 60) { for (let i = 0; i < 3; i++) b.dir[i] = V[i]; flat(b.dir, b.up); b.face = true; }
+  }
   _wander(g, t) {                                              // where the group drifts to next: near home, or down to water at dusk
-    const r = g.r, up = norm(g.at), T = this.terra; g.next = t + r.range(25, 70); g.water = null; const thirsty = T.sea !== null && g.spec.medium === 'ground' && (this.dusk ? r.chance(.8) : r.chance(.2));
-    if (thirsty) for (let k = 0; k < 10; k++) { const d = bearing(up, k * 2.4), step = 18 + k * 9; onGround(T, g.at, d, step, 0, W); if (T.depth(W) > .1) { let a = step - 18, b = step; for (let j = 0; j < 5; j++) { const q = (a + b) / 2; onGround(T, g.at, d, q, 0, W); T.depth(W) > .05 ? b = q : a = q; } onGround(T, g.at, d, Math.max(0, a - g.spec.size * .5), 0, g.goal); g.water = g.goal.slice(); return; } }
-    for (let k = 0; k < 6; k++) { onGround(T, g.home, bearing(up, r.range(0, TAU)), r.range(4, g.spec.role === 'critter' ? 26 : 62), 0, W); if (g.spec.medium === 'air' || T.sea === null || T.depth(W) < .05) { for (let i = 0; i < 3; i++) g.goal[i] = W[i]; return; } }
+    const r = g.r, up = norm(g.at), T = this.terra; g.next = t + r.range(25, 70); g.water = g.along = g.brink = null; if (g.bed) { onGround(T, g.bed, bearing(up, r.range(0, TAU)), r.range(5, 13), 0, W); if (T.sea === null || T.depth(W) < .05) for (let i = 0; i < 3; i++) g.goal[i] = W[i]; return; } const herd = g.spec.role === 'grazer' && g.members.length > 2, off = () => { if (herd && g.way !== 'loose' && far(g.goal, g.members[0].pos) > 16) g.trek = t + 70; }; 
+    // those of the rim come to it in the dusk and stay for the night, to graze along it; those of the water's edge wade
+    if (g.rim && (this.dusk || this.night > .4)) { onGround(T, g.rim, bearing(up, r.range(0, TAU)), r.range(1, 12), 0, W); if (T.sea === null || T.depth(W) < .05) { for (let i = 0; i < 3; i++) g.goal[i] = W[i]; off(); return; } }
+    if (g.haunt === 'brink') for (let k = 0; k < 12; k++) { if (this.haunts.shallow(g.home, bearing(up, r.range(0, TAU)), r.range(6, 46), g.spec.size * r.range(.04, .2), W)) { for (let i = 0; i < 3; i++) g.goal[i] = W[i]; g.water = g.goal.slice(); return; } }
+    const thirsty = T.sea !== null && g.spec.medium === 'ground' && (this.dusk ? r.chance(.8) : r.chance(.2));
+    if (thirsty) for (let k = 0; k < 10; k++) { const d = bearing(up, k * 2.4), step = 18 + k * 9; onGround(T, g.at, d, step, 0, W); if (T.depth(W) > .1) { let a = step - 18, b = step; for (let j = 0; j < 5; j++) { const q = (a + b) / 2; onGround(T, g.at, d, q, 0, W); T.depth(W) > .05 ? b = q : a = q; } onGround(T, g.at, d, Math.max(0, a - g.spec.size * .5), 0, g.goal); g.water = g.goal.slice(); if (herd) { const w = norm(g.goal); g.brink = d.slice(); g.along = [w[1] * d[2] - w[2] * d[1], w[2] * d[0] - w[0] * d[2], w[0] * d[1] - w[1] * d[0]]; } off(); return; } }
+    for (let k = 0; k < 6; k++) { onGround(T, g.home, bearing(up, r.range(0, TAU)), r.range(4, g.spec.role === 'critter' ? 26 : 62), 0, W); if (g.spec.medium === 'air' || T.sea === null || T.depth(W) < .05) { for (let i = 0; i < 3; i++) g.goal[i] = W[i]; off(); return; } }
   }
 
   // ---------------------------------------------------------------- a herd that looks up
@@ -240,14 +282,15 @@ export class Herd {
   _first(g) { let q = g.members[0]; for (const b of g.members) if (!b.asleep && (q.asleep || b.dist < q.dist)) q = b; return q; }
   _graze(b, t, P) {
     const g = b.group, s = b.spec, c = b.creature, awake = (this.night > .55) === !!s.night || s.veil >= 0, late = t < g.moodAt + b.late, up = g.mood === 'down' ? late && g.moodAt > 0 : !late, close = c.radius * 1.2 + 3;
-    b.asleep = !awake && b !== g.members[0] && b.i % 4 > 0 && g.fill < .55; if (b.asleep) { this.pose = 'sleep'; return; }
+    b.asleep = !awake && b !== g.members[0] && b.i % 4 > 0 && g.fill < .55; if (b.asleep) { this.pose = 'sleep'; this._bed(b, g, t); this._ripple(b, g, t); return; } if (awake) g.bed = null;
     if (b.rung) { if (b.dist < 14) this.gaze = P; if (b.dist > 9) this._life(b, t); return; }
     if (up) { const p = g.other ? g.other.pos : P, h = b.dist * .55 + b.height; for (let i = 0; i < 3; i++) this._high[i] = p[i] + b.up[i] * h; this.gaze = this._high; this.alert = 1; this.pose = g.mood === 'look' ? 'display' : 'listen'; this._toward(b, p);      // heads right up, higher than there is any need for: it has to be seen from far away
       b.face = t > g.moodAt + b.late + .35; b.lit = .8; return; }
     // somebody who has sat there for a while is worth a look from close by
     if (s.temper === 'curious' && this.quiet > 5 && b.i < 2 && b.dist < 45 && t > g.calm) { if (b.dist > close + b.i * 2) { this._toward(b, P); b.go = clamp(c.walkSpeed * 1.2, .5, 1.8); this._clear(b, 3); if (b.dist < 12) this.gaze = P; } else this.pose = 'graze'; return; }
-    if (g.nigh > 44 + s.size * 3) return this._life(b, t);
+    if (g.nigh > (g.trek || g.water ? 12 + s.size * 2 : 44 + s.size * 3)) return this._life(b, t);      // on the way to water, or at it, they let somebody stand and look
     // near you they eat, and drift as they eat: the heads are down, plainly
+    this._ripple(b, g, t);
     this.pose = g.water && far(g.water, b.pos) < 5 + c.length ? 'drink' : 'graze'; if (Math.sin(t * .23 + b.i * 2.1) > .2 && this.pose === 'graze') { onGround(this.terra, g.goal, b.offset, b.spread, 0, W); if (this._over(b, W) > 3 + c.radius) { this._toward(b, W); b.go = c.walkSpeed * .4; this._clear(b, 2 + c.length); } }
   }
 
@@ -369,7 +412,7 @@ export class Herd {
       }
     }
   }
-  dispose() { for (const f of this.offs) f(); for (const b of this.beings) { b.lamp?.material.dispose(); b.body.dispose(); } this.beings.length = 0; this.queue.length = 0; this.groups.clear(); this.flock?.dispose(); this.flock = null; this.pools?.dispose(); this.pools = null; }
+  dispose() { for (const f of this.offs) f(); for (const b of this.beings) { b.lamp?.material.dispose(); b.body.dispose(); } this.beings.length = 0; this.queue.length = 0; this.groups.clear(); this.flock?.dispose(); this.flock = null; this.above?.dispose(); this.above = null; for (const s of this.swarms) s.dispose(); this.swarms.length = 0; this.pools?.dispose(); this.pools = null; }
 }
 
 
@@ -381,7 +424,7 @@ class Flock {
     const A = (k, a) => { const q = new THREE.InstancedBufferAttribute(a, 4); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, q); return a; }; this.iPos = A('iPos', new Float32Array(n * 4)); this.iVar = A('iVar', new Float32Array(n * 4)); this.iMove = A('aMove', new Float32Array(n * 4)); this.geo = g;
     this.mat = makeFlockMat(spec, { mark: X.C.mark, pat: [X.mark.kind, X.mark.scale * 3, X.mark.k, X.mark.off] }, X.W); this.root = new THREE.Mesh(g, this.mat); this.root.frustumCulled = false; this.root.raycast = () => {};
     this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.speed = 5.5 + Math.sqrt(spec.size) * 3; const wide = 5 + spec.size * 3; for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) { this.p[i * 3 + k] = r.range(-1, 1) * wide; this.v[i * 3 + k] = r.range(-1, 1); } this.iVar[i * 4 + 1] = r.next(); this.iVar[i * 4 + 2] = .5 + r.range(-.05, .05); this.iMove[i * 4] = r.range(0, TAU); this.iMove[i * 4 + 1] = 7.5 / Math.pow(Math.max(.25, spec.size), .75) * r.range(.9, 1.1); this.iPos[i * 4 + 3] = r.range(.85, 1.15); }
-    this.goal = [0, 0, 0]; this.alt = T.alt(norm(at)); herd.stage.add(this.root, this.pos);
+    this.goal = [0, 0, 0]; this.alt = T.alt(norm(at)); herd.stage.add(this.root, this.pos, true);
   }
   scare(at, r) { if (far(at, this.pos) < r) this.wild = 1; }
   update(dt, t, player, herd) {

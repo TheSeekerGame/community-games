@@ -146,7 +146,7 @@ export class SystemView {
     const it = { body, u, at: [0, 0, 0], dist: 1e9, opacity: 1, maps: [], asked: false, dead: false, R, ring: null };
     it.mesh = this.mk(quad, new THREE.ShaderMaterial({ name: 'world', side: THREE.DoubleSide, uniforms: u, vertexShader: BALL_VERT, fragmentShader: WORLD_FRAG }), LAYER.WORLD, 12);
     if (rings) {
-      const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uR']) f[k] = U[k];
+      const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uFront', 'uAheadC', 'uAheadR', 'uR']) f[k] = U[k];
       it.ring = this.mk(annulus(), new THREE.ShaderMaterial({ name: 'ring', side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: f, vertexShader: RING_VERT, fragmentShader: RING_FRAG }), LAYER.FX, -10);
     }
     if (!body.parent) {                                         // the ring lies as flat as the place of the world allows

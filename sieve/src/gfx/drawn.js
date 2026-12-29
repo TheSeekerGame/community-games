@@ -13,21 +13,21 @@ const SUN = 1.2, SKY = 1.35, OVER = [U.uSkyCol, U.uHorCol, U.uGndCol];
 
 const FS = 'varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const DRAW = `precision highp float; precision highp sampler3D; varying vec2 vUv; ${NOISE_GLSL}
-uniform sampler2D tIn, tB1, tB2, tB3; uniform highp sampler2D tDepth; uniform sampler3D tNoise; uniform vec2 uRes, uTan, uZ; uniform vec3 uRight, uUpv, uFwd, uFadeCol; uniform float uExp, uBloom, uFade, uVig, uWarp, uDusk;
+uniform sampler2D tIn, tB1, tB2, tB3; uniform highp sampler2D tDepth; uniform sampler3D tNoise; uniform vec2 uRes, uTan, uZ; uniform vec3 uRight, uUpv, uFwd, uFadeCol; uniform float uExp, uBloom, uFade, uVig, uWarp, uDusk, uAlt; uniform vec4 uSea; uniform vec3 uPlanet;
 const vec3 LU = vec3(0.299, 0.587, 0.114);
 vec3 tone(vec3 x){ vec3 a = 1.0 - exp(-x * 1.05); float l = dot(x, vec3(0.2126, 0.7152, 0.0722)), m = 1.0 - exp(-l * 1.05); vec3 b = min(x * (m / max(l, 1e-4)), vec3(1.4)); vec3 c = mix(b, a, 0.55 + 0.45 * smoothstep(0.5, 3.0, l)); return clamp(c, 0.0, 1.0); }
 float near(vec2 uv){ return max(1e-8, uZ.x + uZ.y * texture2D(tDepth, uv).r); }            // 1 / how far ahead: even along any flat thing
-vec3 at(vec2 uv){ vec2 q = (uv * 2.0 - 1.0) * uTan; return (uFwd + uRight * q.x + uUpv * q.y) / near(uv); }
-vec3 slope(vec2 uv, vec2 p){ vec3 c = at(uv), r = at(uv + vec2(p.x, 0.0)) - c, l = c - at(uv - vec2(p.x, 0.0)), u = at(uv + vec2(0.0, p.y)) - c, d = c - at(uv - vec2(0.0, p.y)); return normalize(cross(dot(r, r) < dot(l, l) ? r : l, dot(u, u) < dot(d, d) ? u : d)); }
+vec3 at(vec2 uv, float z){ vec2 q = (uv * 2.0 - 1.0) * uTan; return (uFwd + uRight * q.x + uUpv * q.y) / z; }
+vec3 slope(vec3 c, vec3 r, vec3 l, vec3 u, vec3 d){ r -= c; l = c - l; u -= c; d = c - d; return normalize(cross(dot(r, r) < dot(l, l) ? r : l, dot(u, u) < dot(d, d) ? u : d)); }      // which way a surface turns, from a point and the four about it
 void main(){
   vec2 px = 1.0 / uRes, uv = vUv, q = uv - 0.5; if (uWarp != 0.0) uv = 0.5 + q * (1.0 - uWarp * (0.25 - dot(q, q)));
   vec3 c = texture2D(tIn, uv).rgb; if (uWarp != 0.0) { vec3 s = c; for (int i = 1; i < 6; i++) s += texture2D(tIn, 0.5 + (uv - 0.5) * (1.0 - uWarp * 0.03 * float(i))).rgb; c = s / 6.0; }
   // what comes and goes far off is sifted in by single pixels. One odd pixel among those of one thing is no edge, and takes their colour
   vec2 g = (floor(uv * uRes) + 0.5) * px; float z0 = near(g), t = 1.0 / z0; vec2 w = px * max(1.0, floor(uRes.y / 1000.0 * mix(1.0, 0.6, smoothstep(10.0, 120.0, t)) + 0.5)), wx = vec2(w.x, 0.0), wy = vec2(0.0, w.y);
-  float x0 = near(g - wx), x1 = near(g + wx), y0 = near(g - wy), y1 = near(g + wy), s = 0.015 * z0; bool odd = false;
+  float x0 = near(g - wx), x1 = near(g + wx), y0 = near(g - wy), y1 = near(g + wy), s = 0.015 * z0, za = z0, zb = z0, zc = z0; bool odd = false;
   if (min(min(x0, x1), min(y0, y1)) > z0 + s || max(max(x0, x1), max(y0, y1)) < z0 - s) { odd = true; c = (texture2D(tIn, g - wx).rgb + texture2D(tIn, g + wx).rgb + texture2D(tIn, g - wy).rgb + texture2D(tIn, g + wy).rgb) * 0.25; x0 = x1 = y0 = y1 = z0; }
   else {
-    bool a = abs(near(g - w) - z0) < s, e = abs(near(g + wx - wy) - z0) < s, f = abs(near(g - wx + wy) - z0) < s, h = abs(near(g + w) - z0) < s;
+    za = near(g + wx - wy); zb = near(g - wx + wy); zc = near(g + w); bool a = abs(near(g - w) - z0) < s, e = abs(za - z0) < s, f = abs(zb - z0) < s, h = abs(zc - z0) < s;
     if (a && f && abs(x0 - z0) > s) { x0 = z0; odd = true; } if (e && h && abs(x1 - z0) > s) { x1 = z0; odd = true; } if (a && e && abs(y0 - z0) > s) { y0 = z0; odd = true; } if (f && h && abs(y1 - z0) > s) { y1 = z0; odd = true; }
   }
   vec3 b = texture2D(tB1, uv).rgb * 0.5 + texture2D(tB2, uv).rgb * 0.7 + texture2D(tB3, uv).rgb * 0.9;
@@ -37,9 +37,11 @@ void main(){
   c = mix(c, mix(vec3(0.36, 0.36, 0.45) * (0.35 + l * 1.5), vec3(1.0, 0.97, 0.92) * (0.25 + l * 0.85), smoothstep(0.2, 0.75, l)), 0.12 * (1.0 - uDusk * 0.6));
   // the lines
   float top = max(z0, max(max(x0, x1), max(y0, y1))), low = min(z0, min(min(x0, x1), min(y0, y1)));
-  float edge = smoothstep(0.05, 0.16, max(abs(x0 + x1 - 2.0 * z0), abs(y0 + y1 - 2.0 * z0)) / top) * mix(0.3, 1.0, smoothstep(0.15, 1.6, 1.0 / low - 1.0 / top)), turn = 0.0;      // a leaf before the ground: a faint one. A thing before the distance: a full one
-  if (!odd && edge < 0.5 && t < 90.0) { vec3 n = slope(g, w); float m = min(dot(n, slope(g + vec2(w.x, 0.0), w)), dot(n, slope(g + vec2(0.0, w.y), w))); turn = (1.0 - smoothstep(0.7, 0.9, m)) * 0.6 * (1.0 - smoothstep(30.0, 90.0, t)); }
-  float k = max(edge, turn) * 0.5 * clamp(uRes.y / 700.0, 0.5, 1.0) * mix(1.0, 0.12, smoothstep(8.0, 220.0, 1.0 / top)) * (0.8 + 0.5 * (texture(tNoise, vec3(uv * uRes / (uRes.y * 0.06), 0.37)).g - 0.5)); c = mix(c, mix(c * 0.28, vec3(0.09, 0.085, 0.13), 0.55), clamp(k, 0.0, 1.0));
+  float edge = smoothstep(0.05, 0.16, max(abs(x0 + x1 - 2.0 * z0), abs(y0 + y1 - 2.0 * z0)) / top) * mix(0.3, 1.0, smoothstep(0.15, 1.6, 1.0 / low - 1.0 / top)), turn = 0.0;      // a leaf before the ground: a faint one. A thing before the distance: a full one. A moon by day: none, it would be a ring round nothing
+  if (!odd && edge < 0.5 && t < 90.0) { vec3 c0 = at(g, z0), r = at(g + wx, x1), l = at(g - wx, x0), u = at(g + wy, y1), v = at(g - wy, y0), ru = at(g + w, zc), n = slope(c0, r, l, u, v); float m = min(dot(n, slope(r, at(g + 2.0 * wx, near(g + 2.0 * wx)), c0, ru, at(g + wx - wy, za))), dot(n, slope(u, ru, at(g - wx + wy, zb), at(g + 2.0 * wy, near(g + 2.0 * wy)), c0))); turn = (1.0 - smoothstep(0.7, 0.9, m)) * 0.6 * (1.0 - smoothstep(30.0, 90.0, t)); }
+  float k = max(edge, turn) * 0.5 * clamp(uRes.y / 700.0, 0.5, 1.0) * mix(1.0, 0.12, smoothstep(8.0, 220.0, 1.0 / top)) * (1.0 - (1.0 - uDusk) * smoothstep(2e4, 4e4, 1.0 / top)) * (0.8 + 0.5 * (texture(tNoise, vec3(uv * uRes / (uRes.y * 0.06), 0.37)).g - 0.5));
+  if (uSea.x > 0.5 && uAlt > uSea.y && k > 0.0) { vec3 p = at(g, z0); float r0 = length(uPlanet), h = uAlt + (dot(p, p) - 2.0 * dot(uPlanet, p)) / (2.0 * r0); k *= 1.0 - smoothstep(0.0, 0.6, uSea.y - h); }      // what lies under water has no line
+  c = mix(c, mix(c * 0.28, vec3(0.09, 0.085, 0.13), 0.55), clamp(k, 0.0, 1.0));
   q.x *= uRes.x / uRes.y * 0.72; c *= 1.0 - uVig * 0.6 * smoothstep(0.2, 1.15, dot(q, q) * 2.0); c = mix(c, uFadeCol, uFade);
   c += (bayer8(gl_FragCoord.xy) - 0.5) / 255.0; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
@@ -84,7 +86,7 @@ export class Drawn {
   constructor(pipe) {
     const L = pipe.look, sm = (name, frag, uniforms) => new THREE.ShaderMaterial({ name, vertexShader: FS, fragmentShader: frag, uniforms, depthTest: false, depthWrite: false }), n = pipe.camera.near, f = pipe.camera.far;
     this.pipe = pipe; this.rt = null; this.was = [U.uSunCol, ...OVER].map((u) => u.value.clone()); this.tDepth = { value: null }; this.dusk = { value: 0 };
-    this.draw = sm('drawn', DRAW, { tIn: L.tIn, tB1: L.tB1, tB2: L.tB2, tB3: L.tB3, tDepth: this.tDepth, tNoise: U.tNoise, uRes: L.uRes, uTan: A.uTan, uZ: { value: pipe.reversed ? new THREE.Vector2(0, 1 / n) : new THREE.Vector2(1 / n, 1 / f - 1 / n) }, uRight: A.uRight, uUpv: A.uUpv, uFwd: A.uFwd, uExp: L.uExp, uBloom: L.uBloom, uFade: L.uFade, uFadeCol: L.uFadeCol, uVig: L.uVig, uWarp: L.uWarp, uDusk: this.dusk });
+    this.draw = sm('drawn', DRAW, { tIn: L.tIn, tB1: L.tB1, tB2: L.tB2, tB3: L.tB3, tDepth: this.tDepth, tNoise: U.tNoise, uRes: L.uRes, uTan: A.uTan, uZ: { value: pipe.reversed ? new THREE.Vector2(0, 1 / n) : new THREE.Vector2(1 / n, 1 / f - 1 / n) }, uRight: A.uRight, uUpv: A.uUpv, uFwd: A.uFwd, uExp: L.uExp, uBloom: L.uBloom, uFade: L.uFade, uFadeCol: L.uFadeCol, uVig: L.uVig, uWarp: L.uWarp, uDusk: this.dusk, uAlt: A.uAlt, uSea: A.uSea, uPlanet: U.uPlanet });
     this.soft = sm('soft', SOFT, { tIn: { value: null }, uRes: L.uRes }); this.grow = sm('grow', GROW, { tIn: { value: null }, uRes: L.uRes }); this.crisp = sm('crisp', CRISP, { tIn: { value: null }, uOut: { value: new THREE.Vector2() } });
   }
   // by day the light is stronger than the pixels have it, and more of it comes from the sky. Put back after the picture: others read these

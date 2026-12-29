@@ -11,12 +11,48 @@
 
 import { factor, isPrime, nameOf, tierOf, LIM } from '../core/numbers.js';
 import { Rng, hash2, hash3, seedOf } from '../core/hash.js';
-import { blend, mix, shift, hex, scale } from '../core/color.js';
+import { blend, mix, shift, hex, scale, toLab } from '../core/color.js';
 import { clamp, lerp, smooth } from '../core/math.js';
 import { N, toneOf, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { normalize, ranked, pure } from '../essence/essence.js';
-import { PLACES } from './palettes.js';
+import { PLACES, OTHER } from './palettes.js';
 
+// What the ground is dressed in (planet/ground.js draws them; the numbers are its uSkin). It never moves the ground.
+export const SKIN = { none: 0, pan: 1, ripple: 2, bands: 3, slabs: 4, rings: 5, net: 6, mare: 7, rays: 8 };
+//            Still Tide Ember Haze Gale Glass Loam Spark, how common; where: -1 in low places, 1 on high ground, 0 anywhere
+const DRESS = { pan: [[.9, .5, .6, .3, .7, .6, .2, .3], -1], ripple: [[.2, .3, .8, .2, 1.3, .2, 0, .1], 0], bands: [[.7, .3, 1, .5, .5, .3, .4, .3], 0], slabs: [[.8, .1, .4, 0, .2, 1, .1, .9], 1], rings: [[.2, 1, .1, .9, .1, .1, 1.3, .2], 0], net: [[.2, .3, .2, .8, .1, .8, .3, .9], 0] };
+function dress(seed, kind, chord, nature, pal, wet, must, rays) {
+  if (kind !== 'land' && kind !== 'moon') return [{ kind: 0, at: 0, cut: 1 }, pal.g1]; const r = new Rng(seed, 'skin'), ks = Object.keys(DRESS), moon = kind === 'moon';
+  const k = moon ? 'mare' : must ? must : ks[r.weighted(ks.map((q) => chord.reduce((s, v, i) => s + v * DRESS[q][0][i], 0) ** 1.5 * (q === 'pan' ? 1.4 - wet : q === 'rings' ? 0.5 + wet : 1)))];
+  const g = [toLab(pal.g0), toLab(pal.g1)], far = (c) => { const a = toLab(c); return Math.min(...g.map((b) => Math.hypot(a[0] - b[0], 1.6 * (a[1] - b[1]), 1.6 * (a[2] - b[2])))); };
+  const from = [nature[1], nature[2], nature[0]].filter((t) => t !== undefined).flatMap((t) => OTHER[t]), list = from.map((c) => [c, far(c)]).filter((c) => c[1] > 0.12 && c[1] < (k === 'rings' ? 0.24 : 0.34)), c = (list.length ? list[r.int(0, Math.min(3, list.length - 1))] : [pal.sand])[0];
+  if (rays) return [{ kind: SKIN.rays, at: 0, cut: 0.5 }, shift(mix(pal.g1, c, 0.12), { l: r.range(0.16, 0.22), c: 0.8 })];
+  return [{ kind: SKIN[k], at: moon ? -1 : DRESS[k][1], cut: r.range(0.42, 0.6) - (DRESS[k]?.[1] || 0) * 0.06 }, moon ? shift(mix(pal.g0, c, 0.3), { l: -0.15 }) : shift(mix(c, pal.g0, r.range(0.12, 0.3)), { h: r.gauss() * 0.1 })];
+}
+// A great shape of its own for about two worlds in three (planet/terrain.js _shape). It moves the ground, so worlds somebody has been to
+// before there were such shapes (KEPT, filled from the save by game/game.js) never get one, nor those of the sun where everyone begins
+export const KEPT = new Set(), keyOf = (n, moonOf) => `${n}.${moonOf || 0}`;
+function shapeOf(seed, n, sun, moonOf, sea, wet) {
+  if (sun === 213799 || KEPT.has(keyOf(n, moonOf))) return null; const r = new Rng(seed, 'shape'); if (!r.chance(0.68)) return null;
+  const ks = ['mesa', 'canyon', 'towers', 'scarp', 'pan', 'dunes', 'craters', 'fins', 'domes', 'holes'], dry = 1 - wet, kind = ks[r.weighted([1, 1, 0.9, 0.6, sea === null ? 5 : 0, wet < 0.62 ? 2.6 * dry : 0, 0.5 + dry, 0.9, 0.9, 0.7])], u = r.next(), v = r.next(), much = r.range(-0.04, 0.2);
+  return { kind, much, ...{ mesa: { step: lerp(62, 135, u) }, canyon: { len: lerp(2300, 4200, v), deep: lerp(110, 260, u) }, towers: { len: lerp(300, 620, v), deep: lerp(90, 230, u) * lerp(0.75, 1.1, v) }, scarp: { len: lerp(1100, 2400, v), deep: lerp(80, 190, u) }, pan: { at: lerp(45, 120, u) },
+    dunes: (() => { const len = lerp(190, 460, v); return { len, deep: len * lerp(0.145, 0.175, u) }; })(), craters: { len: lerp(1900, 4200, v), deep: lerp(0.8, 1.15, u) }, fins: { len: lerp(120, 230, v), deep: lerp(55, 150, u) }, domes: { len: lerp(300, 680, v), deep: lerp(0.62, 0.95, u) }, holes: { len: lerp(300, 620, v), deep: lerp(45, 130, u) } }[kind] };
+}
+// Moons: dust that has filled the hollows, cracks, ridges side by side, or crags that make a near horizon steep. And on many a few young craters, their rays
+// thrown far over the old ground. As above: never where somebody has been, nor at the first sun
+function scarOf(seed, n, sun, moonOf) {
+  if (sun === 213799 || KEPT.has(keyOf(n, moonOf))) return null; const r = new Rng(seed, 'moon'), kind = ['dust', 'cracks', 'ridges', 'crags', ''][r.weighted([1, 1.1, 1, 1, 0.7])], u = r.next(), v = r.next(), much = r.range(-0.02, 0.22), a = r.next() * Math.PI * 2, rays = kind !== 'dust' && r.chance(0.62) ? r.int(2, 5) : 0;
+  const o = { dust: { at: lerp(-45, 40, u) }, cracks: { len: lerp(1500, 2700, v), deep: lerp(70, 170, u), wide: lerp(26, 60, r.next()) }, ridges: { len: lerp(330, 760, v), deep: lerp(70, 170, u) * lerp(0.7, 1.25, v) }, crags: { len: lerp(1700, 3000, v), deep: lerp(300, 560, u) } }[kind] || {}, tone = rays ? -r.range(0.12, 0.24) : r.range(-0.2, 0.03);
+  const young = Array.from({ length: rays }, (_, i) => { const y = r.range(-0.9, 0.9), b = r.next() * Math.PI * 2, l = Math.sqrt(1 - y * y), wide = lerp(110, 420, r.next() ** 1.6) * (i ? 1 : 1.25); return { d: [Math.cos(b) * l, y, Math.sin(b) * l], wide, reach: wide * r.range(7, 13), seed: r.next() * 90 }; });
+  return { kind, much, tone, way: [Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8], young, ...o };
+}
+// And on half of them one kind of great place, in a few spots far apart, large enough to be seen from space: something to travel to
+function greatOf(seed, n, sun, moonOf) {
+  if (sun === 213799 || KEPT.has(keyOf(n, moonOf))) return null; const r = new Rng(seed, 'great'); if (!r.chance(0.5)) return null;
+  const ks = ['cone', 'eye', 'wall', 'well', 'tower', 'crown'], kind = ks[r.weighted([1, 0.9, 1, 1, 0.8, 0.9])], u = r.next(), v = r.next(), count = r.int(3, 6), at = Array.from({ length: 16 }, () => { const y = r.range(-0.94, 0.94), a = r.next() * Math.PI * 2, l = Math.sqrt(1 - y * y); return [Math.cos(a) * l, y, Math.sin(a) * l]; });
+  const o = { cone: { wide: lerp(2100, 3400, u), tall: lerp(620, 1150, v) }, eye: { wide: lerp(1500, 2700, u), tall: lerp(80, 170, v), turns: r.int(4, 7) + 0.05 }, wall: { wide: lerp(1300, 2400, u), tall: lerp(210, 420, v), thick: lerp(26, 48, r.next()), gap: lerp(24, 60, r.next()) }, well: { wide: lerp(620, 1200, u), tall: lerp(300, 620, v), turns: r.int(5, 8) }, tower: { wide: lerp(380, 700, u), tall: lerp(280, 520, v), turns: r.int(5, 8) }, crown: { wide: lerp(480, 1000, u), tall: lerp(130, 300, v), turns: r.int(7, 13), thick: lerp(24, 42, r.next()) } }[kind];
+  return { kind, count, at, ...o };
+}
 export const EXP = 1;
 //            Still  Tide  Ember  Haze  Gale  Glass  Loam  Spark
 const HEAT = [-.10,  .02,  .85,  -.05, -.10, -.95,   .35,  .05];
@@ -106,6 +142,15 @@ export function makeWorld(n, sunPrime, { moonOf = 0, slot = 0 } = {}) {
     storm: clamp(chord[SPARK] * 1.6 + chord[GALE] * 0.4, 0, 1), aurora: clamp(chord[GLASS] * 1.2 + chord[SPARK] * 0.8 + (heat < -0.3 ? 0.3 : 0) + (kind === 'dark' ? 0.6 : 0), 0, 1),
   };
   const rings = odd.some((x) => x[1] >= 2) && kind === 'land' ? { inner: 1.45 + r.next() * 0.2, outer: 1.95 + r.next() * 0.5, bands: odd.find((x) => x[1] >= 2)[0] % 23, tint: mix(pal.g1, pal.sky, 0.35) } : null;
+
+  if (kind === 'land') { const s = shapeOf(seed, n, sunPrime, moonOf, land.sea, wet); if (s) land.shape = s; if (s?.kind === 'pan' && new Rng(seed, 'mirror').chance(0.7)) land.sheet = s.at + 0.42; const g = greatOf(seed, n, sunPrime, moonOf); if (g && !(g.kind === 'well' && land.sheet !== undefined)) land.great = g; }
+  if (kind === 'moon') { const s = scarOf(seed, n, sunPrime, moonOf); if (s) { land.scar = s; for (const k of ['g0', 'g1', 'rock', 'sand']) pal[k] = shift(pal[k], { l: s.tone }); } }
+  // edges: life of its own at rims, shores, cliffs, heights and poles (essence/ecology.js, planet/edges.js), but not where somebody has been already
+  // white poles, the wider the colder it is, none where it is hot. On some worlds what freezes has a colour. The first sun and worlds in the save keep the poles they had
+  if (kind === 'land' && sunPrime !== 213799) { const q = new Rng(seed, 'poles'), c = clamp(lerp(0.76, 0.98, smooth(-0.6, 0.55, heat)) + q.gauss() * 0.05, 0.6, 0.98), hue = q.chance(0.35), k = q.range(0.10, 0.24); if (!KEPT.has(keyOf(n, moonOf))) { land.edges = true; if (heat < 0.6) land.cap = c; } if (hue) { const a = pal.accent, l = Math.max(...a); pal.snow = mix(pal.snow, a.map((v) => v / l * 0.82), k); } }
+  // the edge of its sea: ice where it is cold, foam, and on some a foam that glows by night
+  if (land.sea !== null) { const q = new Rng(seed, 'shore'); land.shore = { ice: kind === 'land' ? smooth(-0.26, -0.6, heat) : 0, foam: kind === 'land' ? q.range(0.7, 1) : 0, glow: kind === 'land' && q.chance(0.3) && sunPrime !== 213799 ? q.range(0.5, 1) : 0 }; }
+  [land.skin, pal.g2] = dress(seed, kind, chord, nature, pal, wet, { pan: 'pan', dunes: 'ripple' }[land.shape?.kind], land.scar?.young.length > 0);
 
   return {
     n, sun: sunPrime, moonOf, slot, seed, kind, name: nameOf(moonOf ? hash2(seedOf(n), seedOf(moonOf)) & 0xffffff : n), tier: tierOf(n),

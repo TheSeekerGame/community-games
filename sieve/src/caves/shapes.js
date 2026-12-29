@@ -1,5 +1,6 @@
 // The shapes of the deep, for the mesh kit: what grows there, what can be taken, and the bodies of those who live there.
 //   lamp(b, r, h, rad, foot, glow, hues)   shard(b, r, h, w, glow, hues)      parts of the large things (decor.js)
+//   drip(b, r, l, w, bend, c, hues, rock, up)      stone that hangs or stands
 //   thing(key, spec) -> geometry      caps reeds glass ore eggs: one of each, about as tall as spec.size, standing on y = 0
 //   being(key, spec) -> geometry      sleepers (hangs from y = 0), pillar, ribbon, for the materials in beings.js: `sway` says which part of the body it is
 import { Mesher, bezier } from '../gfx/kit.js';
@@ -19,6 +20,16 @@ export function lamp(b, r, h, rad, foot, c, hues) {
 export function shard(b, r, h, w, c, hues) {
   const s = r.int(5, 6), tip = r.range(0.14, 0.3), t = r.next() * TAU, deep = mix(shift(c, { l: -0.22, c: 0.8 }), hues.wall, 0.25), hi = mix(c, [1, 1, 1], 0.25), jag = Array.from({ length: s }, () => r.range(0.86, 1.14));
   b.lathe([[w * 0.82, -0.2], [w, h * 0.3], [w * 0.86, h * (1 - tip)], [w * 0.08, h]], { sides: s, start: t, warp: (a, q, y) => { const i = Math.round((a - t) / TAU * s) % s; return [q * jag[(i + s) % s], y + (y > h * 0.5 && y < h * 0.95 ? h * 0.06 * (jag[(i * 2 + s) % s] - 1) * 6 : 0)]; }, color: (u, v) => mix(deep, hi, v * 0.75 + 0.12 * Math.sin(u * 18.85)), mat: (u, v) => ({ gloss: 0.9, glow: 0.10 + 0.32 * v, ao: 0.6 + 0.4 * v }) });
+}
+// stone that drips, l long and w thick at its root: hanging from y = 0 (up false) or standing on it. It has the form in which the stone of its world breaks (kinds.js ROCKS)
+export function drip(b, r, l, w, bend, c, hues, rock, up, big = l > 1.5) {
+  b.paint(c, { ao: 0.8, gloss: 0.3 });
+  const pale = shift(c, { l: 0.10 }), dark = shift(c, { l: -0.05 }), n = big ? 6 : 3, ph = r.next() * TAU, P = [], put = (q, t) => P.push([q, (up ? 1 : -1) * (t * l - (t ? 0 : 0.3))]); let o = { sides: big ? 7 : 5 };
+  if (rock === 'columns') { for (let i = 0, m = big ? r.int(3, 5) : 2; i < m; i++) { const a = ph + i * 2.4, d = i ? w * r.range(0.9, 1.4) : 0, h = l * (i ? r.range(0.3, 0.75) : 1), q = w * r.range(0.7, 0.95), s = up ? 1 : -1, R = [[q, up ? -0.3 : -h], [q * 0.96, up ? h : 0.3]], cut = r.range(-0.5, 0.5) * q, t = r.next() * TAU, body = { sides: 6, start: t, warp: (k, z, y) => [z, y === (up ? h : -h) ? y + Math.cos(k - t) * cut * z / q : y], color: (u, v) => mix(dark, pale, up ? v : 1 - v), mat: (u, v) => ({ ao: 0.6 + 0.4 * (up ? v : 1 - v), gloss: 0.3 }) }; b.push().translate(Math.sin(a) * d + bend * 0.5, 0, Math.cos(a) * d); b.lathe(R, body); b.lathe(up ? [[q * 0.96, h], [0, h]] : [[0, -h], [q, -h]], { ...body, color: () => pale, mat: () => ({ ao: 1, gloss: 0.4 }) }); b.pop(); void s; } return; }
+  if (rock === 'shelf') { const m = big ? r.int(4, 6) : 2; put(w * 1.9, 0); for (let i = 1; i <= m; i++) { const t = i / m, q = w * (1.75 - 1.45 * t) * r.range(0.8, 1.15); P.push([q, P[P.length - 1][1] + (up ? 1 : -1) * 0.02]); P[P.length - 1][1] = (up ? 1 : -1) * l * (t - 0.86 / m); put(q * 0.94, t - 0.1 / m); } put(0, 1); }
+  else for (let i = 0; i <= n; i++) { const t = i / n, k = (1 - t) ** 1.5; let q = w * (0.2 + 1.65 * k); if (rock === 'smooth') q = w * (0.26 + 1.6 * (1 - t) ** 2.6 + 0.34 * Math.exp(-(((t - 0.9) * 9) ** 2))); else if (rock === 'cells') q *= 1 + 0.26 * Math.cos(i * Math.PI + ph) * (i > 0 ? 1 : 0); else if (rock === 'worn') q *= 1 + 0.13 * Math.sin(i * 2.1 + ph); put(i === n ? (up ? q * 0.7 : 0.01) : q, t * 0.985); if (i === n && up) put(0, 1); }
+  if (!up) P.reverse(); const f = rock === 'folds' ? 0.24 : rock === 'smooth' ? 0.04 : 0.1, turn = rock === 'folds' ? r.sign() * 5 / l : 0; o = { ...o, warp: (a, q, y) => [q * (1 + f * Math.sin(a * (rock === 'folds' ? 3 : 2) + ph + y * turn)), y], color: (u, v) => { const t = up ? v : 1 - v; return mix(dark, pale, t * 0.8 + 0.2 * Math.sin(t * n * 3.1 + ph)); }, mat: (u, v) => ({ ao: 0.55 + 0.45 * (up ? v : 1 - v), gloss: 0.35 }) };
+  b.push().translate(bend * 0.5, 0, 0).lathe(P, o); if (!up && big) b.translate(0, -l - 0.015, 0).paint(mix(hues.glow, [1, 1, 1], 0.2), { glow: 0.7, gloss: 1 }).ball(0.022 + w * 0.08, { detail: 0 }); b.pop();
 }
 export function thing(key, spec) {
   const r = new Rng(spec.seed, 'shape'), b = new Mesher(), { a, b: hue, glow, bark } = spec.colors, H = spec.size, hues = { wall: bark, wall2: mix(bark, bone, 0.4) };

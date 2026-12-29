@@ -6,11 +6,24 @@
 //   texel 10 (marking colour, kind)                     11  (marking scale, strength, tint -1..1, noise offset)
 import * as THREE from '../three.js';
 import { lit, glowMat, U, LAYER } from '../gfx/materials.js';
+import { A } from '../gfx/composite.js';
+import { DRAWN } from '../gfx/drawn.js';
 
 export const MARK = { none: 0, bands: 1, spots: 2, clouds: 3, lines: 4, cracks: 5, rings: 6 };
 
 const VARY = 'varying vec4 vSkin, vI1, vI2, vI3; varying vec3 vB;';
 const RIPPLE = (ph, rate, size) => `{ float fl = aSkin.w; if (fl > 0.004) { float k = uTime * ${rate} + ${ph}; transformed += objectNormal * ((sin(k * 1.9 - aSkin.z * 13.0 + position.x / ${size} * 2.0) + 0.45 * sin(k * 3.1 + aSkin.z * 7.0 + position.y / ${size} * 5.0)) * fl * ${size} * 0.055); } }`;
+// what is thinner than a point and a half of the picture is drawn a point and a half thin, turned to the eye; and a strip that would have to be
+// drawn many times too thick is not drawn at all. Else threads, trailing ends and far legs come and go in dots with every step. (aLine: creature-mesh.js)
+// Drawn, nothing is sifted to be seen through either (thin above .6): in thin lines the holes are a sieve and not a bell. Skins without aLine stay as they are
+const FINE = 'attribute vec4 aLine; uniform vec2 uRes, uTan; uniform float uInk;', FINE_U = { uRes: A.uRes, uTan: A.uTan, uInk: { get value() { return DRAWN.on ? 1 : 0; } } }, WHOLE = 'if (uInk > 0.5 && (aLine.w < 0.999 || dot(aLine.xyz, aLine.xyz) > 0.1)) vSkin.x = min(vSkin.x, 0.6);';
+const LINE = (side, scale) => `if (aLine.w != 0.0 && dot(aLine.xyz, aLine.xyz) > 0.2 && projectionMatrix[2][3] < -0.5) {
+    float z = -(viewMatrix * vec4(wp, 1.0)).z, need = 1.5 * z * uTan.y / uRes.y, most = exp2(abs(aLine.w) * 16.0 - 14.0) * ${scale}, w = most * max(0.0, length(aLine.xyz) * 2.0 - 1.0);
+    if (z > 0.0) { vec3 sd = normalize(${side});
+      if (aLine.w < 0.0) wp += sd * max(0.0, need - w);
+      else if (need > most * (4.0 + 3.0 * fract(dot(normalize(aLine.xyz), vec3(17.3, 29.1, 41.7))))) wp -= sd * w;
+      else { vec3 p = cross(normalize(cross(sd, wn)), normalize(wp)); float l = length(p); if (l > 0.04) wp += p / l * max(0.0, need - w * abs(dot(p, sd)) / l); }
+      vP = wp; } }`;
 // skin: markings, light through thin parts, drained colour
 const FRAG = `
   float thin = vSkin.x, pt = vSkin.y * vI3.y; vec3 q = vB * vI3.x; float nz = texture(tNoise, vB * 0.21 + vI3.w).r;
@@ -36,11 +49,14 @@ const FRAG = `
 
 let skin = null, shoal = null, flock = null, lights = null;
 export const skinMat = () => skin || (skin = lit({
-  name: 'creature', wrap: 0.2,
-  extra: { parsV: `attribute vec4 aSkin; ${VARY}`, parsF: VARY, frag: FRAG, vert: `
+  name: 'creature', wrap: 0.2, uniforms: FINE_U,
+  extra: { parsV: `attribute vec4 aSkin; ${FINE} ${VARY}`, parsF: VARY, frag: FRAG, vertEnd: `
+#ifdef USE_SKINNING
+  ${LINE('mat3(modelMatrix) * ((skinWeight.x * boneMatX + skinWeight.y * boneMatY) * vec4(aLine.xyz, 0.0)).xyz', 'length(modelMatrix[0].xyz)')}
+#endif`, vert: `
 #ifdef USE_SKINNING
   vec4 I0 = texelFetch(boneTexture, ivec2(8, 15), 0); vI1 = texelFetch(boneTexture, ivec2(9, 15), 0); vI2 = texelFetch(boneTexture, ivec2(10, 15), 0); vI3 = texelFetch(boneTexture, ivec2(11, 15), 0);
-  vFade = I0.x; vSkin = aSkin; vB = position / I0.z;
+  vFade = I0.x; vSkin = aSkin; ${WHOLE} vB = position / I0.z;
   ${RIPPLE('I0.y', 'I0.w', 'I0.z')}
 #endif` },
 }));
@@ -49,8 +65,8 @@ export const skinMat = () => skin || (skin = lit({
 // aMove: (phase, beat, bank or bend, pitch). Fish wave along z; birds beat by |x|.
 const many = (name, move) => ({ spec, plan, size }) => {
   const c = plan.mark || [0.5, 0.5, 0.5], p = plan.pat || [0, 1, 0, 0];
-  return lit({ name, instanced: true, wrap: 0.3, uniforms: { uSize: { value: size }, uMark: { value: new THREE.Vector4(c[0], c[1], c[2], p[0]) }, uPat: { value: new THREE.Vector4(p[1], p[2], 0, p[3]) }, uGlowing: { value: new THREE.Vector4(1, 0, 0, 0) } },
-    extra: { parsV: `attribute vec4 aSkin, aMove; uniform float uSize; uniform vec4 uMark, uPat, uGlowing; ${VARY}`, parsF: VARY, frag: FRAG, vert: `vI1 = uGlowing; vI2 = uMark; vI3 = vec4(uPat.xy, iVar.y * 2.0 - 1.0, uPat.w); vSkin = aSkin; vB = position / uSize; ${move}` } });
+  return lit({ name, instanced: true, wrap: 0.3, uniforms: { ...FINE_U, uSize: { value: size }, uMark: { value: new THREE.Vector4(c[0], c[1], c[2], p[0]) }, uPat: { value: new THREE.Vector4(p[1], p[2], 0, p[3]) }, uGlowing: { value: new THREE.Vector4(1, 0, 0, 0) } },
+    extra: { vertEnd: LINE('X * aLine.x + up * aLine.y + Z * aLine.z', 'iPos.w'), parsV: `${FINE} attribute vec4 aSkin, aMove; uniform float uSize; uniform vec4 uMark, uPat, uGlowing; ${VARY}`, parsF: VARY, frag: FRAG, vert: `vI1 = uGlowing; vI2 = uMark; vI3 = vec4(uPat.xy, iVar.y * 2.0 - 1.0, uPat.w); vSkin = aSkin; ${WHOLE} vB = position / uSize; ${move}` } });
 };
 export const fishMat = many('fish', `
   { float z = transformed.z / uSize, w = (0.5 - z) * (0.5 - z), a = uTime * aMove.y + aMove.x, b = sin(a + z * 5.0) * w * 0.17 + aMove.z * z * z; transformed.x += b * uSize; objectNormal.z += cos(a + z * 5.0) * w * 0.6; transformed.y += -aMove.w * transformed.z; }

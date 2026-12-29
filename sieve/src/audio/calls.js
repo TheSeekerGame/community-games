@@ -19,14 +19,14 @@ const MANNER = {
   fish: () => null,
 };
 export function voiceOf(spec) {
-  const q = new Rng(spec.seed ?? spec.id, 'voice'), z = Math.max(0.1, spec.size || 1), m = (MANNER[spec.role] || MANNER.grazer)(q, z); if (!m) return null;
+  const q = new Rng(spec.seed ?? spec.id, 'voice'), z = Math.max(spec.swarm ? 0.45 : 0.1, spec.size || 1), m = (MANNER[spec.role] || MANNER.grazer)(q, z); if (!m) return null;
   const T = ranked(spec.chord), top = T[0] ?? 0, open = spec.chord.reduce((s, v, i) => s + v * BRIGHT[i], 0), k = clamp(1.25 - 0.18 * Math.log2(1 + z), 0.5, 1.2);
   return { ...m, f: near(top, m.f), second: T[1] !== undefined ? near(T[1], m.f * 1.2) : near(top, m.f) * 1.5, f1: lerp(280, 760, open) * k, f2: lerp(760, 1900, open) * k * q.range(0.85, 1.15), size: z, dim: spec.temper === 'shy' ? 0.7 : 1, rest: q.range(11, 38) * (spec.role === 'giant' ? 2.2 : 1) };
 }
 
 export class Calls {
   constructor(R) { this.R = R; this.r = R.r; this.seen = new Map(); this.voices = new Map(); this.farAt = 20; this.world = null; this.fauna = []; }
-  setWorld(w, eco) { this.world = w; this.seen.clear(); this.voices.clear(); this.fauna = (eco?.fauna || []).filter((f) => f.veil < 0); this.farAt = this.R.ctx.currentTime + this.r.range(12, 30); }
+  setWorld(w, eco) { this.world = w; this.seen.clear(); this.voices.clear(); this.fauna = (eco?.fauna || []).filter((f) => f.veil < 0 && !f.pod); this.farAt = this.R.ctx.currentTime + this.r.range(12, 30); }
   voice(spec) { const k = spec.id ?? spec.seed; let v = this.voices.get(k); if (v === undefined) { v = voiceOf(spec); this.voices.set(k, v); } return v; }
 
   // near: [{ dist, pan, spec, call }]. call: a number that changes, or true, when it speaks. If it is left out, they speak when they like.

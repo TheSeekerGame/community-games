@@ -9,7 +9,7 @@ import { modsOf } from '../essence/pairs.js';
 
 export class WorldEnv {
   constructor(terra, ship, planet) { this.terra = terra; this.ship = ship; this.planet = planet; this.g = terra.world.gravity; this.sea = terra.sea === null ? null : terra.R + terra.sea; this.f = { h: 0, normal: [0, 1, 0], surface: 'soil', inside: false }; this.v = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.trunks = []; this.tick = 0; this.foot = [0, 0, 0]; }
-  things() { const T = this._th || (this._th = [null, null, null]), P = this.place?.parts; T[0] = P?.marks || null; T[1] = P?.ruins || null; T[2] = this.place?.game?.gate || null; T[3] = P?.holds || null; T[4] = P?.build || null; return T; }      // the door only pushes
+  things() { const T = this._th || (this._th = [null, null, null]), P = this.place?.parts; T[0] = P?.marks || null; T[1] = P?.ruins || null; T[2] = this.place?.game?.gate || null; T[3] = P?.holds || null; T[4] = P?.build || null; T[5] = P?.works || null; return T; }      // the door only pushes
   up(p, o) { const l = len(p) || 1; o.set(p[0] / l, p[1] / l, p[2] / l); return o; }
   level(p) { return len(p); }
   local(p) { const s = this.ship; return this.v.set(p[0] - s.pos[0], p[1] - s.pos[1], p[2] - s.pos[2]).applyQuaternion(this.q.copy(s.q).invert()); }
@@ -30,7 +30,7 @@ export class WorldEnv {
   get caves() { return this.place?.parts?.caves || null; }
   _gap(p) { const s = this.ship; if (!s?.landed) return 1e9; const q = this.local(p); return (Math.hypot(q.x / 4.1, (q.y - 4) / 3.1, q.z / 10.4) - 1) * 3.1; }
   // where the way from a to b meets the hull (`more` meters thicker), 0..1: going in (1: never), or with `out`, a being inside, coming out
-  meet(a, b, more, out = false) { const c = out ? 1 : this.caves?.free(a, b, more) ?? 1; return c < 1 ? Math.min(c, this._meet(a, b, more, out)) : this._meet(a, b, more, out); }
+  meet(a, b, more, out = false) { const c = out ? 1 : Math.min(this.caves?.free(a, b, more) ?? 1, this.place?.parts?.works?.free(a, b) ?? 1); return c < 1 ? Math.min(c, this._meet(a, b, more, out)) : this._meet(a, b, more, out); }
   _meet(a, b, more, out) { const s = this.ship; if (!s?.landed) return out ? 0 : 1; const q = this.local(a), x = q.x / (4.1 + more), y = (q.y - 4) / (3.1 + more), z = q.z / (10.4 + more); this.local(b); return through(x, y, z, q.x / (4.1 + more) - x, (q.y - 4) / (3.1 + more) - y, q.z / (10.4 + more) - z, out); }
   push(p, r, eye = false) {      // eye: under the ship what stands in the cabin is not in its way, and it has no footing of its own to lose
     const s = this.ship; if (s && s.landed && s.model && !eye) { const q = this.local(p); if (Math.abs(q.x) < 14 && Math.abs(q.z) < 16 && q.y > -1 && q.y < 6) { const x = q.x, z = q.z; if (q.y > 0.8) pushSolids(s.model.solids, q, r, q.y); else duck(s.model, q);
@@ -38,7 +38,7 @@ export class WorldEnv {
       const F = s.model, K = this.foot; if (q.y > 0.55 && q.y < 5.5) { const h = F.floorAt(q.x, q.z); if (h !== null && h !== undefined) { if (Math.abs(q.y - h) < 0.9) { K[0] = q.x; K[1] = q.z; K[2] = 1; } } else if (K[2] && Math.hypot(q.x - K[0], q.z - K[1]) < 0.8) { if (F.floorAt(K[0], K[1]) > 1.2) slide(F, K, q); else K[2] = 0; } } else K[2] = 0;
       if (q.x !== x || q.z !== z) { q.applyQuaternion(s.q); p[0] = s.pos[0] + q.x; p[1] = s.pos[1] + q.y; p[2] = s.pos[2] + q.z; } } }
     if (this.planet && (this.tick++ & 7) === 0) this.planet.near(p, 6, this.trunks, true);
-    for (const t of this.trunks) { const R = Math.min(5, (t.sp.radius || 0.2) * t.scale) + r * 0.7; const dx = p[0] - t.pos[0], dy = p[1] - t.pos[1], dz = p[2] - t.pos[2], l = len(p), u = (dx * p[0] + dy * p[1] + dz * p[2]) / l; if (u > t.spec.size * t.scale || u < -2) continue; const ax = dx - p[0] / l * u, ay = dy - p[1] / l * u, az = dz - p[2] / l * u, d = Math.hypot(ax, ay, az); if (d < R && d > 1e-4) { const k = (R - d) / d; p[0] += ax * k; p[1] += ay * k; p[2] += az * k; } }
+    for (const t of this.trunks) { const R = Math.min(t.spec.great ? 40 : 5, (t.sp.radius || 0.2) * t.scale) + r * 0.7; const dx = p[0] - t.pos[0], dy = p[1] - t.pos[1], dz = p[2] - t.pos[2], l = len(p), u = (dx * p[0] + dy * p[1] + dz * p[2]) / l; if (u > t.spec.size * t.scale || u < -2) continue; const ax = dx - p[0] / l * u, ay = dy - p[1] / l * u, az = dz - p[2] / l * u, d = Math.hypot(ax, ay, az); if (d < R && d > 1e-4) { const k = (R - d) / d; p[0] += ax * k; p[1] += ay * k; p[2] += az * k; } }
     for (const x of this.things()) x?.push?.(p, r); this.caves?.push(p, r, eye);
   }
 }

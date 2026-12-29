@@ -10,7 +10,7 @@ import { clamp, smooth, lerp, TAU } from '../core/math.js';
 import { B, BIND, BONES, HANG, UP, FORE, THIGH, SHIN } from './rig.js';
 
 const warm = (c, k) => [c[0] * k * 1.07, c[1] * k * 0.915, c[2] * k * 0.94];                      // cloth drinks light: a little under the brand's flat colour, so that lit it lands on it
-export const GOLD = warm(INK.gold, 0.72), GOLD1 = warm(mix(INK.gold, INK.goldDark, 0.5), 0.74), GOLD2 = warm(INK.goldDark, 0.76), GOLD3 = INK.goldDeep, GOLD4 = mix(INK.goldDeep, INK.shadow, 0.45);
+export const GOLD = warm(INK.gold, 0.72), GOLD1 = warm(mix(INK.gold, INK.goldDark, 0.5), 0.74), GOLD2 = warm(INK.goldDark, 0.76), TRIM = scale(GOLD2, 0.52), GOLD3 = INK.goldDeep, GOLD4 = mix(INK.goldDeep, INK.shadow, 0.45);
 const DARK = INK.hull1, DARK2 = INK.hull2, CLOTH2 = mix(INK.hull2, INK.goldDeep, 0.28), GLOVE = mix(INK.hull0, INK.hull2, 0.5), VOID = [0.0016, 0.0015, 0.0022];
 
 // regions
@@ -69,7 +69,7 @@ function shoulders(m) {
   m.setBone(R.EDGE);                                           // the edge turns under: cloth has a thickness
   const under = rows[0].map((p, i) => { const q = mantle(i / n * TAU, 0.93, -0.016); return [q[0], q[1], q[2]]; }), lip = rows[0].map((p, i) => { const q = mantle(i / n * TAU, 1, -0.006); return [q[0], q[1] - 0.008, q[2]]; });
   m.grid([under, lip, rows[0]], { wrap: true, color: (u, v) => (v < 0.3 ? GOLD4 : GOLD2), mat: (u, v) => ({ ao: v < 0.3 ? 0.3 : 0.8 }) });
-  m.grid([rows[0], rows[1]], { wrap: true, color: (u, v) => mix(GOLD1, GOLD2, 0.45), mat: { ao: 0.95 } });
+  m.grid([rows[0], rows[1]], { wrap: true, color: TRIM, mat: { ao: 0.95 } });
   const cf = (u, v, p) => { const f = mantle(u * TAU, 0.9 - v * 0.9)[3]; return mix(GOLD, GOLD2, clamp(0.12 - f * 40, 0, 0.7)); };
   m.setBone(R.MANTLE).grid(rows.slice(1), { wrap: true, color: cf, mat: (u, v) => ({ ao: v > 0.8 ? 0.55 : clamp(0.9 + mantle(u * TAU, 0.9 - v * 0.9)[3] * 16, 0.55, 1) }) });
   // the clasp: a pale ring of bone with a dark pin
@@ -119,7 +119,11 @@ function leg(m, s) {
   m.grid(W.map(([r, y]) => Array.from({ length: 8 }, (_, i) => { const a = i / 8 * TAU; return [Math.sin(a) * r, y + 0.007 * Math.sin(a + 1), Math.cos(a) * r + cz(y)]; })), { wrap: true, color: (u, v) => { const k = Math.round(v * 10); return k % 2 ? mix(GOLD4, DARK, 0.45) : mix(GOLD3, CLOTH2, 0.45); }, mat: (u, v) => ({ ao: Math.round(v * 10) % 2 ? 0.55 : 0.95 }) });
   // the boot
   const F = [[-0.066, 0.045, 0.020, 0.026], [-0.058, 0.046, 0.036, 0.040], [-0.025, 0.056, 0.042, 0.054], [0.02, 0.058, 0.043, 0.056], [0.062, 0.046, 0.045, 0.044], [0.102, 0.036, 0.047, 0.034], [0.140, 0.033, 0.040, 0.027], [0.166, 0.036, 0.022, 0.016]];
-  m.grid(F.map(([z, cy, w, h]) => Array.from({ length: 8 }, (_, i) => { const a = -i / 8 * TAU, c = Math.cos(a); return [Math.sin(a) * w * (c < -0.2 ? 1.05 : 1), Math.max(0.004 + 0.10 * Math.max(0, z - 0.11), cy + h * c), z]; })), { wrap: true, color: (u, v, p) => (p[1] < 0.014 ? INK.hull0 : p[2] > 0.09 ? DARK2 : DARK), mat: (u, v, p) => ({ gloss: 0.12, ao: p[1] < 0.014 ? 0.5 : 0.95 }) });
+  const lift = (z) => 0.10 * Math.max(0, z - 0.11), ring = ([z, cy, w, h], k = 1) => Array.from({ length: 8 }, (_, i) => { const a = -i / 8 * TAU, c = Math.cos(a) * k; return [Math.sin(a) * k * w * (c < -0.2 ? 1.05 : 1), Math.max(0.013 + lift(z), cy + h * c), z]; });
+  m.grid([ring(F[0], 0.02), ...F.map((f) => ring(f)), ring(F[7], 0.02)], { wrap: true, color: (u, v, p) => (p[2] > 0.1 ? mix(DARK2, INK.hull3, 0.35) : p[2] < -0.03 ? DARK2 : DARK), mat: (u, v, p) => ({ gloss: p[2] > 0.1 ? 0.3 : 0.12, ao: p[1] < 0.02 ? 0.6 : 0.95 }) });
+  // the sole: it stands out all round, a heel under it, bars across to hold on with
+  const Z = [-0.070, -0.052, -0.012, -0.010, 0.03, 0.07, 0.11, 0.145, 0.170], W2 = [0.026, 0.042, 0.043, 0.042, 0.046, 0.050, 0.051, 0.042, 0.022], up = Z.map((z, i) => [[W2[i], 0.017 + lift(z), z], [-W2[i], 0.017 + lift(z), z]]), low = Z.map((z, i) => [[W2[i] * 0.96, (i < 3 ? -0.002 : 0.004) + lift(z), z], [-W2[i] * 0.96, (i < 3 ? -0.002 : 0.004) + lift(z), z]]), rim = { color: (u, v, p) => (p[1] - lift(p[2]) > 0.012 ? INK.hull3 : INK.hull0), mat: { gloss: 0.1, ao: 0.8 } };
+  for (let i = 0; i < Z.length - 1; i++) { const [A, B] = up[i], [C, D] = up[i + 1], [a, b] = low[i], [c, d] = low[i + 1]; m.quad(a, c, C, A, rim).quad(d, b, B, D, rim).quad(b, d, c, a, { color: i & 1 ? INK.hull0 : DARK2, mat: { ao: 0.7 } }).quad(A, C, D, B, { color: INK.hull0, mat: { ao: 0.5 } }); } m.quad(low[0][1], low[0][0], up[0][0], up[0][1], rim).quad(low[8][0], low[8][1], up[8][1], up[8][0], rim);
   m.paint(mix(GOLD3, CLOTH2, 0.5), { ao: 0.9 }).tube([[-0.050, 0.030, 0.045], [-0.038, 0.076, 0.040], [0, 0.096, 0.034], [0.038, 0.076, 0.040], [0.050, 0.030, 0.045]], [0.010, 0.011, 0.012, 0.011, 0.010], { sides: 4, cap: false });
   m.pop();
 }
@@ -130,9 +134,10 @@ export function flask(m) {                                      // the thermos, 
 }
 function pack(m) {
   m.setBone(R.PACK); const z = PZ;
-  m.paint(DARK, { gloss: 0.08 }).push().translate(0, 1.078, z).box(0.206, 0.226, 0.112, { bevel: 0.026 }).pop();
-  m.paint(DARK2, { gloss: 0.12 }).push().translate(0, 1.264, z - 0.004).rotateX(-0.08).box(0.220, 0.060, 0.132, { bevel: 0.024 }).pop();          // the lid
-  m.paint(DARK2, { gloss: 0.08, ao: 0.9 }).push().translate(0.010, 1.100, z - 0.062).box(0.112, 0.092, 0.028, { bevel: 0.011 }).pop();                 // back pocket
+  const worn = mix(INK.hull3, INK.goldDeep, 0.35);
+  m.paint(DARK, { gloss: 0.08 }).push().translate(0, 1.078, z).box(0.206, 0.226, 0.112, { bevel: 0.026, edge: DARK2 }).pop();
+  m.paint(DARK2, { gloss: 0.12 }).push().translate(0, 1.264, z - 0.004).rotateX(-0.08).box(0.226, 0.060, 0.138, { bevel: 0.022, edge: worn }).pop();          // the lid
+  m.paint(DARK2, { gloss: 0.08, ao: 0.9 }).push().translate(0.010, 1.100, z - 0.062).box(0.112, 0.092, 0.030, { bevel: 0.011, edge: mix(DARK2, worn, 0.7) }).pop();                 // back pocket
   m.paint(INK.hull0, { gloss: 0.05 }); for (const x of [-0.064, 0.064]) m.push().translate(x, 1.082, z - 0.060).box(0.015, 0.192, 0.011).pop();        // webbing
   m.paint(INK.hull4, { gloss: 0.4 }); for (const x of [-0.064, 0.064]) m.push().translate(x, 1.230, z - 0.067).box(0.020, 0.016, 0.010).pop();
   m.paint(INK.pale, { glow: 1.5 }).push().translate(-0.030, 1.210, z - 0.0595).box(0.032, 0.0075, 0.006).pop();                                         // a line of light, as in the hood
@@ -154,7 +159,7 @@ function straps(m) {
   m.paint(DARK, {});
   // two bands over the mantle, from the lid of the pack down the front and under
   for (const s of [-1, 1]) {
-    const path = [[Math.PI - 0.60, 0.52], [Math.PI - 0.66, 0.30], [Math.PI - 0.95, 0.165], [1.62, 0.165], [0.92, 0.22], [0.68, 0.42], [0.60, 0.70], [0.60, 0.99]].map(([t, v]) => mantle(s * t, v, 0.010)), P = [];
+    const path = [[Math.PI - 0.60, 0.52], [Math.PI - 0.66, 0.30], [Math.PI - 0.95, 0.165], [1.62, 0.165], [0.92, 0.22], [0.68, 0.42], [0.60, 0.70], [0.60, 0.99]].map(([t, v]) => mantle(s * t, v, 0.010)), P = []; path[0] = [s * 0.078, 1.262, -0.172]; path[1] = [s * 0.090, 1.322, -0.168];      // out from under the lid
     for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < (i === path.length - 2 ? 2 : i > 3 ? 1 : 2); k++) P.push(poly(path, (i + (i > 3 ? k : k / 2)) / (path.length - 1)));
     const c = [0, 1.18, -0.01], rows = P.map((p, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], t = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], o = [p[0] - c[0] * 1, p[1] - c[1], p[2] - c[2]]; let w = [t[1] * o[2] - t[2] * o[1], t[2] * o[0] - t[0] * o[2], t[0] * o[1] - t[1] * o[0]]; const l = Math.hypot(...w) || 1; w = w.map((v) => v / l * 0.019 * s); const h = Math.hypot(...o), u = o.map((v) => v / h * 0.007); return [[p[0] - w[0] - u[0], p[1] - w[1] - u[1], p[2] - w[2] - u[2]], [p[0] - w[0] * 0.8 + u[0], p[1] - w[1] * 0.8 + u[1], p[2] - w[2] * 0.8 + u[2]], [p[0] + w[0] * 0.8 + u[0], p[1] + w[1] * 0.8 + u[1], p[2] + w[2] * 0.8 + u[2]], [p[0] + w[0] - u[0], p[1] + w[1] - u[1], p[2] + w[2] - u[2]]]; });
     m.setBone(R.STRAP).grid(rows, { flip: s > 0, color: (u, v) => (Math.abs(v - 0.74) < 0.04 ? INK.hull3 : INK.hull0), mat: { gloss: 0.05 } });

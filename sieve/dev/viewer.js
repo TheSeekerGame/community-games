@@ -48,8 +48,8 @@ addEventListener('pointermove', (e) => { if (!drag) return; cam.bearing -= (e.cl
 addEventListener('wheel', (e) => { cam.dist *= Math.exp(e.deltaY * 0.001); }); addEventListener('resize', () => pipe.resize());
 function frame() {
   const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt; U.uTime.value = t;
-  const a = cam.bearing * Math.PI / 180; stage.eye = base(Math.sin(a) * cam.dist, cam.height, Math.cos(a) * cam.dist); stage.place();
-  const tg = base(0, cam.target, 0), c = pipe.camera; c.up.set(0, 1, 0); c.lookAt(tg[0] - stage.eye[0], tg[1] - stage.eye[1], tg[2] - stage.eye[2]);
+  const a = cam.bearing * Math.PI / 180; stage.eye = base(Math.sin(a) * cam.dist + (cam.off || 0), cam.height, Math.cos(a) * cam.dist); stage.place();
+  const tg = base(cam.off || 0, cam.target, 0), c = pipe.camera; c.up.set(0, 1, 0); c.lookAt(tg[0] - stage.eye[0], tg[1] - stage.eye[1], tg[2] - stage.eye[2]);
   const sa = ctx.sun.az * Math.PI / 180, ch = Math.sqrt(Math.max(0, 1 - ctx.sun.h ** 2)), up = [0, 1, 0];
   const L = light(air, { alt: cam.height, up, sun: [Math.sin(sa) * ch, ctx.sun.h, Math.cos(sa) * ch], sunColor: [1, 0.95, 0.9], weather: ctx.weather, aurora: world.air.aurora });
   if (P.get('sea') !== '1') { const { A } = window.__A; A.uSea.value.x = 0; }

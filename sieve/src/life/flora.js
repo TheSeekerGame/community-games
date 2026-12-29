@@ -1,8 +1,9 @@
 // Plants, grown from a chord and a seed. Pure: same spec, same plant; no DOM (runs in workers).
 //
-//   buildFlora(spec, world) -> { lods: [g0, g1, g2], height, radius, reach, doubleSide, wrap, swept }
+//   buildFlora(spec, world) -> { lods: [g0, g1, g2] (trees and giants: a fourth, for the far half of a forest), height, radius, reach, doubleSide, wrap, swept }
 //     radius  what you bump into at the ground (m); reach  how far the crown spreads (m)
 //     (sway stays small on tall things: the shader multiplies it by the distance from the root)
+//     wrap    how light goes through it and how far each differs from the model (gfx/materials.js lit)
 //     swept   0..1: this one leans downwind along its own +x; above ~.4 the scatter should turn them all one way
 //
 // The grammar. A plant is a *stance* (how its wood stands: umbrella, tiers, curtain, crook, ring, net ...),
@@ -14,10 +15,20 @@
 import { Rng } from '../core/hash.js';
 import { mix, shift } from '../core/color.js';
 import { clamp, lerp, TAU, cross, norm, dot, rotateAbout } from '../core/math.js';
-import { Loom, GOLD, UP, mad, mad2, ray, across, facing, mix3, ramp, walk, curve, along, heading, limb, leaf, frond, dish, turned, shard, spend } from './plantkit.js';
+import { Loom, GOLD, UP, mad, mad2, ray, across, facing, mix3, ramp, walk, curve, along, heading, limb, leaf, frond, dish, turned, shard, strip, spend } from './plantkit.js';
 import { slides } from './slide.js';
+import { kin, KIN_WEARS } from './kin.js';
+import { under } from './under.js';
+import { sea } from './sea.js';
+import { edge } from './edge.js';
+import { fungi } from './fungi.js';
+import { heads } from './heads.js';
 
-export const BUDGET = { tree: [700, 180, 48], giant: [2600, 600, 130], shrub: [220, 64, 16], flower: [160, 40, 8], fungus: [160, 40, 8], tuft: [24, 9, 4], reed: [30, 10, 4], kelp: [120, 30, 8] };
+export const BUDGET = { tree: [820, 180, 48, 14], giant: [2600, 600, 130, 34], shrub: [220, 64, 16], scenery: [150, 60, 14], drift: [64, 22, 6], flower: [160, 40, 8], fungus: [160, 40, 8], tuft: [24, 9, 4], reed: [72, 26, 8], kelp: [150, 44, 10] };
+
+// scenery (life/under.js) is a flower to whoever scatters it, so that it ends as near as they do, and a bush to whoever grows it
+const grownAs = (s) => (s.scenery ? 'shrub' : s.role);
+export const budgetOf = (s) => (s.scenery ? BUDGET[s.kin] || BUDGET.scenery : BUDGET[grownAs(s)]);
 
 // ---- genes: what each nature pulls toward.  Still Tide Ember Haze Gale Glass Loam Spark
 const PULL = {
@@ -62,7 +73,7 @@ function styleOf(spec, g) {
     curl: lerp(0.5, -1.5, clamp(g.droop + r.gauss() * 0.15, 0, 1)), fold: lerp(0.1, 0.55, Math.max(g.facet, r.next() * 0.7)), rim: r.chance(0.5) ? r.range(0.05, 0.2) : 0, cut: g.cut, sag: lerp(-0.1, 0.6, g.droop), rake: lerp(0.2, 1.1, g.long), slim: lerp(0.42, 0.1, clamp(g.long * 0.7 + g.slim * 0.3, 0, 1)),
     vein: 0, tipGlow: 0,
   };
-  if (lit) { const k = st.k = r.weighted([1, 1, 1, 0.8]), p = spec.veil >= 0 ? 1.15 : 0.8; if (k === 0) st.vein = 0.6 * p; if (k === 1) st.tipGlow = 0.65 * p; if (k === 2) st.seam = 0.7 * p; st.dots = k === 3 || r.chance(0.5) ? p : 0; st.heart = 1.1 * p; }
+  if (lit) { const k = st.k = r.weighted([1, 1, 1, 0.8]), p = spec.veil >= 0 ? 1.15 : spec.scenery ? (spec.kin === 'drift' ? 0.3 : 0.17) : 0.8; if (k === 0) st.vein = 0.6 * p; if (k === 1) st.tipGlow = 0.65 * p; if (k === 2) st.seam = 0.7 * p; st.dots = k === 3 || r.chance(0.5) ? p : 0; st.heart = 1.1 * p; }
   return st;
 }
 
@@ -111,9 +122,10 @@ const O = {
   },
   // a sphere of filaments with something at every end
   burst(L, s, n, x) {
-    const st = x.st, m = Math.max(1, (n / 3) | 0), half = x.g.sweep > 0.5; about(L, s.p, 0.6, 0.35);
+    const st = x.st, m = Math.max(1, (n / 3) | 0), half = x.g.sweep > 0.5, full = s.full ? clamp(Math.sqrt(70 / m), 1, 3.6) : 1;      // full: as dense from afar, with fewer and broader ends
+    about(L, s.p, 0.6, 0.35);
     if (n < 9) { for (let i = 0; i < n >> 1 || i < 1; i++) { const a = i * 1.6 + s.seed % 6, d = ray(a, 0.5 - i * 0.7); leaf(L, mad(s.p, d, -s.s * 0.8), d, facing(d), s.s * 1.7, s.s * 0.62, 2, { ...st, curl: 0, pk: 0.5 }, 0.1, s.ao); } return; }
-    for (let i = 0; i < m; i++) { const h = 1 - 1.7 * (i + 0.5) / m, a = i * GOLD + s.seed % 6, c = Math.sqrt(1 - h * h), d = norm([Math.sin(a) * c + (half ? 0.8 : 0), h, Math.cos(a) * c]), R = s.s * (0.85 + 0.25 * Math.sin(i * 7.7)), S = across(d), w = s.s * 0.028, e = mad(s.p, d, R), k = s.s * lerp(0.1, 0.17, x.g.round) * (x.big ? 0.62 : 1), F = cross(d, S), glow = st.tipGlow || st.dots, lit = glow && i % 3 === 0;
+    for (let i = 0; i < m; i++) { const h = 1 - 1.7 * (i + 0.5) / m, a = i * GOLD + s.seed % 6, c = Math.sqrt(1 - h * h), d = norm([Math.sin(a) * c + (half ? 0.8 : 0), h, Math.cos(a) * c]), R = s.s * (0.85 + 0.25 * Math.sin(i * 7.7)), S = across(d), w = s.s * 0.028, e = mad(s.p, d, R), k = s.s * lerp(0.1, 0.17, x.g.round) * (x.big ? 0.62 : 1) * full, F = cross(d, S), glow = st.tipGlow || st.dots, lit = glow && i % 3 === 0;
       const A = L.v(mad(s.p, S, -w), st.leaf(st.c0), 0.5 * s.ao, 0, 0), B = L.v(mad(s.p, S, w), st.leaf(st.c0), 0.5 * s.ao, 0, 0), E = L.v(e, st.leaf(0.6), s.ao, st.flex, 0); L.t(A, B, E); const cc = lit ? st.glow : st.leaf(st.c1), T = (q) => L.v(q, cc, s.ao, st.flex, st.gloss, lit ? glow : 0), v0 = T(mad(e, d, -k * 0.5)), v1 = T(mad2(e, S, k, F, k * 0.4)), v2 = T(mad(e, d, k)), v3 = T(mad2(e, S, -k, F, -k * 0.4)); L.q(v0, v1, v2, v3); }
   },
   bells(L, s, n, x) {
@@ -160,18 +172,20 @@ if (st.seam) { ax.glow = st.seam; ax.gc = st.glow; ax.ridge ||= { k: 4, amp: 0.1
     if (!o.plain && h > 0.25 && r.chance((g.strand - 0.35) * (big ? 1.6 : 0.9))) {
       const k = r.int(3, big ? 5 : 4), turn = r.sign() * lerp(1.2, 4.2, g.coil), a0 = r.next() * 6, wide = r.range(1.5, 2.7), P = ax.p, m = P.length - 1; ax.on = [0, 0, 1];
       for (let i = 0; i < k; i++) { const q = P.map((p, j) => { const t = j / m, a = a0 + i / k * TAU + turn * t + 0.3 * Math.sin(t * 5 + i * 2), e = ax.r[j] * lerp(wide, 0.5, Math.pow(t, 0.55)) + 0.12 * ax.r[j] * Math.sin(t * 9 + i * 3); return [p[0] + Math.sin(a) * e, p[1], p[2] + Math.cos(a) * e]; }); this.axis(q, ax.r.map((v, j) => v * lerp(0.62, 0.72, j / m) * (1 + 0.12 * Math.sin(i * 4 + j * 1.3))), { ...ax, on: [1, 1, 0], ridge: ax.glow ? { k: 3, amp: 0.1, turn: 0.4 } : null, flare: ax.flare * 0.45, tone: ax.tone + 0.05 * (i - 1), w: 0.6, trunk: false, main: true, pri: 8 }); }
-      this.r0 *= wide * 0.8; if (big) this.roots(foot, r0 * 1.3, g.root * 0.8); return ax;
+      this.r0 *= wide * 0.8; if (big) this.roots(foot, r0 * 1.3, g.root * 0.8, ax); return ax;
     }
-    if (big || g.root > 0.55) this.roots(foot, r0, g.root);
+    if (big || g.root > 0.55) this.roots(foot, r0, g.root, ax);
     return ax;
   }
   // roots that crawl out over the ground, or stand like legs
-  roots(p, r0, k) {
+  // stem: the axis they leave, for it may lean: they must begin inside it
+  roots(p, r0, k, stem = null) {
+    const from = (y) => { const P = stem?.p; if (!P) return p; for (let i = 1; i < P.length; i++) if (P[i][1] >= y) return mix3(P[i - 1], P[i], clamp((y - P[i - 1][1]) / (P[i][1] - P[i - 1][1] || 1), 0, 1)); return p; };
     const { r, big, g } = this, legs = g.strand > 0.62 && g.root > 0.3, m = legs ? r.int(4, 7) : r.int(3, big ? 7 : 5), a0 = r.next() * 6;
     for (let i = 0; i < m; i++) {
-      const a = a0 + (i + r.range(-0.25, 0.25)) / m * TAU, o = ray(a, 0), R = r0 * lerp(3, 7, k * r.next() + 0.15), y = legs ? r.range(0.09, 0.24) : r0 * r.range(0.8, 1.7), q = mad(p, o, r0 * (legs ? 0.2 : 0.55)), e = mad(p, o, R), wob = across(o);
-      const pts = curve([q[0], y, q[2]], mad2(q, o, R * 0.45, UP, legs ? y * 1.1 : y * 0.35), mad2(e, wob, R * r.gauss() * 0.3, UP, legs ? y * 0.5 : r0 * 0.4), mad(e, UP, -r0 * 0.4 - 0.01), 7);
-      this.axis(pts, pts.map((_, j) => r0 * lerp(legs ? 0.3 : 0.42, 0.1, j / 7)), { lvl: 1, w: 0.5, tone: 0.3, ao: 0.85, root: true });
+      const a = a0 + (i + r.range(-0.25, 0.25)) / m * TAU, o = ray(a, 0), R = r0 * lerp(3, 7, k * r.next() + 0.15), y = legs ? r.range(0.09, 0.24) : r0 * r.range(0.7, 1.2), q = mad(from(y), o, r0 * (legs ? 0.1 : 0.3)), e = mad(p, o, R), wob = across(o);
+      const g1 = r.gauss() * 0.3, pts = legs ? curve([q[0], y, q[2]], mad2(p, o, R * 0.42, UP, y * 1.02), mad2(mad(p, o, R * 0.86), wob, R * g1 * 0.6, UP, y * 0.62), mad(e, UP, -r0 * 0.4 - 0.01), 9) : curve([q[0], y, q[2]], mad2(q, o, R * 0.3, UP, y * 0.9), mad2(e, wob, R * g1, UP, r0 * 0.12), mad(e, UP, -r0 * 0.4 - 0.01), 7), nj = pts.length - 1;
+      this.axis(pts, pts.map((_, j) => legs ? r0 * lerp(0.5, 0.16, Math.pow(j / nj, 0.7)) : r0 * lerp(0.62, 0.07, Math.pow(j / nj, 0.62))), { lvl: 1, w: 0.5, tone: 0.3, ao: 0.85, root: true, near: legs ? 40 : 20 });
     }
   }
   // a branch from an axis at t to a point, in character
@@ -295,6 +309,8 @@ const S = {
   },
 };
 
+Object.assign(S, kin); Object.assign(WEARS, KIN_WEARS);
+
 // ---- things a stance may ask for
 Object.assign(Plant.prototype, {
   // leaves in ranks along an axis; fewer and larger when there are few triangles
@@ -346,10 +362,11 @@ function gather(seats, K) {                                      // the same cro
   return sum.map((q) => ({ ...q, p: q.p.map((v) => v / q.W), d: norm(q.d), ao: q.ao / q.W, s: Math.sqrt(q.W) * 0.94, hang: q.hang / q.W }));
 }
 function weave(x, n, lod, wood, fat = 1) {
-  const L = new Loom({ bend: x.bend, low: 0.5, fat }), st = x.st, parts = [], few = lod === 2;
-  const axes = x.axes.filter((a) => (!a.on || a.on[lod]) && (!few || !a.root)); let W = 0; const seats0 = x.seats, crown = x.parts.reduce((s, p) => s + p.w, 0);
-  const nw = n * wood; for (const a of axes) { a._w = Math.sqrt(area(a)) * (a.trunk ? 1.7 : 1) * (a.root ? 0.7 : 1); W += a._w; }
-  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? (a.lvl > 1 ? 1 : 3) : 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, k, a.soft ? x.softSt : a.green ? x.greenSt : st); } });
+  const L = new Loom({ bend: x.bend, low: 0.5, fat, sink: x.sink || 0.06 }), st = x.st, parts = [], few = lod >= 2, speck = lod > 2;
+  const axes = x.axes.filter((a) => (!a.on || a.on[Math.min(lod, 2)]) && (!few || !a.root)); let W = 0; const seats0 = x.seats, crown = x.parts.reduce((s, p) => s + p.w, 0);
+  const nw = n * wood; for (const a of axes) { a.fine = a.green || a.soft ? 1 : 2; a._w = Math.sqrt(area(a)) * (a.trunk ? 1.7 : 1) * (a.root ? 0.7 : 1); W += a._w; }
+  let thin = 0; for (const a of axes) if (a.fine === 1) thin++; const tight = thin * 4 > n * 0.4;      // many stems for so few triangles: two each, for a wide end costs one more (plantkit.js limb)
+  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: speck ? (a.trunk ? 2 : 1) : few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? a.mid || (a.lvl > 1 ? 1 : tight && a.fine === 1 ? 2 : 3) : a.near || 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, a.fine === 1 && tight && k === 3 ? 2 : k, a.soft ? x.softSt : a.green ? x.greenSt : st); } });
   const rest = n - nw, seats = gather(seats0, Math.max(1, (rest * (seats0.length ? 1 : 0) / (few ? 2 : lod ? 5 : 12)) | 0)), A = seats.reduce((s, q) => s + q.s * q.s * (q.plenty ? 3 : 1), 0) + 1e-9, share0 = seats.length ? (crown ? 0.6 : 1) : 0;
   for (const q of seats) parts.push({ w: rest * share0 * q.s * q.s * (q.plenty ? 3 : 1) / A, min: 2, pri: q.pri ?? 1, draw: (L, k) => O[q.organ || x.organ](L, q, k, x) });
   for (const p of x.parts) parts.push({ ...p, w: rest * (1 - share0) * p.w / crown });
@@ -383,14 +400,15 @@ function bloom(L, p, d, R, n, x, f, seed, dc = 0) {
   turned(L, c, d, R * f.hs * 2, (v) => [f.hs2 * Math.sin(Math.min(1, v * 0.9 + 0.1) * 3.14), v * 0.8 - 0.1], hn, { C: st.bloom, c0: 0.45, c1: 1, a0: 0.6, gloss: 0.3, sides: hn >= 20 ? 5 : hn >= 10 ? 4 : 3, glow: st.heart ? (v) => st.heart * (0.35 + 0.65 * v) : null });
 }
 function flower(x) {
-  const { g, r, st, spec } = x, kind = x.stance = g.of(HEAD, r), q = x.q, C = spec.colors, hue = q.chance(0.75) ? q.range(0.7, 1) : q.range(0.25, 0.6), inv = q.chance(0.3), p0 = shift(mix(C.b, C.glow, hue), { l: q.gauss() * 0.05 }), deep = shift(mix(p0, C.a, 0.45), { l: -0.14, c: 1.1 }), P = [deep, p0, shift(p0, { l: 0.05, c: 0.95 }), shift(p0, { l: 0.12, c: 0.65 })];
+  const { g, r, st, spec } = x, own = heads[spec.form], kind = own ? (g.of(HEAD, r), x.stance = spec.form) : (x.stance = g.of(HEAD, r)), q = x.q, C = spec.colors, hue = q.chance(0.75) ? q.range(0.7, 1) : q.range(0.25, 0.6), inv = q.chance(0.3), p0 = shift(mix(C.b, C.glow, hue), { l: q.gauss() * 0.05 }), deep = shift(mix(p0, C.a, 0.45), { l: -0.14, c: 1.1 }), P = [deep, p0, shift(p0, { l: 0.05, c: 0.95 }), shift(p0, { l: 0.12, c: 0.65 })];
   const pst = { ...st, leaf: ramp(inv ? [P[3], P[2], P[1], P[0]] : P), c0: 0.08, c1: 0.85, a0: 0.62, w0: 0.2, pk: lerp(0.42, 0.72, q.next()), sharp: lerp(1.2, 0.4, g.round), fold: lerp(-0.1, 0.35, q.next()), rim: q.range(0, 0.22), flex: 0.12, gloss: g.gloss * 0.35, curl: lerp(0.7, -1.2, clamp(g.droop * 0.6 + q.next() * 0.5, 0, 1)), tipGlow: st.tipGlow ? 0.8 : 0, vein: st.vein ? 0.9 : 0 };
   const f = { st: pst, pet: q.pick([[3, 5, 5, 8], [4, 6, 6, 8]][g.order > 0.55 ? 1 : 0]) + (g.many > 0.7 ? 3 : 0), lay: q.chance(0.35 + g.swell * 0.4) ? 2 : 1, up: lerp(0.95, -0.1, q.next()), step: 0.4, loose: 1 - g.order, wid: lerp(0.36, 0.62, g.round), twist: 0, heart: q.chance(0.5) ? 'stamens' : 'bead', hs: q.range(0.12, 0.24), hs2: q.range(0.4, 0.62) };
-  x.r0 = 0.05; const solo = kind === 'open' || kind === 'nod' || kind === 'whirl' || kind === 'hood' || kind === 'lantern', k = kind === 'spike' || kind === 'globe' || kind === 'umbel' ? r.int(1, 3) : r.chance(0.35 + g.many * 0.4) ? r.int(2, kind === 'lantern' ? 2 : 4) : 1;
-  const R = lerp(0.24, 0.4, g.wide) * (k > 1 ? 0.75 : 1), nod = kind === 'nod' || kind === 'lantern' ? 1 : 0;
-  for (let i = 0; i < k; i++) {
+  x.r0 = 0.05; const solo = own || kind === 'open' || kind === 'nod' || kind === 'whirl' || kind === 'hood' || kind === 'lantern', k = kind === 'spike' || kind === 'globe' || kind === 'umbel' ? r.int(1, 3) : r.chance(0.35 + g.many * 0.4) ? r.int(2, kind === 'lantern' ? 2 : 4) : 1;
+  const stems = own ? Math.min(k, 2) : k, R = lerp(0.24, 0.4, g.wide) * (own ? (k > 1 ? 1.05 : 1.3) : k > 1 ? 0.75 : 1), nod = kind === 'nod' || kind === 'lantern' ? 1 : 0;
+  for (let i = 0; i < stems; i++) {
     const a = i * GOLD + r.next(), o = g.sweep > 0.45 ? norm([1, 0, r.gauss() * 0.4]) : ray(a, 0), h = i ? r.range(0.5, 0.82) : 1, l = (nod ? 0.24 : 0.1 + 0.18 * g.sweep) * r.range(0.7, 1.2) + (i ? 0.13 : 0), b = mad([0, -0.03, 0], o, i ? 0.02 : 0), top = nod ? h * 0.8 : h * (solo ? 0.84 : 0.7), e = mad2(b, o, l, UP, top), pts = nod ? curve(b, mad(b, UP, h * 0.75), mad2(b, UP, h * 1.12, o, l * 0.35), e, 9) : curve(b, mad2(b, UP, top * 0.4, o, -l * 0.3), mad2(e, UP, -top * 0.3, o, -l * 0.2), e, 7), rr = 0.014 + 0.012 * g.swell, ax = x.axis(pts, pts.map((_, j) => rr * (1.25 - 0.55 * j / pts.length)), { lvl: 0, w: 0.5, tone: 0.8, far: 1, pri: i ? 0.8 : 9 }), sd = r.u32(), RR = R * (i ? r.range(0.65, 0.9) : 1), td = heading(pts, 1), dc = i ? r.range(-0.06, 0.06) : 0;
     ax.green = true;
+    if (own) own(x, { e, o, t: td, R: RR, pst, f, q: new Rng(spec.seed, 'head') });
     if (kind === 'open') { const d = norm(mad2(UP, o, 0.55, td, 0.4)); x.part(RR * 6, 4, (L, n) => bloom(L, e, d, RR, n, x, f, sd, dc)); }
     if (kind === 'nod') { const d = norm(mad([0, 0, 0], mad([0, 1, 0], o, -0.35), -1)), ff = { ...f, up: lerp(0.65, 1.15, f.loose), lay: 1, wid: f.wid * 1.15, st: { ...pst, curl: lerp(-0.7, -1.7, q.next() * 0.5) } }; x.part(RR * 6, 4, (L, n) => bloom(L, e, d, RR * 1.05, n, x, ff, sd, dc)); }
     if (kind === 'whirl') { const d = norm(mad(UP, o, 0.6)), ff = { ...f, pet: f.pet + 3, twist: 0.95, lay: 2, up: 0.25, step: 0.55, wid: f.wid * 1.1, heart: 'bead' }; x.part(RR * 6, 4, (L, n) => bloom(L, e, d, RR, n, x, ff, sd, dc)); }
@@ -406,10 +424,10 @@ function flower(x) {
 // ---- fungi
 const FUNGUS = { caps: [.6, .4, .5, .6, .1, .1, 1, .2, 1.6], shelf: [.7, .2, .3, .2, .5, .3, 1, .1, .7], coral: [0, .9, .2, .3, .2, .3, .4, 1, .9], puffs: [1, .3, .9, .5, .1, .2, .6, .1, .8], goblets: [.3, .7, 1, .3, .2, .4, .4, .2, .9], veil: [.1, .5, .2, 1, .3, .1, .3, .1, .8] };
 function fungus(x) {
-  const { g, r, st } = x, k0 = g.of(FUNGUS, r), k = x.stance = k0 === 'puffs' && x.spec.size > 0.9 ? r.pick(['goblets', 'veil', 'coral', 'shelf']) : k0; x.r0 = 0.08; if (k === 'caps') return S.caps(x);
+  const { g, r, st } = x, k0 = g.of(FUNGUS, r), k = x.stance = k0 === 'puffs' && x.spec.size > 0.9 ? r.pick(['goblets', 'veil', 'coral', 'shelf']) : k0; x.r0 = 0.08; if (x.spec.size > 1.4) x.more = clamp(x.spec.size * 0.6, 1, 2.2); if (fungi[x.spec.form]) { x.stance = x.spec.form; return fungi[x.stance](x); } if (k === 'caps') return S.caps(x);
   if (k === 'goblets') { const f = { ...x.capForm(), funnel: true, deep: r.range(0.6, 1.5), wide: r.range(0.2, 0.34), skirt: false, spots: false }, m = r.int(1, 5); for (let i = 0; i < m; i++) { const a = i * GOLD, q = i ? r.range(0.08, 0.2) : 0; x.cap([Math.sin(a) * q, -0.03, Math.cos(a) * q], i ? r.range(0.35, 0.8) : 1, f, [Math.sin(a) * q, 0, Math.cos(a) * q]); } return; }
   if (k === 'veil') { const f = { ...x.capForm(), deep: r.range(0.7, 1.3), wide: r.range(0.16, 0.26), funnel: false, skirt: false }, m = r.int(1, 3); for (let i = 0; i < m; i++) { const a = i * GOLD, q = i ? r.range(0.14, 0.24) : 0, h = i ? r.range(0.45, 0.8) : 1, p = [Math.sin(a) * q, -0.03, Math.cos(a) * q], ph = r.next() * 6, R = f.wide * h; x.cap(p, h, f); x.part(R * 4, 10, (L, n) => { about(L, mad(p, UP, h * 0.4), 0.3, 0); const c = n > 40 ? 9 : n > 20 ? 6 : 3; for (let j = 0; j < c; j++) { const a1 = j / c * TAU + ph, o = ray(a1, 0); leaf(L, mad2(p, o, R * 0.62, UP, h * 0.82), norm(mad([0, -1, 0], o, 0.55)), o, h * 0.62 * (0.85 + 0.2 * Math.sin(j * 5)), R * 3.6 / c, (n / c) | 0, { ...st, curl: 0.45, pk: 0.75, w0: 0.45, sharp: 0.4, fold: 0.2, c0: st.c1, c1: st.c0 + 0.25, flex: 0.15, vein: 0 }, 0.06 * (j & 1), 0.95); } }); } return; }
-  if (k === 'coral') { x.wood = 0.94; const go = (p, d, l, w, lv) => { const m = mad(p, d, l * 0.5), e = mad(m, norm([d[0] + r.gauss() * 0.3, d[1] + 0.35, d[2] + r.gauss() * 0.3]), l * 0.55); x.axis([p, m, e], [w, w * 0.9, w * (lv ? 0.8 : 0.5)], { lvl: lv > 1 ? 0 : 1, w: 0.5, soft: true, tone: 0.2 + 0.25 * (2 - lv) }); if (!lv) { if (st.heart) x.dot(e, w * 1.1); return; } const n = lv > 1 && r.chance(0.4) ? 3 : 2, a0 = r.next() * 6; for (let i = 0; i < n; i++) go(e, norm(mad(d, ray(a0 + i / n * TAU, 0.15), r.range(0.45, 0.8))), l * r.range(0.6, 0.85), w * 0.78, lv - 1); }; const m = r.int(2, 3); for (let i = 0; i < m; i++) go(mad([0, -0.03, 0], ray(i * GOLD, 0), 0.05), norm(mad(UP, ray(i * GOLD, 0), 0.5)), i ? r.range(0.25, 0.38) : 0.42, lerp(0.034, 0.06, g.swell), 2); return; }
+  if (k === 'coral') { x.wood = 0.94; x.more = clamp(x.spec.size * 1.1, 1, 3.4); const go = (p, d, l, w, lv) => { const m = mad(p, d, l * 0.5), e = mad(m, norm([d[0] + r.gauss() * 0.3, d[1] + 0.35, d[2] + r.gauss() * 0.3]), l * 0.55); x.axis([p, m, e], [w, w * 0.9, w * (lv ? 0.8 : 0.5)], { lvl: lv > 1 ? 0 : 1, w: 0.5, soft: true, mid: x.more > 1.6 ? 6 : 0, point: !lv, tone: 0.2 + 0.25 * (2 - lv) }); if (!lv) { if (st.heart) x.dot(e, w * 1.1); return; } const n = lv > 1 && r.chance(0.4) ? 3 : 2, a0 = r.next() * 6; for (let i = 0; i < n; i++) go(e, norm(mad(d, ray(a0 + i / n * TAU, 0.15), r.range(0.45, 0.8))), l * r.range(0.6, 0.85), w * 0.78, lv - 1); }; const m = r.int(2, 3); for (let i = 0; i < m; i++) go(mad([0, -0.03, 0], ray(i * GOLD, 0), 0.05), norm(mad(UP, ray(i * GOLD, 0), 0.5)), i ? r.range(0.25, 0.38) : 0.42, lerp(0.034, 0.06, g.swell), 2); return; }
   if (k === 'puffs') { const m = r.int(3, 5), sq = r.range(0.7, 1.15), rib = r.int(5, 6); for (let i = 0; i < m; i++) { const s = i ? r.range(0.14, 0.34) : 0.5, a = i * GOLD, q = i ? 0.34 * Math.sqrt(i / m) + 0.2 : 0, p = [Math.sin(a) * q, -0.03, Math.cos(a) * q], d = norm([Math.sin(a) * q * 0.7, 1, Math.cos(a) * q * 0.7]); x.part(i ? s * s * 6 : 3, 6, (L, n) => { about(L, mad(p, d, s * 0.7), 0.3, 0.3); turned(L, p, d, s * 2, (v) => [0.5 * sq * Math.pow(Math.sin(Math.min(0.97, v * 0.93 + 0.05) * 3.14), 0.62), v < 0.97 ? v : 0.9], n, { C: st.leaf, c0: st.c0 + 0.1, c1: st.c1 + 0.1, a0: 0.5, gloss: st.gloss, warp: (v, a1) => 1 + 0.07 * Math.cos(a1 * rib), foot: n > 16, col: (v, a1) => (v >= 1 ? (st.heart ? st.glow : st.leaf(0)) : st.leaf(lerp(st.c0, st.c1 + 0.1, v) + 0.13 * Math.cos(a1 * rib) + (v > 0.8 ? 0.25 : 0))), sides: n > 60 ? rib * 2 : n > 34 ? 8 : 0, glow: st.heart ? (v) => (v >= 1 ? st.heart : 0) : null }); }); } return; }
   // shelves up a dead stem
   const T = x.trunk(0.96, 0.1, 0.05, { plain: true, n: 7 }), m = r.int(5, 9), side = r.next() * 6; for (let i = 0; i < m; i++) { const t = lerp(0.12, 0.97, i / (m - 1)), p = along(T.p, t), a = side + r.gauss() * 1.1 + (g.order > 0.5 ? i * Math.PI : 0), o = ray(a, 0.12), R = lerp(0.36, 0.17, t) * r.range(0.8, 1.2), dc = r.range(-0.1, 0.1); x.part(R * 3, 2, (L, n) => { about(L, mad(p, UP, -R), 0.6, 0.1); leaf(L, mad(p, o, 0.03), o, facing(o), R, R * 0.72, n, { ...st, pk: 0.55, w0: 0.4, sharp: 0.35, curl: 0.5, fold: 0.12, rim: 0.2, c0: 0.05, tipGlow: st.tipGlow, vein: 0 }, dc, 1); }); }      // one leaf, seen from both sides. A second one laid under it crossed it when they swayed, and flickered
@@ -433,18 +451,25 @@ function tuft(x) {
 }
 const REED = { cat: [.6, .8, .6, .2, .4, .2, .7, .2, 1], plume: [.1, .6, .2, .7, 1, 0, .2, .2, 1], parasol: [.7, .9, .4, .4, 0, .3, .5, .3, .9], flagged: [.2, .5, .3, .2, 1, .3, .2, .2, .8], curl: [0, 1, .2, .4, 0, 0, .2, .8, .8], beads: [.3, .3, .5, .7, .1, .7, .1, 1, .8] };
 function reed(x) {
-  const { g, r, st } = x, k = x.stance = g.of(REED, r), m = r.int(3, 6), wide = lerp(0.1, 0.24, g.wide), sd = r.next() * 6; x.r0 = wide * 0.6; const H = Array.from({ length: 6 }, (_, i) => (i ? r.range(0.55, 0.95) : 1));
+  const { g, r, st, spec } = x, k = x.stance = g.of(REED, r), m = r.int(3, 6) + 1, wide = lerp(0.16, 0.36, g.wide), sd = r.next() * 6; x.r0 = wide * 0.4; const H = Array.from({ length: 7 }, (_, i) => (i ? r.range(0.5, 0.96) : 1));
+  // what sets one world's reeds apart: how far they bow, what their heads are coloured with, how large, how many to a stem, how much leaf at the foot
+  const q = new Rng(spec.seed, 'reed'), bow = q.range(0.02, 0.34) * lerp(0.6, 1.3, g.droop), C = q.chance(0.55) ? st.bloom : st.leaf, big = q.range(0.8, 1.45), few = q.int(1, 3), blades = q.range(0.35, 0.8), wood = q.chance(0.3) ? st.bark : null, dome = q.range(-0.4, 0.6), lit = st.dots || st.tipGlow ? 1.1 : 0, sty = { ...st, c0: 0.08, a0: 0.5, flex: 0.05, fold: 0, vein: 0, tipGlow: 0 }, hs = { ...sty, leaf: C, c0: 0.35, c1: 0.95, a0: 0.75 };
   x.part(1, 2, (L, n) => {
-    about(L, [0, -0.5, 0], 0.4, 0); const c = n < 6 ? 2 : Math.min(m, Math.max(2, n >> 2)), per = (n / c) | 0, fat = Math.sqrt(m / c), sty = { ...st, c0: 0.08, a0: 0.5, flex: 0.05, fold: 0, vein: 0 };
+    const c = n < 12 ? 3 : Math.min(m, Math.max(3, Math.round(n / (k === 'curl' || k === 'plume' ? 16 : 11)))), per = Math.max(1, (n / c) | 0), fat = Math.sqrt(m / c) * (n < 12 ? 1.7 : n < 34 ? 1.25 : 1), hd = { cat: 0.8, plume: 0.72, parasol: 0.96, flagged: 0.97, curl: 0.86, beads: 0.97 }[k];
     for (let i = 0; i < c; i++) {
-      const a = i * GOLD + sd, q = i ? wide * Math.sqrt(i / m) : 0, p = [Math.sin(a) * q, -0.03, Math.cos(a) * q], lean = 0.05 + q * 0.7, d = norm([Math.sin(a) * lean + g.sweep * 0.35, 1, Math.cos(a) * lean]), hd = { cat: 0.9, plume: 0.8, parasol: 0.93, flagged: 0.98, curl: 0.82, beads: 0.95 }[k], h = H[i] * hd, e = mad(p, d, h), S0 = ray(a + 0.7, 0), w = 0.02 * fat, lit = (st.dots || st.tipGlow) && i % 2 === 0, gc = lit ? st.glow : st.leaf(0.95), gl = lit ? 1.1 : 0, top = H[i] - h;
-      L.t(L.v(mad(p, S0, -w * 1.5), st.leaf(0.05), 0.5), L.v(mad(p, S0, w * 1.5), st.leaf(0.05), 0.5), L.v(mad(e, d, 0.02), st.leaf(0.6), 1)); let left = per - 1;
-      if (left < 2) leaf(L, mad(e, d, -0.12), d, S0, 0.2, 0.05 * fat, 1, sty, 0.2);
-      else if (k === 'cat' || k === 'beads') { const s0 = k === 'cat' ? 0.026 : 0.036, l = k === 'cat' ? 0.17 : 0.07, z = mad(e, d, -l * 0.5); for (let j = 0; j < (left >= 4 ? 2 : 1); j++) { const T1 = j ? across(d, S0) : S0, cc = k === 'cat' ? st.bark(0.7) : gc; const v0 = L.v(z, cc, 0.8, 0, 0, gl), v1 = L.v(mad2(z, d, l * 0.5, T1, s0 * fat), cc, 1, 0.02, 0, gl), v2 = L.v(mad(z, d, l + 0.02), cc, 1, 0.02, 0, gl), v3 = L.v(mad2(z, d, l * 0.5, T1, -s0 * fat), cc, 1, 0.02, 0, gl); L.q(v0, v1, v2, v3); left -= 2; } }
-      else if (k === 'parasol' && left >= 3) { const z = Math.min(6, left); dish(L, e, norm(mad(UP, d, 0.8)), 0.13 * fat * lerp(0.8, 1.3, g.wide), z, sty, { rag: 0.35, dome: -0.35, az: a, lobes: 0, glow: gl * 0.6 }); left -= z; }
-      else if (k === 'curl') { leaf(L, e, d, facing(d, ray(a, 0.3)), 0.36, 0.022 * fat, Math.min(4, left), { ...sty, curl: -3.6, pk: 0.4 }, 0.1); left -= 4; }
-      else { const f = norm([Math.sin(a) * 0.25 + g.sweep * 1.2 + 0.1, k === 'plume' ? 0.9 : 0.35, Math.cos(a) * 0.25]); leaf(L, e, f, facing(f), k === 'plume' ? 0.27 : 0.2, k === 'plume' ? 0.045 * fat : 0.026 * fat, Math.min(3, left), { ...sty, curl: -1, pk: 0.4, tipGlow: gl }, 0.25); left -= 3; }
-      if (left >= 1 && per > 2) { const o = ray(a + 1.5, 0.95); leaf(L, mad(p, d, h * (0.08 + 0.3 * (i & 1))), norm(mad(o, d, 0.8)), facing(o), 0.5 * H[i], 0.024 * fat, Math.min(2, left), { ...sty, curl: -0.9 }, 0); }
+      const a = i * GOLD + sd, z = i ? wide * Math.sqrt(i / m) : 0, o = norm([Math.sin(a) + g.sweep * 1.5, 0, Math.cos(a)]), p = [Math.sin(a) * z, -0.03, Math.cos(a) * z], h = H[i] * hd, b = bow * h * (i ? 1 : 0.45), at = (t) => [p[0] + o[0] * (b * t * t + z * 0.35 * t), p[1] + (h + 0.03) * t * (1 - 0.1 * bow * t), p[2] + o[2] * (b * t * t + z * 0.35 * t)], e = at(1), d = norm([e[0] - at(0.8)[0], e[1] - at(0.8)[1], e[2] - at(0.8)[2]]), w = 0.013 * fat, gl = lit && i % 2 === 0 ? lit : 0, dc = 0.1 * Math.sin(i * 3.1), u = facing(d, o);
+      about(L, mad(e, o, -0.3), 0.35, 0); let left = per;
+      if (per < 5) { strip(L, [at(0), e], w * 1.6, 0, st, 0.05, 0.6); left--; } else { strip(L, [at(0), at(0.52), e], w * 1.5, w * 0.6, st, 0.05, 0.65); left -= k === 'beads' && n < 34 ? 4 : 3; }
+      const foot = per >= 10 ? 3 : per >= 7 ? 2 : 0; left -= foot; about(L, mad(e, o, -0.12), 0.4, 0.1);
+      if (left < 1) continue;
+      if (left < 3 || ((k === 'cat' || k === 'curl') && left < 6 + (k === 'cat'))) { const s1 = { cat: [0.24, 0.036], plume: [0.36, 0.06], parasol: [0.15, 0.13], flagged: [0.26, 0.045], curl: [0.24, 0.075], beads: [0.2, 0.045] }[k], y = k === 'parasol' ? o : k === 'flagged' ? norm(mad(o, UP, 0.2)) : k === 'curl' ? norm(mad(o, UP, -0.45)) : d; leaf(L, k === 'beads' || k === 'parasol' ? mad(e, y, -s1[0] * 0.5) : e, y, k === 'parasol' ? UP : facing(y, o), s1[0] * big, s1[1] * big * fat, Math.min(left, 4), { ...hs, pk: 0.5, tipGlow: gl }, dc); }
+      else if (k === 'cat') { const l = 0.17 * big, s = 0.1 * lerp(0.8, 1.3, g.swell) * fat; turned(L, mad(e, d, -0.02), d, l, (v) => [s * Math.pow(Math.sin(Math.min(0.97, v * 0.9 + 0.07) * 3.14), 0.4), v], Math.max(6, left - 1), { C: wood || C, c0: 0.35, c1: 0.75, a0: 0.7, flex: 0.03, sides: 3, col: gl ? (v) => (v > 0.4 && v < 0.8 ? st.glow : (wood || C)(0.4)) : null, glow: gl ? (v) => (v > 0.4 && v < 0.8 ? gl * 0.8 : 0) : null }); strip(L, [mad(e, d, l * 0.8), mad2(e, d, l + 0.09, o, 0.02)], w * 0.6, 0, st, 0.6, 0.9); }
+      else if (k === 'plume') { const y = norm(mad2(d, o, 0.35 + bow, UP, 0.1)); frond(L, e, y, facing(y, UP), 0.32 * big, 0.085 * big * fat, left, { ...hs, curl: -lerp(0.5, 1.5, g.droop), cut: 0.9, rake: 1.2, sag: 0.35, bare: 0.02, pk: 0.35, tipGlow: gl * 0.7 }, dc); }
+      else if (k === 'parasol') { const f = clamp((left / 5) | 0, 1, few), s = (left / f) | 0; for (let j = 0; j < f; j++) dish(L, j ? at(1 - j * 0.17) : e, norm(mad(UP, d, 0.8)), 0.115 * big * fat * (f > 1 ? 0.75 + j * 0.28 : 1), s, { ...hs, c0: 0.4, c1: 0.9 }, { rag: g.cut > 0.5 && s > 5 ? 0.4 : 0.12, dome, az: a + j, lobes: 0, glow: gl * 0.6, dc }); }
+      else if (k === 'curl') { const N = clamp((left + 2) >> 2, 2, 4), R = 0.1 * big, W = 0.05 * big * fat, z1 = across(o), e0 = at(0.94), B = [0.5, 1, 0.85, 0.6]; let pr = -1; for (let j = 0; j <= N; j++) { const t = j / N, an = t * 3.7, v = R * (1 - t * 0.35), c1 = mad2(mad(e0, o, R), o, -Math.cos(an) * v, UP, Math.sin(an) * v * 1.2), out = norm(mad2([0, 0, 0], o, -Math.cos(an), UP, Math.sin(an))); if (j === N) { const q1 = L.v(c1, C(0.95), 1, 0.05, 0, gl); L.t(pr, pr + 1, q1); L.t(pr + 1, pr + 2, q1); break; } const w1 = W * B[Math.round(t * 3)], cl = C(lerp(0.35, 0.8, t) + dc), i0 = L.v(mad2(c1, z1, -w1, out, -w1 * 0.7), cl, 0.8, 0.05); L.v(c1, C(lerp(0.5, 0.95, t) + dc), 1, 0.05, 0, gl * t); L.v(mad2(c1, z1, w1, out, -w1 * 0.7), cl, 0.8, 0.05); if (pr >= 0) { L.q(pr, pr + 1, i0 + 1, i0); L.q(pr + 1, pr + 2, i0 + 2, i0 + 1); } pr = i0; } }
+      else if (k === 'beads') { const f = clamp((left / 4) | 0, 1, few + 1), s = Math.min(8, (left / f) | 0); for (let j = 0; j < f; j++) { const s1 = 0.036 * big * fat * (1 - j * 0.1), v = j ? at(1 - j * 0.12) : e, F = [mad(v, UP, -s1), mad(v, o, s1 * 0.75), mad(v, across(o), s1 * 0.75), mad(v, o, -s1 * 0.75), mad(v, across(o), -s1 * 0.75), mad(v, UP, s1 * 1.4)].map((y, z1) => L.v(y, gl ? st.glow : C(0.45 + z1 * 0.1), z1 ? 1 : 0.7, 0.02, 0.3, gl)); if (s >= 8) for (let z1 = 0; z1 < 4; z1++) { const n1 = (z1 + 1) % 4; L.t(F[0], F[1 + n1], F[1 + z1]); L.t(F[5], F[1 + z1], F[1 + n1]); } else { L.q(F[0], F[1], F[5], F[3]); L.q(F[0], F[2], F[5], F[4]); } } }
+      else { const f = clamp((left / 3) | 0, 1, few), s = Math.min(6, (left / f) | 0); for (let j = 0; j < f; j++) { const y = norm(mad2([0, 0, 0], o, 1, UP, 0.25 - j * 0.1)); leaf(L, j ? at(1 - j * 0.13) : e, y, facing(y), 0.26 * big * (1 - j * 0.12), 0.036 * big * fat, s, { ...hs, curl: -lerp(0.4, 1.5, g.droop), pk: 0.35, w0: 0.5, tipGlow: gl }, dc + j * 0.05); } }
+      if (foot) { const o2 = ray(a + 1.3, 0), y = norm(mad(UP, o2, 0.32)); about(L, mad(p, UP, -0.5), 0.45, 0); leaf(L, mad(p, o2, 0.02), y, facing(y), blades * H[i], 0.026 * fat * lerp(0.8, 1.5, g.round), foot, { ...sty, w0: 0.3, pk: 0.4, curl: -lerp(0.5, 1.4, g.droop) }, dc * 0.6); }
     }
   });
 }
@@ -452,7 +477,7 @@ const KELP = { ribbons: [.3, 1, .2, .6, .7, .2, .4, .1, 1.1], feather: [.1, .9, 
 function kelp(x) {
   const { g, r, st } = x, k = x.stance = g.of(KELP, r), m = k === 'ribbons' ? r.int(4, 7) : r.int(1, 4); x.r0 = 0.04; st.c0 = 0.05; st.fold = 0;
   for (let i = 0; i < m; i++) {
-    const a = i * GOLD + r.next(), h = i ? r.range(0.5, 0.92) : 1, ph = r.next() * 6, w = r.range(0.03, 0.08), P = [], n0 = 14, q0 = i ? 0.05 : 0; for (let j = 0; j <= n0; j++) { const t = j / n0; P.push([Math.sin(a) * (q0 + t * 0.12) + Math.sin(t * 7 + ph) * w * t, -0.02 + (h + 0.02) * t, Math.cos(a) * (q0 + t * 0.12) + Math.cos(t * 5.5 + ph) * w * t]); }
+    const a = i * GOLD + r.next(), h = i ? r.range(0.5, 0.92) : 1, ph = r.next() * 6, w = r.range(0.06, 0.15), P = [], n0 = 14, q0 = i ? 0.05 : 0; for (let j = 0; j <= n0; j++) { const t = j / n0; P.push([Math.sin(a) * (q0 + t * 0.12) + Math.sin(t * 7 + ph) * w * t, -0.02 + (h + 0.02) * t, Math.cos(a) * (q0 + t * 0.12) + Math.cos(t * 5.5 + ph) * w * t]); }
     if (k === 'ribbons') { const wd = lerp(0.03, 0.075, g.wide) * r.range(0.8, 1.2), s0 = ray(ph, 0), fr = r.range(7, 13); x.part(h, 2, (L, n) => { L.core = null; const rows = Math.max(1, n >> 1), on = [], T = (t) => mad2([0, 0, 0], s0, Math.cos(t * 2.4), ray(ph + 1.57, 0), Math.sin(t * 2.4)); let pr = -1; for (let j = 0; j <= rows; j++) { const t = j / rows, p = along(P, t), z = T(t), ww = wd * Math.pow(Math.sin(lerp(0.12, 0.97, t) * 3.14), 0.5) * (rows > 5 ? 1 + 0.22 * Math.sin(t * fr * 3) : 1), i0 = L.v(mad(p, z, -ww), st.leaf(lerp(0.05, 0.9, t)), lerp(0.5, 1, t), 0, 0.35, 0); L.v(mad(p, z, ww), st.leaf(lerp(0.12, 1, t)), lerp(0.5, 1, t), 0, 0.35, st.heart && j % 3 === 1 ? st.heart * 0.5 : 0); if (pr >= 0) L.q(pr, pr + 1, i0 + 1, i0); pr = i0; } }); continue; }
     const ax = x.axis(P, P.map((_, j) => 0.013 * (1.2 - 0.8 * j / n0)), { lvl: 0, w: 0.3, tone: 0.75, point: true });
     if (k === 'feather') x.leaves(ax, { t0: 0.12, t1: 0.98, size: 0.2 * lerp(0.8, 1.2, g.wide), n: 26, both: true, side: ray(ph, 0), w: h, taper: 0.55 });
@@ -463,30 +488,53 @@ function kelp(x) {
 
 const FORM = {
   tree(x) {
-    x.stance = x.g.of(STANCE, x.r); wear(x); S[x.stance](x); const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
+    x.stance = kin[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); S[x.stance](x); const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
     if (x.big && B.length > 2 && x.stance !== 'weeping' && r.chance(g.droop * 0.6 + g.root * 0.5)) for (let i = 0, m = r.int(4, 9); i < m; i++) { const p = along(r.pick(B).p, r.range(0.35, 0.95)); if (p[1] > 0.35) x.seat(p, UP, 0.028, { organ: 'curtain', hang: p[1] * r.range(0.2, 0.6), pri: 0.5, plenty: 1 }); }
+    fuller(x);
   },
-  shrub(x) { x.low = true; x.stance = x.g.of(SHRUB, x.r); wear(x); (LOW[x.stance] || S[x.stance])(x); },
+  shrub(x) { x.low = true; const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
   flower, fungus, tuft, reed, kelp,
 };
 FORM.giant = FORM.tree;
+// The wiry ones: what they carry is larger, and the last forks carry something too, so that from afar there is a crown and not a bare rod
+const FULL = { bolt: { spikes: 1.75, burst: 1.9, puff: 1.6, star: 1.45, chalice: 1.35 }, flag: { streamer: 1.45, pad: 1.4, puff: 1.35, plume: 1.3 }, spire: { burst: 1.45, spikes: 1.3, streamer: 1.25, star: 1.2 }, arms: { burst: 1.5, spikes: 1.3, star: 1.2 } };
+function fuller(x) {
+  const k = FULL[x.stance]?.[x.organ]; if (!k || x.low) return; const q = new Rng(x.spec.seed, 'fuller'), top = Math.max(...x.seats.map((s) => s.p[1])); for (const s of x.seats) if (!s.organ) { s.s *= k * q.range(0.9, 1.12); s.full = x.organ === 'burst'; }
+  if (x.stance === 'bolt') { x.wood = 0.42; const deep = Math.max(...x.axes.map((a) => a.lvl || 0)); for (const a of x.axes) if (a.lvl === deep - 1 || (a.lvl === deep && q.chance(0.35))) { const p = along(a.p, a.lvl === deep ? 0.35 : 0.9), s = x.seats[0].s * q.range(0.6, 0.85); if (p[1] < top) x.seats.push({ p, d: norm(mad(UP, heading(a.p, 1), 0.6)), s, ao: 0.82, seed: q.u32(), pri: 0.9 }); } }
+  if (x.stance === 'flag') for (const s of x.seats.slice()) if (q.chance(0.45)) x.seats.push({ ...s, p: mad2(s.p, UP, s.s * q.range(-0.55, -0.3), ray(q.next() * 6, 0), s.s * 0.4), s: s.s * 0.7, ao: s.ao * 0.85, seed: q.u32(), pri: 0.8 });
+}
 function wear(x) { const { g, q } = x, only = WEARS[x.stance]; let T = ORGAN; if (only) { T = {}; for (const o of only.split(' ')) T[o] = ORGAN[o]; } x.organ = g.of(T, q, 1.6); x.crownOrgan = g.of({ pad: ORGAN.pad, puff: ORGAN.puff, plume: ORGAN.plume }, q); }
 const BEND = { tree: 0.16, giant: 0.05, shrub: 0.35, flower: 0.45, fungus: 0.05, tuft: 0.85, reed: 0.6, kelp: 1 }, FLEX = { tree: 0.1, giant: 0.025, shrub: 0.18, flower: 0.15, fungus: 0.03, tuft: 0.1, reed: 0.1, kelp: 0.2 }, WOOD = { tree: 0.32, giant: 0.32, shrub: 0.2, flower: 0.16, fungus: 0.22, tuft: 0, reed: 0, kelp: 0.2 };
 
-export function growFlora(spec, budget = BUDGET[spec.role]) {      // the looms before they are cut to size (the tests look at these)
-  const g = genes(spec), st = styleOf(spec, g), x = new Plant(spec, g, st, spec.role === 'giant');
-  st.flex = FLEX[spec.role]; x.bend = BEND[spec.role] * lerp(0.7, 1.3, clamp(g.slim * 0.5 + g.droop * 0.3 + g.sweep * 0.4, 0, 1)); x.r0 = 0; x.greenSt = { bark: (t) => st.leaf(t * 0.5), barkGloss: 0.1 }; x.softSt = { bark: st.leaf, barkGloss: st.gloss }; FORM[spec.role](x);
+const OWN = { giant: 0.7, kelp: 0.6 };                          // how far one differs from the next (gfx/materials.js ownShape)
+
+const BARK = { furrows: [.3, .5, .5, .7, .8, .1, 1, .6], rings: [1, .6, .4, .4, .2, .5, .2, .1], plates: [.5, .1, 1, .1, .3, .4, .8, .3], eyes: [.4, .8, .3, .9, .3, .6, .4, .3], lozenges: [.2, .3, .4, .1, .3, 1, .2, 1] }, DEEP = { tree: 1, giant: 1, shrub: 0.6, fungus: 0.6 };
+function barkOf(spec, x, radius) {                               // [which, cells a meter, how deep, how it winds up the stem]: about nine cracks round the foot
+  const k = DEEP[grownAs(spec)]; if (!k) return null; const q = new Rng(spec.seed, 'bark'); return [Object.keys(BARK).indexOf(x.g.of(BARK, q, 1.6)), clamp(2 / Math.max(0.03, radius), 0.7, 34) * q.range(0.8, 1.35), k * q.range(0.6, 1), (q.chance(0.5) ? q.gauss() * 0.8 : 0) * (0.5 + x.g.coil) * 6.3 / spec.size];
+}
+
+// what is drawn on leaves broad enough to be blank: [which, cells a meter, how strong, how many of them round the stem]. Large leaves only: on small ones it would be noise
+const LEAFY = { veins: [.4, .9, .5, .8, 1, .2, .4, .6], ribs: [.5, .3, .4, .2, .1, 1, .8, .9], bands: [1, .5, .7, .3, .4, .5, .2, .3] }, SHEET = new Set(['tiers', 'pagoda', 'caps', 'sails', 'palm', 'fan', 'hoops', 'mobile', 'clouds', 'arch', 'parasols', 'bowl', 'paddles', 'rosette']), PAD = new Set(['pad', 'chalice', 'bells', 'star']);
+function leafOf(spec, x, reach, home) {
+  const role = grownAs(spec); const cap = role === 'fungus' && (spec.form === 'folds' || spec.form === 'steps' || spec.form === 'star' || x.stance === 'caps' || x.stance === 'goblets'); if (!(role === 'tree' || role === 'giant' || role === 'shrub' || cap) || spec.kin === 'drift' || spec.niche?.under || !(cap || SHEET.has(x.stance) || PAD.has(x.organ))) return null;
+  const q = new Rng(spec.seed, 'veins'), k = Object.keys(LEAFY).indexOf(x.g.of(LEAFY, q, 1.6)), size = clamp(Math.sqrt(spec.size) * [0.13, 0.11, 0.17][k], 0.06, 0.9) * q.range(0.8, 1.3);      // how large one cell is, in meters
+  return [k, 1 / size, (q.chance(0.65) ? -q.range(0.42, 0.6) : q.range(0.4, 0.54)) * [1, 0.68, 0.75][k] * (home || role === 'fungus' ? 0.7 : 1), Math.max(2, Math.round(6.28 * reach * 0.6 / size * 0.16))];
+}
+
+export function growFlora(spec, budget = budgetOf(spec)) {      // the looms before they are cut to size (the tests look at these)
+  const role = grownAs(spec), g = genes(spec), st = styleOf(spec, g), x = new Plant(spec, g, st, spec.role === 'giant');
+  st.flex = FLEX[role]; x.bend = BEND[role] * lerp(0.7, 1.3, clamp(g.slim * 0.5 + g.droop * 0.3 + g.sweep * 0.4, 0, 1)); x.r0 = 0; x.greenSt = { bark: (t) => st.leaf(t * 0.5), barkGloss: 0.1 }; x.softSt = { bark: st.leaf, barkGloss: st.gloss }; FORM[role](x); if (x.more) budget = budget.map((n) => Math.round(n * x.more));      // (as tall as a tree: as much to draw it with)
   // the far ones are grown twice: once to see how much thinner and paler they come out, once with leaves broad enough to hide as much sky
-  const wood = x.wood ?? WOOD[spec.role], near = weave(x, budget[0], 0, wood), [h, w] = near.extent(), m0 = near.mass(h, w), looms = [near];
+  const wood = x.wood ?? WOOD[role], near = weave(x, budget[0], 0, wood), [h, w] = near.extent(), m0 = near.mass(h, w), looms = [near];
   for (let i = 1; i < budget.length; i++) {
-    const nw = wood * (i === 1 ? 0.95 : 0.75); let L = weave(x, budget[i], i, nw), m = L.mass(h, w); const f = clamp(Math.pow(m0.cover / (m.cover || 1), 1.3), 0.8, 2);
-    if (f > 1.06 || f < 0.92) { L = weave(x, budget[i], i, nw, f); m = L.mass(h, w); if (i === 2 && m.cover < m0.cover * 0.85) { L = weave(x, budget[i], i, nw, Math.min(2.6, f * Math.pow(m0.cover / m.cover, 1.2))); m = L.mass(h, w); } }
+    const nw = wood * [1, 0.95, 0.75, 0.6][i]; let L = weave(x, budget[i], i, nw), m = L.mass(h, w); const f = clamp(Math.pow(m0.cover / (m.cover || 1), 1.3), 0.8, 2);
+    if (f > 1.06 || f < 0.92) { L = weave(x, budget[i], i, nw, f); m = L.mass(h, w); if (i > 1 && m.cover < m0.cover * 0.85) { L = weave(x, budget[i], i, nw, Math.min(2.6, f * Math.pow(m0.cover / m.cover, 1.2))); m = L.mass(h, w); } }
     L.tint = m0.color.map((v, k) => clamp(v / (m.color[k] || 1), 0.6, 1.6)); looms.push(L);
   }
   return { x, looms };
 }
-export function buildFlora(spec) {
-  const { x, looms } = growFlora(spec), [h0, w0] = looms[0].extent(), s = spec.size / h0, radius = Math.max(0.02, x.r0 * s * 1.2);
-  const lods = looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K)), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: x.wrap ?? 0.4, swept: x.g.sweep, stance: x.stance, organ: x.organ };
+export function buildFlora(spec, w = null) {      // w: the world. Where everybody begins, leaves are drawn on more quietly
+  const { x, looms } = growFlora(spec), fine = looms.some((L) => L.F), [h0, w0] = looms[0].extent(), s = spec.size / h0, radius = Math.max(0.02, x.r0 * s * 1.2);
+  const lods = looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius, spec.role !== 'tuft', fine)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K), spec.role === 'tree' || spec.role === 'giant'), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: spec.role === 'tuft' ? 0.4 : { soft: 0.4, tall: spec.size, own: spec.niche?.at ? 0.4 : OWN[spec.role] ?? 1, bark: barkOf(spec, x, radius), leaf: leafOf(spec, x, w0 * s, w?.seed === 2907729923) }, swept: x.g.sweep, stance: x.stance, organ: x.organ, more: x.more || 1 };
 }
 function vg(st, c, on) { return on && st.vein ? mix3(st.leaf(c), st.glow, 0.6) : st.leaf(c); }

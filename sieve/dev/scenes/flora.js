@@ -1,12 +1,14 @@
 // Plants and stones, looked at. window.show({ ... }) changes the view without a reload (use it from --steps).
 //   mode=one    role=tree i=0            one species of the world, large
 //   mode=sheet  role=tree cols=12 page=0 many species over many worlds, a row for every nature (Still at the top)
+//   mode=kin    cols=8 lod=0 big=0       the thirteen of life/kin.js, one to a row, over many worlds; list=vanes,rings: others, grown as shrubs
+//   mode=only   role=tree only=bolt,spire cols=8   one way to stand in a row, over many worlds
 //   mode=lods   role=tree cols=6         the three levels side by side, at the same size
-//   mode=slide  role=tree tone=0         how near turns into far: seven steps for each plant, a row each (life/slide.js)
+//   mode=slide  role=tree kin=arch,fan         how near turns into far: seven steps for each plant, a row each (life/slide.js)
 //   mode=forest seed=1 veils=0           this world's own flora on flat ground, instanced
-//   mode=close  roles=flower,fungus      the small ones of this world as the player sees them, a few meters off
+//   mode=close  roles=flower,fungus (or kin=log,mat)  the small ones of this world as the player sees them, a few meters off
 // also: sun, az, fog, cloud (as in the viewer), cam="dist,height,bearing,target", fov, wind
-import { ecologyOf } from '../../src/essence/ecology.js';
+import { ecologyOf, KIN } from '../../src/essence/ecology.js';
 import { buildFlora } from '../../src/life/flora.js';
 import { buildMineral } from '../../src/life/minerals.js';
 import { makeWorld } from '../../src/universe/world.js';
@@ -47,14 +49,22 @@ export async function make(ctx) {
       }
       const D = 40, h = Math.max(rows * cell * 1.04, W * cell / asp); view(D, 40 + rows * cell * 0.5 + 3, 0, 40 + rows * cell * 0.5 - 0.06, 2 * Math.atan(h / 2 / D) * 180 / Math.PI); note = NAME.join(' '); window.notes = notes;
     }
+    if (q.mode === 'kin') {
+      const KINS = q.list ? String(q.list).split(',') : KIN, cols = q.cols, half = Math.ceil(KINS.length / 2), W = cols * 2, cell = 1.12, D = 40, notes = []; KINS.forEach((k, y) => { for (let i = 0; i < cols; i++) { const [s0, w] = species(q.list ? 'shrub' : q.big ? 'giant' : 'tree', i % 8, 1, (i >> 3) + y + q.page * 3)[0], s = { ...s0, kin: k }, f = make1(s, w), z = 0.98 / Math.max(s.size, f.reach * 1.75), m = new THREE.Mesh(f.lods[q.lod || 0], mat(f)); m.scale.setScalar(z); m.rotation.y = q.turn || 0; put(m, [(i + (y >= half ? cols : 0) - (W - 1) / 2) * cell, 40 + (half - 1 - y % half) * cell * 1.02, 0]); notes.push(`${k} ${f.organ}`); } });
+      const h = Math.max(half * cell * 1.04, W * cell / (innerWidth / innerHeight)); view(D, 40 + half * cell * 0.5 + 3, 0, 40 + half * cell * 0.5 - 0.06, 2 * Math.atan(h / 2 / D) * 180 / Math.PI); window.notes = notes;
+    }
+    if (q.mode === 'only') {
+      const want = String(q.only || 'bolt,spire,flag').split(','), cols = q.cols, notes = [], cell = 1.12, D = 40, rows = want.length; want.forEach((k, y) => { let got = 0; for (let n = 1000 + q.page * 7001; got < cols && n < 1e5; n += 7) { const w = makeWorld(n, Num.sunOf(n)); for (const s of all(w)) { if (got >= cols || s.role !== q.role || s.veil >= 0 || (q.sea !== undefined && !!s.niche.under !== !!q.sea)) continue; const f = make1(q.form ? { ...s, form: k } : s, w); if (f.stance !== k && s.kin !== k) continue; const z = 0.98 / Math.max(s.size, f.reach * 1.75), m = new THREE.Mesh(f.lods[q.lod || 0], mat(f)); m.scale.setScalar(z); put(m, [(got - (cols - 1) / 2) * cell, 40 + (rows - 1 - y) * cell * 1.02, 0]); notes.push(`${k} ${n} ${f.organ} ${s.size.toFixed(1)}`); got++; } } });
+      const h = Math.max(rows * cell * 1.04, cols * cell / (innerWidth / innerHeight)); view(D, 40 + rows * cell * 0.5 + 3, 0, 40 + rows * cell * 0.5 - 0.06, 2 * Math.atan(h / 2 / D) * 180 / Math.PI); window.notes = notes;
+    }
     if (q.mode === 'slide') {
-      const rows = q.rows || 5, cell = 1.12, X = [0, 0.35, 0.5, 0.65, 1, 0.5, 1], W = X.length * 2, D = 40, L = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((t) => species(q.role, t, 2, q.page * 2)).slice(0, rows * 2);
+      const rows = q.rows || 5, cell = 1.12, X = [0, 0.35, 0.5, 0.65, 1, 0.5, 1], W = X.length * 2, D = 40, L = [0, 1, 2, 3, 4, 5, 6, 7].flatMap((t) => species(q.role, t, 2, q.page * 2)).slice(0, rows * 2).map(([s, w], i) => [q.kin ? { ...s, kin: String(q.kin).split(',')[i % String(q.kin).split(',').length] } : s, w]);
       L.forEach(([s, w], n) => { const f = make1(s, w), k = 0.98 / Math.max(s.size, f.reach * 1.75), y = n >> 1; X.forEach((x, i) => { const g = f.lods[i < 5 ? 0 : 1], G = new THREE.InstancedBufferGeometry(); G.index = g.index; for (const a in g.attributes) G.setAttribute(a, g.attributes[a]); G.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, k]), 4)); G.setAttribute('iVar', new THREE.InstancedBufferAttribute(new Float32Array([0, 0.5, 0.5, 1]), 4)); G.instanceCount = 1;
         const m = new THREE.Mesh(G, mat(f, { instanced: true, morph: [0, 1] })), c = (n & 1) * X.length + i; m.frustumCulled = false; m.onBeforeRender = () => { const d = m.getWorldPosition(new THREE.Vector3()).length(); m.material.uniforms.uMorph.value.set(d - x, d - x + 1); m.material.uniformsNeedUpdate = true; }; put(m, [(c - (W - 1) / 2) * cell, 40 + (rows - 1 - y) * cell * 1.02, 0]); }); });
       const h = Math.max(rows * cell * 1.04, W * cell / (innerWidth / innerHeight)); view(D, 40 + rows * cell * 0.5 + 3, 0, 40 + rows * cell * 0.5 - 0.06, 2 * Math.atan(h / 2 / D) * 180 / Math.PI);
     }
     if (q.mode === 'close') {
-      const roles = String(q.roles || 'flower,fungus,tuft,shrub').split(','), L = all(world).filter((s) => roles.includes(s.role) && s.size < 3), r = new Rng(q.seed || 1, 'close'), sum = L.map((s) => { const f = make1(s, world); return [s, f, Math.max(0.35, Math.min(f.reach * 2.1, 2.4))]; }), W = sum.reduce((a, x) => a + x[2], 0); let x = -W / 2;
+      const roles = String(q.roles || 'flower,fungus,tuft,shrub').split(','), L = q.kin ? String(q.kin).split(',').map((kin, i) => ({ ...all(world).filter((s) => s.role === 'shrub')[i % 2], kin, size: 0.7, seed: (q.seed || 1) * 977 + i * 31 })) : all(world).filter((s) => roles.includes(s.role) && s.size < 3), r = new Rng(q.seed || 1, 'close'), sum = L.map((s) => { const f = make1(s, world); return [s, f, Math.max(0.35, Math.min(f.reach * 2.1, 2.4))]; }), W = sum.reduce((a, x) => a + x[2], 0); let x = -W / 2;
       for (const [s, f, w] of sum) { x += w / 2; for (let i = 0; i < (s.size < 1 ? 4 : 1); i++) { const m = cast(new THREE.Mesh(f.lods[0], mat(f))), k = i ? r.range(0.6, 0.95) : 1; m.scale.setScalar(k); m.rotation.y = r.next() * 6; put(m, [x + (i ? r.gauss() * w * 0.5 : 0), 0, i ? -r.range(0.2, 1.6) : 0]); } x += w / 2; }
       view(Math.max(2.6, W * 0.62), 1.35, 0, 0.42, 50); pipe.shadowRadius = 9; note = L.map((s) => `${s.role} ${NAME[s.tone]}${s.veil >= 0 ? ' veil' : ''} ${s.size.toFixed(2)}m`).join('\n');
     }

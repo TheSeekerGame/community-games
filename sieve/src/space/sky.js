@@ -27,7 +27,7 @@ const ID = new THREE.Matrix3();
 // how much of the fog's own glow goes with it. Stars and moons glimmer through a bank that
 // still hides the hills.
 if (!A.uVeil) A.uVeil = { value: new THREE.Vector2(1, 0) };
-export const CLOUD_FN = SUN_GLSL.match(/float cloudCover[\s\S]*?\n}/)[0];
+export const CLOUD_FN = SUN_GLSL.match(/float cloudN[\s\S]*?\nfloat cloudCover[\s\S]*?\n}/)[0];
 
 // what the air does to a sun seen through it
 export const AIR_EXTRA = {
@@ -48,7 +48,7 @@ export class Sky {
     const f = this.field = stars.field({ near, hand: [1500, 2400], maxNear: 4 }); f.thin = 1e9; f.u.uWide.value = 1; f.u.uFarPow.value = 0.8; f.glow.onBeforeRender = () => {};
     f.u.uSpot.value = 3 * 0.003 / (2 / size); f.points.renderOrder = -50; f.near.mesh.visible = false; this.scene = new THREE.Scene(); this.scene.add(f.root); this.cam = new THREE.PerspectiveCamera(90, 1, 0.1, 10); this.cam.layers.set(LAYER.FX);
     // the live ones
-    const u = this.u = { ...f.u, ...pick(A, 'uVeil uBetaR uBetaM uHr uAlt uSigma uHazeH uFogBase uMist uAirTop'), ...pick(U, 'uPlanet uCloud uCloudOff uR uTime'), uToScene: { value: new THREE.Matrix3() }, uTwinkle: { value: 0.16 }, uView: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(640, 400) }, uPower: { value: 1 }, uSize: { value: 0.5 }, uPix: { value: 1 } };
+    const u = this.u = { ...f.u, ...pick(A, 'uVeil uBetaR uBetaM uHr uAlt uSigma uHazeH uFogBase uMist uAirTop'), ...pick(U, 'uPlanet uCloud uCloudOff uFront uAheadC uAheadR uR uTime'), uToScene: { value: new THREE.Matrix3() }, uTwinkle: { value: 0.16 }, uView: { value: new THREE.Matrix3() }, uTan: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(640, 400) }, uPower: { value: 1 }, uSize: { value: 0.5 }, uPix: { value: 1 } };
     this.points = sprites(stars, 4096, { shared: u, extra: AIR_EXTRA }); this.root = new THREE.Group(); this.root.add(this.points.mesh); this.root.userData.at = [0, 0, 0];
     this.points.mesh.onBeforeRender = (r, s, cam) => { this.points.aim(); const e = cam.matrixWorld.elements, th = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; u.uView.value.set(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10]).multiply(u.uToScene.value); u.uTan.value.set(th * cam.aspect, th); u.uRes.value.copy(A.uRes.value); };
   }

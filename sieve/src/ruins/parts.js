@@ -25,7 +25,9 @@ import { heightAt } from '../craft/dome.js';
 // 0.85 means "a wire": never thinner than a pixel.
 export const WET = { value: 0 }, SNOW = { value: 0 };             // 0 dry .. 1 soaked, 0 .. 1 snowed on: weather.js turns them
 export const v3 = (v, o) => { if (v && v.x !== undefined) { o[0] = v.x; o[1] = v.y; o[2] = v.z; } else if (v) { o[0] = v[0]; o[1] = v[1]; o[2] = v[2]; } return o; };      // a THREE vector or an array -> array
-const AGE_V = 'vO = position; vX = normalize(modelMatrix[0].xyz); vY = normalize(modelMatrix[1].xyz); if (vMat.y > 0.9) { float ph = (vMat.y - 0.9) * 62.8; transformed.y += sin(uTime * 0.19 + ph) * 0.9 + sin(uTime * 0.43 + ph * 2.0) * 0.22; vMat.y = 0.0; } else if (vMat.y > 0.8) { float px = length((modelMatrix * vec4(position, 1.0)).xyz) * uTan.y / uRes.y; transformed += objectNormal * max(0.0, px * 1.25 - 0.03); vMat.y = 0.0; }';
+// Parts that move (works.js: Joints): each vertex names its part, whose matrix lies in a small picture. In this one shader, so that a moving thing needs no program of its own, nor its shadow
+const STILL_TEX = new THREE.DataTexture(new Float32Array(4), 1, 1, THREE.RGBAFormat, THREE.FloatType); STILL_TEX.needsUpdate = true;
+const AGE_V = 'if (uMoves > 0.0) { int j = int(skinIndex.x) * 4, r = j >> 4; j &= 15; mat4 B = mat4(texelFetch(uBones, ivec2(j, r), 0), texelFetch(uBones, ivec2(j + 1, r), 0), texelFetch(uBones, ivec2(j + 2, r), 0), texelFetch(uBones, ivec2(j + 3, r), 0)); transformed = (B * vec4(transformed, 1.0)).xyz; objectNormal = mat3(B) * objectNormal; } vO = position; vX = normalize(modelMatrix[0].xyz); vY = normalize(modelMatrix[1].xyz); if (vMat.y > 0.9) { float ph = (vMat.y - 0.9) * 62.8; transformed.y += sin(uTime * 0.19 + ph) * 0.9 + sin(uTime * 0.43 + ph * 2.0) * 0.22; vMat.y = 0.0; } else if (vMat.y > 0.8) { float px = length((modelMatrix * vec4(position, 1.0)).xyz) * uTan.y / uRes.y; transformed += objectNormal * max(0.0, px * 1.25 - 0.03); vMat.y = 0.0; }';
 export const WIRE = 0.85;
 const AGE_F = /* glsl */`
   vec3 upw = normalize(vP - uPlanet); float far = length(vP), near = 1.0 - smoothstep(12.0, 48.0, far * uAge.w);
@@ -34,6 +36,11 @@ const AGE_F = /* glsl */`
   if (near > 0.0) { float e = 0.05; vec3 g = vec3(texture(tNoise, (q0 + vec3(e, 0.0, 0.0)) * 0.61).g, texture(tNoise, (q0 + vec3(0.0, e, 0.0)) * 0.61).g, texture(tNoise, (q0 + vec3(0.0, 0.0, e)) * 0.61).g) - n3; g = vX * g.x + vY * g.y + cross(vX, vY) * g.z; N = normalize(N - (g - N * dot(g, N)) * 1.35 * near * gr); }
   alb *= 1.0 + gr * ((n1 - 0.5) * 0.7 + (n2 - 0.5) * 0.55 + (n3 - 0.5) * 0.5 * near);
   alb *= 1.0 - gr * 0.42 * smoothstep(0.52, 0.8, drip) * (1.0 - smoothstep(0.2, 0.75, abs(flatUp)));
+  // what was built was cast in large plates: a few thin seams, straight up and level, here and there two plates in one. By the flat side of the face, so that a seam never bends. Loose rock (its glow is a hair above none) has none
+  if (uJoint > 0.0 && gloss < 0.2 && glow < 0.006) { vec3 fn = abs(normalize(cross(dFdx(vO), dFdy(vO)))); float px = far * uTan.y / uRes.y * 2.0, h = 4.4 * uJoint, wd = h * 1.45, u = fn.x > fn.z ? vO.z : vO.x, row = floor(vO.y / h), cl = floor(u / wd + 0.5), side = (1.0 - smoothstep(0.7, 0.85, abs(flatUp))) * step(fn.y, 0.8);
+    vec2 e = vec2(fract(vO.y / h), fract(u / wd + 0.5)); e = min(e, 1.0 - e) * vec2(h, wd); if (fract(sin(row * 91.7 + floor(u / wd + 1.0) * 37.1) * 437.5) > 0.62) e.y = 9.0;
+    float d = min(e.x, e.y), line = (1.0 - smoothstep(0.02, 0.02 + max(0.025, px), d)) * min(1.0, 0.05 / max(px, 0.001)), tone = fract(sin(row * 12.9 + cl * 78.2) * 437.5) - 0.5;
+    alb *= (1.0 + tone * 0.09 * side) * (1.0 - 0.45 * line * side); ao *= 1.0 - 0.35 * line * side; }
   float damp = smoothstep(0.74 - uAge.x * 0.2, 0.88 - uAge.x * 0.16, n2 * 0.42 + n1 * 0.42 + flatUp * 0.24 + (1.0 - ao) * 0.14) * uAge.x * (1.0 - step(0.05, glow)) * smoothstep(1.0, 0.55, gloss);
   alb = mix(alb, uMoss * (0.6 + 0.8 * n3), damp * 0.92);
   float sn = max(uAge.y, uSnow) * smoothstep(0.42, 0.62, flatUp + (n2 - 0.5) * 0.5) * smoothstep(0.35, 0.8, ao + 0.2) * (1.0 - step(0.05, glow));
@@ -41,11 +48,11 @@ const AGE_F = /* glsl */`
   float wetness = uWet * (0.35 + 0.65 * smoothstep(-0.2, 0.7, flatUp)) * (1.0 - sn); alb *= 1.0 - 0.42 * wetness * rough; gloss = max(gloss, wetness * (0.32 + 0.5 * smoothstep(0.45, 0.75, n2) * smoothstep(0.6, 0.95, flatUp)));`;
 const snowOf = (w) => (w.kind === 'moon' || w.kind === 'silent' ? 0 : smooth(-0.32, -0.62, w.heat));
 const mossOf = (w) => (w.kind !== 'land' ? 0 : clamp((w.wet * 0.75 + w.life * 0.55 - 0.35) * 1.15 + w.chord[LOAM] * 0.7, 0, 1) * (1 - snowOf(w)));
-// grain: how rough things are (1 cliffs, 0.4 furniture). fine: how small the grain is
-export function stoneMat(world, { grain = 1, fine = 1, moss = 1, ...o } = {}) {
+// bones: the picture with the matrices of its parts. grain: how rough things are (1 cliffs, 0.4 furniture). fine: how small the grain is. joint: cast in plates, and how large they are (0: of one piece)
+export function stoneMat(world, { grain = 1, fine = 1, moss = 1, joint = 0, bones = null, ...o } = {}) {
   const m = lit({ name: 'ruin', wrap: 0.1, ...o,
-    uniforms: { uTan: A.uTan, uRes: A.uRes, uWet: WET, uSnow: SNOW, uGrain: { value: grain }, uAge: { value: new THREE.Vector4(mossOf(world) * moss, snowOf(world), 0, fine) }, uMoss: { value: new THREE.Vector3(...shift(mix(world.pal.f0, world.pal.g1, 0.3), { l: 0.03, c: 1.05 })) }, uSnowC: { value: new THREE.Vector3(...world.pal.snow) }, ...(o.uniforms || {}) },
-    extra: { parsV: `uniform vec2 uTan, uRes; varying vec3 vO; flat varying vec3 vX, vY; ${o.extra?.parsV || ''}`, vert: `${AGE_V} ${o.extra?.vert || ''}`, vertEnd: o.extra?.vertEnd, parsF: `varying vec3 vO; flat varying vec3 vX, vY; uniform vec3 uMoss, uSnowC; uniform vec4 uAge; uniform float uGrain, uWet, uSnow; ${o.extra?.parsF || ''}`, frag: `${AGE_F} ${o.extra?.frag || ''}`, out: o.extra?.out } });
+    uniforms: { uTan: A.uTan, uRes: A.uRes, uWet: WET, uSnow: SNOW, uGrain: { value: grain }, uJoint: { value: joint }, uMoves: { value: bones ? 1 : 0 }, uBones: { value: bones || STILL_TEX }, uAge: { value: new THREE.Vector4(mossOf(world) * moss, snowOf(world), 0, fine) }, uMoss: { value: new THREE.Vector3(...shift(mix(world.pal.f0, world.pal.g1, 0.3), { l: 0.03, c: 1.05 })) }, uSnowC: { value: new THREE.Vector3(...world.pal.snow) }, ...(o.uniforms || {}) },
+    extra: { parsV: `uniform vec2 uTan, uRes; uniform float uMoves; uniform highp sampler2D uBones; attribute vec4 skinIndex; varying vec3 vO; flat varying vec3 vX, vY; ${o.extra?.parsV || ''}`, vert: `${AGE_V} ${o.extra?.vert || ''}`, vertEnd: o.extra?.vertEnd, parsF: `varying vec3 vO; flat varying vec3 vX, vY; uniform vec3 uMoss, uSnowC; uniform vec4 uAge; uniform float uGrain, uWet, uSnow, uJoint; uniform vec2 uTan, uRes; ${o.extra?.parsF || ''}`, frag: `${AGE_F} ${o.extra?.frag || ''}`, out: o.extra?.out } });
   return m;
 }
 
@@ -59,6 +66,9 @@ export function setFrame(obj, F) { _m.makeBasis(_x.set(...F.x), _y.set(...F.y), 
 export const toWorld = (F, pos, p, out = [0, 0, 0]) => { for (let i = 0; i < 3; i++) out[i] = pos[i] + F.x[i] * p[0] + F.y[i] * p[1] + F.z[i] * p[2]; return out; };
 export const turn = (F, v, out = [0, 0, 0]) => { for (let i = 0; i < 3; i++) out[i] = F.x[i] * v[0] + F.y[i] * v[1] + F.z[i] * v[2]; return out; };
 export const toLocal = (F, pos, p, out = [0, 0, 0]) => { const a = p[0] - pos[0], b = p[1] - pos[1], c = p[2] - pos[2]; out[0] = a * F.x[0] + b * F.x[1] + c * F.x[2]; out[1] = a * F.y[0] + b * F.y[1] + c * F.y[2]; out[2] = a * F.z[0] + b * F.z[1] + c * F.z[2]; return out; };
+
+// a square-cut limb: centres P, half widths [x, z] at each, turned to face `out`
+export const beam = (b, P, W, out, o = {}) => { const s = [out[2], 0, -out[0]], rows = P.map((p, i) => { const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)], t = norm([c[0] - a[0], c[1] - a[1], c[2] - a[2]]), n = norm([s[1] * t[2] - s[2] * t[1], s[2] * t[0] - s[0] * t[2], s[0] * t[1] - s[1] * t[0]]), [w, d] = W[i]; return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([u, v]) => [0, 1, 2].map((e) => p[e] + s[e] * u * w + n[e] * v * d)); }); b.grid(rows, { wrap: true, ...o }); b._fan(rows[0], P[0], false, 0, o); b._fan(rows[rows.length - 1], P[P.length - 1], true, 1, o); return rows; };
 
 // the ground under a place, sampled once so that models can stand on it: { n, half, y: Float32Array }
 export function patchOf(terra, pos, F, half, n = 13) {
@@ -108,7 +118,7 @@ export class Kit {
   // a boulder: a ball cut by a few planes, so it has faces and corners
   rock(x, y, z, r, { sx = 1, sy = 0.8, sz = 1, cuts = 7, color = this.pal.stone, detail = this.q ? (r > (this.site.size || 6) * 0.06 ? 2 : r > (this.site.size || 0) * 0.02 ? 1 : 0) : r > (this.site.size || 6) * 0.12 ? 1 : 0, rough = 0.07, float = 0, ...o } = {}) {
     const R = this.r, P = Array.from({ length: cuts }, () => { const v = norm([R.gauss(), R.gauss() * 0.8, R.gauss()]); return [v, R.range(0.55, 0.95)]; }), s = R.next() * 90, c = this.tint(color);
-    this.b.push().translate(x, y, z).rotateY(R.next() * TAU).scale(sx, sy, sz).paint(c, { sway: float ? 0.9 + float * 0.1 : 0, ...o.mat });
+    this.b.push().translate(x, y, z).rotateY(R.next() * TAU).scale(sx, sy, sz).paint(c, { sway: float ? 0.9 + float * 0.1 : 0, glow: 0.012, ...o.mat });
     this.b.ball(r, { detail, warp: (p) => { let k = 1; for (const [v, d] of P) { const t = p[0] * v[0] + p[1] * v[1] + p[2] * v[2]; if (t > 0.01) k = Math.min(k, d / t); } return k * (1 + rough * this.n(p[0] * 2.3 + s, p[1] * 2.3, p[2] * 2.3)); } }); this.b.pop(); return this;
   }
   // a standing slab: w by d at the foot, h tall, worn corners, a broken or slanted top. Stands from y down to y - sink.
@@ -202,10 +212,10 @@ export class Glows {
   constructor(stage, max = 64, { night = true, mist = 1 } = {}) {
     const q = new THREE.PlaneGeometry(2, 2), g = this.g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); this.max = max; this.n = 0; this.org = [0, 0, 0];
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('iA', this.a); g.setAttribute('iC', this.c); g.instanceCount = 0;
-    this.u = { uTime: U.uTime, uNight: { value: 1 }, uSig: A.uSigma, uMist: A.uMist, uTanY: A.uTan, uRes: A.uRes, tScene: A.tScene };
+    this.u = { uTime: U.uTime, uFar: { value: mist }, uNight: { value: 1 }, uSig: A.uSigma, uMist: A.uMist, uTanY: A.uTan, uRes: A.uRes, tScene: A.tScene };
     this.mesh = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'glows', transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.u,
-      vertexShader: `attribute vec4 iA, iC; uniform float uTime, uNight, uSig; uniform vec4 uMist; uniform vec2 uTanY, uRes; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ q = position.xy; vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float d = length(p), h = fract(iA.x * 1.37 + iA.z * 2.11); vec3 F = p / d, R = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)), W = cross(F, R);
-        float px = d * uTanY.y / uRes.y * 2.0, s = max(iA.w, px * 1.6), fl = 0.86 + 0.1 * sin(uTime * (1.7 + h) + h * 40.0) + 0.05 * sin(uTime * 7.3 + h * 90.0); c = iC.rgb * (iC.w * fl * ${night ? 'uNight' : '1.0'} * min(1.0, iA.w / s * 1.4) * (0.35 + 0.65 * smoothstep(0.8, 6.0, d)) * exp(-d * ${mist.toFixed(3)} * (uSig + uMist.x * 0.25))); k = vec2(d, max(0.25, iA.w * 0.6)); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.35, s * 0.4), 1.0); }`,
+      vertexShader: `attribute vec4 iA, iC; uniform float uTime, uNight, uSig, uFar; uniform vec4 uMist; uniform vec2 uTanY, uRes; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ q = position.xy; vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float d = length(p), h = fract(iA.x * 1.37 + iA.z * 2.11); vec3 F = p / d, R = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)), W = cross(F, R);
+        float px = d * uTanY.y / uRes.y * 2.0, s = max(iA.w, px * 1.6), fl = 0.86 + 0.1 * sin(uTime * (1.7 + h) + h * 40.0) + 0.05 * sin(uTime * 7.3 + h * 90.0); c = iC.rgb * (iC.w * fl * ${night ? 'uNight' : '1.0'} * min(1.0, iA.w / s * 1.4) * (0.35 + 0.65 * smoothstep(0.8, 6.0, d)) * exp(-d * uFar * (uSig + uMist.x * 0.25))); k = vec2(d, max(0.25, iA.w * 0.6)); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.35, s * 0.4), 1.0); }`,
       fragmentShader: `precision highp float; uniform highp sampler2D tScene; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ float r = dot(q, q); if (r > 1.0) discard; float D = texelFetch(tScene, ivec2(gl_FragCoord.xy), 0).a * 100.0, soft = clamp((D - k.x) / k.y + 0.75, 0.0, 1.0); if (soft <= 0.0) discard; gl_FragColor = vec4(c * ((exp(-r * 5.0) * 0.22 + exp(-r * 60.0) * 0.8) * (1.0 - r) * soft), 0.0); }` })), 6);
     this.mesh.frustumCulled = false; this.stage = stage; stage.add(this.mesh, this.org);
   }

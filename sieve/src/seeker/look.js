@@ -5,6 +5,7 @@ import * as THREE from '../three.js';
 import { lit } from '../gfx/materials.js';
 import { TINT } from '../essence/tones.js';
 import { INK } from '../core/color.js';
+import { TRIM } from './model.js';
 
 export const makeUniforms = () => ({ uNatA: { value: new THREE.Vector4(0, 0, 0, 0) }, uNatB: { value: new THREE.Vector4(0, 0, 0, 0) }, uPulse: { value: 0 }, uLamp: { value: 1 }, uHem: { value: 0.0 }, uPack: { value: 1 }, uLa: { value: new THREE.Vector4(0, 1, 0, 0) }, uLb: { value: new THREE.Vector4(0, 1, 0, 0) }, uHand: { value: new THREE.Vector2(0.05, 0.05) }, uDissolve: { value: 1 }, uTone: { value: new THREE.Vector3(...INK.core) } });
 const v3 = (c, k = 1) => `vec3(${c.map((v) => (v * k).toFixed(4)).join(',')})`;
@@ -21,6 +22,7 @@ const frag = (cloak) => /* glsl */`
     ${cloak ? 'if (vAux.x < 2.0) { float worn = texture(tNoise, vec3(vAux.x * 5.1, vAux.y * 0.25, 0.6)).g * 0.65 + texture(tNoise, vec3(vAux.x * 13.0, 0.2, 0.1)).r * 0.35; if (vAux.y > 1.0 - uHem * smoothstep(0.50, 0.80, worn) + 0.0005) discard; }' : ''}
     float wy = rest.y * 118.0, wx = ${cloak ? 'rest.x' : '(rest.x + rest.z)'} * 118.0, wf = smoothstep(0.55, 0.15, max(fwidth(wy), fwidth(wx))); alb *= 1.0 + wf * 0.13 * sin(wy * 6.2832) * sin(wx * 6.2832 + 3.14159 * floor(wy));   // the weave, seen only from near
     ${cloak ? 'if (vAux.x < 2.0) { float tx = vAux.x * 96.0, tk = floor(tx), th0 = fract(sin(tk * 12.9898) * 43758.5453), td = step(0.30, th0) * smoothstep(0.30, 0.18, abs(fract(tx) - 0.5)) * smoothstep(0.012, 0.007, abs(vAux.y - 0.935)); alb *= 1.0 - 0.50 * td * smoothstep(0.9, 0.3, fwidth(tx)); alb *= 1.0 - 0.22 * smoothstep(0.004, 0.001, abs(vAux.y - 0.958)); }' : ''}
+    ${cloak ? 'if (vAux.x < 2.0) { float e = min(vAux.x, 1.0 - vAux.x) * 1.9, d = min(1.0 - vAux.y, max(e, 0.0) + 0.045), w = fwidth(d) + 0.002, band = smoothstep(0.070 - w, 0.070 + w, d) * (1.0 - smoothstep(0.136 - w, 0.136 + w, d)), thin = smoothstep(w + 0.005, 0.004, abs(d - 0.156)); float zig = abs(fract(vAux.x * 41.0 + 0.5 * step(vAux.y, 0.9)) - 0.5) * 2.0; band *= 0.86 + 0.14 * smoothstep(0.4, 0.6, zig) * (1.0 - smoothstep(0.2, 0.7, fwidth(vAux.x * 41.0))); alb = mix(alb, ' + v3(TRIM) + ' * (0.8 + 0.4 * n2), max(band, thin * 0.7)); }' : ''}      // the border woven into it
     if (back > 0.5) { alb *= ${v3([0.40, 0.37, 0.36])}; ao *= 0.75; }
     float still = uNatA.x, tide = uNatA.y, ember = uNatA.z, haze = uNatA.w, glass = uNatB.y, loam = uNatB.z, spark = uNatB.w;
     alb = mix(alb, ${v3(INK.bone, 0.62)}, still * 0.62 * smoothstep(0.05, 0.75, up * 0.7 + n2 * 0.9 - 0.35) * (1.0 - back));

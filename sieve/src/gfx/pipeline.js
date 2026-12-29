@@ -102,6 +102,7 @@ export class Pipeline {
     this.canvas = canvas; this.lines = lines;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.autoClear = false; r.info.autoReset = false; r.setPixelRatio(1); r.sortObjects = true; r.debug.checkShaderErrors = !!navigator.webdriver;      // asking after errors makes the browser wait for each shader: only the tests ask
+    canvas.three = r;                                          // for who only knows the canvas (ui/light.js)
     this.reversed = !/norev/.test(location.search) && reverseDepth(r.getContext());
     U.tNoise.value = noiseTexture();
     this.camera = new THREE.PerspectiveCamera(62, 1.6, 0.05, this.reversed ? 2e7 : 60000);
@@ -155,6 +156,7 @@ export class Pipeline {
 
   // Shaders of something new, handed to the browser before it is first drawn: it works on them beside the game. The first of each kind
   // leaves a material behind that is never thrown away, so that its program outlives the world it came with
+  // Its shadow's too, if it throws one: now, late, or later on (userData.casts)
   prepare(list) {
     const r = this.renderer, K = this.kinds || (this.kinds = new Map()), was = r.getRenderTarget(); r.setRenderTarget(this.rtA);
     const one = (o, m, cam) => {
@@ -162,12 +164,17 @@ export class Pipeline {
       const u = { ...m.uniforms }, n = new THREE.ShaderMaterial({ name: m.name, defines: m.defines, uniforms: u, vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, side: m.side, transparent: m.transparent, blending: m.blending, glslVersion: m.glslVersion }); 
       const old = o.material, kids = o.children; o.material = n; o.children = []; try { r.compile(o, cam, this.qs); } catch (e) { console.error(e); } o.material = old; o.children = kids; for (const q in u) delete u[q]; a.set(b, n);
     };
-    for (const x of list) x.traverse((o) => { if (!o.material || Array.isArray(o.material)) return; one(o, o.material, this.camera); if (casters.has(o) && o.material.userData?.shadow) one(o, o.material.userData.shadow(), this.sun); });
+    const W = this.waits || (this.waits = []), t = performance.now(), wait = (m, late) => { if (late && m.visible && this._made(m) === false) { m.visible = false; W.push({ m, t }); } };
+    for (const x of list) x.traverse((o) => { if (!o.material || Array.isArray(o.material)) return; const late = x.userData.late; one(o, o.material, this.camera); wait(o.material, late); if ((late || casters.has(o) || o.userData.casts) && o.material.userData?.shadow) { const m = o.material.userData.shadow(); one(o, m, this.sun); wait(m, late); } });
     list.length = 0; r.setRenderTarget(was);
   }
+  // What is marked userData.late is left out of the picture until its shaders are there, for to draw it sooner is to wait for them, up to a second.
+  // Even then the first question about a program (what does it take?) is answered only after all that was drawn before: so one program at a time
+  _made(m, ask) { for (const n of this.kinds.get(m.vertexShader)?.values() || []) if (n.fragmentShader === m.fragmentShader) { const p = this.renderer.properties.get(n).currentProgram; if (p?.isReady?.() === false) return false; if (ask && p && !p.asked) { p.asked = true; p.getUniforms(); p.getAttributes(); this._asked = true; } } return true; }
+  _waits() { const W = this.waits, t = performance.now(); if (t < this._next) return; this._asked = false; for (let i = 0; i < W.length && !this._asked; i++) if (this._made(W[i].m, true) || t - W[i].t > 3000) { W[i].m.visible = true; W.splice(i--, 1); } if (this._asked) this._next = t + 60; }
   // camera: this.camera, rotation set, position always (0,0,0)
   render(scene) {
-    const r = this.renderer, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once for the three passes over it
+    if (this.waits?.length) this._waits(); const r = this.renderer, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once for the three passes over it
     const e = cam.matrixWorld.elements; A.uRight.value.set(e[0], e[1], e[2]); A.uUpv.value.set(e[4], e[5], e[6]); A.uFwd.value.set(-e[8], -e[9], -e[10]);
     const th = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; A.uTan.value.set(th * cam.aspect, th);
     const D = DRAWN.on ? this.drawn : null; D?.before(); this._shadow(scene);

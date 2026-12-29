@@ -7,8 +7,8 @@ import { A } from '../gfx/composite.js';
 
 export class Stage {
   constructor() { this.scene = new THREE.Scene(); this.eye = [0, 0, 0]; this.items = new Set(); this.center = [0, 0, 0]; this.scene.matrixWorldAutoUpdate = true; this.fresh = []; }      // fresh: what has come since the last picture, for pipe.prepare
-  // obj is drawn at pos (a live array [x,y,z] in doubles, kept by reference)
-  add(obj, pos = [0, 0, 0]) { obj.userData.at = pos; this.items.add(obj); this.scene.add(obj); if (obj.material?.name !== 'ground') this.fresh.push(obj); return obj; }
+  // obj is drawn at pos (a live array [x,y,z] in doubles, kept by reference). late: it may stay unseen until its shaders are made (pipe.prepare)
+  add(obj, pos = [0, 0, 0], late = false) { obj.userData.at = pos; if (late) obj.userData.late = true; this.items.add(obj); this.scene.add(obj); if (obj.material?.name !== 'ground') this.fresh.push(obj); return obj; }
   remove(obj) { this.items.delete(obj); this.scene.remove(obj); return obj; }
   // call once a frame after moving the eye; center = the world's centre in the same frame
   place() {

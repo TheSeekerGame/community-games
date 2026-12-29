@@ -13,7 +13,8 @@ export const EDGE = ZONE - 1.2;                                 // where the gro
 const HEAD = 1.72, l = [0, 0, 0], q = [0, 0, 0], m = [0, 0, 0], w = [0, 0, 0];
 export class Hollow {
   constructor(cave, R) {
-    this.c = cave; this.R = R; this.F = frameOf(cave.site, R); this.d = sampler(cave.grid, 1 / FINE, -8); this.w = sampler(cave.way, 1, 0); const g = cave.grid; this.foot = null; this.solids = cave.solids || [];
+    this.c = cave; this.R = R; this.F = frameOf(cave.site, R); this.d = sampler(cave.grid, 1 / FINE, -8); this.w = sampler(cave.way, 1, 0); const g = cave.grid; this.foot = null; this.solids = cave.solids || []; this.big = this.solids.find((o) => o.big);      // big: the centre of a great hall, too wide for the eye to be behind it
+   
     const x = g.x0 + g.nx * g.s / 2, y = g.y0 + g.ny * g.s / 2, z = g.z0 + g.nz * g.s / 2; this.mid = this.F.out(x, y, z); this.r = Math.hypot(g.nx, g.ny, g.nz) * g.s / 2; this.mouth = this.F.out(0, 0, ZONE_Z); this.alt = cave.site.alt;
   }
   zone(p) { const a = this.F.in(p, l), h = Math.hypot(a[0], a[2] - ZONE_Z); return h < EDGE && Math.abs(a[1]) < 14 ? h : -1; }
@@ -52,7 +53,7 @@ export class Hollow {
   free(a, b, more = 0) {
     const A = this.F.in(a, q), x = A[0], y = A[1], z = A[2], B = this.F.in(b, w), dx = B[0] - x, dy = B[1] - y, dz = B[2] - z, L = Math.hypot(dx, dy, dz); if (L < 1e-3) return 1; let t = 0; const D = this.d;
     // for the eye: rock that comes near the way takes some of it off before it is in the way, so that no corner makes the eye jump. Always the same points of it, for the same reason
-    if (more > 0) { let c = 1; for (let k = 1; k <= 26 && c > 0; k++) { const f = k / 26, d = D(x + dx * f, y + dy * f, z + dz * f), s = clamp((d - more * 0.45) / (more * 1.1), 0, 1), b = f - 1 / 26; if (s < 1) c = Math.min(c, b + (1 - b) * s); } return c; }
+    if (more > 0) { let c = 1; for (let k = 1; k <= 26 && c > 0; k++) { const f = k / 26, X = x + dx * f, Y = y + dy * f, Z = z + dz * f; let d = D(X, Y, Z); if (this.big) { const o = this.big; d = Math.min(d, Math.max(Math.hypot(X - o.x, Z - o.z) - o.r + 0.35, Y - o.y1)); } const s = clamp((d - more * 0.45) / (more * 1.1), 0, 1), b = f - 1 / 26; if (s < 1) c = Math.min(c, b + (1 - b) * s); } return c; }
     for (let k = 0; k < 90 && t < L; k++) { const f = t / L, d = D(x + dx * f, y + dy * f, z + dz * f) - more; if (d < 0) return clamp((t + d) / L, 0, 1); t += Math.max(0.09, d * 0.8); } return 1;
   }
   sees(a, b) { return this.free(a, b, 0) >= 1; }

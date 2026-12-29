@@ -50,6 +50,8 @@ export class Mesher {
     if (this.bone) this.bone.push(this.curBone);
     this.count++;
   }
+  // takes out what was made between two counts: [[from, to], ..]
+  drop(L) { const keep = [], cut = (a, n) => { const o = []; for (const i of keep) for (let k = 0; k < n; k++) o.push(a[i * n + k]); return o; }; for (let i = 0; i < this.count; i++) if (!L.some(([a, b]) => i >= a && i < b)) keep.push(i); this.pos = cut(this.pos, 3); this.col = cut(this.col, 3); this.mat = cut(this.mat, 4); if (this.bone) this.bone = cut(this.bone, 1); this.count = keep.length; return this; }
   _c(o, u, v, p) { const c = o && o.color; return c ? (typeof c === 'function' ? c(u, v, p) || this.c : c) : this.c; }
   _m(o, u, v, p) { const m = o && o.mat; if (!m) return this.b; const x = typeof m === 'function' ? m(u, v, p) : m; return x ? { ...this.b, ...x } : this.b; }
   tri(a, b, c, o) {
@@ -97,22 +99,24 @@ export class Mesher {
       if (tw) { const c = Math.cos(tw), s = Math.sin(tw), A2 = A.map((v, k) => v * c + B[k] * s); B = B.map((v, k) => v * c - A[k] * s); A = A2; }
       return S.map(([x, z]) => [p[0] + (A[0] * x + B[0] * z) * r, p[1] + (A[1] * x + B[1] * z) * r, p[2] + (A[2] * x + B[2] * z) * r]);
     });
-    // our S turns clockwise about T, so flip to face outward
-    this.grid(rows, { wrap: true, flip: true, ...o });
-    if (cap) { this._fan(rows[0], P[0], true, 0, o); this._fan(rows[n - 1], P[n - 1], false, 1, o); }
+    // our S turns clockwise about T, so flip to face outward; a section given the other way round is not flipped, or it would show its inside
+    let turn = 0; for (let i = 0; i < S.length; i++) { const a = S[i], b = S[(i + 1) % S.length]; turn += a[0] * b[1] - b[0] * a[1]; } const flip = turn <= 0;
+    this.grid(rows, { wrap: true, flip, ...o });
+    if (cap) { this._fan(rows[0], P[0], flip, 0, o); this._fan(rows[n - 1], P[n - 1], !flip, 1, o); }
     return this;
   }
   _fan(ring, c, flip, v, o) {
     for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; for (const p of flip ? [c, a, b] : [c, b, a]) this._vert(p, this._c(o, 0.5, v, p), this._m(o, 0.5, v, p)); }
   }
-  // boxes centred on x and z, standing on y = 0 unless centre is set. bevel: cut corners
-  box(w, h, d, { y = 0, bevel = 0, center = false, ...o } = {}) {
+  // boxes centred on x and z, standing on y = 0 unless centre is set. bevel: cut corners; edge: a colour of their own for these, as where paint has worn off
+  box(w, h, d, { y = 0, bevel = 0, center = false, edge = null, ...o } = {}) {
     const x = w / 2, z = d / 2, y0 = center ? -h / 2 + y : y, y1 = y0 + h, b = Math.min(bevel, x, z, h / 2);
     if (b > 0) {
       const ring = (yy, k) => [[x - k, z], [x, z - k], [x, -z + k], [x - k, -z], [-x + k, -z], [-x, -z + k], [-x, z - k], [-x + k, z]].map(([a, c]) => [a, yy, c]);
       const inset = (yy) => [[x - b, z - b], [x - b, z - b], [x - b, -z + b], [x - b, -z + b], [-x + b, -z + b], [-x + b, -z + b], [-x + b, z - b], [-x + b, z - b]].map(([a, c]) => [a, yy, c]);
       const rows = [inset(y0), ring(y0 + b, b), ring(y1 - b, b), inset(y1)];
-      this.grid(rows, { wrap: true, ...o });
+      if (edge) { const e = { ...o, color: edge }; for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const j = (i + 1) % 8, k = r === 1 && i & 1 ? o : e; if (r === 0 && !(i & 1)) this.tri(rows[0][i], rows[1][j], rows[1][i], k); else if (r === 2 && !(i & 1)) this.tri(rows[2][i], rows[2][j], rows[3][i], k); else this.quad(rows[r][i], rows[r][j], rows[r + 1][j], rows[r + 1][i], k); } }
+      else this.grid(rows, { wrap: true, ...o });
       const cap = (yy, up) => { const q = [[x - b, yy, z - b], [x - b, yy, -z + b], [-x + b, yy, -z + b], [-x + b, yy, z - b]]; up ? this.quad(...q, o) : this.quad(q[3], q[2], q[1], q[0], o); };
       cap(y1, true); cap(y0, false);
       return this;

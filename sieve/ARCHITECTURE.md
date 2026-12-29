@@ -202,6 +202,18 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `invite` `dismiss` `say` | `{ token }`; `say` `{ token, lines }` a companion speaks |
 | `ui-open` `ui-close` `ui-move` `ui-pick` `notice` | the interface; `notice` `{ text }` |
 
+## The interface in the two looks
+
+One interface, two ways of drawing it. In the pixel look (`Settings, Picture, Style: pixels`) every picture is set pixel by pixel in a `Pix`
+(`src/ui/pix.js`) and grown by whole steps. In the drawn look `FINE.on` is true and nothing may be seen as pixels:
+
+- A sign is lines and curves: `shape(P, name, ...)` in `src/ui/strokes.js`, one path for each in a square of 24.
+- A thing is a picture of its own 3D body: `artIcon(item)`, `piecePix(item, n)`, `toolPix(id, gear, n)` in `src/ui/art.js`, taken by `src/gfx/portrait.js`.
+- A field that is worked out point by point (a planet's disc, the flower) is worked out finer: `finer(w, h)`. Its `s` says how many of its points one interface pixel has.
+- Everything else goes in with `P.vec((g) => ...)`, a 2d context that counts in interface pixels.
+- Pixels are never smoothed, filtered or scaled up to look like more. What is cached for one look is dropped with `FINE.look(f)`.
+- The Seeker pictures in Seeker Net are what they are on the chain: their own pixels in both looks.
+
 ## The ship on the ground, its engines, the music
 
 - `ship/ramp.js`: `wayDown(ground)` finds where the ramp meets the ground (at most 43 degrees, five sliding parts); `ship.standOn(ground|null)` sets ramp and legs once per landing. `floorAt` walks on the same line. Test: `dev/ramp.test.mjs`.

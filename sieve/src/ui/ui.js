@@ -17,8 +17,9 @@ import { Tally } from './tally.js';
 import { Touch } from './touch.js';
 import { loadSettings, saveSettings } from './settings.js';
 import { useWords } from './text.js';
-import { Pix } from './pix.js';
+import { Pix, FINE, css } from './pix.js';
 import { itemIcon } from './icons.js';
+import { artIcon } from './art.js';
 import { Boot } from './boot.js';
 import { Satchel } from './satchel.js';
 import { You } from './you.js';
@@ -52,10 +53,11 @@ export class UI {
     addEventListener('touchstart', () => { if (!this.touchscreen) { this.touchscreen = true; this.resize(); } }, { passive: true, once: true });
     const tick = () => { if (this.win && performance.now() - (this._at || 0) > 90) { const n = performance.now(), dt = Math.min(0.05, (n - (this._own || n)) / 1000); this._own = n; this.update(dt, this.t + dt, true); } requestAnimationFrame(tick); }; requestAnimationFrame(tick);          // before the game runs, a window keeps its own time
     this.resize(); document.fonts?.ready?.then(() => this.resize(true));
-    Promise.all(["30px 'Tektur Pixel 30'", "10px 'Seeker Pixel'"].map((f) => document.fonts?.load(f))).then(() => { this.fonts = true; this.resize(true); }).catch(() => {});
   }
+  // the letters of the look one has chosen
+  _letters() { const L = FINE.on ? ["20px 'Chakra Petch'"] : ["30px 'Tektur Pixel 30'", "10px 'Seeker Pixel'"]; Promise.all(L.map((f) => document.fonts?.load(f))).then(() => { this.fonts = true; this.resize(true); }).catch(() => {}); }
   get busy() { return !!this.win || !!this.tally?.holds; }
-  icon(item) { let c = null; try { c = this.iconOf?.(item); } catch { c = null; } if (!c) return itemIcon(item); const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); o.className = 'px'; o.style.width = `calc(var(--u) * ${o.width})`; o.style.height = `calc(var(--u) * ${o.height})`; return o; }
+  icon(item) { let c = null; try { c = this.iconOf?.(item); } catch { c = null; } if (!c) return artIcon(item) || itemIcon(item); const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); o.className = 'px'; o.style.width = `calc(var(--u) * ${o.width})`; o.style.height = `calc(var(--u) * ${o.height})`; return o; }
   headOf(token) { return headOf(this, token); }
   source(name, f) { this.sources[name] = f; return this; }
 
@@ -67,7 +69,7 @@ export class UI {
     const least = Math.ceil(1.3 * dpr), more = this.settings.textSize || 0; let k = Math.max(1, least, Math.round(given * dpr)); if (more) k = Math.max(k + more, Math.round(k * (1 + more * 0.3)));
     const tall = h > w * 1.05, W1 = tall ? 270 : 500, H1 = tall ? 560 : 280; while (k > Math.ceil(dpr) && (w * dpr / k < W1 || h * dpr / k < H1)) k--;      // never so large that a window no longer fits
     const u = k / dpr, W = Math.floor(w / u), H = Math.floor(h / u); if (!force && u === this.u && W === this.W && H === this.H && this.touchscreen === this._ts) return;
-    this.u = u; this.W = W; this.H = H; this._ts = this.touchscreen; doc.style.setProperty('--u', `${u}px`); doc.style.fontSize = `${u * 10}px`;
+    this.u = u; this.W = W; this.H = H; this._ts = this.touchscreen; const fine = this.settings.look !== 'pixels', other = fine !== this.fine; this.fine = FINE.on = fine; FINE.k = Math.max(1, Math.round(k)); FINE.v++; doc.classList.toggle('fine', fine); if (other) { this._letters(); for (const f of FINE.looks) f(); } doc.style.setProperty('--u', `${u}px`); doc.style.fontSize = `${u * 10}px`;
     this.root.style.width = `${W * u}px`; this.root.style.height = `${H * u}px`; this.left = Math.floor((w - W * u) / 2 * dpr) / dpr; this.root.style.left = `${this.left}px`;
     this.tall = H > W * 1.05; const c = this.root.classList; c.toggle('tall', this.tall); c.toggle('low', !this.tall && H < 330); c.toggle('slim', !this.tall && W < 620); c.toggle('thin', !this.tall && W < 560); c.toggle('glass', this.touchscreen); c.toggle('calm', this.calm);
     this.root.style.setProperty('--pad', `${Math.max(0, Math.floor((W - 700) / 2)) / 10}rem`);          // on a very wide screen a window keeps together
@@ -75,7 +77,7 @@ export class UI {
   }
   get calm() { return !!this.settings.calm || !!(this._rm ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') || {}).matches; }
   _cursor() {                                                   // a small pale pointer of the same pixels
-    const P = new Pix(9, 13), A = ['x........', 'xx.......', 'xox......', 'xoox.....', 'xooox....', 'xoooox...', 'xooooox..', 'xoooooox.', 'xoooxxxxx', 'xooxx....', 'xox......', 'xx.......', 'x........']; P.ascii(A, { x: [7, 8, 12], o: [226, 230, 224] });
+    const P = new Pix(9, 13), A = ['x........', 'xx.......', 'xox......', 'xoox.....', 'xooox....', 'xoooox...', 'xooooox..', 'xoooooox.', 'xoooxxxxx', 'xooxx....', 'xox......', 'xx.......', 'x........']; if (FINE.on) P.vec((g) => { g.lineJoin = 'round'; g.beginPath(); for (const [x, y] of [[0.8, 0.9], [0.8, 11.3], [3.3, 8.8], [8, 8.4]]) g.lineTo(x, y); g.closePath(); g.fillStyle = css([226, 230, 224]); g.fill(); g.lineWidth = 0.9; g.strokeStyle = css([7, 8, 12]); g.stroke(); }); else P.ascii(A, { x: [7, 8, 12], o: [226, 230, 224] });
     const dpr = globalThis.devicePixelRatio || 1, k = Math.min(9, Math.round(this.u * dpr)), s = P.into(document.createElement('canvas')), c = document.createElement('canvas'); c.width = 9 * k; c.height = 13 * k; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s, 0, 0, c.width, c.height);
     const url = c.toDataURL(); this.root.style.setProperty('--arrow', `image-set(url("${url}") ${dpr}x) 0 0, auto`);
   }
@@ -98,7 +100,7 @@ export class UI {
   back() { if (!this.win || this.win.back?.()) return; if (this.win.stay) return; this.close(); }
   turn(name) { this.bus.emit('ui-move', {}); this.open(name); }                     // a page of the book
   pick() { this.bus.emit('ui-pick', {}); }
-  change(k, v) { this.settings[k] = v; saveSettings(this.settings); if (k === 'world') { this.settings.voices = v; this.bus.emit('setting', { key: 'voices', value: v }); } if (k === 'textSize' || k === 'lines' || k === 'calm') this._later = 2; this.bus.emit('setting', { key: k, value: v }); }
+  change(k, v) { this.settings[k] = v; saveSettings(this.settings); if (k === 'world') { this.settings.voices = v; this.bus.emit('setting', { key: 'voices', value: v }); } if (k === 'textSize' || k === 'lines' || k === 'calm' || k === 'look') this._later = 2; this.bus.emit('setting', { key: k, value: v }); }
 
   _down(e) {
     if (this.win) { const r = this.nav.down(e); if (r === 'type') { e.stopImmediatePropagation(); return; } if (r) { e.preventDefault(); e.stopImmediatePropagation(); } return; }

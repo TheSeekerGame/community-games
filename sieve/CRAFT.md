@@ -16,8 +16,8 @@ tools open what could not be taken before; everything shown, not told; it all lo
   A creature close by is scanned with the same key as everything else (hold E, keep it in view): then it is known, and may bring a new shape to the analyser.
 - **The analyser** stands by the ship's door. Shapes made of light, turning. Each has places: filled ones in the colour of the matter you have, empty ones
   dark with the sign of what they want (hard, light, springy, live, clear) and how much. What it is made of decides what it can do, and how it looks.
-- **The sign**: small, at the foot of the screen: the shape nearest to being made, its places filling up as you gather. When it is whole it glows,
-  and a small ship beside it says: aboard.
+- **No sign on the screen.** The sign of the nearest shape, once always in the lower right corner, is gone (the user, 2026-12-29: too large, and it confused). The goals say what to build;
+  what can be built or improved now is one line on the page of what one brought home, in the ship (`d.next`, `game/trip.js`).
 - **Said plainly.** (Changed 2026-12-23, after a playtest: signs alone were not understood.) The machine is called the Workshop and has three pages, Tools, Vehicles
   and Ship. Every thing says in one line what it is for, every number has a name, a value now and after, and the signs of what raises it; every place says what it
   wants and where that usually comes from. All those words are in `src/craft/uses.js`, and `dev/bench.test.mjs` checks that each number shown can really be raised that way.
@@ -101,7 +101,6 @@ new CutView({ stage, bus, planet, body }) .setTool(gear) .show(bool) .beam({ fro
 ```
 ui.open('bench', { craft, items, model: toolGeometry, onMake(plan, picks), onClose })       shapes() is what it shows
 drawProp(P, prop, x, y, c)   propMark(prop, size)   drawPlan(P, plan, x, y, size, slots)     the five signs and the outline of each plan
-hud: plan: null | { plan, slots:[{ needs, have, n, tint }], ready, a:0..1 }      the sign at the foot of the screen
      mark: null | { x, y, band, tool, k:0..1|null, dull: bool }      on the thing you look at: its lines, how many your tool has, how far it is cut
      found: [{ x, y, a, kind, band, tool, tint }]                    marks after a scan
 new Analyser({ ship, bus }) .set({ plan, ready, fresh }) .update(dt, t)      stands by the door: a shape of light turns over it, see `model`

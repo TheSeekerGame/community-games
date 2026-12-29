@@ -57,7 +57,7 @@ Health 100, back by itself after 6 s without a hit. Blows 10, 12, 22. Beasts: sm
 
 - A beast comes apart a moment after the last blow (`BREAKS` in `beasts/beast.js`, event `fight-shatter`). `src/fight/remains.js` cuts its skin into 2 to 18 pieces, once for each kind; they fall, and then lie as one still mesh with one cheap material (`huskMat`). Nothing runs for it. Records `{ s, p, f, k, r }` are kept with the world (`memory.remains`, the last 90), meshes only within 190 m (56 at most), and they are laid out again exactly the same.
 - `src/fight/loot.js`: what it leaves leaps out as a small body of its own, lies a second and flies to the hand. The bodies are `src/craft/pieces.js` (`pieceOf(item)`), the same ones as in the list and the summaries, drawn over the finished picture by `src/gfx/showcase.js`.
-- `src/ui/feed.js`: the list at the right, for everything gathered (`face.gain(item, n)`), new weapons too.
+- `src/ui/feed.js`: the list in the lower right corner (on a phone higher, above the buttons), for everything gathered (`face.gain(item, n)`), new weapons too. The count goes up piece by piece while they fly in.
 
 ## Hands and the bar (2026-12-28, after the user's first play)
 

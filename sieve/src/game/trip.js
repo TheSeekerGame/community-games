@@ -4,6 +4,7 @@
 //   new Trip(game, kept, pack)      pack: what older saves kept with the fight      update(dt) every frame      save() -> what is kept      home: is one safe now?
 //   carried() -> [{ item, n, fresh }] what would be at stake now, the newest first      lose() -> [{ item, n, left }] half of it, gone      fell(rows, wake) tells it, and wakes one when it has been read
 //   hold(on, dt) -> true when one has just been taken home      homeward(h) starts the way back at once, to something one has built (h) or to the ship (null)      cut() a hit breaks it off      way { k 0..1, cut 0..1 } for the screen
+import { PLANS } from '../craft/plans.js';
 
 export const SAFE = new Set(['water', 'brew', 'note', 'echo', 'specimen']), HOME = 2.4, LONG = 60;      // kinds that are never lost; how many seconds the way back takes; from how many seconds out on coming home is worth a summary
 const keyOf = (it) => `${it.kind} ${it.species ?? it.seed}`, CYAN = [0.55, 0.9, 1];
@@ -39,7 +40,7 @@ export class Trip {
   update(dt) {
     const g = this.g, F = g.fight, T = g.ui?.tally; this.off = Math.max(0, this.off - dt / 1.1); if (this.fall) { const I = g.input; if (T && !T.on) { const f = this.fall; this.fall = null; f(); } else if (T && (I.raw('use') || I.raw('jump') || I.raw('esc') || I.raw('strike') || I.raw('back'))) T.next(); return; }
     if (T?.on && g.input.idle < 0.05 && ['use', 'jump', 'ring', 'strike', 'esc'].some((a) => g.input.raw(a))) T.next();
-    const home = g.mode !== 'foot' || g.walker.inside || !!g.housed; if (F?.lostT) return; if (!home) { if (this.home || !this.pack) this._anew(); this.t += dt; if (!this.told && !F?.armed && (this.look = (this.look || 0) - dt) < 0) { this.look = 2; if (this.risk > 9) { this.told = true; g.face?.hint('carry'); } } } else if (this.home === false) { const rows = this.carried(), won = this.won; if (rows.length || won.length) { const d = { kind: 'home', rows, won, t: this.t, kills: this.kills, where: g.housed ? 'base' : 'ship' }; g.bus.emit('trip-home', d); if (won.length || rows.length > 2 || this.t > LONG || rows.some((r) => r.fresh)) T?.show(d); else for (const r of rows) g.ui?.feed.put({ key: `safe ${keyOf(r.item)}`, item: r.item, name: r.item.name, n: r.n, sub: 'Saved', good: true }); } this._anew(); }
+    const home = g.mode !== 'foot' || g.walker.inside || !!g.housed; if (F?.lostT) return; if (!home) { if (this.home || !this.pack) this._anew(); this.t += dt; if (!this.told && !F?.armed && (this.look = (this.look || 0) - dt) < 0) { this.look = 2; if (this.risk > 9) { this.told = true; g.face?.hint('carry'); } } } else if (this.home === false) { const rows = this.carried(), won = this.won; if (rows.length || won.length) { const d = { kind: 'home', rows, won, t: this.t, kills: this.kills, where: g.housed ? 'base' : 'ship' }, n = g.housed ? null : g.work.goal?.(); if (n?.ready && n.better) d.next = `Workshop: ${PLANS[n.plan]?.name || n.plan} can be ${n.owned ? 'improved' : 'built'}`; g.bus.emit('trip-home', d); if (won.length || rows.length > 2 || this.t > LONG || rows.some((r) => r.fresh)) T?.show(d); else for (const r of rows) g.ui?.feed.put({ key: `safe ${keyOf(r.item)}`, item: r.item, name: r.item.name, n: r.n, sub: 'Saved', good: true }); } this._anew(); }
     this.home = home;
   }
 }

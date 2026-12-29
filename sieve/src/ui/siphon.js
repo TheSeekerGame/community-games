@@ -1,12 +1,12 @@
 // The still: a coffee siphon, drawn. What is chosen falls into the upper glass, floats there and
 // gives off its colour; what it makes gathers in the lower one, over a small flame.
-import { Pix, bayer, ramp, pick, srgb, canvas } from './pix.js';
+import { Pix, FINE, css, bayer, ramp, pick, srgb, canvas } from './pix.js';
 import { TINT } from '../essence/tones.js';
 import { blend, mix, hex } from '../core/color.js';
 import { clamp, damp } from '../core/math.js';
 import { hash2, unit } from '../core/hash.js';
 
-const W = 121, H = 188, CX = 56, G = [186, 204, 212], COFFEE = hex('#22120C');
+const TAU = Math.PI * 2, W = 121, H = 188, CX = 56, G = [186, 204, 212], COFFEE = hex('#22120C');
 export const colourOf = (chord) => blend(TINT, chord.map((v) => v * v + 0.0001));
 const upper = (y) => (y < 12 ? 0 : y < 66 ? 27 : y < 89 ? Math.max(4, 27 * Math.sqrt(Math.max(0, 1 - ((y - 66) / 24) ** 2))) : 0), lower = (y) => { const d = y - 132; return Math.abs(d) >= 33 ? 0 : Math.sqrt(1089 - d * d); };
 
@@ -26,6 +26,7 @@ export class Siphon {
   }
   draw() {
     const t = this.t, B = this.back.clear(), F = this.front.clear(), U = this.up2 = ramp(this.cu, { lo: 0.72 }), D = ramp(this.cd, { lo: 0.72, hi: 0.45 }), K = [[14, 16, 21], [27, 31, 37], [43, 49, 57], [79, 93, 115]], wave = (x) => (this.calm ? 0 : Math.sin(x * 0.42 + t * 7) * this.wob * 2.2);
+    if (FINE.on) { this._fine(B, F, U, D, K, wave); return this._lay(t); }
     for (let y = 16; y < 183; y++) for (let x = 100; x < 103; x++) B.set(x, y, x === 100 ? K[3] : K[1]); for (let x = 12; x < 108; x++) for (let y = 183; y < 187; y++) B.set(x, y, y === 183 ? K[3] : K[y < 185 ? 2 : 1]); for (let x = 68; x < 101; x++) for (let y = 92; y < 96; y++) B.set(x, y, K[y === 92 ? 3 : y < 95 ? 2 : 1]); B.oval(101, 15, 3, 3, (u, v) => (u + v < 0 ? K[3] : K[1]));
     for (let y = 12; y < 89; y++) { const h = upper(y); for (let x = Math.ceil(-h + 1); x < h - 1; x++) { const X = CX + x, s = this.surf + wave(x); if (y >= s) { const k = 0.6 - x / h * 0.16 - (y - s) * 0.006 + (y - s < 1 ? 0.34 : 0) + Math.sin(x * 0.2 + y * 0.13 + t * 0.7) * 0.05; B.set(X, y, pick(U, k, X, y), 0.8); } else B.set(X, y, G, 0.045); } }
     for (let y = 100; y < 165; y++) { const h = lower(y), lv = 126; for (let x = Math.ceil(-h + 1); x < h - 1; x++) { const X = CX + x, d = 1 - Math.hypot(x, y - 140) / 40; if (y >= lv) B.set(X, y, pick(D, 0.3 + d * 0.3 + (y === lv ? 0.35 : 0) + Math.max(0, (y - 150) / 40) * (0.85 + 0.15 * Math.sin(t * 9 + x)) + Math.sin(x * 0.16 - y * 0.11 + t * 0.6) * 0.07, X, y), 0.96); else B.set(X, y, G, 0.05); } }
@@ -37,8 +38,30 @@ export class Siphon {
     const dy = 101 + this.drip * this.drip * 26; if (dy < 126) { F.set(CX - 1, dy, D[3]); F.set(CX, dy, D[3]); F.set(CX - 1, dy + 1, D[4]); F.set(CX, dy + 1, D[2]); } else for (const s of [-1, 1]) F.set(CX + s * (3 + (this.drip - 0.97) * 160), 126, D[4], 0.6);
     for (let x = -8; x < 8; x++) for (let y = 177; y < 183; y++) B.set(CX + x, y, K[x < -5 ? 3 : x < 2 ? 2 : 1]); const f = this.calm ? 0 : Math.sin(t * 11) * 0.7 + Math.sin(t * 17.3) * 0.5; B.oval(CX + f * 0.4, 172.5, 2.8, 5.4 + f, (u, v) => (v > 0.45 ? [96, 132, 190] : Math.abs(u) < 0.45 && v > -0.4 ? [255, 236, 204] : [240, 158, 96])); for (let i = 0; i < 26; i++) { const a = unit(hash2(i, 9)) * 6.28, r = 7 + unit(hash2(i, 4)) * 12; F.set(CX + Math.cos(a) * r, 170 + Math.sin(a) * r * 0.5, [255, 184, 119], 0.16); }
     for (let i = 0; i < 14; i++) { const k = (unit(hash2(i, 1)) + t * 0.16 * (0.6 + unit(hash2(i, 2)))) % 1, x = CX + (unit(hash2(i, 3)) - 0.5) * 34 + Math.sin(k * 6 + i) * 3, y = this.surf - 3 - k * 42; if (!this.calm && (1 - k) * 0.6 > bayer(Math.floor(x), Math.floor(y))) F.set(x, y, [214, 222, 226], 0.3 * (1 - k)); }
-    const g = this.g; g.clearRect(0, 0, W, H); this.back.into(this.off); g.drawImage(this.off, 0, 0);
-    for (const q of this.things) { const dx = q.in && !this.calm ? Math.sin(t * 1.1 + q.ph) * 1.6 : 0; g.globalAlpha = q.gone ? Math.max(0, 1 - q.gone) : 1; const x = Math.round(q.x + dx - (q.icon.width - 24) / 2), y = Math.round(q.y + (q.in && !this.calm ? Math.sin(t * 1.4 + q.ph) * 1.2 : 0) - (q.icon.height - 24) / 2); g.drawImage(q.icon, x, y); g.globalAlpha = 1; if (q.in && !q.gone) { const s = Math.max(Math.round(this.surf), y), e = Math.min(88, y + q.icon.height); if (e > s) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(${srgb(this.cu)},0.26)`; g.fillRect(x, s, q.icon.width, e - s); g.globalCompositeOperation = 'source-over'; } } }
-    this.front.into(this.off); g.drawImage(this.off, 0, 0);
+    this._lay(t);
+  }
+  // the same in the drawn look: lines, light and round things
+  _fine(B, F, U, D, K, wave) {
+    const t = this.t, surf = this.surf, grad = (g, x0, y0, x1, y1, L) => { const q = g.createLinearGradient(x0, y0, x1, y1); for (const [k, c, a] of L) q.addColorStop(k, css(c, a ?? 1)); return q; }, vessel = (g, f, a, b, d) => { g.beginPath(); for (let y = a; y <= b; y += 0.5) g.lineTo(CX - Math.max(0, f(y) - d), y); for (let y = b; y >= a; y -= 0.5) g.lineTo(CX + Math.max(0, f(y) - d), y); g.closePath(); }, top = (y) => upper(Math.min(y, 88.9)), dot = (g, x, y, r, c, a) => { g.fillStyle = css(c, a); g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+    B.vec((g) => {
+      g.fillStyle = grad(g, 100, 0, 103, 0, [[0, K[3]], [1, K[1]]]); g.beginPath(); g.roundRect(100, 15, 3, 169, 1); g.fill(); g.fillStyle = grad(g, 0, 92, 0, 96, [[0, K[3]], [1, K[1]]]); g.beginPath(); g.roundRect(68, 92, 34, 4, 1); g.fill(); g.fillStyle = grad(g, 0, 183, 0, 187, [[0, K[3]], [1, K[1]]]); g.beginPath(); g.roundRect(12, 183, 96, 4, 1.4); g.fill(); const b = g.createRadialGradient(100.4, 14, 0.4, 101.5, 15, 3.4); b.addColorStop(0, css([150, 168, 188])); b.addColorStop(1, css(K[2])); g.fillStyle = b; g.beginPath(); g.arc(101.5, 15, 3.2, 0, TAU); g.fill();
+      for (const [f, a, e, lv, R, w] of [[top, 12, 88.9, surf, U, wave], [lower, 100, 164.9, 126, D, () => 0]]) {
+        g.save(); vessel(g, f, a, e, 1); g.fillStyle = css(G, 0.05); g.fill(); g.clip(); const q = grad(g, 0, lv, 0, e, [[0, R[3], 0.85], [0.35, R[2], 0.85], [1, R[1], 0.9]]), line = () => { for (let x = -34; x <= 34; x++) g.lineTo(CX + x, lv + w(x)); }; g.fillStyle = q; g.beginPath(); g.moveTo(CX - 34, e + 2); line(); g.lineTo(CX + 34, e + 2); g.fill(); g.strokeStyle = css(R[4], 0.75); g.lineWidth = 0.8; g.beginPath(); line(); g.stroke();
+        if (R === D) { const h = g.createRadialGradient(CX, 168, 2, CX, 166, 30); h.addColorStop(0, css([255, 196, 120], 0.34 + 0.05 * Math.sin(t * 9))); h.addColorStop(1, css([255, 196, 120], 0)); g.fillStyle = h; g.fillRect(CX - 34, 126, 68, 40); } g.restore();
+      }
+      for (const q of this.bits) dot(g, q.x, q.y, q.air ? 0.8 : 0.45 + 0.4 * unit(hash2(Math.floor(q.ph * 1000 || 0), 5)), q.c, q.air ? 0.9 : Math.min(0.9, q.life * 1.6));
+      g.fillStyle = grad(g, CX - 8, 0, CX + 8, 0, [[0, K[3]], [0.5, K[2]], [1, K[1]]]); g.beginPath(); g.roundRect(CX - 8, 177, 16, 6.5, 1.2); g.fill(); const f = this.calm ? 0 : Math.sin(t * 11) * 0.7 + Math.sin(t * 17.3) * 0.5, fire = (w, h, c) => { const x = CX + f * 0.4; g.fillStyle = c; g.beginPath(); g.moveTo(x + f * 0.5, 177.4 - h); g.bezierCurveTo(x + w * 0.4, 177.4 - h * 0.7, x + w, 177.4 - h * 0.45, x + w * 0.8, 177.4 - h * 0.18); g.quadraticCurveTo(x, 177.4 + h * 0.08, x - w * 0.8, 177.4 - h * 0.18); g.bezierCurveTo(x - w, 177.4 - h * 0.45, x - w * 0.4, 177.4 - h * 0.7, x + f * 0.5, 177.4 - h); g.fill(); }, h = 11 + f; const l = g.createRadialGradient(CX, 171, 1, CX, 171, 20); l.addColorStop(0, css([255, 184, 119], 0.34)); l.addColorStop(1, css([255, 184, 119], 0)); g.fillStyle = l; g.fillRect(CX - 20, 151, 40, 32); fire(3.6, h, grad(g, 0, 177.4 - h, 0, 178, [[0, [240, 158, 96]], [0.7, [236, 140, 84]], [1, [96, 132, 190]]])); fire(1.8, h * 0.62, css([255, 236, 204]));
+    });
+    F.vec((g) => {
+      g.lineJoin = g.lineCap = 'round'; const side = (f, y0, y1, s, d, w, a, c = G) => { g.lineWidth = w; g.strokeStyle = css(c, a); g.beginPath(); for (let y = y0; y <= y1; y += 0.5) { const h = f(y) - d; if (h > 0) g.lineTo(CX + s * h, y); } g.stroke(); }; for (const [f, a, b] of [[top, 12, 88.9], [lower, 100, 164.9]]) { side(f, a, b, -1, 0.5, 1, 0.8); side(f, a, b, 1, 0.5, 1, 0.5); side(f, a + 3, b - 9, -1, 4.6, 1.2, 0.26, [250, 252, 253]); side(f, a + 3, b - 9, 1, 4.6, 0.8, 0.14); } g.lineWidth = 1; g.strokeStyle = css(G, 0.65); g.beginPath(); g.arc(CX, 132, 32.5, TAU * 0.25 - 0.3, TAU * 0.25 + 0.3); g.stroke();
+      g.fillStyle = grad(g, CX - 5, 0, CX + 5, 0, [[0, K[3]], [0.45, K[2]], [1, K[0]]]); g.beginPath(); g.roundRect(CX - 5, 89, 10, 12, 1); g.fill(); g.strokeStyle = css(G, 0.8); g.lineWidth = 1.1; g.beginPath(); g.moveTo(CX - 29, 11.6); g.lineTo(CX + 29, 11.6); g.stroke(); g.lineWidth = 0.6; for (const [x, a] of [[-1.5, 0.4], [1.5, 0.24]]) { g.strokeStyle = css(G, a); g.beginPath(); g.moveTo(CX + x, 101); g.lineTo(CX + x, 156); g.stroke(); } g.lineWidth = 1.1; g.strokeStyle = css([250, 252, 253], 0.55); g.beginPath(); g.arc(CX, 132, 27, 3.4, 4.35); g.stroke();
+      const dy = 101 + this.drip * this.drip * 26; if (dy < 126) { g.fillStyle = css(D[4]); g.beginPath(); g.moveTo(CX, dy - 1.8); g.quadraticCurveTo(CX + 1.5, dy + 0.6, CX, dy + 1.6); g.quadraticCurveTo(CX - 1.5, dy + 0.6, CX, dy - 1.8); g.fill(); } else { g.strokeStyle = css(D[4], 0.6); g.lineWidth = 0.6; g.beginPath(); g.ellipse(CX, 126, 3 + (this.drip - 0.97) * 160, 0.8, 0, 0, TAU); g.stroke(); }
+      if (!this.calm) for (let i = 0; i < 14; i++) { const k = (unit(hash2(i, 1)) + t * 0.16 * (0.6 + unit(hash2(i, 2)))) % 1; dot(g, CX + (unit(hash2(i, 3)) - 0.5) * 34 + Math.sin(k * 6 + i) * 3, surf - 3 - k * 42, 0.8 + k * 1.4, [214, 222, 226], 0.16 * (1 - k)); }
+    });
+  }
+  _lay(t) {
+    const g = this.g, z = FINE.on ? FINE.k : 1, w = Math.round(W * z), one = FINE.on ? (v) => v : Math.round; if (this.cv.width !== w) { this.cv.width = w; this.cv.height = Math.round(H * z); this.cv.classList.toggle('smooth', FINE.on); } g.setTransform(z, 0, 0, z, 0, 0); g.imageSmoothingEnabled = FINE.on; g.clearRect(0, 0, W, H); const lay = (P) => { if (FINE.on) P.paint(g); else { P.into(this.off); g.drawImage(this.off, 0, 0); } }; lay(this.back);
+    for (const q of this.things) { const dx = q.in && !this.calm ? Math.sin(t * 1.1 + q.ph) * 1.6 : 0; g.globalAlpha = q.gone ? Math.max(0, 1 - q.gone) : 1; const [iw, ih] = q.icon._u || [q.icon.width, q.icon.height], x = one(q.x + dx - (iw - 24) / 2), y = one(q.y + (q.in && !this.calm ? Math.sin(t * 1.4 + q.ph) * 1.2 : 0) - (ih - 24) / 2); g.drawImage(q.icon, x, y, iw, ih); g.globalAlpha = 1; if (q.in && !q.gone) { const s = Math.max(Math.round(this.surf), y), e = Math.min(88, y + ih); if (e > s) { g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(${srgb(this.cu)},0.26)`; g.fillRect(x, s, iw, e - s); g.globalCompositeOperation = 'source-over'; } } }
+    lay(this.front);
   }
 }

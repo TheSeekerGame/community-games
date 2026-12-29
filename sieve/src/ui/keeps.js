@@ -3,10 +3,11 @@
 import { el } from './dom.js';
 import { heading, footing, pages } from './frame.js';
 import { Pix, canvas } from './pix.js';
+import { piecePix } from './art.js';
 import { cap } from './text.js';
 import { SETS, KEEPSAKES } from '../craft/finds.js';
 
-export function keepIcon(k, on = true, big = 2) { const c = canvas(9 * big + 2), P = new Pix(9 * big + 2); k.rows.forEach((r, y) => [...r].forEach((q, x) => { if (q === '#') for (let i = 0; i < big; i++) for (let j = 0; j < big; j++) P.set(1 + x * big + i, 1 + y * big + j, on ? (y + x) % 5 < 2 ? [255, 206, 150] : [232, 164, 98] : [52, 56, 64]); })); P.into(c); return c; }
+export function keepIcon(k, on = true, big = 2) { const c = canvas(9 * big + 2), P = new Pix(9 * big + 2), ink = (x, y) => (on ? (y + x) % 5 < 2 ? [255, 206, 150] : [232, 164, 98] : [52, 56, 64]); const Q = piecePix({ kind: 'keepsake', seed: 1, name: k.id, form: k.form, tint: on ? [0.62, 0.36, 0.14] : [0.07, 0.08, 0.1] }, 9 * big + 2, on ? null : { dull: 0.7 }); if (Q) return Q.canvas(); k.rows.forEach((r, y) => [...r].forEach((q, x) => { if (q === '#') for (let i = 0; i < big; i++) for (let j = 0; j < big; j++) P.set(1 + x * big + i, 1 + y * big + j, ink(x, y)); })); P.into(c); return c; }
 export class Keeps {
   constructor(ui, d) {
     this.ui = ui; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Keepsakes'); heading(ui, r, 'keeps'); this.page = pages(ui, 'keeps'); const body = el('div', 'body keeps', r);

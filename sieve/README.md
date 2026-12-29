@@ -89,7 +89,7 @@ Code: MIT OR Apache-2.0, at your option. SEEKER NET art from
 [TheSeekerGame/collections](https://github.com/TheSeekerGame/collections) (MIT OR Apache-2.0); parts
 of the companions, chain reader, wallet and reverb adapted from Low Pass and Soundings
 ([community-games](https://github.com/TheSeekerGame/community-games), MIT OR Apache-2.0). three.js: MIT. noble-secp256k1 (signatures of the guilds' messages): MIT. The drawn look is brought up to the screen after AMD FidelityFX Super Resolution 1.0: MIT.
-Tektur: SIL OFL 1.1. Notices are in `licenses/`.
+Tektur, Chakra Petch: SIL OFL 1.1. Notices are in `licenses/`.
 
 > Includes or adapts assets from The Seeker by The Seeker contributors, licensed CC BY 4.0:
 > https://creativecommons.org/licenses/by/4.0/ . Original project:

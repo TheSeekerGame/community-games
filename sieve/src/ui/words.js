@@ -43,5 +43,5 @@ export const CREDITS = [
   { title: 'The Sieve', lines: ['Set in the universe of The Seeker.', 'A community work. Not an official release of the project.'] },
   { title: 'The Seeker', lines: ['Includes or adapts assets from The Seeker by The Seeker contributors, licensed CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ . Original project: https://github.com/TheSeekerGame/the-seeker . Changes were made where applicable.'] },
   { title: 'SEEKER NET', lines: ['The 2,222 seekers, from TheSeekerGame/collections, MIT OR Apache-2.0.'] },
-  { title: 'Made with', lines: ['three.js, MIT.', 'Tektur, SIL Open Font License 1.1.'] },
+  { title: 'Made with', lines: ['three.js, MIT.', 'Tektur and Chakra Petch, SIL Open Font License 1.1.'] },
 ];

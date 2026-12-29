@@ -2,14 +2,17 @@
 // who holds them, today's load. ui.open('guild', game.guild.page()), the source asks for it again.
 import { el, clear, button, holdButton, key } from './dom.js';
 import { heading, footing, pages } from './frame.js';
-import { Pix, canvas, srgb } from './pix.js';
+import { Pix, FINE, css, srgb } from './pix.js';
 import { cap, nameOfItem, span } from './text.js';
 import { WHO, GUILD, TINTS, SIGNS, LOAD, MOST, guildName, whoName, tint } from '../guild/rules.js';
 import { signRows } from '../guild/sign.js';
 import { word } from '../craft/matter.js';
 
 const any = (n) => Math.floor(Math.random() * n);
-export function signIcon(n, lin, k = 2) { const c = canvas(7 * k), P = new Pix(7 * k), q = srgb(lin || [0.4, 0.42, 0.46]); signRows(n || 0).forEach((r, y) => r.forEach((v, x) => { if (v) for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) P.set(x * k + i, y * k + j, q); })); P.into(c); return c; }
+export function signIcon(n, lin, k = 2) {
+  const P = new Pix(7), q = srgb(lin || [0.4, 0.42, 0.46]), R = signRows(n || 0); if (!FINE.on) { R.forEach((r, y) => r.forEach((v, x) => { if (v) P.set(x, y, q); })); return P.big(k).canvas(); }
+  return P.vec((g) => { g.strokeStyle = css(q); g.lineWidth = 0.62; g.lineCap = g.lineJoin = 'round'; g.beginPath(); R.forEach((r, y) => r.forEach((v, x) => { if (!v) return; const X = x + 0.5, Y = y + 0.5; let any = false; for (const [i, j] of [[1, 0], [0, 1], [1, 1], [-1, 1]]) if (R[y + j]?.[x + i] && (!i || !j || (!R[y][x + i] && !R[y + j]?.[x]))) { g.moveTo(X, Y); g.lineTo(X + i, Y + j); any = true; } if (!any) { g.moveTo(X, Y); g.lineTo(X, Y + 0.01); } })); g.stroke(); }).big(k).canvas();
+}
 
 export class GuildPage {
   constructor(ui, d, was) {

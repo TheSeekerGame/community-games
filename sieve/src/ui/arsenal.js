@@ -8,7 +8,7 @@ import { heading, footing, pages } from './frame.js';
 import { slotPix, gunName, gunPix } from './fight.js';
 import { shapePix, shapeIcon } from './shape-sign.js';
 import { Grid } from './grid.js';
-import { Pix, canvas } from './pix.js';
+import { Pix, FINE, css, canvas } from './pix.js';
 import { hideMark, elementMark, shotIcon, shotPix, mousePix } from './arms-signs.js';
 import { cap, nameOfItem } from './text.js';
 import { HIDES, OPPOSITE, against, blendOf } from '../fight/hides.js';
@@ -91,7 +91,7 @@ export class Arsenal {
   _show(s) {
     if (!s) return; const { d, ui } = this, [box, side] = this._tell(s), l = words({ ...s, element: ready(s, {}).element }).filter((x) => x.k !== 'mod').map((x) => x.t); el('p', 'adoes', box, `${l.join('. ')}.`);
     const c = el('div', 'acts arow puts', side); for (let i = 0; i < 2; i++) { const on = d.carried[i] === s, b = this._act(c, `set${i}`, null, () => { if (on) this.no('It is there already'); else this._to_(i); }, on ? 'on' : ''); this._key(b, i); el('span', '', b, ui.touchscreen ? (i ? 'second button' : 'first button') : d.pad ? (i ? 'left trigger' : 'right trigger') : i ? 'second shot' : 'right mouse'); }
-    el('div', 'vtitle', side, 'Upgrades'); const m = el('div', 'socks', side); for (let i = 0; i < 3; i++) { const q = s.mods?.[i], b = this._act(m, `mod${i}`, null, () => this.to({ k: 'mod', i, s }), 'sock'); const cv = canvas(11), P = new Pix(11); for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const e = !x || !y || x === 10 || y === 10; if (e) P.set(x, y, q ? [190, 198, 204] : [92, 100, 114]); else if (q && x > 1 && y > 1 && x < 9 && y < 9) P.set(x, y, tintOf(q)); } P.into(cv); b.append(cv); el('span', q ? '' : 'aside', b, q ? modWords(q) : 'Add a material'); }
+    el('div', 'vtitle', side, 'Upgrades'); const m = el('div', 'socks', side); for (let i = 0; i < 3; i++) { const q = s.mods?.[i], b = this._act(m, `mod${i}`, null, () => this.to({ k: 'mod', i, s }), 'sock'); const cv = canvas(11), P = new Pix(11); if (FINE.on) P.vec((g) => { g.beginPath(); g.roundRect(0.5, 0.5, 10, 10, 2.4); g.lineWidth = 0.8; g.strokeStyle = css(q ? [190, 198, 204] : [92, 100, 114]); g.stroke(); if (q) { g.beginPath(); g.roundRect(2.2, 2.2, 6.6, 6.6, 1.3); g.fillStyle = css(tintOf(q)); g.fill(); } }); else for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) { const e = !x || !y || x === 10 || y === 10; if (e) P.set(x, y, q ? [190, 198, 204] : [92, 100, 114]); else if (q && x > 1 && y > 1 && x < 9 && y < 9) P.set(x, y, tintOf(q)); } P.into(cv); b.append(cv); el('span', q ? '' : 'aside', b, q ? modWords(q) : 'Add a material'); }
     const a = el('div', 'acts arow', side), f = this._act(a, 'fuse', s.child ? 'already fused' : 'fuse with another', () => this.to({ k: 'fuse', s })); if (s.child || !d.shots.some((x) => canFuse(s, x))) f.disabled = true; const x = holdButton(a, 'act', 'hold to drop', 0.9, () => { this.k = 'grid'; d.onScrap?.(s); }, ui.bus); x._k = 'drop'; this.lack = el('p', 'lack', side);
   }
   // a material into one of the three sockets

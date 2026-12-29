@@ -8,7 +8,8 @@ import { Rng, hash3, unit } from '../core/hash.js';
 import { hex, mix, shift, scale, toLab } from '../core/color.js';
 import { markRows } from './glyph.js';
 import { upOf } from '../craft/refine.js';
-import { Pix, ramp, pick, bayer, srgb, size as sized } from './pix.js';
+import { shape, hasShape } from './strokes.js';
+import { Pix, ramp, pick, bayer, sift, srgb, finer, FINE, size as sized } from './pix.js';
 
 const TAU = Math.PI * 2, S = 24;
 export function coloursOf(it) {                                        // linear a, b, glow, bark for a thing, from what the game knows of it
@@ -94,10 +95,10 @@ function cup(P, liquid) {
 }
 // the same cup, near: 57 wide, 51 high from y0. The liquid is inside the rim; wob: how much it rocks
 export function bigCup(P, x0, y0, liquid, t = 0, wob = 0) {
-  const c = ramp(hex('#5E6970'), { lo: 0.75 }), cx = x0 + 24, top = y0 + 17; for (let a = -1.45; a < 1.5; a += 0.03) for (let r = 7.6; r < 10.6; r += 0.5) P.set(cx + 19 + Math.cos(a) * r, top + 13 + Math.sin(a) * r * 1.05, c[r < 8.4 ? 1 : r > 9.8 ? 3 : 2]);
-  for (let y = 0; y < 29; y++) { const w = 21 * Math.sqrt(Math.max(0, 1 - Math.pow(y / 31, 3.4))) - y * 0.12; for (let x = Math.ceil(-w); x < w; x++) P.set(cx + x, top + y, pick(c, 0.8 - (x + w) / (2 * w) * 0.62 - y * 0.006, x, y)); } for (let x = -11; x < 11; x++) for (let y = 29; y < 32; y++) P.set(cx + x, top + y, c[y > 30 ? 0 : 1]);
-  P.oval(cx, top, 21.5, 6.6, (u, v, x, y) => pick(c, 0.95 - v * 0.22 - u * 0.12, x, y)); P.oval(cx, top + 0.6, 18.8, 5, (u, v, x, y) => (v + u * wob * 0.12 < -0.62 ? c[1] : pick(liquid, 0.5 + v * 0.34 + 0.12 * Math.sin(u * 7 + t * 1.3 + v * 3), x, y)));
-  for (let i = 0; i < 3; i++) for (let y = 0; y < 15; y++) { const q = y / 15, x = cx - 9 + i * 9 + Math.sin(q * 5 + t * 1.5 + i * 2) * 2.2, a = (1 - q) * 0.5 * (0.6 + 0.4 * Math.sin(t * 0.9 + i)); if (a > bayer(i * 3, y + Math.floor(t * 6)) * 0.4) P.set(x, top - 5 - y, [214, 220, 222], a); }
+  const z = P.s, c = ramp(hex('#5E6970'), { lo: 0.75 }), cx = x0 + 24, top = y0 + 17, put = (x, y, q, a = 1) => { if (z === 1) P.set(x, y, q, a); else for (let j = 0; j < z; j++) for (let i = 0; i < z; i++) P.set(x * z + i, y * z + j, q, a); }, dish = (x, y, rx, ry, f) => P.oval(x * z, y * z, rx * z, ry * z, f); for (let a = -1.45; a < 1.5; a += 0.03 / z) for (let r = 7.6; r < 10.6; r += 0.5 / z) P.set((cx + 19 + Math.cos(a) * r) * z, (top + 13 + Math.sin(a) * r * 1.05) * z, z > 1 ? pick(c, 0.32 + (r - 7.6) / 7, 0, 0) : c[r < 8.4 ? 1 : r > 9.8 ? 3 : 2]);
+  for (let j = 0; j < 29 * z; j++) { const y = j / z, w = 21 * Math.sqrt(Math.max(0, 1 - Math.pow(y / 31, 3.4))) - y * 0.12; for (let i = Math.ceil(-w * z); i < w * z; i++) { const x = i / z; P.set(cx * z + i, top * z + j, pick(c, 0.8 - (x + w) / (2 * w) * 0.62 - y * 0.006, x, y)); } } for (let x = -11; x < 11; x++) for (let y = 29; y < 32; y++) put(cx + x, top + y, c[y > 30 ? 0 : 1]);
+  dish(cx, top, 21.5, 6.6, (u, v, x, y) => pick(c, 0.95 - v * 0.22 - u * 0.12, x, y)); dish(cx, top + 0.6, 18.8, 5, (u, v, x, y) => (v + u * wob * 0.12 < -0.62 ? c[1] : pick(liquid, 0.5 + v * 0.34 + 0.12 * Math.sin(u * 7 + t * 1.3 + v * 3), x, y)));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 15 * z; j++) { const y = j / z, q = y / 15, x = cx - 9 + i * 9 + Math.sin(q * 5 + t * 1.5 + i * 2) * 2.2, a = (1 - q) * 0.5 * (0.6 + 0.4 * Math.sin(t * 0.9 + i)); if (z > 1) for (let k = 0; k < z; k++) P.set(x * z + k, (top - 5 - y) * z, [214, 220, 222], a * 0.8); else if (FINE.on || a > bayer(i * 3, y + Math.floor(t * 6)) * 0.4) P.set(x, top - 5 - y, [214, 220, 222], a); }
 }
 // what was done to it, drawn over it, more of it each time: hard is plates, light is holes, springy a coil, electric glowing veins, clear lets the light through
 const DONE = { hard: [200, 212, 232], light: [245, 238, 216], springy: [140, 220, 170], live: [255, 236, 170], clear: [150, 226, 240] }, WAVE = [0, 1, 2, 1, 0, -1, -2, -1], ORDER = ['clear', 'light', 'hard', 'springy', 'live'];
@@ -113,7 +114,7 @@ function upgraded(P, up) {
     if (up.live) for (let k = 0; k < up.live; k++) { const f = (q) => Math.round(y0 + w * (k + 1) / (up.live + 1) + WAVE[(q + k * 3) % 8]), a = f(x), c = f(x + 1); if (y === a || (x % 2 && y >= Math.min(a, c) && y <= Math.max(a, c))) ink(o, 'live'); }
   }
 }
-const cache = new Map();
+const cache = new Map(); FINE.look(() => { cache.clear(); discs.clear(); });
 export function itemPix(it) {
   const up = upOf(it), seed = it.root ?? it.seed, key = `${it.kind}|${seed}|${up ? `${it.tint}|${ORDER.map((k) => up[k] || 0)}` : ''}`; let P = cache.get(key);
   if (!P) { P = new Pix(S); (it.find && /pearl$/.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (up) upgraded(P, up); if (cache.size > 600) cache.clear(); cache.set(key, P); }
@@ -140,22 +141,22 @@ const ASKS = {
   made: ['.#...#...', '##..##...', '##..##...', '.........', '#######..', '########.', '#######.#', '########.', '.#####...'], grow: ['..#...#..', '.###.###.', '..##.##..', '....#....', '....#....', '#########', '.#######.', '.#######.', '..#####..'],
   fish: ['.........', '..####..#', '.######.#', '#.######.', '########.', '.######.#', '..####..#', '.........', '.........'], sit: ['.........', '#.......#', '#########', '#.......#', '#########', '#########', '.#.....#.', '.#.....#.', '.#.....#.'],
 };
-export function drawAsk(P, lamp, x, y, c, a = 1) { const rows = ASKS[lamp.kind] || markRows(lamp.tone ?? 0); for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (rows[j][i] !== '.') P.set(x + i, y + j, c, a); }
+export function drawAsk(P, lamp, x, y, c, a = 1) { if (FINE.on) return shape(P, hasShape(`ask-${lamp.kind}`) ? `ask-${lamp.kind}` : `n${lamp.tone ?? 0}`, x, y, 9, c, { a }); const rows = ASKS[lamp.kind] || markRows(lamp.tone ?? 0); for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (rows[j][i] !== '.') P.set(x + i, y + j, c, a); }
 
 // ---- a world as a small painted disc, from its genome
 const lat = (x, y, z, s) => unit(hash3((x * 73856093) ^ (y * 19349663), z, s));
 function noise(x, y, z, s) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z); let r = 0; for (let i = 0; i < 8; i++) r += lat(X + (i & 1), Y + (i >> 1 & 1), Z + (i >> 2), s) * (i & 1 ? u : 1 - u) * (i & 2 ? v : 1 - v) * (i & 4 ? w : 1 - w); return r; }
 const fbm = (x, y, z, s, o = 3) => { let a = 0, k = 0.5, m = 0; for (let i = 0; i < o; i++) { a += noise(x, y, z, s + i) * k; m += k; x *= 2.1; y *= 2.1; z *= 2.1; k *= 0.55; } return a / m; };
 const discs = new Map();
-export function worldDisc(w, size = 48) {
-  const key = `${w.seed}|${size}`; if (discs.has(key)) return sized(discs.get(key).into(document.createElement('canvas')));
-  const P = new Pix(size), c = size / 2, R = w.rings ? size * 0.3 : size * 0.44, p = w.pal, big = size >= 40, sea = w.land.sea !== null ? 0.36 + 0.24 * w.wet : 0, sky = w.air.density ? p.sky : null, L = [-0.52, -0.6, 0.61];
+export function worldDisc(w, of = 48) {
+  const key = `${w.seed}|${of}`; if (discs.has(key)) return sized(discs.get(key).into(document.createElement('canvas')));
+  const P = finer(of, of, 3), size = P.w, c = size / 2, R = w.rings ? size * 0.3 : size * 0.44, p = w.pal, big = of >= 40, sea = w.land.sea !== null ? 0.36 + 0.24 * w.wet : 0, sky = w.air.density ? p.sky : null, L = [-0.52, -0.6, 0.61];
   const G0 = ramp(p.g0, { lo: 0.85 }), G1 = ramp(p.g1, { lo: 0.85 }), F0 = ramp(p.f0, { lo: 0.85 }), W = ramp(p.water, { lo: 0.9 }), Q = ramp(p.rock, { lo: 0.85 }), SN = ramp(p.snow, { lo: 0.96 }), CL = ramp(mix(p.fog, [1, 1, 1], 0.45), { lo: 0.95 }), AC = srgb(p.accent), fine = big ? 1.75 : 1.5;
   const ringAt = (front) => { if (!w.rings) return; const rc = ramp(w.rings.tint); for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const u = x + 0.5 - c, v = y + 0.5 - c, uu = u * 0.94 + v * 0.34, vv = (-u * 0.34 + v * 0.94) / 0.3, d = Math.hypot(uu, vv) / R; if (d < 1.28 || d > 1.62 || (vv > 0) !== front) continue; if (Math.abs(d - 1.44) < 0.03) continue; const dark = !front && uu > 0 && uu < R; P.set(x, y, pick(rc, (dark ? 0.1 : 0.62) - (d - 1.28) * 0.5, x, y), 0.9); } };
   ringAt(false);
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     const u = (x + 0.5 - c) / R, v = (y + 0.5 - c) / R, d2 = u * u + v * v;
-    if (d2 > 1) { if (sky && d2 < (1 + 2.2 / R) ** 2 && u * L[0] + v * L[1] > 0.15 && bayer(x, y) < 0.55) P.set(x, y, srgb(sky), 0.5); continue; }
+    if (d2 > 1) { if (sky && d2 < (1 + 2.2 * P.s / R) ** 2 && u * L[0] + v * L[1] > 0.15 && bayer(x, y) < 0.55) P.set(x, y, srgb(sky), P.s > 1 ? 0.55 * (1 - (Math.sqrt(d2) - 1) * R / (2.2 * P.s)) : 0.5); continue; }
     const z = Math.sqrt(1 - d2), q = [u * fine + 7, v * fine * 1.15 + 3, z * fine + 5], h = fbm(q[0], q[1], q[2], w.seed & 0xffff, big ? 4 : 2), t = fbm(q[0] * 1.25 + 9, q[1] * 1.25, q[2] * 1.25, w.seed >>> 16, 3);
     let r = h < sea ? W : h > 0.66 ? Q : t > 0.53 && w.life > 0.25 ? F0 : t > 0.44 ? G0 : G1, k = Math.max(0, u * L[0] + v * L[1] + z * L[2]);
     if (w.land.snow < 900 && r !== W && Math.abs(v) + h * 0.35 > lerp(0.35, 1.05, Math.max(0, Math.min(1, (w.land.snow + 250) / 1150)))) r = SN;
@@ -171,8 +172,8 @@ export function worldDisc(w, size = 48) {
   return sized(P.into(document.createElement('canvas')));
 }
 const lerp = (a, b, t) => a + (b - a) * t;
-export function sunDisc(tone, size = 48) {
-  const P = new Pix(size), c = size / 2, R = size * 0.27, r = ramp(TINT[tone], { hi: 0.95 }), col = srgb(TINT[tone]);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const d = Math.hypot(x + 0.5 - c, y + 0.5 - c) / R; if (d <= 1) P.set(x, y, pick(r, 1.05 - d * d * 0.45, x, y)); else { const f = Math.pow(Math.max(0, 1 - (d - 1) / 0.8), 2) * 0.75; if (f > bayer(x, y)) P.set(x, y, col, 0.75); } }
+export function sunDisc(tone, of = 48) {
+  const P = finer(of), size = P.w, c = size / 2, R = size * 0.27, r = ramp(TINT[tone], { hi: 0.95 }), col = srgb(TINT[tone]);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const d = Math.hypot(x + 0.5 - c, y + 0.5 - c) / R; if (d <= 1) P.set(x, y, pick(r, 1.05 - d * d * 0.45, x, y)); else { const f = Math.pow(Math.max(0, 1 - (d - 1) / 0.8), 2) * 0.75; P.set(x, y, col, 0.75 * sift(f, x, y)); } }
   return P.canvas();
 }

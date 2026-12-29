@@ -8,7 +8,7 @@
 import { el, clear, holdButton, button } from './dom.js';
 import { heading, footing, pages } from './frame.js';
 import { chordGlyph, natureMark, drawMark, drawFigure, drawButtons, figureAt, pairKey } from './glyph.js';
-import { Pix, srgb, size as sized } from './pix.js';
+import { Pix, FINE, css, srgb, size as sized } from './pix.js';
 import { pairsOf, PAIRS } from '../essence/pairs.js';
 import { ranked } from '../essence/essence.js';
 import { TINT, NAME } from '../essence/tones.js';
@@ -43,7 +43,7 @@ export class You {
   info(k) { if (!this.been.has(k)) return null; const a = k >> 3, b = k & 7; if (this.d.pairInfo) return this.d.pairInfo(a, b); return PAIRS.find((p) => pairKey(p.a, p.b) === k) || null; }
   tell() {
     const r = clear(this.right), here = this.at === this.n, ring = this.at ? this.rings[this.at - 1] : null, c = this.chordAt(this.at), s = this.d.self;
-    if (this.sel >= 0) { const k = this.sel, a = k >> 3, b = k & 7, I = this.info(k), P = new Pix(121, 22), on = this.held.has(k); if (I) { el('h1', 'place', r, I.name); el('p', 'line pairline', r, I.line); } drawMark(P, a, 1, 2, { k: 2, hollow: !I, a: I ? 1 : 0.7 }); drawMark(P, b, 102, 2, { k: 2, hollow: !I, a: I ? 1 : 0.7 }); for (let i = 0; i < 77; i++) if (I || i % 4 === 0) P.set(22 + i, 11, I ? srgb(mix(TINT[a], TINT[b], i / 77)) : [90, 98, 110], on ? 1 : 0.7); const g = el('div', 'twomarks', r); g.append(P.canvas()); const w = el('div', '', g); el('span', '', w, NAME[a]); el('span', '', w, NAME[b]); if (I) el('p', 'from', r, on ? 'active' : 'not active'); return; }
+    if (this.sel >= 0) { const k = this.sel, a = k >> 3, b = k & 7, I = this.info(k), P = new Pix(121, 22), on = this.held.has(k); if (I) { el('h1', 'place', r, I.name); el('p', 'line pairline', r, I.line); } drawMark(P, a, 1, 2, { k: 2, hollow: !I, a: I ? 1 : 0.7 }); drawMark(P, b, 102, 2, { k: 2, hollow: !I, a: I ? 1 : 0.7 }); if (FINE.on) P.vec((g) => { const q = g.createLinearGradient(22, 0, 99, 0); q.addColorStop(0, css(I ? srgb(TINT[a]) : [90, 98, 110])); q.addColorStop(1, css(I ? srgb(TINT[b]) : [90, 98, 110])); g.globalAlpha = on ? 1 : 0.7; g.lineWidth = 1; g.lineCap = 'round'; g.strokeStyle = q; if (!I) g.setLineDash([0.01, 4]); g.beginPath(); g.moveTo(22.5, 11.5); g.lineTo(98.5, 11.5); g.stroke(); }); else for (let i = 0; i < 77; i++) if (I || i % 4 === 0) P.set(22 + i, 11, I ? srgb(mix(TINT[a], TINT[b], i / 77)) : [90, 98, 110], on ? 1 : 0.7); const g = el('div', 'twomarks', r); g.append(P.canvas()); const w = el('div', '', g); el('span', '', w, NAME[a]); el('span', '', w, NAME[b]); if (I) el('p', 'from', r, on ? 'active' : 'not active'); return; }
     el('h1', 'place', r, here ? 'Now' : this.at ? 'Then' : 'Before'); const h = el('div', 'ringof', r);
     if (ring) { el('h3', '', h, cap(ring.name) || `${NAME[first(ring.chord)]} coffee`); const from = ring.from || this.d.from?.(ring, this.at - 1); if (from) el('div', 'from', h, `drunk ${/^(between|aboard|on|in|under) /.test(from) ? '' : 'at '}${from}`); const p = ring.parts || this.d.parts?.(ring, this.at - 1); if (p?.length) el('div', 'from', h, p.join(', ')); } else el('p', 'line', h, this.n ? '' : 'No brews yet');
     const g = el('ul', 'gifts', r); for (const [i, t] of ranked(c).filter((q, j) => j === 0 || levelOf(c[q])).entries()) { const l = levelOf(c[t]), li = el('li', l ? '' : 'less', g); li.append(natureMark(t, 9)); const w = el('div', '', li); el('b', '', w, cap(`${amount(c[t], i)} ${NAME[t]}`)); if (l) { el('span', '', w, gift(t, l)); if (l === 2) el('span', '', w, gift(t, 1)); } }

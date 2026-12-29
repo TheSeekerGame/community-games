@@ -52,15 +52,15 @@ export class Worlds {
 }
 
 const ROLE = { critter: 'small, quick', grazer: 'walks slowly', stalker: 'follows', flyer: 'of the air', drifter: 'drifts', giant: 'very large', fish: 'of the water', leviathan: 'very large, under the water', tree: 'tree', shrub: 'bush', flower: 'flower', fungus: 'cap', tuft: 'grass', reed: 'reed', kelp: 'ribbon', crystal: 'crystal', stone: 'stone' };
-export const asThing = (s) => ({ ...s, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
+export const asThing = (s, world = null) => ({ ...s, world, kind: s.role === 'giant' && s.medium ? 'colossus' : s.role });
 export class Life {
   constructor(ui, d, keep) {
     this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'Life'); heading(ui, r, 'life'); this.page = pages(ui, 'life'); const body = el('div', 'body two', r), left = el('div', 'left', body); this.right = el('div', 'right', body); this.list = d.species || []; const cols = ui.tall ? Math.floor((ui.W - 24) / 30) : Math.min(9, Math.floor((ui.W * 0.5 - 24) / 30)), rows = ui.tall ? 7 : Math.min(8, Math.floor((ui.H - 84) / 30));
-    this.grid = new Grid(ui, left, { cols, rows, cell: 30, items: this.list, sel: keep || 0, draw: (s) => ui.icon(s.item || asThing(s.spec)), label: (s) => s.name, onSelect: (s) => this.show(s) }); if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); footing(ui, r, []); if (this.list.length) this.grid.pick(this.grid.sel);
+    this.grid = new Grid(ui, left, { cols, rows, cell: 30, items: this.list, sel: keep || 0, draw: (s) => ui.icon(s.item || asThing(s.spec, s.world)), label: (s) => s.name, onSelect: (s) => this.show(s) }); if (!this.list.length) el('p', 'empty', left, 'Nothing yet'); footing(ui, r, []); if (this.list.length) this.grid.pick(this.grid.sel);
   }
   dark = (x, y) => 0.8 + 0.14 * Math.abs(x - 0.5) + 0.06 * Math.abs(y - 0.5);
   keep() { return this.grid.sel; } move(d) { return this.grid.move(d); }
-  show(s) { const r = clear(this.right), h = el('div', 'thing', r), p = el('div', 'pic', h); p.append(this.ui.icon(s.item || asThing(s.spec))); const w = el('div', '', h); el('h3', '', w, cap(s.name || s.spec.role)); el('div', 'from', w, [ROLE[s.spec.role], s.place].filter(Boolean).join(', ')); const g = el('div', 'nature', r); g.append(chordGlyph(s.spec.chord, { size: this.ui.H < 330 || this.ui.tall ? 81 : 97, seed: s.spec.seed })); natures(g, s.spec.chord); if (s.note === 'taken') el('p', 'line', r, 'Call recorded'); }
+  show(s) { const r = clear(this.right), h = el('div', 'thing', r), p = el('div', 'pic', h); p.append(this.ui.icon(s.item || asThing(s.spec, s.world))); const w = el('div', '', h); el('h3', '', w, cap(s.name || s.spec.role)); el('div', 'from', w, [ROLE[s.spec.role], s.place].filter(Boolean).join(', ')); const g = el('div', 'nature', r); g.append(chordGlyph(s.spec.chord, { size: this.ui.H < 330 || this.ui.tall ? 81 : 97, seed: s.spec.seed })); natures(g, s.spec.chord); if (s.note === 'taken') el('p', 'line', r, 'Call recorded'); }
 }
 
 export class Words {

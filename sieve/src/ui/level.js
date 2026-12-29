@@ -5,6 +5,7 @@ import { heading, footing } from './frame.js';
 import { Grid } from './grid.js';
 import { Pix, canvas } from './pix.js';
 import { drawPlan, drawKind } from './signs.js';
+import { toolPix } from './art.js';
 import { cap, nameOfItem } from './text.js';
 import { PLANS } from '../craft/plans.js';
 import { ROWS } from '../craft/uses.js';
@@ -17,7 +18,7 @@ export class Level {
     this.ui = ui; this.d = d; const C = this.C = d.craft, L = this.L = Object.keys(PLANS).filter((id) => canLevel(id) && C.gear[id]?.parts?.length), r = this.root = el('section', ''); r.setAttribute('aria-label', 'Levels'); const top = heading(ui, r, 'Workshop'), T = d.tabs || []; for (const [id, name] of T) { const b = button(top, `tab ${id === 'level' ? 'here' : ''}`, name, () => { if (id !== 'level') { ui.pick(); d.onTab?.(id); } }); b.tabIndex = -1; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(id === 'level')); } if (T.length > 1 && !ui.touchscreen) cap1(top, 'Tab');
     this.page = (n) => { const i = T.findIndex(([id]) => id === 'level'); if (T.length > 1) d.onTab?.(T[(i + n + T.length) % T.length][0]); };
     this.id = L.includes(keep?.id) ? keep.id : L.includes(d.at) ? d.at : L[0] || null; this.got = keep?.got || null; const body = el('div', 'body two levels', r), left = el('div', 'left', body); this.right = el('div', 'right', body); const cols = ui.tall ? Math.floor((ui.W - 24) / 34) : Math.min(5, Math.floor((ui.W * 0.42 - 24) / 34)), rows = ui.tall ? 2 : Math.min(5, Math.floor((ui.H - 84) / 34));
-    this.grid = new Grid(ui, left, { cols, rows, cell: 34, quick: true, items: L, empties: false, sel: Math.max(0, L.indexOf(this.id)), draw: (id) => pic((P) => drawPlan(P, id, 0, 0, 16, [])), label: (id) => `${PLANS[id].name}, level ${C.level(id)}`, ones: true, count: (id) => C.level(id), onSelect: (id) => { if (id !== this.id) this.got = null; this.id = id; this._show(); }, onChoose: (id) => { this.id = id; this._show(); } });
+    this.grid = new Grid(ui, left, { cols, rows, cell: 34, quick: true, items: L, empties: false, sel: Math.max(0, L.indexOf(this.id)), draw: (id) => toolPix(id, C.gear[id], 24)?.canvas() || pic((P) => drawPlan(P, id, 0, 0, 16, [])), label: (id) => `${PLANS[id].name}, level ${C.level(id)}`, ones: true, count: (id) => C.level(id), onSelect: (id) => { if (id !== this.id) this.got = null; this.id = id; this._show(); }, onChoose: (id) => { this.id = id; this._show(); } });
     footing(ui, r, []); this._show();
   }
   dark = (x, y) => 0.86 + 0.12 * Math.abs(x - 0.5) + 0.05 * Math.abs(y - 0.5);

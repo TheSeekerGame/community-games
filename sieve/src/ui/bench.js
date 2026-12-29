@@ -6,8 +6,7 @@
 import { el, clear, button, holdButton, key as cap1 } from './dom.js';
 import { heading, footing } from './frame.js';
 import { Grid } from './grid.js';
-import { Pix, bayer, ramp, canvas } from './pix.js';
-import { itemIcon } from './icons.js';
+import { Pix, bayer, ramp, canvas, css, FINE } from './pix.js';
 import { drawProp, drawLines, drawPips, propMark } from './signs.js';
 import { ABOUT, UPGRADE, ROWS, GROUPS, groupOf, wanted, ladder } from '../craft/uses.js';
 import { nameOfItem, cap } from './text.js';
@@ -16,33 +15,20 @@ import { PROPS, propsOf, word } from '../craft/matter.js';
 import { fits } from '../craft/bench.js';
 import { recipeFor, upOf } from '../craft/refine.js';
 import { toolGeometry } from '../craft/tool-model.js';
+import { formOf, LEAN, yawOf } from './forms.js';
+import { painter } from './art.js';
+export { formOf };
 import { shift, toLab } from '../core/color.js';
 import { hash2, hashStr } from '../core/hash.js';
 import { clamp, smooth } from '../core/math.js';
 
 const TAU = Math.PI * 2, PALE = [240, 242, 232], VOID = [7, 8, 12], COLD = [104, 118, 138], MINT = [171, 227, 217], RED = [224, 112, 92], BEAM = [0.32, 0.55, 0.66];
-const LEAN = { rod: 0.62, cutter: 0.32, scanner: 0.2, bike: 0.08, scooter: 0.12, drive: 0.1 };          // long things lie across the picture
-const FLAT = { cutter: 0.75, scanner: 0.8, rod: 0.9, wing: 0.7 }, yawOf = (plan, a) => (FLAT[plan] ? Math.sin(a) * FLAT[plan] : a);          // flat ones swing to and fro, so that they are never a mere edge
 const px = [0, 0, 0], mixed = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 const lift = (c) => { const l = toLab(c)[0]; return shift(c, { l: l < 0.58 ? 0.58 - l : 0, c: 1.45 }); }, inks = new Map();
 const inkOf = (it) => { const c = it?.tint || [0.4, 0.42, 0.45], k = c.join(); if (!inks.has(k)) inks.set(k, ramp(lift(c), { hi: 0.7 })); return inks.get(k); };
 
-// ---- a model taken apart into triangles that know which place they belong to: it is built once more for every
-// place with another colour there, and whatever changed colour is that place's
-const forms = new Map();
 // a place that takes anything shows what the thing in it is most of, or one property after another
 const anyOf = (it, t) => { const K = ['hard', 'light', 'springy', 'live', 'clear']; if (!it) return K[Math.floor(t * 1.2) % 5]; const p = propsOf(it); return K.reduce((a, k) => (p[k] > p[a] ? k : a)); };
-export function formOf(model, plan, picks, stats) {
-  const S = PLANS[plan].slots, parts = S.map((s) => { const x = picks[s.id]; return x ? { slot: s.id, kind: x.kind, species: x.species ?? x.seed, tint: x.tint || [0.4, 0.42, 0.45], props: propsOf(x), up: upOf(x) } : { slot: s.id, kind: 'none', species: 0, tint: [0.2, 0.22, 0.25], props: {} }; });
-  const id = `${plan}|${parts.map((p) => `${p.kind}${p.species}`).join('|')}|${stats?.band || 0}`; if (forms.has(id)) return forms.get(id);
-  const seed = parts.reduce((h, p) => hash2(h, p.species), hashStr(plan)), make = (n) => model({ id: plan, seed, stats: stats || {}, parts: parts.map((p, i) => (i === n ? { ...p, tint: p.tint[0] > p.tint[2] ? [0.05, 0.08, 0.7] : [0.7, 0.08, 0.05] } : p)) }).geometry, f = take(make(-1));
-  S.forEach((_, i) => { const g = make(i), q = g.index.array, c = g.attributes.color.array; for (let k = 0; k < q.length && k < f.n * 3; k++) { const a = q[k] * 3; if (Math.abs(c[a] - f.col[k * 3]) + Math.abs(c[a + 1] - f.col[k * 3 + 1]) + Math.abs(c[a + 2] - f.col[k * 3 + 2]) > 0.004) f.slot[(k / 3) | 0] = i; } g.dispose?.(); }); if (forms.size > 60) forms.clear(); forms.set(id, f); return f;
-}
-function take(g) {
-  const I = g.index.array, n = I.length / 3, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, M = g.attributes.mat.array, b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], f = { n, pos: new Float32Array(n * 9), nor: new Float32Array(n * 9), col: new Float32Array(n * 9), glow: new Float32Array(n * 3), slot: new Int8Array(n).fill(-1), r: 0, h: 0 };
-  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { b[k * 2] = Math.min(b[k * 2], P[i + k]); b[k * 2 + 1] = Math.max(b[k * 2 + 1], P[i + k]); } const c = [0, 1, 2].map((k) => (b[k * 2] + b[k * 2 + 1]) / 2); f.h = (b[3] - b[2]) / 2;
-  for (let k = 0; k < I.length; k++) { const a = I[k] * 3, o = k * 3; for (let j = 0; j < 3; j++) { f.pos[o + j] = P[a + j] - c[j]; f.nor[o + j] = N[a + j] / 127; f.col[o + j] = C[a + j]; } f.glow[k] = M[I[k] * 4] / 64; f.r = Math.max(f.r, Math.hypot(f.pos[o], f.pos[o + 2])); } g.dispose?.(); return f;
-}
 // ---- the light table: triangles into a small picture, and that picture as light, as matter, or something between
 export class Table {
   constructor(n) { this.n = n; const q = n * n; this.z = new Float32Array(q); this.s = new Int8Array(q); this.nz = new Float32Array(q); this.l = new Float32Array(q); this.c = new Float32Array(q * 3); this.g = new Float32Array(q); this.t = new Float32Array(18); this.mid = [0, 1, 2, 3].map(() => [0, 0, 0]); }
@@ -122,7 +108,7 @@ export class Bench {
   _put(it, i) { this.picks[this.slots[i].id] = it; this.flash = [i, 0]; this.ui.bus.emit('bench-put', { kind: it.kind, slot: this.slots[i].id }); this.change(); }
   change() {
     const { craft: C, plan } = this, f = this.f = this.fill(), S = this.slots; this.can = C.can(plan, this.picks); this.was = C.full(plan) || null; this.then = S.every((s) => this.picks[s.id]) ? C.preview(plan, this.picks) : null; { const a = this.was, b = this.then, K = a && b ? Object.keys(b) : []; this.idle = !this.can || !a ? '' : K.some((k) => b[k] > (a[k] ?? 0) + 1e-6 || (k === 'good' && b[k] !== a[k])) ? '' : K.some((k) => b[k] < (a[k] ?? 0) - 1e-6) ? 'Yours is better. Try other materials' : 'You already have this one. Try other materials'; if (this.idle) this.can = false; this.goW.textContent = `${this.ui.touchscreen ? 'hold to ' : ''}${a ? 'improve' : 'make'}`; } this.go.disabled = !this.can; this.go.classList.toggle('off', !this.can); this.form = formOf(this.model, plan, this.picks, (this.can && this.then) || C.gear[plan]?.stats); this.R = S.map((s) => (this.picks[s.id] ? inkOf(this.picks[s.id]) : null));
-    S.forEach((s, i) => { const b = this.pb[i], it = this.picks[s.id]; clear(b._ic); b._ic.classList.toggle('ghost', !it); if (it) b._ic.append(this.ui.icon(it)); else { const k = Object.entries(C.known).find(([, q]) => q.props && fits(s, q)); if (k) b._ic.append(itemIcon({ kind: k[1].kind, seed: Number(k[0]) || 1, tint: k[1].tint, name: k[1].name, refined: k[1].refined, up: k[1].up, root: k[1].root })); } b.setAttribute('aria-label', `${s.id}: ${it ? nameOfItem(it) : 'empty'}, ${f[i].have} of ${s.n}. ${wanted(s).text}`); });          // an empty one: the shadow of something met before that would do
+    S.forEach((s, i) => { const b = this.pb[i], it = this.picks[s.id]; clear(b._ic); b._ic.classList.toggle('ghost', !it); if (it) b._ic.append(this.ui.icon(it)); else { const k = Object.entries(C.known).find(([, q]) => q.props && fits(s, q)); if (k) b._ic.append(this.ui.icon({ kind: k[1].kind, seed: Number(k[0]) || 1, tint: k[1].tint, name: k[1].name, refined: k[1].refined, up: k[1].up, root: k[1].root })); } b.setAttribute('aria-label', `${s.id}: ${it ? nameOfItem(it) : 'empty'}, ${f[i].have} of ${s.n}. ${wanted(s).text}`); });          // an empty one: the shadow of something met before that would do
     this._lacks(); this._name(); this._mark(); this._about(); this._stats();
   }
   _name() { this.said = 0; this.label.textContent = cap(PLANS[this.plan].name); this.label.classList.remove('why'); }
@@ -153,8 +139,28 @@ export class Bench {
     const f = Math.floor(t * 24); if (f === this.frame) return; this.frame = f; this._field(calm ? 0 : t); if (f % 2 === 0 || !this.drawn) { this.drawn = true; this._places(t); this._small(calm ? 0 : t); }
   }
   get near() { return this.over || (this.grid.root.contains(document.activeElement) ? this.it : null); }          // what the hand is on
+  // in the drawn look: the thing itself, as it will be, on glass and light. What is missing of it is only an outline
+  _drawn(A, t) {
+    const { S, mw, mh, P } = this, cx = mw / 2, ox = cx - S / 2, can = this.can || !!this.done, it = this.done ? null : this.near, lit = this.slots.map((s) => !!it && fits(s, it) && this.picks[s.id] !== it), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0, born = smooth(0, 1, this.born), k = this.done ? 0 : this.k;
+    P.clear().vec((c) => {
+      const mid = A.tool(c, this.form, ox, 0, S, { yaw: yawOf(this.plan, this.turn), lean: LEAN[this.plan] || 0, has: this.slots.map((_, i) => !!this.R[i]), lit, whole: can, solid: k, hot, t: this.ui.calm ? 0 : t, a: born });
+      c.globalCompositeOperation = 'destination-over'; if (!this.done) this.slots.forEach((s, i) => this._thread(c, i, mid[i], t, lit[i], born));
+      const y = mh - 10, r = S * 0.36, pc = can ? glow : COLD; c.save(); c.translate(cx, y); c.scale(1, 0.2); c.lineWidth = 1.4; c.strokeStyle = css(pc, can ? 0.75 : 0.4); c.setLineDash([r * 0.105, r * 0.052]); c.lineDashOffset = -t * 4; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.stroke(); c.setLineDash([]); c.strokeStyle = css(pc, 0.18); c.beginPath(); c.arc(0, 0, r * 0.72, 0, TAU); c.stroke(); const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, css(pc, can ? 0.34 : 0.14)); g.addColorStop(1, css(pc, 0)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); c.restore();
+      const R = S * (0.58 + hot * 0.3), q = (can ? 0.2 + 0.05 * Math.sin(t * 2) + k * 0.2 : 0.09) + hot * 0.6, col = hot > 0.1 ? mixed(glow, [255, 255, 255], hot) : can ? glow : COLD, h = c.createRadialGradient(cx, S / 2, 0, cx, S / 2, R); h.addColorStop(0, css(col, Math.min(1, q))); h.addColorStop(0.5, css(col, q * 0.35)); h.addColorStop(1, css(col, 0)); c.fillStyle = h; c.fillRect(0, 0, mw, mh); c.globalCompositeOperation = 'source-over';
+      if (!this.done && !k) this.slots.forEach((s, i) => { const m = mid[i]; if (!m) return; c.globalAlpha = born; c.fillStyle = css(VOID, 0.75); c.beginPath(); c.arc(m[0], m[1], 2.5, 0, TAU); c.fill(); c.lineWidth = 0.7; c.strokeStyle = c.fillStyle = css(this.R[i] ? PALE : [150, 162, 178]); c.beginPath(); c.arc(m[0], m[1], 1.7, 0, TAU); c.stroke(); if (this.R[i]) { c.beginPath(); c.arc(m[0], m[1], 0.7, 0, TAU); c.fill(); } });
+      if (k > 0) for (const s of [-1, 1]) { const Y = S / 2 + s * (1 - k) * S / 2, w = S * 0.44, l = c.createLinearGradient(cx - w, 0, cx + w, 0); l.addColorStop(0, css(PALE, 0)); l.addColorStop(0.5, css(PALE, 0.95)); l.addColorStop(1, css(PALE, 0)); c.strokeStyle = l; c.lineWidth = 0.8; c.beginPath(); c.moveTo(cx - w, Y); c.lineTo(cx + w, Y); c.stroke(); }
+    }).into(this.cv);
+  }
+  _thread(c, i, m, t, lit, a) {
+    if (!m) return; const b = this.pb[i], left = b._x < this.mw / 2, s = left ? 1 : -1, x0 = left ? b._x + 42.5 : b._x + 3.5, y0 = b._y + 20.5, on = !!this.R[i] || lit, col = this.R[i]?.[3] || (lit ? PALE : COLD), way = () => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + s * 8, y0); c.lineTo(m[0], m[1]); c.stroke(); }; c.save(); c.globalAlpha = a; c.lineJoin = 'round';
+    if (on) { c.setLineDash([3, 11]); c.lineDashOffset = this.ui.calm ? 0 : -t * 14; c.lineWidth = 1; c.strokeStyle = css(PALE, 0.95); way(); c.setLineDash([]); } else c.setLineDash([1.6, 2.4]); c.lineWidth = 0.7; c.strokeStyle = css(col, on ? 0.7 : 0.6); way(); c.restore();
+  }
+  // one place in the drawn look: a round glass, its ring whole once it has enough
+  _glass(P, c, R, full, empty, ok, fl, t) {
+    P.vec((g) => { const x = 23.5, y = 20.5, b = g.createRadialGradient(x, y - 4, 1, x, y, 18); b.addColorStop(0, R ? css(mixed(R[1], R[3], fl * 0.8), 0.6 + fl * 0.3) : css([26, 31, 40], 0.92)); b.addColorStop(1, css([10, 12, 17], 0.92)); g.fillStyle = b; g.beginPath(); g.arc(x, y, 17.6, 0, TAU); g.fill(); g.lineCap = 'butt'; g.lineWidth = full ? 1.1 : 0.9; g.strokeStyle = css(fl ? mixed(c, [255, 255, 255], fl) : c, full ? 1 : 0.85); if (!full) { const n = ok && empty ? 12 : 24, q = TAU * 18 / n; g.setLineDash([q * 0.55, q * 0.45]); g.lineDashOffset = empty && !this.ui.calm ? -t * (ok ? 9 : 4) : 0; } g.beginPath(); g.arc(x, y, 18, 0, TAU); g.stroke(); });
+  }
   _field(t) {
-    const P = this.P.clear(), { S, mw, mh, table: T } = this, cx = mw >> 1, ox = cx - (S >> 1), can = this.can || !!this.done, it = this.done ? null : this.near, lit = this.slots.map((s) => !!it && fits(s, it) && this.picks[s.id] !== it), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0; plate(P, cx, mh - 10, S * 0.36, can ? glow : COLD, can ? 1 : 0.5, t);
+    const A = painter(); if (A) return this._drawn(A, t); const P = this.P.clear(), { S, mw, mh, table: T } = this, cx = mw >> 1, ox = cx - (S >> 1), can = this.can || !!this.done, it = this.done ? null : this.near, lit = this.slots.map((s) => !!it && fits(s, it) && this.picks[s.id] !== it), glow = this.R.find(Boolean)?.[3] || COLD, hot = this.done ? Math.exp(-this.done.t * 3) : 0; plate(P, cx, mh - 10, S * 0.36, can ? glow : COLD, can ? 1 : 0.5, t);
     if (can) { const R = S * (0.5 + hot * 0.3), k = 0.3 + 0.08 * Math.sin(t * 2) + this.k * 0.2 + hot, c = hot > 0.1 ? mixed(glow, [255, 255, 255], hot) : glow; for (let y = 0; y < mh; y++) for (let x = Math.max(0, Math.floor(cx - R)); x < Math.min(mw, cx + R); x++) { const d = Math.hypot(x - cx, y - S / 2) / R; if (d < 1 && (1 - d) * (1 - d) * k * 1.5 > bayer(x & 63, y & 63)) P.set(x, y, c, 0.5); } }
     T.cast(this.form, yawOf(this.plan, this.turn), LEAN[this.plan] || 0); if (!this.done) this.slots.forEach((s, i) => this._lead(P, i, ox, t, lit[i])); T.draw(P, ox, 0, { R: this.R, lit, solid: this.k, whole: can, t, a: smooth(0, 1, this.born), calm: this.ui.calm }); if (!this.done && !this.k) this.slots.forEach((s, i) => this._dot(P, i, ox));
     if (this.k > 0 && !this.done) for (const s of [-1, 1]) { const y = Math.round(S / 2 + s * (1 - this.k) * S / 2), w = Math.round(S * 0.42); for (let x = -w; x < w; x++) if (1.2 - Math.abs(x) / w > bayer((cx + x) & 63, y & 63)) P.set(cx + x, y, [250, 252, 246], 0.85); } P.into(this.cv);
@@ -168,13 +174,13 @@ export class Bench {
   _places(t) {
     if (this.done) return; const it = this.near, blink = Math.floor(t * 6) % 2 === 0; this.slots.forEach((s, i) => {
       const b = this.pb[i], P = b._P.clear(), x = this.picks[s.id], R = this.R[i], ok = !!it && fits(s, it), c = R ? R[3] : ok ? PALE : COLD, fl = this.flash?.[0] === i ? 1 - this.flash[1] : 0, full = this.f[i].full;
-      for (let y = -19; y <= 19; y++) for (let q = -19; q <= 19; q++) { const r = Math.hypot(q, y); if (r > 18.6) continue; if (r > 17.4) { const a = Math.atan2(y, q) / TAU + 0.5; if (full || (ok && !x ? Math.floor(a * 12 + t) : Math.floor(a * 24 + (x || this.ui.calm ? 0 : t * 0.8))) % 2 === 0) P.set(23 + q, 20 + y, fl ? mixed(c, [255, 255, 255], fl) : c, full ? 1 : 0.85); } else P.set(23 + q, 20 + y, R && (1 - r / 18) * 0.34 + fl * 0.6 > bayer(q + 32, y + 32) ? R[1] : [10, 12, 17], 0.92); }
+      if (FINE.on) this._glass(P, c, R, full, !x, ok, fl, t); else for (let y = -19; y <= 19; y++) for (let q = -19; q <= 19; q++) { const r = Math.hypot(q, y); if (r > 18.6) continue; if (r > 17.4) { const a = Math.atan2(y, q) / TAU + 0.5; if (full || (ok && !x ? Math.floor(a * 12 + t) : Math.floor(a * 24 + (x || this.ui.calm ? 0 : t * 0.8))) % 2 === 0) P.set(23 + q, 20 + y, fl ? mixed(c, [255, 255, 255], fl) : c, full ? 1 : 0.85); } else P.set(23 + q, 20 + y, R && (1 - r / 18) * 0.34 + fl * 0.6 > bayer(q + 32, y + 32) ? R[1] : [10, 12, 17], 0.92); }
       const w = s.n * 5 - 1, N = s.any ? [[anyOf(x || it, t), 0]] : Object.entries(s.needs), two = N.length > 1, own = x || it, p = own ? propsOf(own) : null; drawPips(P, 23 - (w >> 1), 42, s.n, this.f[i].have, c, { k: 4, miss: x && !full ? mixed(COLD, [255, 184, 119], 0.5 + 0.5 * Math.sin(t * 4)) : COLD });
       N.forEach(([k, v], j) => { const h = p ? p[k] : 0, bad = !x && !!it && h < v, sx = two ? 23 - N.length * 11 + j * 22 : 7, miss = (bad || this.no > 0) && blink ? RED : COLD; drawProp(P, k, sx, two ? 53 : 50, undefined, { k: two ? 1 : 2 }); drawLines(P, sx + (two ? 11 : 21), two ? 61 : 68, { need: v, have: h, c: x ? R[3] : ok ? PALE : [150, 156, 166], k: two ? 1 : 3, w: two ? 5 : 10, miss }); }); P.into(b._cv);
     });
   }
   _small(t) {
-    if (this.done) return; for (const b of this.fb) { const p = b._plan, picks = this.all[p], f = this.fill(p), S = PLANS[p].slots, can = f.every((q) => q.full), P = b._P.clear(), n = this.small.n, h = P.w / 2, fresh = this.fresh.has(p); if (can) { const c = inkOf(picks[S[0].id])[2]; for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if ((1 - Math.hypot(x - h, y - h) / h) * 0.55 > bayer(x, y)) P.set(x, y, c, 0.6); } if (fresh) { const q = (t * 0.7) % 1; P.circle(h, h, 4 + q * (h - 5), [255, 184, 119], 1 - q * 0.7); }
+    if (this.done) return; for (const b of this.fb) { const p = b._plan, picks = this.all[p], f = this.fill(p), S = PLANS[p].slots, can = f.every((q) => q.full), P = b._P.clear(), n = this.small.n, h = P.w / 2, fresh = this.fresh.has(p), A = painter(); if (A) { P.vec((c) => { if (can) { const q = inkOf(picks[S[0].id])[2], g = c.createRadialGradient(h, h, 0, h, h, h); g.addColorStop(0, css(q, 0.42)); g.addColorStop(1, css(q, 0)); c.fillStyle = g; c.fillRect(0, 0, P.w, P.h); } if (fresh) { const q = (t * 0.7) % 1; c.lineWidth = 0.9; c.strokeStyle = css([255, 184, 119], 1 - q * 0.8); c.beginPath(); c.arc(h, h, 4 + q * (h - 5), 0, TAU); c.stroke(); } A.tool(c, formOf(this.model, p, picks, this.craft.gear[p]?.stats), (P.w - n) / 2, (P.h - n) / 2, n, { yaw: yawOf(p, t * 0.5 + 0.5), lean: LEAN[p] || 0, room: 0.98, has: S.map((s, i) => !!f[i].have), whole: can, a: p === this.plan || can || fresh ? 1 : 0.8 }); }).into(b._cv); continue; } if (can) { const c = inkOf(picks[S[0].id])[2]; for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) if ((1 - Math.hypot(x - h, y - h) / h) * 0.55 > bayer(x, y)) P.set(x, y, c, 0.6); } if (fresh) { const q = (t * 0.7) % 1; P.circle(h, h, 4 + q * (h - 5), [255, 184, 119], 1 - q * 0.7); }
       this.small.cast(formOf(this.model, p, picks, this.craft.gear[p]?.stats), yawOf(p, t * 0.5 + 0.5), LEAN[p] || 0, 0.98); this.small.draw(P, (P.w - n) >> 1, (P.h - n) >> 1, { R: S.map((s, i) => (f[i].have ? inkOf(picks[s.id]) : null)), whole: can, calm: true, plain: true, a: p === this.plan || can || fresh ? 1 : 0.75 }); P.into(b._cv); }
   }
 }

@@ -13,7 +13,6 @@ import { makeWorld } from '../universe/world.js';
 import { makeSystem } from '../universe/system.js';
 import { ecologyOf } from '../essence/ecology.js';
 import * as Save from './save.js';
-import { GOODS } from '../craft/goods.js';
 
 const v = new THREE.Vector3();
 const QUIET = new Set(['ghost', 'gate', 'otherside', 'star']);      // before the first door has been opened nothing else is explained
@@ -53,11 +52,7 @@ export class Face {
   boot() {
     const g = this.g, UI = g.ui; if (!UI) { g.start(); return; } UI.open('boot', { going: !!g.saved, ready: true, onBegin: () => { UI.close(); g.start(); this.begin(); }, onAgain: () => { Save.wipe(); g.saved = null; location.reload(); } });
   }
-  begin() { const g = this.g, b = g.pending; if (b) this.later = [1.6, () => { g.pending = null; g.acts.drink(b); }]; g.input.wantLock = !g.ui?.touchscreen; g.input.lock(); g.bus.on('ui-close', () => g.input.lock()); if (g.sys) this.arrived(g.sys); if (g.work.C.came) this.came(); }
-  // an older journey: what became of one's things, once. Outside they all come down in one parcel
-  async came() {
-    const g = this.g, C = g.work.C; await import('../ui/came.js'); g.ui.open('came', { came: C.came, onTake: () => { C.came = null; const L = Object.keys(C.marks).filter((id) => C.marks[id] > GOODS[id].own); C.parcel = L.map((id) => ({ id, mark: C.marks[id] })); if (L.length) g.parcel?.send(L); g.save(); } });
-  }
+  begin() { const g = this.g, b = g.pending; if (b) this.later = [1.6, () => { g.pending = null; g.acts.drink(b); }]; g.input.wantLock = !g.ui?.touchscreen; g.input.lock(); g.bus.on('ui-close', () => g.input.lock()); if (g.sys) this.arrived(g.sys); }
   actions(it) { const g = this.g, a = []; if (g.early) { a.push({ id: 'drop', label: 'Drop', hold: true }); return a; } if (it.kind !== 'water' && it.kind !== 'note' && it.kind !== 'fish') a.push({ id: 'plant', label: g.mode === 'foot' && !g.walker.inside ? 'plant here' : 'plant in the ship' }); if (it.kind !== 'water') a.push({ id: 'hook', label: 'use as bait' }); if (g.shelf.length < 12 || g.shelf.includes(it.uid)) a.push({ id: 'shelf', label: 'put on the shelf' }); a.push({ id: 'drop', label: 'drop', hold: true }); return a; }
   action(id, it) { const g = this.g; if (id === 'plant') { g.ui.close(); g.acts.plant(it); } else if (id === 'hook') { g.bait = it.uid; g.ui.refresh(); } else if (id === 'drop') { const i = g.satchel.indexOf(it); if (i >= 0) g.satchel.splice(i, 1); g.ledger.add({ type: 'gave', seed: it.seed }); g.place?.parts.counters?.fed?.(it); g.ui.refresh(); } else if (id === 'shelf') { const i = g.satchel.indexOf(it); if (i >= 0) { g.satchel.splice(i, 1); if (g.shelf.length >= 12) g.shelf.shift(); g.shelf.push(it); } this.contents(); g.ui.refresh(); } }
   // eight points, and every pair you have been

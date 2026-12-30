@@ -6,18 +6,18 @@
 import { SHOWN } from '../essence/tones.js';
 
 export const HINT = {
-  carry: 'What you carry is safe in the ship and in a dome.',
+  carry: 'Items are safe once you reach the ship or a dome.',
   ring: 'Hold E to collect. Let go when the ring closes.', steep: 'Better timing gives better quality.', mix: 'Two things in one drink make something new.', cast: 'Throw the line and wait until the float goes under water.',
   drink: 'Look out of the window.', ringed: 'What you drink changes what you see and can do.', invite: 'The crew can come outside with you.', companion: 'The crew can come outside with you.', fold: 'Hold Space to travel faster.', chart: 'Pick any star on the star map to go there.',
   space: 'Point at any star and press E to go there.', cabin: 'You use what you find here, in the ship.', back: 'The door is still open.',
   glide: 'You can glide now. Jump, and hold Space.', run: 'You run faster now.', swim: 'You swim faster now.', climb: 'You can climb now. Walk straight up the rock.', step: 'You can jump ahead now. Press R.', machine: 'Old machines work for you now.',
   gate: 'Find three things for the three lamps.', ghost: 'Drink its color to reach it.', otherside: 'You can take one thing from here.', star: 'The door points to another star.', string: 'One light for every door you opened.',
-  'fight-dash.keys': 'Space dashes. Nothing can hurt you while you dash.', 'fight-dash.pad': 'B dashes. Nothing can hurt you while you dash.', 'fight-dash.touch': 'Tap dash. Nothing can hurt you while you dash.',
-  'fight-page.keys': 'K opens your weapons. Enemy parts upgrade them.', 'fight-page.pad': 'Enemy parts upgrade your weapon. The page is next to the bag.', 'fight-page.touch': 'Enemy parts upgrade your weapon. The page is next to the bag.',
-  'fight-learn.keys': 'Hold R while it attacks to learn its form.', 'fight-learn.pad': 'Hold LB while it attacks to learn its form.', 'fight-learn.touch': 'Hold learn form while it attacks to learn its form.',
-  'fight-wear.keys': '4 takes the form you learned. 4 again changes you back.', 'fight-wear.pad': 'Choose the form on the weapons page, next to the bag.', 'fight-wear.touch': 'Tap its picture, low on the screen, to take the form.',
-  'fight-drink.keys': 'X drinks a potion, also in the middle of a fight.', 'fight-drink.pad': 'Up drinks a potion, also in the middle of a fight.', 'fight-drink.touch': 'Tap a bottle to drink it, also in a fight.',
-  'fight-weak': 'Big numbers: your weapon is strong against this enemy.', 'fight-tough': 'Small gray numbers: your weapon is weak against this enemy.',
+  'fight-dash.keys': 'Press Space to dash. You cannot be hit while dashing.', 'fight-dash.pad': 'Press B to dash. You cannot be hit while dashing.', 'fight-dash.touch': 'Tap dash to evade. You cannot be hit while dashing.',
+  'fight-page.keys': 'Press K to upgrade your weapon with enemy parts.', 'fight-page.pad': 'Upgrade your weapon with enemy parts on the Weapons page.', 'fight-page.touch': 'Upgrade your weapon with enemy parts on the Weapons page.',
+  'fight-learn.keys': 'Hold R while it attacks to copy its form.', 'fight-learn.pad': 'Hold LB while it attacks to copy its form.', 'fight-learn.touch': 'Hold copy form while the enemy attacks.',
+  'fight-wear.keys': 'Press 4 to take the copied form, and again to change back.', 'fight-wear.pad': 'Choose the form on the weapons page, next to the bag.', 'fight-wear.touch': 'Tap its picture, low on the screen, to take the form.',
+  'fight-drink.keys': 'Press X to drink a potion, even in combat.', 'fight-drink.pad': 'Press Up to drink a potion, even in combat.', 'fight-drink.touch': 'Tap a bottle to drink it, even in combat.',
+  'fight-weak': 'Large numbers: your weapon is strong against this enemy.', 'fight-tough': 'Small gray numbers: your weapon is weak against this enemy.',
   hold: 'You need more of this color to go in.', flask: 'A drink from the bottle works for three minutes, anywhere.', short: 'You need more of the missing color.',
 };
 export const HINTS = HINT, hint = (id) => HINT[id] || null;

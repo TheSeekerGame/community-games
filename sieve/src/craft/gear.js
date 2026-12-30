@@ -1,5 +1,5 @@
 // What one owns: a mark for every good (craft/goods.js), the weapons as they have grown (craft/weapon.js), the potions one knows. Pure: no screen, no game.
-//   const C = new Craft(saved)      C.save()      C.marks { id: mark }      C.arms: the store of craft/weapon.js      C.known { species: { kind, name .. } }: had in hand, and animals scanned      C.pin      C.parcel [{ id, mark }] ordered, not yet come down      C.came: what an older journey brought (convert.js), until it was shown
+//   const C = new Craft(saved)      C.save()      C.marks { id: mark }      C.arms: the store of craft/weapon.js      C.known { species: { kind, name .. } }: had in hand, and animals scanned      C.parcel [{ id, mark }] ordered, not yet come down
 //   C.stat(id, key, no) the better of the mark's number and C.floor, what an older save had      C.has(id) C.level(id) C.basic: still the cutter one set out with
 //   C.next(id) -> what comes next (goods.js), or null      C.open() -> ids the shop shows      C.order(ids, items, { id: [r, g, b] }) -> bool: pays for all of them out of items, or for none. A colour that was not chosen is that of the material there is most of
 //   C.gear[id] -> { id, mark, tints }      what the models are drawn from
@@ -9,8 +9,8 @@ import { propsOf } from './matter.js';
 import { fresh } from './weapon.js';
 
 export class Craft {
-  constructor(d = null) { if (d?.v !== 2) d = {}; const o = (k) => d[k] || {}; this.marks = Object.fromEntries(Object.entries(GOODS).filter(([id, G]) => (o('marks')[id] ?? G.own) > 0).map(([id, G]) => [id, Math.min(G.top, o('marks')[id] ?? G.own)])); this.floor = o('floor'); this.tints = o('tints'); this.known = o('known'); this.mixes = o('mixes'); this.parcel = d.parcel || []; this.pin = d.pin || null; this.arms = d.arms || fresh(); this.came = d.came || null; this._gear(); }
-  save() { return { v: 2, marks: this.marks, floor: this.floor, tints: this.tints, known: this.known, parcel: this.parcel, pin: this.pin, mixes: this.mixes, arms: this.arms, ...(this.came ? { came: this.came } : {}) }; }
+  constructor(d = null) { if (d?.v !== 2) d = {}; const o = (k) => d[k] || {}; this.marks = Object.fromEntries(Object.entries(GOODS).filter(([id, G]) => (o('marks')[id] ?? G.own) > 0).map(([id, G]) => [id, Math.min(G.top, o('marks')[id] ?? G.own)])); this.floor = o('floor'); this.tints = o('tints'); this.known = o('known'); this.mixes = o('mixes'); this.parcel = d.parcel || []; this.arms = d.arms || fresh(); this._gear(); }
+  save() { return { v: 2, marks: this.marks, floor: this.floor, tints: this.tints, known: this.known, parcel: this.parcel, mixes: this.mixes, arms: this.arms }; }
   _gear() { this.gear = Object.fromEntries(Object.keys(this.marks).map((id) => [id, { id, mark: this.marks[id], tints: this.tints[id] || null, parts: [] }])); }
   level(id) { return this.marks[JOIN[id] || id] || 0; }
   has(id) { return this.level(id) > 0; }

@@ -21,7 +21,7 @@ No recipes to look up, no hunger, no voxels; it all looks like science fiction. 
   in sparks with a dull sound, the thing's upper lines blink, nothing else. No words.
 - **The scanner** (F): a wave runs out over the ground, and what can be taken near you shows its mark for a while; what fits an empty place comes first.
   A creature close by is scanned with the same key as everything else (hold E, keep it in view): then it is known.
-- **The analyser** by the ship's door shows the thing one has pinned, in light, bright when one can pay for it. A pinned thing stands on the screen with what is missing (`ui/pinned.js`).
+- **The analyser** by the ship's door shows the thing the goal asks for, in light, bright when one can pay for it. A thing one takes that it still needs says so (`ui/wanted.js`). Nothing can be pinned: what one cannot pay for says "Not enough materials" and where to get them, and has its button once one has them.
 - **The goals say what to do next** (`game/goals.js`), with what it costs, what one has and where the first missing thing is. The scanner looks further for what the goal lacks (`goals.lacks(heap)`), and one enemy
   wears a sign with its distance while the goal asks for a fight or for an enemy part (`goals.foe`).
 - The world itself is not explained: only one's own gear is.
@@ -36,8 +36,8 @@ The bag has no end and shows the same heaps (`ui/bag.js`). There is no storage a
 - `GOODS` is the whole list: gear of the body, vehicles, parts of the ship, the bigger pot. Each has marks, and each mark a price in heaps, one line, and the numbers now and after. Nothing else decides what a thing does: `C.stat(id, key)`.
 - The shop shows six things at most, and never many that are new at once (`open(marks)`); a thing waits for the one before it.
 - What was paid for belongs to one at once. It comes down in one parcel near whoever ordered it, at a free, even place in sight; what is not down yet is in `C.parcel` and is sent again after loading. Then `built` for each thing.
-- `Craft` (`gear.js`) is what one owns: marks, the weapons, the potions one knows, the pin, the parcel. `C.gear[id]` `{ id, mark, tints }` is what the models are drawn from (`gear-model.js`, `big-model.js`); the colors are those of what was paid, or chosen.
-- An older journey is made into one of now by `convert.js`: nobody comes back weaker (`C.floor`), no heap gets smaller, and `ui/came.js` says once what became of what.
+- `Craft` (`gear.js`) is what one owns: marks, the weapons, the potions one knows, the parcel. `C.gear[id]` `{ id, mark, tints }` is what the models are drawn from (`gear-model.js`, `big-model.js`); the colors are those of what was paid, or chosen.
+- An older journey is made into one of now by `convert.js`: nobody comes back weaker (`C.floor`), and no heap gets smaller. Nothing is said about it.
 Tests: `craft`, `parcel`, `gear-model`, `convert`, `path` (one player from the first stone to the last mark), `start`, all `dev/*.test.mjs`.
 
 ## The weapons: `src/craft/weapon.js`, `src/ui/forge.js`

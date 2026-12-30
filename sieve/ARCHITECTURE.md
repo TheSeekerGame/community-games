@@ -17,7 +17,7 @@ except the SEEKER NET atlas. Read DESIGN.md first.
 - Compact readable code, a short comment at the top of each file saying what it is for. No em dashes in
   player-facing text. Player-facing text never mentions primes, numbers theory, modulo, formulas.
 - Hidden vocabulary (chord, tone, veil index, depth) is for code. Players see names: Still Tide Ember Haze Gale Glass Loam Spark.
-- Every word a player reads is an ordinary one, of the first years of English: no poetry, no trades, no British household words (`dev/names.test.mjs` holds the list
+- Texts read like those of any game of this kind: short and plain, with the words such games use (combo, cooldown, projectile, lifesteal). No poetry, nothing that says what can be seen, nothing childish. `dev/names.test.mjs` holds the words that names of plants and stones may use
   for names). A species is called by its colour and one noun, "Red Mushroom" (`essence/names.js`, `core/color.js` colorWord); in a spoken sentence `low(name)`. Names are only
   shown: ids, seeds and rules never come from them (finds, scrap and gifts keep an inner `key`), and `game/rename.js` gives old saves the new ones; raise its `NAMES` when names change.
 

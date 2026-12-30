@@ -10,7 +10,7 @@ import { thingArt } from './art.js';
 import { said } from '../craft/goods.js';
 import { HEAPS, have, star as better } from '../craft/heaps.js';
 
-export const PIN = 'M14.500 3l6.500 6.500-3.500 1-4 4-.5 4.500-8-8 4.500-.5 4-4zM9 15l-5.500 5.500', DOWN = 'M12 3v17M5 13l7 7 7-7', RIGHT = 'M3 12h17M13 5l7 7-7 7', CROSS = 'M5 5l14 14M19 5L5 19', FLASK = 'M9.500 3h5M10.500 3v5.500L6 15.500a4 4 0 0 0 3.400 6h5.200a4 4 0 0 0 3.400-6l-4.500-7V3';
+export const DOWN = 'M12 3v17M5 13l7 7 7-7', RIGHT = 'M3 12h17M13 5l7 7-7 7', CROSS = 'M5 5l14 14M19 5L5 19', FLASK = 'M9.500 3h5M10.500 3v5.500L6 15.500a4 4 0 0 0 3.400 6h5.200a4 4 0 0 0 3.400-6l-4.500-7V3';
 const STAR = 'M12 1.800l2.700 7.500 7.500 2.700-7.500 2.700L12 22.200l-2.700-7.500L1.800 12l7.500-2.700z', SOFT = '#c2c9c9';
 export const three = (ui, a, b, c) => (ui.tall ? b : ui.root.classList.contains('low') ? c : a);
 // a canvas made ready to be drawn on in our pixels -> its context, or null while it has no size

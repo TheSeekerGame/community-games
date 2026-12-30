@@ -6,7 +6,7 @@
 //   use(T)                      E on one of them        update(dt, t) -> true while it keeps the hands busy
 //   scan()                      F: a wave runs out, and what can be taken near by shows its mark
 //   hud(state)                  the signs: mark, found
-//   pool() all one has here, aboard and in the boxes of this world      pay(bill) -> bool      order([ids], { id: colour }) -> bool      pin(x) cost() lacks()      arm(result of craft/weapon.js) -> bool      page(name) what a page is given      shop() opens it
+//   pool() all one has here, aboard and in the boxes of this world      pay(bill) -> bool      order([ids], { id: colour }) -> bool      plan cost() lacks()      arm(result of craft/weapon.js) -> bool      page(name) what a page is given      shop() opens it
 import { have, pay, bill, heapOf, groupOf, whereFrom } from '../craft/heaps.js';
 import { price } from '../craft/weapon.js';
 import { scrapItem } from '../craft/scrap.js';
@@ -70,7 +70,7 @@ export class Work {
     const g = this.g, w = g.walker, T = o.T, h = T.hit, u = norm(h.pos), E = g.stage.eye, L = g._look, C = this.C, tool = this.band; const to = [0, 1, 2].map((i) => w.pos[i] - h.pos[i]), up = dot(to, u), flat = to.map((c, i) => c - u[i] * up), d = len(flat); if (d - Math.min(T.R, 40) > REACH + 1.2) { this.stop(); return true; } const f = flat.map((c) => c / (d || 1)), side = cross(u, f);
     const lo = 0.12, hi = clamp(T.tall * 0.85, 0.25, 2.3), wide = Math.min(T.R * 0.62, 1.1), front = Math.min(T.R, d - 0.3); let ax = 0, ay = 1; { const k = [0, 1, 2].map((i) => h.pos[i] + f[i] * front * 0.8 - E[i]), q = -(L.x * f[0] + L.y * f[1] + L.z * f[2]); if (q > 0.05) { const s = -dot(k, f) / q, p = [E[0] + L.x * s, E[1] + L.y * s, E[2] + L.z * s], r = p.map((c, i) => c - h.pos[i]); ax = clamp(dot(r, side), -T.R * 0.8, T.R * 0.8); ay = clamp(dot(r, u), lo, hi + 0.3); } }
     const at = (x, y) => { const z = Math.sqrt(Math.max(0, front * front - Math.min(x * x, front * front))); return h.pos.map((c, i) => c + side[i] * x + u[i] * y + f[i] * z); }, hand = [0, 1, 2].map((i) => w.pos[i] + u[i] * 1.15 - f[i] * 0.35), to3 = at(ax, ay); o.t += dt;
-    if (o.dull) { if (o.t >= o.next) { o.next = o.t + 0.16 + 0.1 * unit(hash2(o.seed, Math.floor(o.t * 9))); this.view?.glance?.(to3); g.bus.emit('cut-glance', { pos: to3, band: T.band, tool }); if (this.C.basic && T.band < 5 && !this.told && o.t > 0.5) { this.told = true; g.bus.emit('notice', { text: 'Too hard. Order a better cutter' }); } if (T.band > 4 && this.toldL !== T.band && o.t > 0.5) { this.toldL = T.band; g.bus.emit('notice', { text: `Needs a cutter of level ${T.band}. Yours has level ${tool}` }); } } this.view?.beam?.({ from: hand, to: to3, on: false, k: 0, dull: true, spec: T.spec }); return true; }
+    if (o.dull) { if (o.t >= o.next) { o.next = o.t + 0.16 + 0.1 * unit(hash2(o.seed, Math.floor(o.t * 9))); this.view?.glance?.(to3); g.bus.emit('cut-glance', { pos: to3, band: T.band, tool }); if (this.C.basic && T.band < 5 && !this.told && o.t > 0.5) { this.told = true; g.bus.emit('notice', { text: 'Requires a better cutter' }); } if (T.band > 4 && this.toldL !== T.band && o.t > 0.5) { this.toldL = T.band; g.bus.emit('notice', { text: `Requires cutter level ${T.band}` }); } } this.view?.beam?.({ from: hand, to: to3, on: false, k: 0, dull: true, spec: T.spec }); return true; }
     const s = o.seam || (o.seam = [ax, ay, unit(o.seed) * 9]), v = 0.5 + 0.12 * T.band, a = s[2] + o.t * v, gx = wide * Math.sin(a * 1.13 + 1) * 0.9, gy = lo + (hi - lo) * (0.5 + 0.42 * Math.sin(a * 0.71)); const k = 1 - Math.exp(-dt * 0.9), step = 0.42 * dt; s[0] += clamp((gx - s[0]) * k, -step, step); s[1] += clamp((gy - s[1]) * k, -step, step);
     const eye = far(E, to3), on = Math.hypot(ax - s[0], ay - s[1]) < Math.max(0.17, 0.048 * eye); o.lit = damp(o.lit ?? 1, on ? 1 : 0, 9, dt); o.all += dt; if (on) o.good += dt; const need = this.need(T); o.k = Math.min(1, o.k + dt * C.stat('cutter', 'speed', 1) * this.fed.cut * this.perk.cut * (0.3 + 0.7 * o.lit) * (1 + 0.25 * (tool - T.band)) / need); const seam = at(s[0], s[1]);
     this.view?.beam?.({ from: hand, to: to3, seam, on, k: o.k, spec: T.spec }); g.bus.emit('cut', { pos: to3, seam, on, k: o.k, spec: T.spec }); if (o.k >= 1) { const share = o.good / Math.max(0.1, o.all); this._done(o, { f, more: o.sure ? SURE(share) : 0.75 + 0.5 * share, good: o.all > 2 && share > 0.6 }); } return true;
@@ -120,21 +120,20 @@ export class Work {
   scanned(dt) { const F = this.found; for (let i = F.length - 1; i >= 0; i--) { F[i].t += dt; if ((F[i].sign ? this.looking !== F[i].q || F[i].t > 60 : F[i].t > LONG * this.fed.stay + F[i].d / RINGS) || this.g.place?.planet.taken.has(F[i].id) || F[i].heap && !F[i].heap.mesh) F.splice(i, 1); } }
 
   // ---- what one can order and grow
-  // the machine by the door shows the thing one has pinned
-  next() { if (!this.changed) return; this.changed = false; const p = this.C.pin; this.g.ship?.analyser?.set?.(p?.t === 'good' ? { plan: p.id, ready: this.lacks().length === 0 } : null); }
+  // the machine by the door shows the thing the goal asks for
+  get plan() { const id = this.g.goals?.at?.plan; return id && this.C.next(id) ? id : null; }
+  next() { const p = this.plan; if (!this.changed && p === this.shown) return; this.changed = false; this.shown = p; this.g.ship?.analyser?.set?.(p ? { plan: p, ready: this.lacks().length === 0 } : null); }
   has(k) { return have(this.pool(), k); }
-  // what the pinned thing costs, or else what the goal asks for: [{ k, n, have, name }]
-  cost() { const p = this.C.pin, id = p?.t === 'good' ? p.id : p ? null : this.g.goals?.at?.plan, G = id && this.C.next(id), S = this.C.arms; return p?.t === 'card' ? price(p.id, S.weapons[p.on || S.on], S, (k) => this.has(k), !!p.part) : G ? bill(G.price, (k) => this.has(k)) : []; }
+  // what the thing the goal asks for costs: [{ k, n, have, name }]
+  cost() { const p = this.plan; return p ? bill(this.C.next(p).price, (k) => this.has(k)) : []; }
   lacks() { return this.cost().filter((q) => q.have < q.n); }
   pay(P) { const L = this.pool(); if (!pay(L, P)) return false; this._spent(); this.changed = true; this.g.save(); return true; }
   // one order may be many goods: all are paid for, or none
-  order(ids, tints) { const C = this.C; if (!C.order(ids, this.pool(), tints)) return false; this._spent(); if (C.pin?.t === 'good' && ids.includes(C.pin.id)) C.pin = null; this.apply(); this.g.parcel?.send(ids); this.g.goals.t = 0; this.g.save(); return true; }
-  // x: { t: 'good', id } | { t: 'card', id, at, on: which weapon, part: the one it would replace } | null
-  pin(x) { this.C.pin = x; this.changed = true; this.g.save(); }
+  order(ids, tints) { const C = this.C; if (!C.order(ids, this.pool(), tints)) return false; this._spent(); this.apply(); this.g.parcel?.send(ids); this.g.goals.t = 0; this.g.save(); return true; }
   // r: what grow, change, take or rankUp of craft/weapon.js gave, paid for here
   arm(r) { if (!r || (r.pay?.length && !this.pay(r.pay))) return false; this.C.arms = r.S; if (this.g.fight) this.g.fight.bl = null; this.changed = true; this.g.save(); return true; }
   // the pages, one window: what each is given. where(heap): how to get it, in words
-  page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), cost: this.cost(), onPin: (x) => this.pin(x), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, S: C.arms, onArm: (r) => this.arm(r) } : o; }
+  page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), plan: this.plan, cost: this.cost(), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, S: C.arms, onArm: (r) => this.arm(r) } : o; }
   shop() { this.g.ui?.open('shop'); }
   // where a rare matter lies, in words: the place, and which world has it
   where(n) { const g = this.g, w = whereIs(n, g.sys, g.body?.world); if (!w) return 'On worlds farther away'; return `${PLACE[w.place]}${w.world === g.body?.world ? ', on this world' : `, on ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`; }

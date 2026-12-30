@@ -120,7 +120,7 @@ export class Parcel {
     x.h.position.set(p[0], p[1], p[2]); x.h.scale.setScalar(s); x.h.rotation.set(0.12, PI + d * 4.4, 0); if (F) { const at = this.world(...p), E = x.tail; F.X.glow(at, PALE, 0.7 * s * x.big, d > t1 && d < t2 ? 0.22 : 0.4); if (E.length > 2 && (d < t1 || d > t2)) F.X.tail(at, E[0], PALE, 0.1, 0.8); E.push(at); if (E.length > 6) E.shift(); } return false;
   }
   _drop(x) { cast(x.q, false); this.root.remove(x.h); x.q.geometry.dispose(); }
-  _end() { const g = this.g, N = this.goods.map((x) => markName(x.e.id, x.e.mark)); this.clear(); g.face?.tell(N.length > 2 ? `You have ${N.length} new things` : `You have ${N.join(' and ')}`); g.save(); }
+  _end() { const g = this.g, N = this.goods.map((x) => markName(x.e.id, x.e.mark)); this.clear(); g.face?.tell(N.length > 2 ? `${N.length} new items` : `New: ${N.join(', ')}`); g.save(); }
   // whatever has not reached one yet comes again
   clear() { if (this.T >= 0) { for (const x of this.goods) if (!x.done) this._drop(x); this.m.show(false); this._lamp(0); this.g.stage.remove(this.root); } this.goods = []; this.T = -1; this.wait = 1.2; this.late = 0; }
 }

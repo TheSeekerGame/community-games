@@ -1,4 +1,4 @@
-// The weapons. One rule: press a +, take one of three; the weapon grows, and the figure at once does it. ui.open('forge'), given by game/work.js page('forge'): { craft, have, where, items, onArm(result) -> bool, onPin(x) }
+// The weapons. One rule: press a +, take one of three; the weapon grows, and the figure at once does it. ui.open('forge'), given by game/work.js page('forge'): { craft, have, where, items, onArm(result) -> bool }
 //   The rules are in craft/weapon.js, the fighting figure in ui/preview.js, the signs in ui/cards.js, how it lies on the page in forge.css. Three ways to lie: wide, up (a phone), side (a phone on its side)
 //   The page is laid out in CSS pixels of its own and made larger as a whole on a large screen: k CSS pixels on the screen are one here
 //   `at`: the + one works on, or `id`: a part that is there; `pick`: the card that is tried on; `now`: one looks at what one has, not at the preview
@@ -20,7 +20,7 @@ export class Forge {
   constructor(ui, d, was = null) {
     this.ui = ui; this.d = d; this.at = this.id = this.pick = null; this.five = this.now = this.looks = this.busy = this.playing = false; this.fresh = null; this.back_ = []; Object.assign(this, was);
     const r = this.root = el('section', 'forge'), p = this.page_ = el('div', 'fg', r), box = (c, tag = 'div') => el(tag, c, p); heading(ui, r, 'forge'); this.page = pages(ui, 'forge'); this.foot = footing(ui, r, []);
-    for (const c of ['scene', 'guns', 'say', 'right', 'tree', 'line', 'cards', 'raise', 'cmp']) this[c] = box(c, c === 'cmp' ? 'button' : 'div'); this.say.setAttribute('role', 'status'); this.cmp.type = 'button'; this.cmp.onclick = () => this.flip(); this.nodes = new Map(); this.wires = null; if (!was) this.plain(true);
+    for (const c of ['scene', 'guns', 'say', 'right', 'tree', 'line', 'cards', 'cmp']) this[c] = box(c, c === 'cmp' ? 'button' : 'div'); this.say.setAttribute('role', 'status'); this.cmp.type = 'button'; this.cmp.onclick = () => this.flip(); this.nodes = new Map(); this.wires = null; if (!was) this.plain(true);
   }
   get S() { return this.d.craft.arms; }
   get w() { return this.S.weapons[this.S.on]; }
@@ -106,10 +106,10 @@ export class Forge {
     }
     const k = this.on, words = (v) => [...(k === 'move' && !v.keys.move ? [] : R.tell(v, k)), ...(v.crown ? [{ w: R.line(v.crown, v, 'crown'), ids: [] }] : [])], a = words(w).map((x) => x.w), other = this.shown !== w, len = (Q) => Q.reduce((n, x) => n + x.w.length + 1, 0); let L = words(this.shown).map((x) => { const i = a.indexOf(x.w); if (i >= 0) a.splice(i, 1); return { ...x, add: other ? i < 0 : typeof this.fresh === 'number' && x.ids.includes(this.fresh) }; });
     if (len(L) > 120) { let n = 0; for (const x of L) { x.s = n; if (x.w.endsWith('.')) n++; } const S = new Set(other ? [] : L.filter((x) => x.ids.includes(this.id)).map((x) => x.s)), N = L.filter((x) => x.add || S.has(x.s)); if (N.length) L = N.map((x, i) => (i ? x : { ...x, w: cap(x.w) })); else { let n = 0, end = 0; L.forEach((x, i) => { n += x.w.length + 1; if (n <= 120 && x.w.endsWith('.')) end = i + 1; }); L = L.slice(0, end || 1); } }
-    for (const x of L.reduce((Q, q) => { const l = Q[Q.length - 1]; if (l?.add && q.add) l.w += ` ${q.w}`; else Q.push({ ...q }); return Q; }, [])) { el(x.add ? 'i' : 'span', '', E, x.w); E.append(' '); } if (this.id) el('p', 'quiet', E, 'Choose a card to replace it. If you remove it, you keep it and can add it again for free.'); for (const c of ['', 'long', 'vast']) { E.className = `say ${c}`; if (E.scrollHeight <= E.clientHeight + 1) break; }
+    for (const x of L.reduce((Q, q) => { const l = Q[Q.length - 1]; if (l?.add && q.add) l.w += ` ${q.w}`; else Q.push({ ...q }); return Q; }, [])) { el(x.add ? 'i' : 'span', '', E, x.w); E.append(' '); } if (this.id) el('p', 'quiet', E, 'Removed upgrades can be added back for free.'); for (const c of ['', 'long', 'vast']) { E.className = `say ${c}`; if (E.scrollHeight <= E.clientHeight + 1) break; }
   }
   drawLine() {
-    const L = this.line, w = this.w, k = this.on; L.replaceChildren(); const h = el('h2', '', L), small = (t) => el('small', '', h, t); if (this.looks) h.append('Look of the weapon'); else if (!this.at && !this.id) { h.append('Complete'); small(`${this.ui.touchscreen ? 'Tap' : 'Click'} a part to change it or make it stronger.`); } else if (this.crown) h.append('Final upgrade'); else {
+    const L = this.line, w = this.w, k = this.on; L.replaceChildren(); const h = el('h2', '', L), small = (t) => el('small', '', h, t); if (this.looks) h.append('Appearance'); else if (!this.at && !this.id) { h.append('Complete'); small(`${this.ui.touchscreen ? 'Tap' : 'Click'} an upgrade to replace or improve it`); } else if (this.crown) h.append('Final upgrade'); else {
       this.press_(k, h); h.append(KEYNAME[k]); let e = w.keys[k], t = ''; if (this.id) t = `Replace ${nameOf(this.part().card)}`; else for (const s of this.at.split('/').slice(1)) { e = s === 'then' ? e?.then : e?.fork?.[+s]; t = e?.do ? nameOf(e.do) + (s === 'then' ? '' : ` ${+s + 1}`) : ''; } if (t) small(t);
     }
     const B = (c, t, f) => { const b = button(L, 'do', null, f); this.hint(c, b); b.append(t); }; if (this.id) B('X', 'Remove', () => this.takeOut()); if (this.back_.length && this.fresh) B('Z', 'Undo', () => this.undo());
@@ -117,7 +117,6 @@ export class Forge {
     if (!one) el('span', 'dmg', F, 'Damage'); const box = one ? button(F, 'two', null, () => this.many()) : F; for (const [n, q, t] of [[false, 'one', 'One enemy'], [true, 'five', 'Many enemies']]) { const e = one ? el('span', '', box) : button(box, '', null, () => this.five !== n && this.many()), x = Math.round(a[q] * 100), y = Math.round(b[q] * 100); e.classList.add('bar'); e.classList.toggle('on', this.five === n); el('span', 'tx', e, t); const i = el('i', '', e), u = (c, z) => { el('u', c, i).style.width = `${z}%`; }; if (y !== x) u(y > x ? 'up' : 'dn', wide(Math.max(a[q], b[q]))); u('', wide(Math.min(a[q], b[q]))); const m = el('span', 'nr', e, `${x}`); if (x !== y) { el('span', 'ar', m, '\u2192'); el('b', y > x ? 'up' : 'dn', m, `${y}`); } }
   }
   missing(P) { return P.filter((q) => q.have < q.n).map((q) => { const t = this.d.where(q.k); return `${q.name}: ${t[0].toLowerCase()}${t.slice(1)}.`; }); }
-  isPin(c) { const p = this.d.craft.pin; return p?.t === 'card' && p.id === c && p.on === this.S.on && p.part === this.id && p.at === this.at; }
   // the store as it would be when the part one looks at has gone up by one, and how much stronger that makes its key, in percent
   get raised() { const { S, w, id } = this; return { ...S, ranks: { ...S.ranks, [w.kind]: { ...S.ranks?.[w.kind], [id]: R.rankOf(S, w, id) + 1 } } }; }
   gain() { const { w } = this, k = this.on; return Math.max(1, Math.round((R.force(w, k, this.raised) / R.force(w, k, this.S) - 1) * 100)); }
@@ -125,22 +124,20 @@ export class Forge {
   drawCards(again) {
     const C = this.cards, L = this.list, sig = `${this.S.on}|${this.at}|${this.id}|${L}|${this.w.next}|${this.looks}`, same = sig === this.dealt && !again; this.dealt = sig; if (!same) C.replaceChildren(); C.className = `cards p${L.indexOf(this.pick ?? this.part()?.card)} ${this.looks ? 'looks' : ''}`;
     if (this.looks) { if (!same) for (const id of this.S.looks) { const q = LOOKS.find((x) => x.id === id) || { id, name: cap(id) }, b = button(C, `card tile ${id === (this.w.look || 'plates') ? 'on' : ''}`, q.name, () => this.wear(id)); b.onfocus = b.onpointerenter = () => { this.look = id; this.show(); }; b.onpointerleave = () => { this.look = null; this.show(); }; } return; }
-    const free = this.S.free || 0; this.raise.textContent = this.done || !this.at ? '' : free ? `${free} upgrade${free === 1 ? ' needs' : 's need'} no enemy parts.` : 'Each part you add raises the price.';
     L.forEach((c, i) => {
       const own = this.own(c), up = own && this.done, P = this.price(c), poor = short(P), on = this.pick === c || (own && !this.pick), b = same ? C.children[i] : el('div', '', C); b.className = `card ${on ? 'on' : ''} ${own && !up ? 'now' : ''} ${poor ? 'poor' : ''} ${same ? 'same' : ''}`; b.replaceChildren(); b.style.setProperty('--c', colOf(c)); b.tabIndex = 0; b.setAttribute('role', 'button'); b.setAttribute('aria-pressed', String(on)); b.toggleAttribute('data-first', on); b.c = c;
-      this.sign(c, this.up ? 44 : this.side ? 36 : 78, b); el('span', 'nm', b, up ? `Upgrade ${nameOf(c)}` : nameOf(c)); el('span', 'ln', b, up ? `${this.crown ? 'Everything' : KEYNAME[this.on]}: ${this.gain()}% more damage.` : R.line(c, this.id && !this.crown ? R.remove(this.w, this.id).weapon : this.w, this.id ? this.part().at : this.at));
+      this.sign(c, this.up ? 44 : this.side ? 36 : 78, b); el('span', 'nm', b, up ? `Upgrade ${nameOf(c)}` : nameOf(c)); el('span', 'ln', b, up ? `+${this.gain()}% ${this.crown ? 'total' : KEYNAME[this.on]} damage` : R.line(c, this.id && !this.crown ? R.remove(this.w, this.id).weapon : this.w, this.id ? this.part().at : this.at));
       const out = this.id && on && !own ? R.swap(this.w, this.id, c)?.out || [] : [], more = on && poor ? this.missing(P) : out.length ? [`Removes ${out.map(nameOf).join(', ')}.`] : []; if (more.length) { const h = el('span', 'wh', b); for (const t of more) el('span', '', h, t); }
-      const D = el('span', 'price', b); if (own && !up) el('span', 'mine', D, 'You have this'); else if (!P.length) el('span', 'mine', D, 'Free'); for (const q of P) { const e = el('span', `cost ${q.have < q.n ? 'no' : ''}`, D); e.append(heapPic(q.k, this.d.items)); const t = el('span', '', e); el('span', 'n', t, `${Math.min(q.have, 999)}/${q.n}`); el('small', '', t, q.name); }
-      if (!own || up) { const g = button(b, `go ${!on ? 'look' : poor ? 'pinning' : ''}`, null, (e) => { e.stopPropagation(); on ? this.act() : this.choose(c); }); g.tabIndex = -1; if (!on) { this.sign('play', 14, g, '#c2c9c9'); el('span', '', g, 'Preview'); } else { this.hint(poor ? 'P' : 'E', g); g.append(poor ? (this.isPin(c) ? 'Pinned' : 'Pin') : up ? 'Upgrade' : this.id ? 'Replace' : 'Add'); } }
+      const D = el('span', 'price', b); if (own && !up) el('span', 'mine', D, 'Equipped'); else if (!P.length) el('span', 'mine', D, 'Free'); for (const q of P) { const e = el('span', `cost ${q.have < q.n ? 'no' : ''}`, D); e.append(heapPic(q.k, this.d.items)); const t = el('span', '', e); el('span', 'n', t, `${Math.min(q.have, 999)}/${q.n}`); el('small', '', t, q.name); }
+      if (!own || up) { const g = button(b, `go ${!on ? 'look' : poor ? 'lack' : ''}`, null, (e) => { e.stopPropagation(); on ? this.act() : this.choose(c); }); g.tabIndex = -1; if (!on) { this.sign('play', 14, g, '#c2c9c9'); el('span', '', g, 'Preview'); } else if (poor) g.append('Not enough materials'); else { this.hint('E', g); g.append(up ? 'Upgrade' : this.id ? 'Replace' : 'Add'); } }
       const h = b.querySelector('.wh'); if (h && (h.scrollHeight > h.clientHeight + 1 || b.scrollHeight > b.clientHeight + 1)) b.classList.add('tight');          // no room for both: where to get it is told, what it does stands at the top
       b.onclick = (e) => { if (!on) this.choose(c); else if (!e.detail) this.act(); }; b.onfocus = () => { if (b.matches(':focus-visible') && !on && !this.busy) this.choose(c); };
     });
   }
   drawCmp() { const e = this.cmp, on = !!this.other && !this.looks; e.hidden = !on; if (!on) return; e.replaceChildren(); el('span', this.now ? 'on' : '', e, 'Now'); el('span', 'ar', e, '\u2192'); el('span', `new ${this.now ? '' : 'on'}`, e, `Preview: ${nameOf(this.pick)}`); }
   drawTop() {
-    const T = this.guns, D = this.right, S = this.S, p = this.d.craft.pin; T.replaceChildren(); D.replaceChildren(); for (const k of R.KINDS) button(T, `gun ${k === S.on ? 'on' : ''}`, cap(R.WEAPON[k]), () => this.gun(k));
-    if (p?.t === 'card' && S.weapons[p.on]) { const M = R.price(p.id, S.weapons[p.on], S, this.d.have, !!p.part).filter((q) => q.have < q.n), b = button(D, `pin ${M.length ? '' : 'ok'}`, null, () => this.toPin()); this.sign(p.id, 26, b); const t = el('span', '', b); el('b', '', t, `${nameOf(p.id)} `); el('span', 'n', t, M.length ? M.map((q) => `${q.name} ${q.have}/${q.n}`).join(', ') : 'Ready'); }
-    if (S.looks.length > 1) button(D, `do ${this.looks ? 'on' : ''}`, 'Look', () => { this.looks = !this.looks; this.look = null; this.pick = null; this.draw(); }); const b = button(D, 'try', null, () => this.play(true)); this.sign('play', 20, b, '#f0f2e8'); b.append('Try it'); this.hint('T', b);
+    const T = this.guns, D = this.right, S = this.S; T.replaceChildren(); D.replaceChildren(); for (const k of R.KINDS) button(T, `gun ${k === S.on ? 'on' : ''}`, cap(R.WEAPON[k]), () => this.gun(k));
+    if (S.looks.length > 1) button(D, `do ${this.looks ? 'on' : ''}`, 'Appearance', () => { this.looks = !this.looks; this.look = null; this.pick = null; this.draw(); }); const b = button(D, 'try', null, () => this.play(true)); this.sign('play', 20, b, '#f0f2e8'); b.append('Try it'); this.hint('T', b);
   }
 
   // ---- what one does
@@ -152,12 +149,12 @@ export class Forge {
   }
   choose(c) { if (this.busy) return; const kb = this.cards.contains(document.activeElement); this.ui.pick(); this.now = false; this.pick = this.own(c) ? null : c; this.fresh = null; this.draw(); if (kb) (this.pick ? this : { focusCard: () => this.cards.querySelector('.on')?.focus({ preventScroll: true }) }).focusCard(); }
   // the one button of the chosen card
-  act() { const c = this.pick || (this.done && this.id ? this.part().card : null); if (!c || this.busy) return; if (short(this.price(c))) return this.pin(); this.take(c); }
+  act() { const c = this.pick || (this.done && this.id ? this.part().card : null); if (!c || this.busy) return; if (short(this.price(c))) return this.ui.bus.emit('ui-no', {}); this.take(c); }
   async take(c) {
     const { d, S, id } = this, old = this.w, up = this.own(c), r = up ? R.rankUp(S, id, d.have) : id ? R.change(S, id, c, d.have) : R.grow(S, this.at, c, d.have); if (!r) return; const kb = !!document.activeElement?.matches?.(':focus-visible'), C = [...this.cards.children].find((e) => e.c === c), to = [...this.nodes.values()].find((e) => (id ? e.o.id === id : e.o.plus && e.o.at === this.at));
-    if (!d.onArm(r)) { this.ui.bus.emit('ui-no', {}); return; } this.busy = true; if (!up) { this.back_.push(S); if (this.back_.length > 40) this.back_.shift(); } for (const e of this.cards.children) e.classList.add(e === C ? 'taken' : 'gone'); if (this.isPin(c)) d.onPin(null); const calm = this.ui.calm; if (to && !calm) this.fly(C, to); await wait(calm ? 60 : 600); if (this.gone) return; this.ui.bus.emit(up ? 'rank' : 'card', { id: c });
+    if (!d.onArm(r)) { this.ui.bus.emit('ui-no', {}); return; } this.busy = true; if (!up) { this.back_.push(S); if (this.back_.length > 40) this.back_.shift(); } for (const e of this.cards.children) e.classList.add(e === C ? 'taken' : 'gone'); const calm = this.ui.calm; if (to && !calm) this.fly(C, to); await wait(calm ? 60 : 600); if (this.gone) return; this.ui.bus.emit(up ? 'rank' : 'card', { id: c });
     const w = this.w, was = this.at, opened = R.KEYS.filter((k) => old.steps < R.OPENS[k] && w.steps >= R.OPENS[k]); this.fresh = id || w.parts[w.parts.length - 1].id; this.pick = null; this.dealt = ''; if (id && !this.part(id)) { this.id = null; this.at = R.lit(w); } this.drawTree(); this.drawTop(); this.show(); this.drawCmp(); this.drawSay(); this.drawLine(); this.cards.replaceChildren(); await wait(calm ? 60 : 1100); if (this.gone) return;
-    if (!this.id) { this.at = was; this.plain(opened.length > 0); } if (opened.length) { this.fresh = `k${opened[0]}`; const e = el('div', 'joy', this.page_); this.press_(opened[0], e); el('span', '', e, `New: ${KEYNAME[opened[0]]}`); setTimeout(() => e.remove(), 2600); } this.busy = false; const f = this.fresh; this.draw(true); if (kb) this.cards.querySelector('[data-first], .card')?.focus({ preventScroll: true }); setTimeout(() => { if (this.fresh === f) this.fresh = 'undo'; }, 1800);
+    if (!this.id) { this.at = was; this.plain(opened.length > 0); } if (opened.length) { this.fresh = `k${opened[0]}`; const e = el('div', 'joy', this.page_); this.press_(opened[0], e); el('span', '', e, `Unlocked: ${KEYNAME[opened[0]]}`); setTimeout(() => e.remove(), 2600); } this.busy = false; const f = this.fresh; this.draw(true); if (kb) this.cards.querySelector('[data-first], .card')?.focus({ preventScroll: true }); setTimeout(() => { if (this.fresh === f) this.fresh = 'undo'; }, 1800);
   }
   // what is paid goes from the card into the tree
   fly(C, to) {
@@ -169,8 +166,6 @@ export class Forge {
   // one step back. What was paid stays paid and known, so nothing is lost
   undo() { if (!this.back_.length || this.busy) return; const { known, paid, free, ranks, looks } = this.S; this.set({ ...this.back_.pop(), known, paid, free, ranks, looks }); this.fresh = null; this.plain(true); this.ui.pick(); this.draw(true); }
   wear(look) { const S = this.S, w = this.w; this.set({ ...S, weapons: { ...S.weapons, [w.kind]: { ...w, look } } }); this.ui.bus.emit('look', { id: look }); this.plain(true); this.draw(true); }
-  pin() { const c = this.pick; if (!c) return; this.d.onPin(this.isPin(c) ? null : { t: 'card', id: c, at: this.at, part: this.id, on: this.S.on }); this.ui.pick(); this.draw(); }
-  toPin() { const p = this.d.craft.pin, has = (a) => R.offer(this.w, a).includes(p.id); if (this.S.on !== p.on) this.set({ ...this.S, on: p.on }); this.id = p.part && this.part(p.part) ? p.part : null; this.at = this.id ? null : (R.open(this.w).includes(p.at) && has(p.at) ? p.at : R.open(this.w).find(has)) || null; this.now = this.looks = false; if (this.id || this.at) this.pick = p.id; else { this.d.onPin(null); this.plain(true); } this.draw(true); }
   gun(k) { if (this.busy || k === this.S.on) return; this.set({ ...this.S, on: k }); this.back_.length = 0; this.fresh = null; this.now = false; this.plain(true); this.ui.pick(); this.draw(true); }
   flip() { if (!this.other || this.busy) return; this.now = !this.now; this.drawSay(); this.drawLine(); this.drawCmp(); this.show(); }
   many() { this.five = !this.five; this.draw(); }
@@ -186,7 +181,7 @@ export class Forge {
   // ---- hands
   key(c, e) {
     if (this.playing) { if (c === 'KeyT' || c === 'Escape' || c === 'KeyQ') { if (!e.repeat) this.play(false); } else if (!e.repeat) this.pv.down(c); return true; } if (e.repeat && !/Arrow|Key[WASD]/.test(c)) return true; const f = document.activeElement, n = /^Digit([1-3])$/.exec(c);
-    if (c === 'KeyE' && !(f && f !== document.body && this.root.contains(f))) this.act(); else if (c === 'KeyT') this.play(true); else if (c === 'KeyX') this.takeOut(); else if (c === 'KeyZ') this.undo(); else if (c === 'KeyP') this.pin(); else if (c === 'KeyF') this.many(); else if (n) this.gun(R.KINDS[n[1] - 1]); else return false; return true;
+    if (c === 'KeyE' && !(f && f !== document.body && this.root.contains(f))) this.act(); else if (c === 'KeyT') this.play(true); else if (c === 'KeyX') this.takeOut(); else if (c === 'KeyZ') this.undo(); else if (c === 'KeyF') this.many(); else if (n) this.gun(R.KINDS[n[1] - 1]); else return false; return true;
   }
   main() { this.flip(); }
   back() { if (this.playing) this.play(false); else if (this.id || this.looks) { this.fresh = null; this.plain(true); this.draw(); } else return false; return true; }

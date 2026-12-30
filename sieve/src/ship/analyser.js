@@ -1,4 +1,4 @@
-// The analyser, by the door: three claws out of a dark column, and between them the thing one has pinned,
+// The analyser, by the door: three claws out of a dark column, and between them the thing the goal asks for,
 // drawn in light and turning. Bright when one can pay for it.
 //
 //   ship.analyser      made by the ship itself, updated with it. new Analyser({ ship, bus }) hands back the one that is there

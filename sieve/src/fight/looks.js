@@ -390,17 +390,17 @@ const MATTER = {
 
 // ---------------------------------------------------------------- the list: colors of body, edge and trim, how the body shines, how heavy the hammer is
 export const LOOKS = [
-  { id: 'plates', name: 'Loose plates', line: 'Plates that hang apart and slam shut in a blow', colors: ['#2C4647', '#9EA29B', '#6B3422'], gloss: 0.45, heavy: 0.88 },
-  { id: 'stone', name: 'Stone', line: 'Cut from one stone, with a mark for every step', colors: ['#757B6E', '#9A4A2A', '#463629'], gloss: 0.12, heavy: 1 },
-  { id: 'ferro', name: 'Black water', line: 'Black water on a magnet, it rises in spikes', colors: ['#98948A', '#4C5266', '#6E3B22'], gloss: 0.5, heavy: 0.86 },
-  { id: 'graft', name: 'Shells', line: 'Shells of beasts, tied on a machine', colors: ['#3A2A30', '#BFAE8C', '#6A4C3A'], gloss: 0.6, heavy: 0.8 },
+  { id: 'plates', name: 'Plated', line: 'Plates that hang apart and slam shut in a blow', colors: ['#2C4647', '#9EA29B', '#6B3422'], gloss: 0.45, heavy: 0.88 },
+  { id: 'stone', name: 'Monolith', line: 'Cut from one stone, with a mark for every step', colors: ['#757B6E', '#9A4A2A', '#463629'], gloss: 0.12, heavy: 1 },
+  { id: 'ferro', name: 'Ferrofluid', line: 'Black water on a magnet, it rises in spikes', colors: ['#98948A', '#4C5266', '#6E3B22'], gloss: 0.5, heavy: 0.86 },
+  { id: 'graft', name: 'Carapace', line: 'Shells of beasts, tied on a machine', colors: ['#3A2A30', '#BFAE8C', '#6A4C3A'], gloss: 0.6, heavy: 0.8 },
   { id: 'ring', name: 'Rings', line: 'Old metal rings that turn', colors: ['#47422F', '#A3946C', '#2A4147'], gloss: 0.55, heavy: 0.95 },
-  { id: 'fork', name: 'Fork', line: 'Two steel arms that shake when they hit', colors: ['#313B4D', '#8C959D', '#6F572A'], gloss: 0.6, heavy: 0.94 },
-  { id: 'sieve', name: 'Drilled steel', line: 'Full of holes, with parts that move inside', colors: ['#454E51', '#9BA09E', '#6B3420'], gloss: 0.5, heavy: 0.85 },
-  { id: 'rods', name: 'Pipes', line: 'Long pipes side by side, they slide in a blow', colors: ['#3F4B45', '#979D93', '#6F5427'], gloss: 0.55, heavy: 0.93 },
-  { id: 'slab', name: 'Dark crystal', line: 'A large dark crystal held by iron', colors: ['#232A33', '#7A929E', '#6A5529'], gloss: 0.91, heavy: 0.92 },
-  { id: 'rule', name: 'Folding bars', line: 'Steel bars on pins, they open in a blow', colors: ['#99917D', '#C4BDAA', '#6A5429'], gloss: 0.35, heavy: 0.9 },
-  { id: 'wire', name: 'Tight wire', line: 'Wire pulled tight in a steel frame', colors: ['#39433A', '#B0AD9F', '#734A28'], gloss: 0.45, heavy: 0.82 },
+  { id: 'fork', name: 'Resonator', line: 'Two steel arms that shake when they hit', colors: ['#313B4D', '#8C959D', '#6F572A'], gloss: 0.6, heavy: 0.94 },
+  { id: 'sieve', name: 'Skeletal', line: 'Full of holes, with parts that move inside', colors: ['#454E51', '#9BA09E', '#6B3420'], gloss: 0.5, heavy: 0.85 },
+  { id: 'rods', name: 'Piston', line: 'Long pipes side by side, they slide in a blow', colors: ['#3F4B45', '#979D93', '#6F5427'], gloss: 0.55, heavy: 0.93 },
+  { id: 'slab', name: 'Obsidian', line: 'A large dark crystal held by iron', colors: ['#232A33', '#7A929E', '#6A5529'], gloss: 0.91, heavy: 0.92 },
+  { id: 'rule', name: 'Foldout', line: 'Steel bars on pins, they open in a blow', colors: ['#99917D', '#C4BDAA', '#6A5429'], gloss: 0.35, heavy: 0.9 },
+  { id: 'wire', name: 'Tensioned', line: 'Wire pulled tight in a steel frame', colors: ['#39433A', '#B0AD9F', '#734A28'], gloss: 0.45, heavy: 0.82 },
 ];
 
 const DETAIL = {      // the matter's own grain, in the thing's own place, so that no face is one flat color; and where paint has gone (kit.js sway): down to the steel, with a dark rim round it

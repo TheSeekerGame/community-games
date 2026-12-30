@@ -3,8 +3,8 @@
 //
 //   new Wild(F, place)      F: game/fight.js      .update(dt, t)      .fell(beast) one is gone for a while      .calm() everybody goes home      .call(beast, n) help comes
 //   .lootOf(beast) -> [{ kind: 'matter', item, n, spec, color }]      .take(loot)      .roster: who lives here (beasts/genome.js)
-import { add, addHead } from '../craft/weapon.js';
-import { drop, yields, moduleItem, headItem } from '../craft/modules.js';
+import { give, has, found, levelOf, partsOf } from '../craft/trio.js';
+import { drop, yields, partThing } from '../craft/modules.js';
 import { Cells } from '../life/herd.js';
 import { foresee, grown } from '../life/fauna.js';
 import { Rng, hash3, hash4, unit } from '../core/hash.js';
@@ -45,8 +45,8 @@ export class Wild {
     if (over && !this.over && calm && !this.place.parts.moments?.on && this.walked > this.soon && grown(over)) { this.soon = this.walked + F.r.range(480, 760); this.over = new Passer(F, over, this.world, P); }
     if (old && this.walked > 35 && w.speed > 1 && !this.live.has('old') && !((this.done.old || 0) > g.t) && grown(old)) { const T = F.terra, v = w.vel, u = norm(P), f = norm([v.x, v.y, v.z]), x = [f[1] * u[2] - f[2] * u[1], f[2] * u[0] - f[0] * u[2], f[0] * u[1] - f[1] * u[0]]; for (let k = 0; k < 6; k++) { const a = F.r.range(-.5, .5), d = F.r.range(105, 150) + old.size, p = [0, 1, 2].map((j) => P[j] + (f[j] * Math.cos(a) + x[j] * Math.sin(a)) * d); F.drop(p); if ((old.medium !== 'air' && T.sea !== null && T.altAt(p) < T.sea + .3) || (g.flight.landed && far(p, g.flight.pos) < 90) || (g.ward && !g.ward.far(p, 25))) continue; const n = T.ground(p).normal, q = norm(p); if (n[0] * q[0] + n[1] * q[1] + n[2] * q[2] < .8) continue; this._pack('old', old, p, F.r, 1); return; } }
   }
-  // something comes down with a module in it
-  leaves(by, p, up) { const L = this.roster.flatMap((s) => { const Y = yields(s); return [...Y.mods, ...Y.rare].filter((c) => c.includes('.')).map((card) => ({ s, card })); }); if (!L.length) return; const { s, card } = this.F.r.pick(L); this.F.loot.from({ spec: { ...s, cls: 'small' }, mid: p, up }, [{ kind: 'matter', spec: s, item: moduleItem(card), n: 1, color: s.colors.glow }]); }
+  // something comes down with a part of a weapon in it
+  leaves(by, p, up) { if (!this.roster.length) return; const S = this.F.g.work.C.arms, all = this.roster.map((s) => ({ s, id: partsOf(s, yields(s), true).low })), L = all.filter((x) => !has(S, x.id)), { s, id } = this.F.r.pick(L.length ? L : all); this.F.loot.from({ spec: { ...s, cls: 'small' }, mid: p, up }, [{ kind: 'matter', spec: s, item: partThing(id), n: 1, color: s.colors.glow }]); }
   // nobody is left alone for long: when nothing has come near for a while (LONE seconds, sooner on the hoverbike), one that can be seen stands on the way ahead
   _alone(P, dt) {
     const F = this.F, g = F.g, w = g.walker; for (const b of F.actors) if (b.side === 'wild' && !b.dead && (b.state === 'fight' || (far(b.pos, P) < 26 + b.size * 5 && b.size > .9))) { this.lone = 0; return; } if (g.flight.landed && far(g.flight.pos, P) < 90 || w.speed < 1) return; this.lone = (this.lone || 0) + dt; if (this.lone < (this.fast ? LONE[1] : LONE[0])) return;
@@ -78,17 +78,17 @@ export class Wild {
   call(b, n) { const L = this.roster.filter((s) => s.cls === 'small' && (s.where === 'cave') === (b.spec.where === 'cave')), s = L[0]; if (!s || this.green || this.F.actors.length > this.max) return; for (let i = 0; i < n; i++) { const p = b.at(1.5 + b.half, (i - .5) * 3); this.F.drop(p); const x = this.add(s, p); x.now = true; x._rouse(true); this.F.burst('blast', p, b.tint, 1); } }
   fell(b) { const L = this.live.get(b.cell); this.rest = this.F.g.t + REST; if (L && --L.n <= 0) { this.done[b.cell] = this.F.g.t + 900; this.live.delete(b.cell); } }
   calm() { for (const b of this.F.actors) if (b.side === 'wild') b.gone = true; for (const k of this.live.keys()) this.done[k] = this.F.g.t + 90; this.live.clear(); }
-  // one of its body, better and more from the large; and one of its element, if it has one. Whoever has no upgrade yet always gets two: enough for the first
-  get green() { return !Object.keys(this.F.g.work.C.arms.known).length; }
-  // no strong ones (ELITES) before the third upgrade, the first special attack
-  get young() { return !Object.values(this.F.g.work.C.arms.weapons).some((w) => w?.steps > 2); }
+  // one of its body, better and more from the large; and one of its element, if it has one. Whoever has no part yet always gets two
+  get green() { return !found(this.F.g.work.C.arms).length; }
+  // no strong ones (ELITES) before one's best weapon has six levels, some eight kills
+  get young() { return !Object.values(this.F.g.work.C.arms.weapons).some((w) => w?.steps > 5); }
   lootOf(b) {
     const s = b.whole || b.spec, r = this.F.r, c = s.cls, o = [], from = { n: this.world.n, sun: this.world.sun }, first = this.green, add = (item, n) => o.push({ kind: 'matter', spec: s, item, n, color: s.colors.glow });
-    { const C = this.F.g.work.C, d = drop(s, C.arms, r, { elite: !!b.elite }); C.arms = { ...C.arms, seen: d.S.seen }; for (const x of d.got) o.push({ kind: 'matter', spec: s, item: x.head ? headItem(x.head) : moduleItem(x.card), n: 1, color: s.colors.glow }); }      // for the weapons
+    { const C = this.F.g.work.C, d = drop(s, C.arms, r, { elite: !!b.elite }); C.arms = { ...C.arms, seen: d.S.seen }; for (const x of d.got) o.push({ kind: 'matter', spec: s, item: partThing(x.part), n: 1, color: s.colors.glow }); }      // for the weapons
     if (first || r.chance({ small: .5, medium: .8, large: 1, mighty: 1 }[c])) add(beastItem(s.hide, c === 'large' || c === 'mighty' || !!b.elite, 1, from), Math.max(first ? 2 : 1, { small: 1, medium: 2, large: 4, mighty: 12 }[c])); if (s.element && r.chance({ small: .25, medium: .5, large: 1, mighty: 1 }[c])) add(partItem(s.element, 1, from), c === 'mighty' ? 3 : 1); return o;
   }
   take(L) {
-    const g = this.F.g, it = { ...L.item, count: L.n }, C = g.work?.C; if (C && (it.kind === 'module' || it.kind === 'head')) { C.arms = (it.kind === 'head' ? addHead : add)(C.arms, it.id); g.work.changed = true; g.face?.gain(it, 1); g.bus?.emit('module', { item: it }); g.save?.(); return; }
+    const g = this.F.g, it = { ...L.item, count: L.n }, C = g.work?.C; if (C && it.kind === 'weapon') { const more = has(C.arms, it.id); C.arms = give(C.arms, it.id, L.spec?.name); g.work.changed = true; g.face?.gain(more ? { ...it, name: `${it.name}, level ${levelOf(C.arms, it.id)}` } : it, 1, { first: !more }); g.bus?.emit('module', { item: it }); g.save?.(); return; }
     if (!g.work?.keep(it)) return; g.face?.gain(it, L.n); this.F.said('matter', { name: it.name, n: L.n, spec: L.spec, item: it }); }
   dispose() { this.over?.dispose(); this.over = null; for (const b of this.F.actors) if (b.side === 'wild') b.dispose(); this.live.clear(); }
 }

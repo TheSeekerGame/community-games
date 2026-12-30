@@ -53,7 +53,7 @@ export class Mesher {
     this.count++;
   }
   // takes out what was made between two counts: [[from, to], ..]
-  drop(L) { const keep = [], cut = (a, n) => { const o = []; for (const i of keep) for (let k = 0; k < n; k++) o.push(a[i * n + k]); return o; }; for (let i = 0; i < this.count; i++) if (!L.some(([a, b]) => i >= a && i < b)) keep.push(i); this.pos = cut(this.pos, 3); this.col = cut(this.col, 3); this.mat = cut(this.mat, 4); if (this.bone) this.bone = cut(this.bone, 1); this.count = keep.length; return this; }
+  drop(L) { const keep = [], cut = (a, n) => { const o = []; for (const i of keep) for (let k = 0; k < n; k++) o.push(a[i * n + k]); return o; }; const off = new Uint8Array(this.count); for (const [a, b] of L) off.fill(1, a, b); for (let i = 0; i < this.count; i++) if (!off[i]) keep.push(i); this.pos = cut(this.pos, 3); this.col = cut(this.col, 3); this.mat = cut(this.mat, 4); if (this.bone) this.bone = cut(this.bone, 1); this.count = keep.length; return this; }
   _c(o, u, v, p) { const c = o && o.color; return c ? (typeof c === 'function' ? c(u, v, p) || this.c : c) : this.c; }
   _m(o, u, v, p) { const m = o && o.mat; if (!m) return this.b; const x = typeof m === 'function' ? m(u, v, p) : m; return x ? { ...this.b, ...x } : this.b; }
   tri(a, b, c, o) {

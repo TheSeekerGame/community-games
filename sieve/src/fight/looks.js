@@ -22,7 +22,9 @@ import { Mesher } from '../gfx/kit.js';
 import { Rng, hashStr } from '../core/hash.js';
 import { hex, mix, shift, toLab } from '../core/color.js';
 import { clamp, lerp, smooth, TAU } from '../core/math.js';
+import { middle, bottom, foot as foot3 } from './limbs.js';      // like heads.js
 import { partOf, baseOf } from '../craft/parts.js';
+import { part as partSay, NATIVE, sortOf } from '../craft/trio.js';
 import { KIND, HEAD, organs, bent, extras } from './heads.js';      // which uses the pieces below: see the end of this file
 
 const { sin, cos, abs, max, min, PI, hypot, round, floor, exp } = Math;
@@ -421,24 +423,36 @@ const DETAIL = {      // the matter's own grain, in the thing's own place, so th
 
 // ---------------------------------------------------------------- shapes and materials, one for all that are alike
 const shapes = new Map(), stuffs = new Map(), tame = (c, l0, l1, k) => { const [l, a, b] = toLab(c), s = hypot(a, b); return shift(c, { l: clamp(l, l0, l1) - l, c: min(1, k / (s || 1)) }); };
-const stuff = (kind, element) => { const key = kind + element; if (!stuffs.has(key)) stuffs.set(key, lit({ name: 'tool', extra: DETAIL, uniforms: { uEl: { value: new THREE.Vector3(...['fire', 'ice', 'acid'].map((e) => (e === element ? 0.85 : 0))) }, uHead: { value: KIND[kind] ? KIND[kind].from : maul ? 0.72 : lance ? 0.95 : 0.2 } } })); return stuffs.get(key); };
-function forge(kind, look, element, steps, tints, grown, mods, own) {
+const stuff = (kind, element, up = 0) => { const key = kind + element + up; if (!stuffs.has(key)) stuffs.set(key, lit({ name: 'tool', extra: DETAIL, uniforms: { uEl: { value: new THREE.Vector3(...['fire', 'ice', 'acid'].map((e) => (e === element ? 0.85 : 0))) }, uHead: { value: up + (KIND[kind] ? KIND[kind].from : kind === 'maul' ? 0.72 : kind === 'lance' ? 0.95 : 0.2) } } })); return stuffs.get(key); };
+// ---- three parts (craft/trio.js): only the top of what was made is kept, set on a middle of its own, with a bottom of its own (fight/limbs.js). kind: how it is held and moved in the end, not as what its top was made. only: one part by itself, for a picture
+const CUT = { blade: 0.095, lance: 0.86, maul: 0.74, axe: 0.66, scythe: 1, claws: -9, saw: 0.235, whip: 0.125 }, REAR = { claws: 0.03 };
+function paint(G) { const L = LOOKS[0]; gene = G?.hide ? G : null; body = brush(hex(L.colors[0]), L.gloss); edge = brush(hex(L.colors[1]), 0.65); trim = gene ? brush(tame(gene.glow, 0.3, 0.52, 0.075), 0.5) : brush(hex(L.colors[2]), 0.65); dark = brush(shift(body.color, { l: -0.1, c: 0.9 }), L.gloss); ink = { ...blend(edge, black, 0.82), mat: { gloss: 1 } }; cord = blend(trim, RED, 0.4); }
+function join(S, was, kind, t, only) {
+  const like = KIND[kind]?.like || kind, long = partSay(t.mid).long, y1 = (like === 'lance' ? 0.13 : like === 'maul' ? 0.1 : 0.085) + long, cut = CUT[was], root = REAR[was] ?? cut, up = y1 - root, L = [], small = was === 'blade' && long > 0.45 ? 0.74 : 1, lift = (y) => root + (y - root) * small + up; for (let i = 0; i < m.count; i += 3) if (only && only !== 'top' || (m.pos[i * 3 + 1] + m.pos[i * 3 + 4] + m.pos[i * 3 + 7]) / 3 < cut) L.push([i, i + 3]); m.drop(L);
+  const D = new THREE.Matrix4().makeTranslation(0, up, 0), B = new THREE.Matrix4().makeTranslation(0, -up, 0); for (let i = 1; i < m.pos.length; i += 3) m.pos[i] = lift(m.pos[i]); for (const b of bones.slice(1)) { b.p = [b.p[0], lift(b.p[1]), b.p[2]]; if (b.E) { b.E = D.clone().multiply(b.E).multiply(B); b.I = D.clone().multiply(b.I).multiply(B); } } S.far = [S.far[0], lift(S.far[1]), S.far[2]]; if (S.lash) S.lash = { ...S.lash, y: S.lash.y + up };
+  if ((!only || only === 'top') && (was === 'lance' || was === 'maul')) { still(); post(worn(iron, 0.3), was === 'lance' ? [0.014, y1, 0.014, y1 + 0.17] : [0.027, y1, 0.027, y1 + 0.09], 8); } S.half = 0; for (let i = 0; i < m.pos.length; i += 3) S.half = max(S.half, abs(m.pos[i])); if (only !== 'top') { seams = []; rims = []; if (only !== 'low') { paint(partSay(t.mid)); middle(partSay(t.mid), like, y1); } if (only !== 'mid') { paint(partSay(t.low)); bottom(partSay(t.low), like); } } low = foot3(like) - 0.2; S.up = up; S.weight = KIND[kind]?.weight ?? { maul: 0.9, lance: 0.42 }[kind] ?? 0.2;
+}
+function forge(kind, look, element, steps, tints, grown, mods, own, t = null) {
   const X = KIND[kind], L = LOOKS.find((l) => l.id === look) || LOOKS[0], paid = (i, ...range) => { const c = tints?.[i]; return c ? tame(shift(c.tint || c, { l: i === 1 ? -0.04 : -0.08 }), ...range) : hex(L.colors[i]); }, c = paid(0, 0.26, 0.56, 0.05);
   gene = own; m = new Mesher(); n = steps; low = -0.13; g = (n - 1) / 11; lance = (X?.like || kind) === 'lance'; maul = (X?.like || kind) === 'maul'; rnd = new Rng(hashStr(L.id + kind), 'look'); bones = []; seams = []; rims = [];
   body = brush(c, L.gloss); edge = brush(paid(1, 0.5, 0.76, 0.04), 0.65); trim = brush(paid(2, 0.26, 0.56, 0.05), L.gloss < 0.2 ? 0.1 : 0.65); if (own) trim = brush(tame(own.glow, 0.3, 0.52, 0.075), 0.5); dark = brush(shift(c, { l: -0.045 - 0.13 * smooth(0.3, 0.6, toLab(c)[0]), c: 0.9 }), L.gloss); ink = { ...blend(edge, black, 0.82), mat: { gloss: 1 } }; cord = blend(trim, RED, 0.4);
   past = tints?.past?.length ? tints.past.map((q) => tame(q.tint || q, 0.2, 0.88, 0.1)) : [trim, steel, body, edge, iron, trim, edge].map((q) => q.color); part(0, 0, 0); if (X) X.make(); else (grown ? HEAD[grown] : (maul ? HAMMERS : BLADES)[L.id])(); const from = X ? X.from : maul ? 0.74 : 0.86; if (gene) extras(kind, from); if (mods) organs(kind, mods); if (X) maul = lance = false;
   // with every step all of it grows about its root: the first is a makeshift, the last stands there
-  const P = m.pos, y0 = lance ? 0.6 : 0.1, wide = maul || X ? 0.86 + 0.2 * g : 0.8 + 0.34 * g, grow = (q, i) => { const y = q[i + 1]; if (X) { if (y >= X.from) { q[i] *= wide; q[i + 2] *= wide; q[i + 1] = X.lash ? y : X.mid + (y - X.mid) * wide; } return; } if (y < (maul ? 0.62 : y0)) return; const w = maul ? wide : lerp(1, wide, min(1, (y - y0) / 0.1)); q[i] *= w; q[i + 2] *= w; q[i + 1] = maul ? 1 + (y - 1) * (y < 0.7 ? 1 : wide) : y0 + (y - y0) * (0.94 + 0.1 * g); };
+  const P = m.pos, y0 = lance ? 0.6 : 0.1, wide = maul || X ? 0.86 + 0.2 * g : 0.8 + 0.34 * g, grow = (q, i) => { const y = q[i + 1]; if (t && t.only && t.only !== 'top') return; if (X) { if (y >= X.from) { q[i] *= wide; q[i + 2] *= wide; q[i + 1] = X.lash ? y : X.mid + (y - X.mid) * wide; } return; } if (y < (maul ? 0.62 : y0)) return; const w = maul ? wide : lerp(1, wide, min(1, (y - y0) / 0.1)); q[i] *= w; q[i + 2] *= w; q[i + 1] = maul ? 1 + (y - 1) * (y < 0.7 ? 1 : wide) : y0 + (y - y0) * (0.94 + 0.1 * g); };
   const bend = gene && bent(kind, from), all = [P, ...bones.map((b) => b.p), ...[...seams, ...rims].map((s) => s.P)]; for (const q of all) for (let i = 0; i < q.length; i += 3) { if (bend) bend(q, i); grow(q, i); }
   let end = 1, half = 0; for (let i = 1; i < P.length; i += 3) { if (P[i] > P[end]) end = i; if (maul) half = max(half, abs(P[i - 1])); } const S = { users: 0, bones, half, length: P[end] - low, far: maul ? [0, 1, 0] : P.slice(end - 1, end + 2), farOn: maul ? 0 : m.bone[(end - 1) / 3], weight: X ? X.weight : maul ? min(1, L.heavy + 0.05 * g) : lance ? 0.42 : 0.18, material: stuff(kind, element) }; if (X) { if (!X.lash) { S.far = X.far.slice(); bend?.(S.far, 0); grow(S.far, 0); S.farOn = 0; } S.lash = X.lash; }
-  if (element) MATTER[element](maul ? 2 : X && !X.lash && kind !== 'claws' ? 1.4 : 1, 0.55 + 0.45 * g); S.geometry = m.build({ crease: gene?.hide === 'crystal' ? 16 : 34 }); S.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.6); m = gene = null; return S;
+  if (element && (!t?.only || t.only === 'top')) MATTER[element](maul ? 2 : X && !X.lash && kind !== 'claws' ? 1.4 : 1, 0.55 + 0.45 * g); const sharp = gene?.hide === 'crystal'; if (t) { join(S, kind, t.kind, t, t.only); S.material = stuff(kind, element, Math.round(S.up * 20) / 20); } S.geometry = m.build({ crease: sharp ? 16 : 34 }); S.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), t ? 2 : 1.6); m = gene = null; return S;
 }
 
 const REST = 1.23, HANDS = { blade: [0.36], lance: [0.62, 0.4], maul: [1, -0.37] };      // how far it is turned at rest; where the weight sits, and the left hand
 const M = new THREE.Matrix4(), E = new THREE.Euler(), V = new THREE.Vector3(), PB = new THREE.Vector3(), QA = new THREE.Quaternion(), QB = new THREE.Quaternion();
-export function makeWeapon(kind, look, { element = null, steps = 1, tints = null, head: grown = null, mods = null } = {}) {
-  const X = KIND[kind], rest = X ? X.rest : REST, own = partOf(grown); grown = baseOf(grown); grown = (kind === 'maul' && (grown === 'claw' || grown === 'door')) || (kind === 'lance' && (grown === 'spike' || grown === 'sting')) ? grown : null; mods = mods?.length ? mods.slice(0, 4) : null;
-  steps = clamp(round(steps), 1, 12); const key = JSON.stringify([kind, look, element, steps, tints, tints?.past, grown, mods, own?.id]); if (!shapes.has(key)) shapes.set(key, forge(kind, look, element, steps, tints, grown, mods, own)); const S = shapes.get(key), B = S.bones, N = B.length; S.users++;
+export function makeWeapon(kind, look, { element = null, steps = 1, tints = null, head: grown = null, mods = null, trio = null, only = '' } = {}) {
+  if (trio) return threefold(kind, trio, element, only);
+  return shown(kind, look, element, steps, tints, grown, mods, null); }
+const threefold = (kind, t, element, only) => { const P = partSay(t.top), b = t.top.split(/[.|]/)[0]; return shown(kind, P.look || 'plates', element, 7, null, t.top.includes('|') || KIND[NATIVE[sortOf(t.top)]] || HEAD[b] ? t.top : null, null, { top: t.top, mid: t.mid, low: t.low, kind, only }); };
+function shown(kind, look, element, steps, tints, grown, mods, t) {
+  const made_ = t ? NATIVE[sortOf(t.top)] : kind, X = KIND[kind], rest = X ? X.rest : REST, own = partOf(grown); grown = baseOf(grown); grown = (made_ === 'maul' && (grown === 'claw' || grown === 'door')) || (made_ === 'lance' && (grown === 'spike' || grown === 'sting')) ? grown : null; mods = mods?.length ? mods.slice(0, 4) : null;
+  steps = clamp(round(steps), 1, 12); const key = JSON.stringify([kind, look, element, steps, tints, tints?.past, grown, mods, own?.id, t]); if (!shapes.has(key)) shapes.set(key, forge(made_, look, element, steps, tints, grown, mods, own, t)); const S = shapes.get(key), B = S.bones, N = B.length; S.users++;
   const sk = new THREE.Skeleton(B.map(() => new THREE.Bone()), B.map(() => new THREE.Matrix4())), mesh = new THREE.SkinnedMesh(S.geometry, S.material), object = new THREE.Group(), world = B.map(() => new THREE.Matrix4()), tip = [...S.far]; sk.update = () => {}; sk.computeBoneTexture();
   mesh.bindMode = THREE.DetachedBindMode; mesh.skeleton = sk; mesh.bindMatrix.identity(); mesh.bindMatrixInverse.identity(); mesh.frustumCulled = false; cast(mesh); object.name = `weapon ${look} ${kind}`; object.add(mesh);
   const A = { t: 3, s: 0, k: 0, v: 0, q: 0, a: 0, r: 1, was: 0 }; let turn = rest, bent = null, pull = 1;      // time, speed, a spring and how fast it goes, what still rings, an angle that runs on, drawn, the speed before
@@ -452,7 +466,7 @@ export function makeWeapon(kind, look, { element = null, steps = 1, tints = null
   };
   // the plates of a whip one after the other, each turned from the one before by the shortest way. Nobody has said how it hangs: it goes over in a curve and down
   const hang = () => {
-    const { n: N_, y, step } = X.lash, h = step * pull, P = V.set(0, y, 0), q = QA.identity(); let ux = 0, uy = 1, uz = 0, px = 0, py = y, pz = 0;
+    const { n: N_, y, step } = S.lash, h = step * pull, P = V.set(0, y, 0), q = QA.identity(); let ux = 0, uy = 1, uz = 0, px = 0, py = y, pz = 0;
     for (let i = 0; i < N_; i++) {
       let x, y_, z; if (bent) { x = bent[i * 3]; y_ = bent[i * 3 + 1]; z = bent[i * 3 + 2]; } else { const f = i / (N_ - 1), a = 2.9 * smooth(0.02, 0.62, f) + 0.5 * smooth(0.6, 1, f) * sin(A.t * 0.7 - f * 3) * 0.3 + 0.03 * sin(A.t * 1.1 - i * 0.5); x = sin(a); y_ = cos(a); z = 0.1 * sin(i * 0.5 + A.t * 0.5) * f; } const l = hypot(x, y_, z) || 1; x /= l; y_ /= l; z /= l;
       q.premultiply(QB.setFromUnitVectors(P.set(ux, uy, uz), PB.set(x, y_, z))); const w = world[i + 1], b = B[i + 1].p; w.makeRotationFromQuaternion(q); P.set(b[0], b[1], b[2]).applyMatrix4(w); w.setPosition(px - P.x, py - P.y, pz - P.z); w.toArray(sk.boneMatrices, (i + 1) * 16); px += x * h; py += y_ * h; pz += z * h; ux = x; uy = y_; uz = z;
@@ -462,7 +476,7 @@ export function makeWeapon(kind, look, { element = null, steps = 1, tints = null
     turn += ((roll ?? rest * (1 - A.s)) - turn) * (1 - exp(-dt * 22)); mesh.rotation.y = turn; dt = min(dt, 0.05); speed = clamp(speed, 0, 1); A.t += dt; A.s += (speed - A.s) * (1 - exp(-dt * (speed > A.s ? 26 : 7))); A.r += (ready - A.r) * (1 - exp(-dt * 6)); A.q = max(A.q * exp(-dt * 3.2), speed); A.a += dt * (0.25 + 16 * A.s);
     A.v += (speed - A.was) * 5.5; A.was = speed; for (let i = 0; i < 2; i++) { A.v += (-260 * A.k - 13 * A.v) * dt / 2; A.k = clamp(A.k + A.v * dt / 2, -0.6, 0.6); } if (element === 'fire') S.material.uniforms.uGlow.value = 0.8 + 0.12 * sin(A.t * 2.3) + 0.08 * sin(A.t * 5.1) + 0.35 * A.s; put();
   };
-  world[0].toArray(sk.boneMatrices); put(); const [head, left] = X ? [X.head, X.left] : HANDS[kind]; let gone = false;
+  world[0].toArray(sk.boneMatrices); put(); const N0 = KIND[made_], head = (N0 ? N0.head : HANDS[made_][0]) + (S.up || 0), left = X ? X.left : HANDS[kind][1]; let gone = false;
   return { object, tip, grips: [[0, 0, 0], ...(left ? [[0, left, 0]] : [])], head: [0, head, 0], half: S.half, weight: S.weight, length: S.length, lash: S.lash || null, turns: !!X, bend(D, k = 1) { bent = D; pull = k; }, update, dispose() { if (gone) return; gone = true; casters.delete(mesh); object.removeFromParent(); sk.dispose(); if (!--S.users) { S.geometry.dispose(); shapes.delete(key); } } };
 }
 

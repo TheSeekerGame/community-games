@@ -1,7 +1,7 @@
 // An older journey (save v3, up to 2026-12-30: gear made of matter with levels on it, refined matter, shots) made into one of now. Pure: it works on a copy, and what it cannot read it leaves as it is.
 //   convert(old) -> new save      no tool comes back weaker: every number that was better stays (craft.floor), no heap gets smaller. Weapons start anew with a bare sword: their parts are won from beasts (the user's choice, 2026-12-30)
 import { GOODS, JOIN } from './goods.js';
-import { fresh } from './weapon.js';
+import { fresh } from './trio.js';
 import { all } from './potion.js';
 import { scrapItem } from './scrap.js';
 import { beastItem, partItem } from '../beasts/matter.js';

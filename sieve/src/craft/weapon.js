@@ -15,17 +15,13 @@
 //   swap(w, partId, id) -> { weapon, out: [ids that no longer fit] } | null      remove(w, partId) -> { weapon, out }      what falls out is still owned
 // WORDS    sentence(w, key) -> string      tell(w, key) -> [{ w, ids }] the same in pieces, ids = the parts that say it (a third argument true: every detail, however long)      strong(w) -> { body, name, mat, line } | null (body is the id for the picture, name is what is shown)      fits(w) -> 'Good against large groups. Close range.'
 // POWER    power(w) -> { one, five }       pieces(w) -> { blow, air }
-// STORE    fresh() -> S = { v: 3, on: slot, weapons: { 1: weapon, 2: weapon | null, 3: .. }, mods: { card: how many lie loose }, heads: { head: how many }, known: { card: 1 } (fitted once), looks, ranks: { slot: { partId: n } }, seen }      plain, kept as it is (craft/gear.js C.arms)
-//   loose(S, place) -> [card]      what one has that fits there, on the weapon in the hand (S.on)      swaps(S, partId) -> [card]      what could stand in the place of that part      nextAt(S) -> the + to go on with
-//   grow(S, place, card), change(S, partId, card), take(S, partId) -> { S, out } | null: fitting is free, what comes out lies loose again      add(S, card, n), addHead(S, head) -> S      setHead(S, slot, head) -> { S, out } | null: another head keeps every module that still fits; in an empty slot it makes a new weapon
-//   rankUp(S, partId, have) -> { S, pay } | null      a fitted module can be made stronger without end; rankPrice(S, partId, have) -> [{ k, n, have, name }] what the next time costs
-//   mixOf(w) -> { hard, light, springy, live, clear } what it hurts with, for fight/hides.js against()      force(w, key, S) -> times the damage of everything that key does, over what the cards say
+//   What is owned, and a weapon put together of three parts: craft/trio.js
+//   mixOf(w) -> { hard, light, springy, live, clear } what it hurts with, for fight/hides.js against()      force(w) -> times the damage of everything it does, over what the cards say
 //   HEADS are the plain heads; a head that came off one certain beast is 'claw|code' (craft/parts.js) and is asked for with headInfo(h) -> { kind, name, hit, move, line, own: partOf(h) | null }, which knows both
 // allow(list | null)             only these words of cards are offered (for a stage that does not show all of them yet)
 
 import { HIDES } from '../fight/hides.js';
 import { PROPS } from './matter.js';
-import { bill, enough } from './heaps.js';
 import { partOf, baseOf, saysGift, CROSSED, HOW, WHAT } from './parts.js';
 
 export const KINDS = ['blade', 'lance', 'maul', 'axe', 'scythe', 'claws', 'saw', 'whip'], GRIP = { blade: 'blade', lance: 'lance', maul: 'maul', axe: 'maul', scythe: 'lance', claws: 'blade', saw: 'maul', whip: 'lance' }, KEYS = ['hit', 'move', 'dash'], LAST = 15, OPENS = { hit: 0, move: 2, dash: 5, crown: LAST - 1 };
@@ -42,7 +38,7 @@ const infos = new Map(); export function headInfo(h) { if (typeof h !== 'string'
 const giftOn = (w, own = ownOf(w)) => (own.gift.when === 'move' && !w.keys.move ? { ...own.gift, when: 'combo' } : own.gift);
 // the line of a head, for the weapon it would go on
 export function headLine(h, w) { const I = headInfo(h), own = I.own; return own ? [saysGift(giftOn(w || { keys: {} }, own), own.el), own.nums.words].filter(Boolean).join(' ') : I.line; }
-export const ownOf = (w) => headInfo(w?.head)?.own || null;
+export const ownOf = (w) => (w?.trio ? null : headInfo(w?.head)?.own || null), numsOf = (w) => w?.nums || ownOf(w)?.nums || null;      // of three parts: craft/trio.js
 const MADE = { blade: 'sword', lance: 'spear', maul: 'hammer' }; export const headOf = (w) => w.head || MADE[w.kind] || Object.keys(HEADS).find((h) => HEADS[h].kind === w.kind);
 const NATURE = { blade: [], lance: [], maul: ['push', 'stun'], axe: [], scythe: [], claws: ['twin'], saw: [], whip: ['long'] };      // what its blows and moves do without any card: nothing to add there
 
@@ -65,7 +61,7 @@ export const isMove = (c) => MOVES.includes(c), isShot = (c) => SHOTS.includes(c
 // the crossed ones: when, where and what as one module (craft/parts.js). Hundreds of them, so they are found by their id and never offered in a list
 const MAT_OF = { stones: 'plate', blast: 'sinew', pool: 'membrane', pull: 'tissue', shards: 'splinter', bolt: 'tissue', rain: 'splinter', daze: 'plate', chill: 'sinew', quake: 'sinew', lift: 'sinew', heal: 'membrane', shield: 'sinew', power: 'plate', ghost: 'tissue', ready: 'membrane' };
 for (const { id, name, gift } of CROSSED) { const n = HOW[gift.how][1], self = WHAT[gift.what][2]; Object.defineProperty(CARDS, id, { value: { ...C(name, MAT_OF[gift.what], self ? 'self' : 'world', gift.when === 'move' ? 'move' : gift.when === 'dash' ? 'blow dash' : 'blow', self ? 1.15 : n > 1 ? 1.1 : 1.17, self ? 1.14 : n > 1 ? 1.3 : 1.18, gift.when === 'move' ? '' : 'hits'), gift } }); }
-export const isCrossed = (c) => !!CARDS[c]?.gift, crossedOn = (w) => w.parts.filter((p) => isCrossed(p.card)).map((p) => { const k = keyOf(p.at); return { gift: CARDS[p.card].gift, el: w.keys[k]?.mods.find(isEl) || '' }; });
+export const isCrossed = (c) => !!CARDS[c]?.gift, crossedOn = (w) => w.parts.filter((p) => isCrossed(p.card)).map((p) => { const k = keyOf(p.at); return { gift: CARDS[p.card].gift, el: w.keys[k]?.mods.find(isEl) || w.el || '', ...(w.trio && { tier: Math.max(0, w.tier) }) }; });
 
 // ---- what works together, both ways. This is what makes a style out of cards: what the weapon has pulls these forward
 const PAIRS = 'pull whirl,pull slam,pull burst,pull quake,pull ring,pull rain,pull mine,stun shatter,ice shatter,stun hold,stun rain,stun leap,shatter slam,shatter flurry,push crash,lift crash,lift flurry,lift bolt,push mine,push pool,push wave,lift slam,crash quake,tie mark,tie flurry,tie needle,tie bolt,tie hook,mark flurry,mark twin,mark quick,mark repeat,mark acid,pool light,trail light,mine light,light slam,light leap,acid spread,fire spread,shock spread,spread whirl,shock pool,shock ricochet,fire pool,fire trail,acid pool,ice ring,ice wave,ice trail,every ricochet,every split,every quick,drain quick,drain twin,drain whirl,drain flurry,swell quick,swell twin,swell flurry,swell lunge,shell riposte,shell orbit,shell hold,riposte mirror,riposte long,riposte stun,blink after,blink mine,charge leap,charge slam,charge hold,charge big,chase leap,chase lunge,chase shatter,ready flurry,ready leap,ready quick,ready repeat,orbit big,orbit split,orbit ball,return push,return throw,seek burst,seek throw,seek disc,seek needle,long whirl,long lunge,long tie,hook stun,hook burst,hook pull,quake leap,quake slam,quake big,big slam,big throw,cut lunge,cut chase,cut fire,after lunge,after repeat,after flurry,post pull,post mine,post seek,split leap,split hook,split ricochet,ricochet disc,push whirl,ricochet burst,mine seek,bolt ricochet'.split(',').map((x) => x.split(' ')), WITH = {};
@@ -88,6 +84,13 @@ const ROOM = { blow: 5, move: 4, shot: 3, dash: 3 };
 const NOT = { ball: ['burst'], mine: ['burst', 'return', 'orbit', 'ricochet'], bolt: ['big', 'orbit', 'return', 'seek'], ring: ['burst', 'orbit', 'ricochet', 'seek', 'return'], throw: ['return', 'burst'], rain: ['ricochet', 'return', 'orbit', 'seek', 'burst'], post: ['ricochet', 'return', 'orbit', 'burst', 'pull', 'pool'], wave: ['orbit', 'pull'], needle: ['pull'], flurry: ['hold', 'split', 'lift'], whirl: ['split', 'hold'], hook: ['repeat'] };      // what one would not see on it
 const APART = [['quick', 'hold'], ['swell', 'hold'], ['pool', 'burst'], ['ricochet', 'orbit'], ['ricochet', 'return'], ['orbit', 'return'], ['seek', 'orbit'], ['seek', 'return'], ['repeat', 'after'], ['blink', 'cut'], ['blink', 'trail'], ['push', 'pull'], ['lift', 'push'], ['orbit', 'pool']], AWAY = {}; for (const [a, b] of APART) (AWAY[a] ||= []).push(b), (AWAY[b] ||= []).push(a);
 
+// a weapon of three parts (craft/trio.js): what the parts do goes straight to the keys, without asking what suits what. of: the part it comes from
+export function assemble({ kind, head, look, hit = [], move = [], low = [], ...rest }) {
+  const w = { ...bare(kind, look, head), top: hit, ...rest, over: rest.over || 0 }, K = w.keys, put_ = (c, at, of) => { const id = w.next++; w.parts.push({ id, card: c, at, of }); return id; };
+  move.forEach((c, i) => { const id = put_(c, 'move', 'mid'); if (i) K.move.mods.push(c); else K.move = node(c, 'move', id); });
+  low.forEach((c) => { if (CROWNS[c]) { w.crown = c; put_(c, 'crown', 'low'); return; } const on = CARDS[c].on, k = on.includes('blow') || isShot(c) || (K.hit.then && on.includes('shot')) ? 'hit' : on.includes('dash') ? 'dash' : 'move', n = K[k]; if (isShot(c)) { n.then = node(c, 'hit/then', put_(c, 'hit', 'low')); return; }
+    const t = n.then && on.includes('shot') && c !== 'mark' ? n.then : n, id = put_(c, t.at, 'low'); if (c === 'split') { t.fork = [0, 1, 2].map((i) => node(t.do, `${t.at}/${i}`)); t.splitBy = id; } else t.mods.push(c); }); return w;
+}
 // how many pieces one blow, one move or one dash sends off at most, and how many are in the air when all three are used as fast as they can be
 const LIFE = { ball: 1.2, wave: 0.9, disc: 1.3, needle: 0.7, bolt: 0.15, mine: 5, ring: 0.6, throw: 1.2, rain: 0.9, post: 8 }, CAP = 15, AIR = 64;
 export function pieces(w) {
@@ -97,7 +100,7 @@ export function pieces(w) {
 const fine = (w) => { const p = pieces(w); const k = w.crown ? 1 : 2; return p.blow <= CAP / k && p.air < AIR / k; };      // the crown may double all of it
 
 // the keys with what the head brings, for the fight and for the words. A module that says otherwise goes before the head
-export function headed(w) { const H = headInfo(w.head); if (!H?.move) return w.keys; const on = (n, L) => (n ? { ...n, mods: [...n.mods, ...L.filter((c) => !n.mods.includes(c) && !NOT[n.do]?.includes(c) && !AWAY[c]?.some((x) => n.mods.includes(x)))] } : n); return { hit: on(w.keys.hit, H.hit), move: on(w.keys.move, H.move), dash: w.keys.dash }; }
+export function headed(w) { const H = w.trio ? { hit: w.top, move: [] } : headInfo(w.head); if (!H?.move) return w.keys; const on = (n, L) => (n ? { ...n, mods: [...n.mods, ...L.filter((c) => !n.mods.includes(c) && !NOT[n.do]?.includes(c) && !AWAY[c]?.some((x) => n.mods.includes(x)))] } : n); return { hit: on(w.keys.hit, H.hit), move: on(w.keys.move, H.move), dash: w.keys.dash }; }
 
 // one card at one place, or null where it cannot go or would do nothing
 function put(w, at, c, id) {
@@ -207,33 +210,7 @@ export const raw = (w) => shape(w).raw;
 export function power(w) { const { raw, r } = shape(w), n = w.steps, E = EXPECT[GRIP[w.kind]], k = Math.min(1.2, Math.max(0.88, (raw / Math.exp(E[Math.min(E.length - 1, n - (w.crown ? 1 : 0))])) ** 0.35)), v = GROWTH ** n * k * Math.sqrt(1.6), t = Math.sqrt(r) ** 0.7; const o = ownOf(w), q = o ? Math.min(1.25, o.worth * o.nums.dmg * o.nums.rate * o.nums.size ** 0.3) : 1; return { one: v * q / t, five: v * q * t }; }
 export function better(c, w, at) { const o = put(w, at, c, 0); if (!o || CROWNS[c]) return ''; const A = shape(w).r, B = shape(o).r; return B > A * 1.05 ? 'many' : B < A * 0.96 ? 'one' : ''; }
 
-// ---- what is owned. A module is a thing: it lies loose or it is fitted, and it comes out as it went in
-const plus = (o, k, n) => { const r = { ...o, [k]: (o[k] || 0) + n }; if (r[k] <= 0) delete r[k]; return r; }, holds = (S) => S.weapons[S.on];
-export const fresh = () => ({ v: 3, on: '1', weapons: { 1: bare('blade'), 2: null, 3: null }, mods: {}, heads: {}, known: {}, looks: ['plates'], ranks: { 1: {}, 2: {}, 3: {} }, seen: {} });
-// a store from before the modules (v 2), and one of now that such a one was made into (2026-12-30, for some hours: a spear and a hammer nobody had taken off a beast): everyone builds their weapons anew (the user's choice). What was surely won since then stays: heads of beasts, and modules that were never paid for before
-const basic = (h) => h === 'sword' || h === 'spear' || h === 'hammer', carried = (S) => ['2', '3'].some((k) => S.weapons?.[k] && !S.weapons[k].head) || !!S.heads?.spear || !!S.heads?.hammer;
-export function lift(S) {
-  if (!S || (S.v === 3 && !carried(S))) return S; const o = fresh(); if (Array.isArray(S.looks)) o.looks = S.looks; if (S.v !== 3) return o;
-  for (const h of [...Object.entries(S.heads || {}).flatMap(([h, n]) => Array(Math.min(99, n || 0)).fill(h)), ...Object.values(S.weapons).map((w) => w?.head)]) if (h && !basic(h) && headInfo(h)) o.heads[h] = (o.heads[h] || 0) + 1;
-  for (const c in S.mods) if (card(c) && S.mods[c] > 0 && !S.known?.[c]) o.mods[c] = S.mods[c]; return o;
-}
-export const add = (S, c, n = 1) => ({ ...S, mods: plus(S.mods, c, n) }), addHead = (S, h, n = 1) => ({ ...S, heads: plus(S.heads, h, n) });
-const back = (S, L) => L.reduce((o, c) => add(o, c), S), set = (S, w, out = []) => ({ S: back({ ...S, weapons: { ...S.weapons, [S.on]: w } }, out), out });
-export const loose = (S, at) => { const w = holds(S), L = [...fitting(w, at), ...Object.keys(S.mods).filter((c) => isCrossed(c) && takes(w, at, c))], n = (c) => mates(c, w).length; return L.filter((c) => S.mods[c] > 0).sort((a, b) => n(b) - n(a)); };
-export const nextAt = (S) => lit(holds(S), (at) => loose(S, at).length > 0) || lit(holds(S));
-export const swaps = (S, id) => Object.keys(S.mods).filter((c) => S.mods[c] > 0 && swap(holds(S), id, c));
-export function grow(S, at, c) { const o = S.mods[c] > 0 && apply(holds(S), at, c); return o ? set({ ...S, mods: plus(S.mods, c, -1), known: { ...S.known, [c]: 1 } }, o) : null; }
-export function change(S, id, c) { const w = holds(S), p = w.parts.find((x) => x.id === id), r = S.mods[c] > 0 && p && swap(w, id, c); if (!r) return null; const R = { ...S.ranks[S.on] }; delete R[id]; return set({ ...S, mods: plus(S.mods, c, -1), known: { ...S.known, [c]: 1 }, ranks: { ...S.ranks, [S.on]: R } }, r.weapon, [p.card, ...r.out]); }
-export function take(S, id) { const w = holds(S), p = w.parts.find((x) => x.id === id); if (!p) return null; const r = remove(w, id); return set(S, r.weapon, [p.card, ...r.out]); }
-export function setHead(S, slot, h) {
-  const w = S.weapons[slot], H = headInfo(h); if (!H || !(S.heads[h] > 0)) return null; const o = { ...S, on: slot, heads: plus(S.heads, h, -1) }; if (!w) return set(o, bare(H.kind, null, h)); const r = rebuild({ ...w, kind: H.kind, head: h }, w.parts); return set({ ...o, heads: plus(o.heads, headOf(w), 1) }, r.weapon, r.out);
-}
-
 // ---- what it hurts with, how much, and how it goes on when it is finished
 export function mixOf(w) { const o = Object.fromEntries(PROPS.map((p) => [p, 0])); let n = 0; for (const p of w.parts) { const b = MATS[card(p.card).mat].body; if (b) { o[HIDES[b].weak]++; n++; } } for (const p of PROPS) o[p] = n ? o[p] / n : 1 / PROPS.length; return o; }
-export const slotOf = (S, w) => SLOTS.find((k) => S.weapons[k] === w) || S.on, rankOf = (S, w, id) => S.ranks?.[slotOf(S, w)]?.[id] || 0;
-export function force(w, key, S = null) { const n = w.steps, r = raw(w) / raw(bare(w.kind)); let k = Math.max(1, GROWTH ** n / r); if (S) k *= 1 + 0.06 * w.parts.reduce((a, p) => a + (p.at === 'crown' || keyOf(p.at) === key ? Math.log2(1 + rankOf(S, w, p.id)) : 0), 0); return k; }
-export const total = (w, S = null) => raw(w) / raw(bare(w.kind)) * force(w, 'hit', S);      // against a bare one of its kind
-// the first three times metal and a part of a beast, after that rare matter
-export function rankPrice(S, id, have = null) { const w = holds(S), i = w.parts.findIndex((p) => p.id === id), r = rankOf(S, w, id); return i < 0 ? null : bill(r < 3 ? [['metal', 8 * (r + 1) + i], [card(w.parts[i].card).mat, 2 + r]] : [[`rare${4 + (i + r) % 8}`, 3 * (r - 1)]], have); }
-export function rankUp(S, id, have) { const P = rankPrice(S, id, have); return P && enough(P) ? { S: { ...S, ranks: { ...S.ranks, [S.on]: { ...S.ranks[S.on], [id]: rankOf(S, holds(S), id) + 1 } } }, pay: P } : null; }
+export function force(w) { const n = w.steps, r = raw(w) / raw(bare(w.kind)); return w.trio ? GROWTH ** n / r ** (n / 15) * (1 + 0.06 * Math.log2(1 + w.over)) : Math.max(1, GROWTH ** n / r); }
+export const total = (w) => raw(w) / raw(bare(w.kind)) * force(w);      // against a bare one of its kind

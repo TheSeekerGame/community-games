@@ -11,6 +11,8 @@ const Q = new Quaternion(), Q1 = new Quaternion(), V = new Vector3(), UP = new V
 export class Cards {
   constructor(H) { this.H = H; this.W = H.W; this.E = H.E; this.P = H.pieces; this.of = new Map(); this.ties = []; this.falls = []; this.beads = []; this.flung = []; this.gifts = new Gifts(this); this.clear(); }
   clear() { this.of.clear(); this.ties.length = this.falls.length = this.beads.length = this.flung.length = 0; this.shield = this.wait = this.swell = this.swellT = this.answer = 0; this.power = false; this.gifts.clear(); }
+  // all over again, as if nothing had been struck yet (a round of ui/preview.js): what lies about or stands there may stay
+  renew() { this.of.clear(); this.ties.length = this.falls.length = 0; this.shield = this.wait = this.swell = this.answer = 0; this.power = false; const G = this.gifts; G.n = G.dashed = G.ghost = 0; G.fresh = new WeakSet(); for (const o of G.G) { o.last = -9; o.met = new Map(); } }
   // what is remembered of a beast for a few seconds
   note(b) { let q = this.of.get(b); if (!q) this.of.set(b, q = { n: 0, sum: 0, stun: 0, burst: 0, el: null, side: rnd(TAU) }); q.t = 0; return q; }
   over(p, h) { const u = this.W.you.up; return [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h]; }
@@ -64,9 +66,9 @@ export class Cards {
   }
   raise() { if (!this.shield && this.H.t > this.wait) this.shield = 1e-3; }
   guard(h) {
-    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) return false; this.gifts.hurt();
+    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) return false;
     if (a && !a.dash && a.K.has('riposte') && b?.mid && H.t > this.answer && dist(b.mid, Y.mid) < 4 + b.half) { this.answer = H.t + 1.5; this._clang(); const d = this.way(Y.pos, b); this.deal(b, a.dmg * 1.2, a.K.el, d, { heavy: 1 }); b.fling?.(d.map((c) => c * 4), 3.6); return true; }
-    if (!this.shield) return false; this.shield = 0; this.wait = H.t + 4; this._clang(); for (let i = 0; i < 9; i++) { const d = this.E.dir(rnd(TAU)), v = rnd(3.4, 1.5), k = rnd(4, 1.5); this.P.fly(Y.mid, d.map((c, j) => c * v + Y.up[j] * k), [0.1, 0.16, 0.035], STEEL, 1.3); } return true;
+    if (!this.shield) { this.gifts.hurt(); return false; } this.shield = 0; this.wait = H.t + 4; this._clang(); for (let i = 0; i < 9; i++) { const d = this.E.dir(rnd(TAU)), v = rnd(3.4, 1.5), k = rnd(4, 1.5); this.P.fly(Y.mid, d.map((c, j) => c * v + Y.up[j] * k), [0.1, 0.16, 0.035], STEEL, 1.3); } return true;
   }
   _clang() { const Y = this.W.you; this.W.stop(0.08); this.W.jolt(0.25); this.E.bit(12, 5, Y.mid, { out: 4.5, up: 2, life: 0.35, size: 0.04, color: HOT }); this.W.said?.('guard', { pos: Y.pos }); }
   // not more than three in a row

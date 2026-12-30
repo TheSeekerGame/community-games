@@ -1,7 +1,7 @@
 # Gathering and making
 
 What it is: land on a planet and enjoy it; gather plants, cut trees with a device, take stones; what one carries lies in heaps, and heaps pay for everything.
-There are three ways to use them: the **shop** (order gear, it comes down in a parcel), the **weapons** (press a +, put in a part taken off an enemy), the **pot** (any three things make a potion).
+There are three ways to use them: the **shop** (order gear, it comes down in a parcel), the **weapons** (three parts: top, middle, bottom, taken off enemies or made), the **pot** (any three things make a potion).
 No recipes to look up, no hunger, no voxels; it all looks like science fiction. New in 2026-12-30: the Workshop, its plans, refining and levels made of matter are gone.
 
 ## The loop
@@ -37,11 +37,11 @@ The bag has no end and shows the same heaps (`ui/bag.js`). There is no storage a
 - The shop shows six things at most, and never many that are new at once (`open(marks)`); a thing waits for the one before it.
 - What was paid for belongs to one at once. It comes down in one parcel near whoever ordered it, at a free, even place in sight; what is not down yet is in `C.parcel` and is sent again after loading. Then `built` for each thing.
 - `Craft` (`gear.js`) is what one owns: marks, the weapons, the potions one knows, the parcel. `C.gear[id]` `{ id, mark, tints }` is what the models are drawn from (`gear-model.js`, `big-model.js`); the colors are those of what was paid, or chosen.
-- An older journey is made into one of now by `convert.js`: no tool comes back weaker (`C.floor`), and no heap gets smaller. Weapons start anew with a bare sword, since their parts are won from beasts now (user's choice, 2026-12-30); `lift` in `weapon.js` does the same for saves made between, and keeps heads of beasts and modules never paid for before.
+- An older journey is made into one of now by `convert.js`: no tool comes back weaker (`C.floor`), and no heap gets smaller. Weapons start anew with a bare sword, since their parts are won from beasts now (user's choice, 2026-12-30); `lift` in `trio.js` does the same for saves made between, and turns what was won since (heads, modules) into parts.
 Tests: `craft`, `parcel`, `gear-model`, `convert`, `path` (one player from the first stone to the last mark), `start`, all `dev/*.test.mjs`.
 
-## The weapons: `src/craft/weapon.js`, `src/ui/forge.js`
-How a weapon is built and what its keys do is in COMBAT.md. Building costs nothing but the parts themselves; only making a fitted module stronger is paid for: metal and an enemy part, from the fourth time on rare ore.
+## The weapons: `src/craft/trio.js`, `src/ui/forge.js`
+How a weapon is built and what its keys do is in COMBAT.md. Swapping parts is free, a few plain parts are made of wood, stone, metal and crystal (`MAKE`), and every part can be upgraded: metal and what such a beast is made of, from the fifth level on rare ore.
 
 ## The pot: `src/craft/potion.js` (rules), `src/game/potions.js`, `src/ui/pot.js`, `src/ui/potion-signs.js`
 In the ship or at a hearth in a base. Any three things make a potion. What it does goes by the kinds of the three (wood, stone, metal, crystal, plant, fish, enemy, rare), the same in any order: 84 mixes, 19 effects.
@@ -62,7 +62,7 @@ A new kind or nature needs a line in every table there, and the outline must lea
 A dome stands before whoever builds it and is joined to the nearest one by a tube. The square floors, walls and roofs of before are not built any more (`old` in `build.js`), but those that stand stay. Machines only do what hands already do (collect, refine, store), more slowly, and go on while one is away. Rules `src/craft/finds.js` `build.js` `works.js`, `dev/build.test.mjs`.
 
 ## Cutters 5 to 12: `src/craft/grades.js`, `dev/path.test.mjs`
-From cutter 5 on each one asks for rare ore as well. Ore of grade n needs a cutter of level n, and pays for cutter n + 1 and for making modules stronger.
+From cutter 5 on each one asks for rare ore as well. Ore of grade n needs a cutter of level n, and pays for cutter n + 1 and for upgrading weapon parts.
 
 | Grade | Matter | Where |
 |---|---|---|
@@ -97,8 +97,7 @@ Whoever gives a visiting animal a plant three times keeps it. No goal and no mes
 | `scan-out` `scan-hold` `scanned` | `{ pos, far }` the wave; `{ being, k }`; `{ being, spec }` it is known now |
 | `parcel` `parcel-land` `parcel-pop` | `{ what: fall, slam, open, sit, row, home, i, pos }`; `{ pos }`; `{ id, i }` one thing leaves it |
 | `built` | `{ gear: { id, mark, tints } }` as each thing reaches one |
-| `card` `rank` | `{ id }` a weapon has a new card; a card it has is stronger |
-| `module` | `{ item }` a module or a weapon head was picked up (`beasts/wild.js` `take`) |
-| `look` | `{ id }` a new look for the weapons is found (`game/looks.js`), or one is put on |
+| `card` `rank` | `{ id }` a weapon has another part; a part has a level more |
+| `module` | `{ item }` a weapon part was picked up (`beasts/wild.js` `take`) or found (`game/looks.js`) |
 | `pot-in` `pot-boil` `potion-made` `potion-gulp` | `{ i }` a thing goes in; it is being made; `{ potion, kind, slot, first }`; `{ potion, slot, fight }` one is being drunk |
 | `machine-fed` | `{ kind, left, pos, item }` an old machine was given something |

@@ -13,6 +13,9 @@ export function codeOf({ base, shape, hide, el = '', tier = 0, body, glow }) { l
 const read = (code) => { let n = parseInt(code, 36); if (!Number.isSafeInteger(n) || n < 0) return null; const o = []; for (let i = RADIX.length - 1; i >= 0; i--) { o.unshift(n % RADIX[i]); n = Math.floor(n / RADIX[i]); } return n ? null : o; };
 export const baseOf = (id) => (typeof id === 'string' ? id.split('|')[0] : id);
 export function partFrom(b, base) { const s = b.seed >>> 0; return codeOf({ base, shape: (s ^ (s >>> 16)) & 65535, hide: b.hide, el: b.element, tier: b.cls === 'mighty' ? 2 : b.cls === 'large' ? 1 : +(s % 5 === 0), body: b.colors?.body || [0.2, 0.2, 0.2], glow: b.colors?.glow || [0.6, 0.6, 0.6] }); }
+// the same code on other parts of it: middles and bottoms (craft/trio.js)
+export const codeFrom = (b, better = false, base = '') => { let id = partFrom(b, base || 'x'); if (better) { const c = codeIn(id); if (c.tier < 2) id = codeOf({ ...c, base: base || 'x', tier: c.tier + 1 }); } return base ? id : id.slice(2); };
+export function codeIn(id) { const F = read(String(id).split('|')[1] || ''); return F && F[3] < 3 ? { shape: F[0], hide: HIDES[F[1]], el: ELS[F[2]], tier: F[3], body: open(F[4]), glow: open(F[5]) } : null; }
 export function finer(id) { const p = partOf(id); return !p || p.tier > 1 ? id : codeOf({ ...p, tier: p.tier + 1 }); }
 
 // ---- what it does by itself. [who does it, is that more than one, how often a blow brings it (0..1), how much it likes to be common]

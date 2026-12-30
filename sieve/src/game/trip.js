@@ -12,7 +12,7 @@ export class Trip {
   constructor(game, kept = null, pack = null) {
     this.g = game; this.pack = kept?.pack || pack || null; this.t = kept?.t || 0; this.kills = kept?.kills || 0; this.news = new Set(kept?.news || []); this.won = kept?.won || []; this.home = null; this.k = 0; this.going = null; this.off = 0; this.held = false; this.fall = null;
     const on = (e, f) => game.bus.on(e, (d) => { if (!this.home) f(d); }), won = (o) => { this.won.push(o); if (this.won.length > 12) this.won.shift(); };
-    on('gather', (d) => { if (d.first && d.item) this.news.add(keyOf(d.item)); }); on('fight-fell', (d) => { if (!d.by?.gun) this.kills++; }); on('fight-form', (d) => won({ kind: 'form', name: d.form.name || d.form.spec?.name, tint: d.form.spec?.colors?.glow })); on('module', (d) => won(d.item)); on('look', (d) => won({ kind: 'look', name: 'Weapon appearance', id: d.id }));
+    on('gather', (d) => { if (d.first && d.item) this.news.add(keyOf(d.item)); }); on('fight-fell', (d) => { if (!d.by?.gun) this.kills++; }); on('fight-form', (d) => won({ kind: 'form', name: d.form.name || d.form.spec?.name, tint: d.form.spec?.colors?.glow })); on('module', (d) => won(d.item));
   }
   save() { return { pack: this.pack, t: Math.round(this.t), kills: this.kills, news: [...this.news], won: this.won }; }
   _count() { const o = {}; for (const it of this.g.satchel) o[keyOf(it)] = it.count || 1; return o; }

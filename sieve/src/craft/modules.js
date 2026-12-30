@@ -1,10 +1,10 @@
-// What one takes off a beast for one's weapons. It follows from what the beast is: its gear gives a head, its attacks the special attacks, what it shoots with the projectile, its body and what is odd about it the modifiers. Pure; runs in node.
-//   yields(spec) -> { head: id | null (a head of its own, 'claw|code': craft/parts.js), mods: [card], rare: [card] }      always the same for the same beast. rare: from strong ones, and seldom from the others
-//   drop(spec, S, r, { elite }) -> { S, got: [{ card } | { head }] }      after a kill. S: the store of craft/weapon.js. The first few always leave something, a new kind of beast often, the others seldom; what one has not got comes first
-//   sources(roster, S, place) -> [{ spec, card }]      who here leaves what would fit there      headsHere(roster) -> [{ spec, head }]
-//   moduleItem(card), headItem(head) -> a thing for pictures (craft/pieces.js, ui/art.js)      organsOf(weapon) -> [organ] what is seen of its modules on the weapon (fight/heads.js)
-import { CARDS, CROWNS, HEADS, headInfo, card, fitting, bare, has, headOf, add, addHead, isMove, isShot, isEl, takes } from './weapon.js';
-import { partOf, partFrom, finer, CROSSED } from './parts.js';
+// What one takes off a beast for one's weapons. It follows from what the beast is: its gear gives the top, its attacks the special attack, what it shoots, its body and what is odd about it the rest. Pure; runs in node.
+//   yields(spec) -> { head: id | null, mods: [card], rare: [card] }      what fits it, always the same for the same beast; craft/trio.js partsOf makes its three parts of that. rare: from strong ones
+//   drop(spec, S, r, { elite }) -> { S, got: [{ part, more: one had it already }] }      after a kill. S: the store of craft/trio.js
+//   sources(roster, S, place) -> [{ spec, id }]      who here leaves something new for that place      partThing(id) -> a thing for pictures (craft/pieces.js, ui/art.js)
+import { CROWNS } from './weapon.js';
+import { partFrom, CROSSED } from './parts.js';
+import { part, partsOf, give, has, found } from './trio.js';
 import { shoots } from '../beasts/genome.js';
 import { hashStr } from '../core/hash.js';
 
@@ -25,25 +25,17 @@ export function yields(b) {
     Y = { head: base && partFrom(b, base), mods: one([shot, ...own_, b.element, k ? two[(s >>> 5) % 2] : more[(s >>> 5) % 2], own[(s >>> 7) % 3], at(near.length ? near : any, 9), k === 1 ? at(any, 12) : null]), rare: one([at(far_, 11), at(far_, 14), ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], STRANGE[b.hide]?.[s % 2], ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) };
   } else Y = { head: base && partFrom(b, base), mods: one([shot, sent, first, b.element, two[k % 2], more[k % 2], own[0], own[1 + k % 2]]), rare: one([ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], ...(STRANGE[b.hide] || []), ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) }; Y.rare = Y.rare.filter((c) => !Y.mods.includes(c)); kept.set(b, Y); return Y;
 }
-const LEAVES = { small: 0.1, medium: 0.18, large: 0.45, mighty: 1 }, FEW = 3, RARE = { small: 0.08, medium: 0.18, large: 0.4, mighty: 0.9 }, every = (S) => Object.values(S.weapons).filter(Boolean);
-export const owned = (S, c) => (S.mods[c] || 0) + every(S).filter((w) => has(w, c)).length, ownedHead = (S, h) => (S.heads[h] || 0) + every(S).filter((w) => headOf(w) === h).length;
-export const isNew = (S) => !Object.keys(S.seen).length && !Object.keys(S.mods).length && !Object.keys(S.known).length;
+const LEAVES = { small: 0.1, medium: 0.18, large: 0.45, mighty: 1 }, FEW = 3;
+// after a kill: one of its three parts (craft/trio.js partsOf), all of them from the largest. The first few enemies always leave something, a new kind often, the others seldom; what one has not got comes first, and what one has makes that a level better
 export function drop(b, S, r, { elite = false } = {}) {
-  const Y = yields(b), id = String(b.seed >>> 0), n = S.seen[id] || 0, got = []; let o = { ...S, seen: { ...S.seen, [id]: n + 1 } }; const give = (x) => { if (!x) return; got.push(x); o = x.head ? addHead(o, x.head) : add(o, x.card); };
-  if (isNew(S)) { const L = Y.mods.filter((c) => fitting(bare('blade'), 'hit').includes(c) || (CARDS[c].gift && takes(bare('blade'), 'hit', c))); give({ card: L.find(isShot) || L[0] || 'stun' }); return { S: o, got }; }
-  if (b.old && Y.head) give({ head: Y.head });      // the old one always leaves its own
-  const head = Y.head && (elite ? finer(Y.head) : Y.head), kind = head && headInfo(head).kind, alone = every(S).length < 2 && !Object.keys(S.heads).length, unarmed = head && !every(S).some((w) => w.kind === kind) && !Object.keys(S.heads).some((h) => headInfo(h).kind === kind);
-  if (alone && head) give({ head }); else if (!elite && !r.chance(n ? LEAVES[b.cls] * (b.clan && n < 4 ? 1.8 : 1) : Object.keys(S.seen).length < FEW ? 1 : 0.45)) return { S: o, got };
-  const pick = (L) => { const W = L.map((x) => (x.head ? (unarmed ? 1.6 : ownedHead(o, x.head) ? 0.05 : n && !elite ? 0.8 : 1.3) : 1 / (1 + owned(o, x.card)) ** 2 * (owned(o, x.card) > 3 ? 0 : 1))); let q = r.next() * W.reduce((a, c) => a + c, 0); for (let i = 0; i < L.length; i++) if ((q -= W[i]) < 0) return L[i]; return null; }, cards = (L) => L.map((c) => ({ card: c }));
-  for (let i = got.length; i < (b.cls === 'mighty' ? 3 : 1); i++) give(pick(Y.rare.length && r.chance(elite ? 0.55 : RARE[b.cls]) ? cards(Y.rare) : [...cards(Y.mods), ...(head ? [{ head }] : [])])); return { S: o, got };
+  const P = Object.values(partsOf(b, yields(b), elite)).filter(Boolean), id = String(b.seed >>> 0), n = S.seen[id] || 0, few = Object.keys(S.seen).length < FEW, got = []; let o = { ...S, seen: { ...S.seen, [id]: n + 1 } }, left = P; const give_ = (x) => { got.push({ part: x, more: has(o, x) }); o = give(o, x, b.name); left = left.filter((y) => y !== x); };
+  if (!found(S).length) { give_(P[0]); return { S: o, got }; }      // the very first: what one sees best
+  if (!elite && !b.old && !r.chance(n ? LEAVES[b.cls] * (b.clan && n < 4 ? 1.8 : 1) : few ? 1 : 0.45)) return { S: o, got }; if (b.old) give_(P[0]);
+  for (let i = got.length; i < (b.cls === 'mighty' ? 3 : 1) && left.length; i++) { const W = left.map((x) => (has(o, x) ? 0.3 : 1)); let q = r.next() * W.reduce((a, c) => a + c, 0), k = 0; while (k < left.length - 1 && (q -= W[k]) >= 0) k++; give_(left[k]); } return { S: o, got };
 }
-export function sources(roster, S, at) { const W = S.weapons[S.on], F = new Set(fitting(W, at)), L = []; for (const spec of roster) for (const c of yields(spec).mods) if ((F.has(c) || (CARDS[c].gift && takes(W, at, c))) && !S.mods[c] && !L.some((x) => x.card === c)) L.push({ spec, card: c }); return L; }
-export const headsHere = (roster) => roster.map((spec) => ({ spec, head: yields(spec).head })).filter((x, i, L) => x.head && L.findIndex((y) => y.head === x.head) === i);
+// who here leaves a part for this place one has not got
+export const sources = (roster, S, place) => { const L = []; for (const spec of roster) { const id = partsOf(spec, yields(spec))[place]; if (id && !has(S, id) && !L.some((x) => x.id === id)) L.push({ spec, id }); } return L; };
 
 // ---- as things
-const TINT = { plate: [0.48, 0.58, 0.7], tissue: [0.48, 0.33, 1], sinew: [0.87, 0.28, 0.19], membrane: [0.21, 0.74, 0.6], splinter: [0.28, 0.68, 1], fire: [1, 0.27, 0.07], ice: [0.32, 0.74, 1], shock: [0.61, 0.43, 1], acid: [0.47, 0.79, 0.08] };
 const thing = (kind, id, name, tint) => { const s = hashStr(`${kind} ${id}`) >>> 0; return { kind, id, seed: s, species: s, uid: s, name, tint, count: 1 }; };
-export const moduleItem = (c) => thing('module', c, card(c).name, TINT[card(c).mat]), headItem = (h) => thing('head', h, headInfo(h).name, partOf(h)?.body.map((v, i) => Math.min(1, 0.1 + v * 1.4 + 0.3 * partOf(h).glow[i])) || [0.6, 0.55, 0.48]);
-// which small organ stands for it on the weapon
-const ORGAN = { ball: 'gland', wave: 'fin', disc: 'coil', needle: 'quills', bolt: 'lens', mine: 'core', ring: 'coil', throw: 'fin', rain: 'quills', post: 'barrel', split: 'barrel', pool: 'gland', burst: 'core', orbit: 'core', seek: 'lens', mark: 'lens', ricochet: 'coil', repeat: 'barrel', big: 'plate', stun: 'plate', shell: 'plate', mirror: 'plate', charge: 'coil', quick: 'fin', cut: 'fin' };
-export const organOf = (c) => ORGAN[c] || (isEl(c) ? 'gland' : isMove(c) ? 'coil' : CARDS[c]?.way === 'foe' ? 'quills' : CARDS[c]?.way === 'self' ? 'fin' : 'core'), organsOf = (w) => one(w.parts.map((p) => organOf(p.card))).slice(0, 4);
+export const partThing = (id) => { const p = part(id), c = p.hide ? [0, 1, 2].map((i) => Math.min(1, 0.12 + p.body[i] * 1.3 + 0.35 * p.glow[i])) : [0.6, 0.62, 0.66]; return thing('weapon', id, p.name, c); };      // for pictures and pop-ups

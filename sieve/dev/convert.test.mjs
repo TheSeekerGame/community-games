@@ -5,7 +5,8 @@ import { convert } from '../src/craft/convert.js';
 import { Craft } from '../src/craft/gear.js';
 import { GOODS, JOIN } from '../src/craft/goods.js';
 import { HEAPS, have, heapOf } from '../src/craft/heaps.js';
-import { fresh, bare } from '../src/craft/weapon.js';
+import { bare } from '../src/craft/weapon.js';
+import { fresh } from '../src/craft/trio.js';
 import { renamed } from '../src/game/rename.js';
 
 const STEP = +(process.argv[2] || 7), OLD = JSON.parse(readFileSync(new URL('./saves/old.json', import.meta.url))), copy = (o) => JSON.parse(JSON.stringify(o)), items = (d) => [...(d.satchel || []), ...(d.shelf || []), ...Object.values(d.worlds || {}).flatMap((w) => (w.built || []).flatMap((b) => b.p.flatMap((p) => (p.t === 'collector' ? [] : [...(p.s?.L || []), ...(p.s?.out ? [p.s.out] : []), ...(p.s?.on || []).map((o) => o.it)]))))];

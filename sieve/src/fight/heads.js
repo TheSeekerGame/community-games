@@ -11,7 +11,7 @@ import { clamp, lerp, smooth, TAU } from '../core/math.js';
 import { gene, rims, rnd, bones, along, m, n, body, edge, trim, dark, ink, cord, iron, steel, black, amber, each, pairs, both, brush, blend, worn, use, part, still, seam, groove, rim, at, box, rod, post, spin, cap, nut, ring, wound, slab, hole, shell, LEG, CLAW, strap, rise, grip, foot, hold } from './looks.js';
 
 const { sin, cos, abs, max, min, PI, hypot, floor } = Math, plain = (h, gloss) => ({ color: hex(h), mat: { gloss, sway: 0, glow: 0 } }), BONE = plain('#A8977C', 0.5), WHITE = [1, 1, 1], PALE = plain('#D6CCB6', 0.66), RUST = plain('#8A4A26', 0.7);
-const own = (c, sway = 0) => worn(c, sway), horn = () => (gene ? OF[gene.hide](2) : own(blend(BONE, edge, 0.35))), keen = () => (gene ? OF[gene.hide](3) : own(blend(PALE, edge, 0.45))), hide = () => (gene ? OF[gene.hide](1) : own(blend(body, cord, 0.14)));      // what was alive has no paint to lose
+export const own = (c, sway = 0) => worn(c, sway), horn = () => (gene ? OF[gene.hide](2) : own(blend(BONE, edge, 0.35))), keen = () => (gene ? OF[gene.hide](3) : own(blend(PALE, edge, 0.45))), hide = () => (gene ? OF[gene.hide](1) : own(blend(body, cord, 0.14)));      // what was alive has no paint to lose
 // the same three, the shell, the horn and the edge of it, of one that came off a certain beast: in its own colours, and each kind of body takes the light in its own way
 const made = (color, gloss, glow = 0) => ({ color: color.map((v) => clamp(v, 0, 1)), mat: { gloss, sway: 0, glow } }), mixed = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), lum = (c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], lift = (c, l) => { const k = l / Math.max(0.004, lum(c)); return c.map((v) => v * k); }, OF = {
   plated: (i) => { const b = gene.body, l = max(0.035, lum(b)); return i === 1 ? made(lift(b, l), 0.62) : i === 2 ? made(mixed(lift(b, l * 2.4), PALE.color, 0.2 + 0.4 * gene.genes.pale), 0.66) : made(mixed(PALE.color, gene.glow, 0.12), 0.72); },
@@ -21,7 +21,7 @@ const made = (color, gloss, glow = 0) => ({ color: color.map((v) => clamp(v, 0, 
   dark: (i) => { const b = lift(gene.body, 0.012); return i === 1 ? made(b, 0.16) : i === 2 ? made(mixed(b, gene.glow, 0.05), 0.4) : made(mixed(b, gene.glow, 0.55), 0.5, 0.5); },
 };
 // dark at the root, pale at the end. The colors go along it
-const grown = (a, b, from = 0, to = 1) => ({ ...a, color: (u, v) => { const k = smooth(from, to, v); return [0, 1, 2].map((i) => lerp(a.color[i], b.color[i], k)); } });
+export const grown = (a, b, from = 0, to = 1) => ({ ...a, color: (u, v) => { const k = smooth(from, to, v); return [0, 1, 2].map((i) => lerp(a.color[i], b.color[i], k)); } });
 
 // ---- pieces
 // sections, [to the left, toward one] each: round, and ground on its left or its right side. A strip has a color of its own
@@ -39,10 +39,10 @@ const taper = (w, p = 1.4, end = 0.04) => (k) => w * max(end, 1 - k ** p), rings
 // a cord from a place on one part to a place on the next: it stretches with them
 const link = (a, b, y0, y1, r, c) => { const p = (i, y) => [cos(i / 5 * TAU) * r, y, -sin(i / 5 * TAU) * r], v = (id, q) => { use(id); m._vert(q, c.color, c.mat); }; each(5, (i) => { for (const [id, j, y] of [[a, i, y0], [a, i + 1, y0], [b, i + 1, y1], [a, i, y0], [b, i + 1, y1], [b, i, y1]]) v(id, p(j, y)); }); use(b); };
 // a part of a thing that was moved by m: where it hangs is said in its own place
-const V = new THREE.Vector3(), joint = (x, y, z, pose, d = null) => { const p = V.set(x, y, z).applyMatrix4(m.m).toArray(), e = d && V.set(...d).transformDirection(m.m).toArray(); return part(...p, pose, 0, e); };
-const ball = (c, x, y, z, a, b = a, d = a, detail = 1) => m.push().translate(x, y, z).scale(a, b, d).ball(1, { detail, ...c }).pop();
-const thorn = (c, x, y, z, d, l, w, sides = 4) => spin(c, [x, y, z], d, [w, -0.3 * w, w * 0.62, l * 0.45, 0, l], sides);
-const breath = (i, a) => (o, t, s, k) => { const b = 1 + a * sin(t * 1.4 - i * 1.1) + 0.12 * s + 0.2 * abs(k); o.sx = o.sz = b; };
+const V = new THREE.Vector3(); export const joint = (x, y, z, pose, d = null) => { const p = V.set(x, y, z).applyMatrix4(m.m).toArray(), e = d && V.set(...d).transformDirection(m.m).toArray(); return part(...p, pose, 0, e); };
+export const ball = (c, x, y, z, a, b = a, d = a, detail = 1) => m.push().translate(x, y, z).scale(a, b, d).ball(1, { detail, ...c }).pop();
+export const thorn = (c, x, y, z, d, l, w, sides = 4) => spin(c, [x, y, z], d, [w, -0.3 * w, w * 0.62, l * 0.45, 0, l], sides);
+export const breath = (i, a) => (o, t, s, k) => { const b = 1 + a * sin(t * 1.4 - i * 1.1) + 0.12 * s + 0.2 * abs(k); o.sx = o.sz = b; };
 
 // ---------------------------------------------------------------- the kinds that begin with a beast
 export const KIND = {

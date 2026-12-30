@@ -9,8 +9,7 @@
 //   goals.hud()          { id, text, how: [{ key, hold, text, count }], done, ask: { text, count } } | null         goals.page()   { list: [{ text, done, here }], more } for the pause menu
 // Says `goal` { kind: id, text } on the bus when the one on the screen is done.
 import { GOODS, markName } from '../craft/goods.js';
-import { SLOTS, OPENS, loose, nextAt, isMove } from '../craft/weapon.js';
-import { yields } from '../craft/modules.js';
+import { START as BARE, PLACES, found, makes, MAKE } from '../craft/trio.js';
 import { START } from './home-sun.js';
 import { gift } from '../craft/asks.js';
 import { MOST } from '../craft/grades.js';
@@ -21,16 +20,16 @@ const SLOW = 360, N = { key: 'N', pad: 'LT' }, E = { key: 'E', pad: 'X' }, F = {
 const worlds = (g) => Object.values(g.worlds || {}).filter((w) => w.visits > 0), built = (g, id) => g.work.C.level(id) > (GOODS[id]?.own || 0), knew = (g, f) => Object.values(g.work.C.known).some(f);
 const B = { key: 'B', pad: 'right' }, HOME = ['lamp', 'table', 'chair', 'bench', 'bed', 'rug', 'shelf', 'plant', 'hearth', 'stand'], helped = (g) => Object.values(g.worlds || {}).flatMap((w) => Object.values(w.asks || {})).filter((a) => a.done).length, made = (g, L, n, more = 0) => [Math.min(n, L.reduce((s, k) => s + (g.known.pieces?.[k] || 0), 0) + more), n];
 // what the next mark of a thing costs, and how much of it is there
-const lacks = (L) => L.filter((q) => q.have < q.n), arms = (g) => g.work.C.arms, mine = (g) => Object.values(arms(g).weapons).filter(Boolean), steps = (g) => Math.max(...mine(g).map((w) => w.steps)), special = (g) => mine(g).some((w) => w.keys.move?.do);
+const lacks = (L) => L.filter((q) => q.have < q.n), arms = (g) => g.work.C.arms, mine = (g) => Object.values(arms(g).weapons).filter(Boolean), altered = (g) => mine(g).some((w) => PLACES.some((p) => w.trio?.[p] !== BARE[p]));
 const cost = (g, what) => bill(g.work.C.next(what)?.price || [], (k) => g.work.has(k));
 // which enemy to go to: the one that waits near the ship for whoever has no module yet (beasts/wild.js); else the nearest that leaves what the goal wants, else the nearest
-const SIGN = { text: 'Look for the enemy sign' }, K = { key: 'K', pad: 'up' }, WANT = { move: (Y) => Y.mods.some(isMove), second: (Y) => !!Y.head };
-const near = (g, id = '') => { const L = (g.fight?.actors || []).filter((b) => b.side === 'wild' && !b.dead && !b.elite && b.spec.cls !== 'mighty'), q = g.fight?.wild?.green && L.find((b) => b.cell === 'first'), d = (b) => Math.hypot(...b.pos.map((c, i) => c - g.walker.pos[i])); if (q) return q; L.sort((a, b) => d(a) - d(b)); return (WANT[id] && L.find((b) => WANT[id](yields(b.spec)))) || L[0] || null; };
+const SIGN = { text: 'Look for the enemy sign' }, K = { key: 'K', pad: 'up' };
+const near = (g) => { const L = (g.fight?.actors || []).filter((b) => b.side === 'wild' && !b.dead && !b.elite && b.spec.cls !== 'mighty'), q = g.fight?.wild?.green && L.find((b) => b.cell === 'first'), d = (b) => Math.hypot(...b.pos.map((c, i) => c - g.walker.pos[i])); if (q) return q; L.sort((a, b) => d(a) - d(b)); return L[0] || null; };
 const slot = (g, i) => { const q = cost(g, 'cutter')[i]; return q ? [Math.min(q.have, q.n), q.n] : [0, 1]; }, there = (g, q) => q.has?.(g) || (q.plan && g.work.C.level(q.plan) >= (q.to || GOODS[q.plan].own + 1));
 // what is still missing and where the first of it comes from; with all of it at hand, the page that takes it
 const rows = (g, what) => { const L = lacks(cost(g, what)); return L.length ? [...L.map((q) => ({ text: q.name, count: `${q.have}/${q.n}` })), L[0].k === 'metal' ? { ...F, text: 'find it' } : { text: whereFrom(L[0].k, g) }].filter((x) => x.text) : [{ key: 'O', pad: 'up', text: 'shop' }]; };
-// the same for the weapons: with what it takes in the bag, the page; else an enemy
-const gear = (g, id) => { const S = arms(g), on = [S.on, ...SLOTS].filter((k) => S.weapons[k]), fits = (at) => on.some((k) => loose({ ...S, on: k }, at || nextAt({ ...S, on: k }) || 'hit').length > 0); return id === 'second' ? (Object.keys(S.heads).length ? [{ ...K, text: 'weapons' }] : [{ text: 'Enemies drop weapon heads' }, SIGN]) : fits(id === 'move' ? 'move' : null) || (id === 'move' && steps(g) < OPENS.move && fits()) ? [{ ...K, text: 'weapons' }] : [{ text: id === 'move' ? 'Enemies drop special attacks' : 'Enemies drop modules' }, near(g) ? SIGN : { text: 'They are far from the ship' }]; };
+// the same for the weapons: with another part, or with what one is made of in the bag, the page; else an enemy
+const gear = (g) => { const S = arms(g), can = (id) => MAKE[id].every(([k, n]) => g.work.has(k) >= n); return found(S).length || PLACES.some((p) => makes(S, p).some(can)) ? [{ ...K, text: 'weapons' }] : [{ text: 'Enemies drop weapon parts' }, near(g) ? SIGN : { text: 'They are far from the ship' }]; };
 // on the way to somewhere: what the hands do next, from where one is
 const away = (g, there) => (g.mode !== 'helm' ? [{ text: 'Sit in the pilot seat' }] : g.flight.landed ? [{ ...L, text: 'take off' }] : there);
 const LAST = matterOf(GRADES[MOST]), RISE = Array.from({ length: MOST - 4 }, (_, i) => 5 + i).map((n) => ({ id: `level${n}`, text: `Order cutter ${n}`, plan: 'cutter', to: n, when: (g) => g.work.C.level('cutter') >= n - 1 }));
@@ -44,15 +43,14 @@ export const GOALS = [
   { id: 'tow', text: 'Swim with the sea scooter', when: (g) => built(g, 'scooter'), has: (g) => (g.face?._learnt().scoot || 0) >= 0.7, how: () => [{ ...SPACE, hold: true, text: 'in water' }] },
   { id: 'metal', text: 'Mine metal', has: (g) => knew(g, (x) => x.kind === 'metal'), how: () => [{ ...F, text: 'find it' }, { ...E, hold: true, text: 'cut' }, { ...M, text: 'map: most is in the mountains' }] },
   { id: 'enemy', text: 'Defeat an enemy', has: foe, how: (g) => [near(g) ? SIGN : { text: 'One is near your ship' }, { ...E, text: 'attack' }, { ...SPACE, pad: 'B', text: 'dash' }] },
-  { id: 'arm', text: 'Add a module to your weapon', when: foe, has: (g) => steps(g) > 0, how: (g) => gear(g, 'arm') },
-  { id: 'second', text: 'Build a second weapon', when: (g) => steps(g) > 0, has: (g) => mine(g).length > 1, how: (g) => gear(g, 'second') },
+  { id: 'arm', text: 'Change a part of your weapon', when: foe, has: altered, how: gear },
+  { id: 'second', text: 'Build a second weapon', when: altered, has: (g) => mine(g).length > 1, how: () => [{ ...K, text: 'weapons' }] },
   { id: 'potion', text: 'Make a potion', on: 'potion-made', how: () => [{ text: 'Use the pot in the ship' }, { text: 'Combine any 3 ingredients' }] },
   { id: 'drink', text: 'Drink the potion', on: 'potion', ok: (d) => d.on && d.potion?.key !== 'coffee', when: (g) => !!g.potions?.belt.some((b) => b?.n), how: (g) => [{ ...(g.potions.belt[0]?.n ? { key: 'X', pad: 'up' } : { key: 'Z', pad: 'R3' }), text: g.input?.last === 'pad' ? 'in a fight' : 'outside' }] },
   { id: 'cutter3', text: 'Order cutter 3', plan: 'cutter', to: 3 },
   { id: 'bike', text: 'Order the hoverbike', plan: 'bike' },
   { id: 'ride', text: 'Ride the hoverbike', on: 'ride', ok: (d) => d.on, when: (g) => built(g, 'bike') && !g.work.C.parcel.some((x) => x.id === 'bike'), how: () => [{ ...H, text: 'get on, outside' }] },
-  { id: 'move', text: 'Unlock a special attack', when: foe, has: special, how: (g) => gear(g, 'move') },
-  { id: 'power', text: 'Use your special attack', on: 'fight-move', when: special, how: () => [{ ...F, text: 'near an enemy' }] },
+  { id: 'power', text: 'Use your special attack', on: 'fight-move', when: foe, how: () => [{ ...F, text: 'near an enemy' }] },
   { id: 'pocket', text: 'Order small collectors', plan: 'pocket' },
   { id: 'laid', text: 'Place it next to a rock', when: (g) => built(g, 'pocket'), of: (g) => made(g, ['pocket'], 1), how: () => [{ ...N, text: 'put it down' }, { text: 'It mines on its own' }] },
   { id: 'cave', text: 'Explore a cave', when: (g) => !!g.place?.parts.caves?.any, has: (g) => (g.known.tally?.caves || 0) > 0, how: (g) => (g.place?.parts.caves?.known(g.walker.pos, 1100)[0] ? [{ text: 'Walk to the sign' }, { ...M, text: 'map: cave' }] : [{ ...F, text: 'scan to find one' }]) },
@@ -95,7 +93,7 @@ export const MORE = [
   { id: 'fishes', text: (n) => `Catch ${n} kinds of fish`, steps: [3, 8, 20], of: (g) => fish(g).length },
   { id: 'long', text: (n) => `Catch a fish of ${n} cm`, steps: [100, 200, 300], of: (g) => Math.max(0, ...fish(g)) },
   { id: 'potions', text: (n) => `Discover ${n} potions`, steps: [4, 10, 18], of: (g) => Object.keys(g.known).filter((k) => k.startsWith('p_')).length },
-  { id: 'looks', text: (n) => (n === 1 ? 'Find a weapon appearance' : `Find ${n} weapon appearances`), steps: [1, 5, 10], of: (g) => arms(g).looks.length - 1 },
+  { id: 'parts', text: (n) => `Collect ${n} weapon parts`, steps: [5, 20, 50, 100], of: (g) => found(arms(g)).length },
   { id: 'heart', text: () => 'Cut a giant tree', steps: [1], of: (g) => +knew(g, (x) => x.kind === 'heart') },
   { id: 'lands', text: (n) => `Land on ${n} worlds`, steps: [5, 15, 40], of: (g) => worlds(g).length },
   { id: 'suns', text: (n) => `Visit ${n} stars`, steps: [3, 10, 25], of: suns },
@@ -107,7 +105,7 @@ export const MORE = [
 ];
 const named = (g, id) => `Order: ${markName(id, g.work.C.level(id) + 1)}`;
 export class Goals {
-  constructor(game) { this.g = game; const k = game.known; this.done = k.goals && typeof k.goals === 'object' ? k.goals : (k.goals = {}); this.aside = k.aside && typeof k.aside === 'object' ? k.aside : (k.aside = {}); { const S = game.work?.C?.arms; if (S && !S.weapons[2] && !S.weapons[3] && !S.weapons[1]?.steps) for (const id of ['arm', 'second', 'move', 'power']) delete this.done[id]; }      /* a bare sword, as after an older save: they are to do again */ this.slow = 0; this.t = 0; this.first = true; this.at = null; this.flash = null; game.bus.on('*', (type, d) => this.heard(type, d || {})); }
+  constructor(game) { this.g = game; const k = game.known; this.done = k.goals && typeof k.goals === 'object' ? k.goals : (k.goals = {}); this.aside = k.aside && typeof k.aside === 'object' ? k.aside : (k.aside = {}); { const S = game.work?.C?.arms; if (S && !found(S).length && !altered(game)) for (const id of ['arm', 'second', 'power']) delete this.done[id]; }      /* a bare sword, as after an older save: they are to do again */ this.slow = 0; this.t = 0; this.first = true; this.at = null; this.flash = null; game.bus.on('*', (type, d) => this.heard(type, d || {})); }
   open(q) { return !this.done[q.id] && (!q.when || q.when(this.g)); }
   // the first that is still open; after the last of them, whatever else one knows how to build
   get now() { const L = GOALS.filter((x) => this.open(x)), q = L.find((x) => !this.aside[x.id]) || L[0]; if (q) return q; const id = this.g.work.C.open()[0]; return id ? { id: `make-${id}`, text: named(this.g, id), plan: id } : null; }
@@ -122,7 +120,7 @@ export class Goals {
     const g = this.g; if (this.flash && (this.flash.t -= dt) <= 0) this.flash = null; if ((this.t -= dt) > 0) return; this.t = 0.4;
     for (const q of [...GOALS, this.at]) { if (!q || this.done[q.id]) continue; if (there(g, q) || (q.of && ((n) => n[0] >= n[1])(q.of(g)))) this.finish(q); }
     this._more(); if (this.done.drive && !this.done.fallen && this.at?.id === 'fallen' && g.hunt) g.hunt.next = Math.min(g.hunt.next, 45); this.first = false; if (this.at && !this.done[this.at.id] && !g.ui?.busy) this._wait(this.at, 0.4); const q = this.now; if (q?.id !== this.at?.id) { this.at = q; g.work.changed = true; }
-    this.o = q ? this._say(q) : null; this.foe = this.o?.how.some((h) => h.text === SIGN.text) ? near(g, q.id) : null;
+    this.o = q ? this._say(q) : null; this.foe = this.o?.how.some((h) => h.text === SIGN.text) ? near(g) : null;
   }
   // the longer list: what is reached is paid at once
   _more() {

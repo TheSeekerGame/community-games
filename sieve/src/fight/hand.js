@@ -13,8 +13,7 @@ import { read, walk } from './chain.js';
 import { Cards } from './cards.js';
 import { makeWeapon } from './looks.js';
 import { carry, moveTo } from './aim.js';
-import { GRIP, bare, crossedOn, force, mixOf, ownOf, raw } from '../craft/weapon.js';
-import { organsOf } from '../craft/modules.js';
+import { GRIP, bare, crossedOn, force, mixOf, numsOf, ownOf, raw } from '../craft/weapon.js';
 import { Quaternion, Vector3 } from '../three.js';
 import { clamp, smooth, norm, TAU } from '../core/math.js';
 
@@ -34,13 +33,13 @@ export class Hand {
   get busy() { return !!this.act; }
   get far() { return !!(this.K?.hit.tree || this.K?.move.tree); }
   arm(weapon, look = weapon.look || 'plates', tints = null) {
-    const A = this.W.arms; if (A) { A.E = this.E; A.hit = (b, h) => this.cards.shot(b, h); } this.stop(); this.cards.clear(); this.skies.length = 0; this.weapon = weapon; this.kind = weapon.kind; this.grip = GRIP[weapon.kind] || 'blade'; const K = this.K = read(weapon), all = ['hit', 'move', 'dash'], any = (m) => all.some((k) => K[k].has(m)), three = HURT[this.kind].hit1 + HURT[this.kind].hit2 + HURT[this.kind].hit3; this.mix = mixOf(weapon); this.force = Object.fromEntries(all.map((k) => [k, force(weapon, k, this.W.store?.() || null) * K[k].mods.reduce((a, m) => a * (PLAIN[m] || 1), K.crown === 'titan' ? 1.18 : 1)]));
+    const A = this.W.arms; if (A) { A.E = this.E; A.hit = (b, h) => this.cards.shot(b, h); } this.stop(); this.cards.clear(); this.skies.length = 0; this.weapon = weapon; this.kind = weapon.kind; this.grip = GRIP[weapon.kind] || 'blade'; const K = this.K = read(weapon), all = ['hit', 'move', 'dash'], any = (m) => all.some((k) => K[k].has(m)), three = HURT[this.kind].hit1 + HURT[this.kind].hit2 + HURT[this.kind].hit3; this.mix = mixOf(weapon); this.force = Object.fromEntries(all.map((k) => [k, force(weapon) * K[k].mods.reduce((a, m) => a * (PLAIN[m] || 1), K.crown === 'titan' ? 1.18 : 1)]));
     this.rate = raw({ ...weapon, crown: null, keys: { ...bare(this.kind).keys, hit: weapon.keys.hit } }) / raw(bare(this.kind));      // how much more its plain blows do: a special that takes time from them makes up for it
-    const own = ownOf(weapon), N1 = own?.nums || PLAIN_; for (const k of all) this.force[k] *= N1.dmg; this.pace = 1 / N1.rate; this.cards.gifts.arm(own, three / 3 * this.force.hit, crossedOn(weapon), !!weapon.keys.move);      // a head that is one of its kind: craft/parts.js
+    const own = ownOf(weapon), N1 = numsOf(weapon) || PLAIN_; for (const k of all) this.force[k] *= N1.dmg; this.pace = 1 / N1.rate; this.cards.gifts.arm(own, three / 3 * this.force.hit, crossedOn(weapon), !!weapon.keys.move);      // a head that is one of its kind: craft/parts.js
     // what flies does a part of what its key does
     const base = { hit: three * (K.hit.has('every') ? 0.4 : 0.68), move: 100, dash: 34 }; for (const k of all) for (let q = K[k]; q; q = q.then) for (const o of [q, ...(q.kids || [])]) for (const T of [o.tree, o.tail]) walk(T, (N) => { for (const S of [N.S, N.ring]) if (S) { S.dmg *= base[k] * this.force[k]; S.mix = this.mix; } });
     this.size = N1.size * (any('big') ? 1.6 : 1) * (K.crown === 'titan' ? 1.6 : 1); this.long = N1.long * (K.hit.has('long') || K.move.has('long') ? 1.45 : 1); this.twin = K.hit.has('twin') || this.kind === 'claws'; for (const h of this.spare) { h.free(); h.of = null; } for (const g of this.ghosts) if (g) { g.hide(); g.w.free(); g.T = null; } this.tape.n = this.shows.length = 0; for (const q of [this.tool, this.tool2]) q?.dispose();
-    const make = () => makeWeapon(weapon.kind, look, { element: K.el || null, steps: clamp(weapon.steps, 1, 12), tints, head: weapon.head || null, mods: organsOf(weapon) }); this.tool = make(); this.tool2 = this.twin ? make() : null; this.right.arm(this.tool); if (this.twin) this.left.arm(this.tool2); else this.left.free(); for (const x of [this.right, this.left]) { x.lash = this.tool.lash ? new Lash(this.W, this.tool.lash) : null; if (this.kind === 'claws') x.o.quaternion.copy(FIST); else x.o.quaternion.identity(); } this.right.new = this.left.new = true; this.show(this.on);
+    const make = () => makeWeapon(weapon.kind, look, { element: K.el || null, steps: clamp(weapon.steps, 1, 12), tints, head: weapon.head || null, trio: weapon.trio || null }); this.tool = make(); this.tool2 = this.twin ? make() : null; this.right.arm(this.tool); if (this.twin) this.left.arm(this.tool2); else this.left.free(); for (const x of [this.right, this.left]) { x.lash = this.tool.lash ? new Lash(this.W, this.tool.lash) : null; if (this.kind === 'claws') x.o.quaternion.copy(FIST); else x.o.quaternion.identity(); } this.right.new = this.left.new = true; this.show(this.on);
   }
   show(on) { this.on = on; this.right.show(on); this.left.show(on && this.twin); if (!on) this.stop(); }
   stop() { if (this.act) this._ended(this.act); this.act = null; this.plan.length = 0; this.ask = null; this.turned = 0; }

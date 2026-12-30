@@ -23,12 +23,15 @@ import { sea } from './sea.js';
 import { edge } from './edge.js';
 import { fungi } from './fungi.js';
 import { heads } from './heads.js';
+import { order, orderTuft } from './kindred-plant.js';
 
 export const BUDGET = { tree: [820, 180, 48, 14], giant: [2600, 600, 130, 34], shrub: [220, 64, 16], scenery: [150, 60, 14], drift: [64, 22, 6], flower: [160, 40, 8], fungus: [160, 40, 8], tuft: [24, 9, 4], reed: [72, 26, 8], kelp: [150, 44, 10] };
 
 // scenery (life/under.js) is a flower to whoever scatters it, so that it ends as near as they do, and a bush to whoever grows it
 const grownAs = (s) => (s.scenery ? 'shrub' : s.role);
-export const budgetOf = (s) => (s.scenery ? BUDGET[s.kin] || BUDGET.scenery : BUDGET[grownAs(s)]);
+// plants of a world's own form (essence/order.js) make do with less: there are more kinds of them in sight at once
+const LEAN = { tree: [600, 130, 34, 10], giant: [1500, 340, 72, 20], shrub: [170, 46, 10] };
+export const budgetOf = (s) => (s.order && !s.scenery && LEAN[s.role]) || (s.scenery ? (s.niche?.hardy && BUDGET.flower) || BUDGET[s.kin] || BUDGET.scenery : BUDGET[grownAs(s)]);
 
 // ---- genes: what each nature pulls toward.  Still Tide Ember Haze Gale Glass Loam Spark
 const PULL = {
@@ -73,6 +76,7 @@ function styleOf(spec, g) {
     curl: lerp(0.5, -1.5, clamp(g.droop + r.gauss() * 0.15, 0, 1)), fold: lerp(0.1, 0.55, Math.max(g.facet, r.next() * 0.7)), rim: r.chance(0.5) ? r.range(0.05, 0.2) : 0, cut: g.cut, sag: lerp(-0.1, 0.6, g.droop), rake: lerp(0.2, 1.1, g.long), slim: lerp(0.42, 0.1, clamp(g.long * 0.7 + g.slim * 0.3, 0, 1)),
     vein: 0, tipGlow: 0,
   };
+  if (spec.bears) { const B = spec.bears; st.guest = { leaf: ramp([shift(B.a, { l: -0.07 }), B.a, mix(B.a, B.b, 0.55), B.b, shift(B.b, { l: 0.06 })]), bark: ramp([B.a, B.a, B.b, B.b]), bloom: ramp([mix(B.glow, B.a, 0.5), mix(B.glow, B.b, 0.3), B.glow, B.glow]) }; }
   if (lit) { const k = st.k = r.weighted([1, 1, 1, 0.8]), p = spec.veil >= 0 ? 1.15 : spec.scenery ? (spec.kin === 'drift' ? 0.3 : 0.17) : 0.8; if (k === 0) st.vein = 0.6 * p; if (k === 1) st.tipGlow = 0.65 * p; if (k === 2) st.seam = 0.7 * p; st.dots = k === 3 || r.chance(0.5) ? p : 0; st.heart = 1.1 * p; }
   return st;
 }
@@ -309,7 +313,7 @@ const S = {
   },
 };
 
-Object.assign(S, kin); Object.assign(WEARS, KIN_WEARS);
+Object.assign(S, kin, order); Object.assign(WEARS, KIN_WEARS);
 
 // ---- things a stance may ask for
 Object.assign(Plant.prototype, {
@@ -366,7 +370,7 @@ function weave(x, n, lod, wood, fat = 1) {
   const axes = x.axes.filter((a) => (!a.on || a.on[Math.min(lod, 2)]) && (!few || !a.root)); let W = 0; const seats0 = x.seats, crown = x.parts.reduce((s, p) => s + p.w, 0);
   const nw = n * wood; for (const a of axes) { a.fine = a.green || a.soft ? 1 : 2; a._w = Math.sqrt(area(a)) * (a.trunk ? 1.7 : 1) * (a.root ? 0.7 : 1); W += a._w; }
   let thin = 0; for (const a of axes) if (a.fine === 1) thin++; const tight = thin * 4 > n * 0.4;      // many stems for so few triangles: two each, for a wide end costs one more (plantkit.js limb)
-  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: speck ? (a.trunk ? 2 : 1) : few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? a.mid || (a.lvl > 1 ? 1 : tight && a.fine === 1 ? 2 : 3) : a.near || 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, a.fine === 1 && tight && k === 3 ? 2 : k, a.soft ? x.softSt : a.green ? x.greenSt : st); } });
+  for (const a of axes) parts.push({ wood: true, w: a._w / W * nw, min: speck ? (a.trunk ? 2 : 1) : few ? a.far || (a.trunk ? Math.min(6, n >> 2) : 1) : lod ? a.mid || (a.lvl > 1 ? 1 : tight && a.fine === 1 ? 2 : 3) : a.near || 3, max: a.trunk || a.main ? 1e9 : few ? 7 : lod ? 30 : 90, pri: a.pri ?? (a.trunk ? 9 : a.root ? 0.4 : a.lvl > 1 ? 0.5 : few ? 0.75 : 2), draw: (L, k) => { L.core = null; limb(L, a, a.fine === 1 && tight && k === 3 ? 2 : k, a.st ? a.st : a.soft ? x.softSt : a.green ? x.greenSt : st); } });
   const rest = n - nw, seats = gather(seats0, Math.max(1, (rest * (seats0.length ? 1 : 0) / (few ? 2 : lod ? 5 : 12)) | 0)), A = seats.reduce((s, q) => s + q.s * q.s * (q.plenty ? 3 : 1), 0) + 1e-9, share0 = seats.length ? (crown ? 0.6 : 1) : 0;
   for (const q of seats) parts.push({ w: rest * share0 * q.s * q.s * (q.plenty ? 3 : 1) / A, min: 2, pri: q.pri ?? 1, draw: (L, k) => O[q.organ || x.organ](L, q, k, x) });
   for (const p of x.parts) parts.push({ ...p, w: rest * (1 - share0) * p.w / crown });
@@ -436,6 +440,7 @@ function fungus(x) {
 // ---- the small and many
 const TUFT = { blades: [.6, .6, .5, .3, 1, .2, .4, .3, 1.4], heads: [.2, .2, .5, .5, 1, .2, .3, .5, .9], clover: [.6, .5, .5, .2, 0, .1, 1, .1, .9], needles: [.3, 0, 0, 0, .1, 1, 0, .6, .9], curls: [0, 1, .2, .3, 0, 0, .3, .8, .8], mist: [0, .3, .1, 1, .3, .1, .1, .3, 1] };
 function tuft(x) {
+  if (x.spec.order) { x.stance = 'order'; return orderTuft(x); }
   const { g, r, st } = x, k = x.stance = g.of(TUFT, r), m = { blades: 12, heads: 11, clover: 4, needles: 7, curls: 8, mist: 12 }[k], wide = lerp(0.5, 1.15, g.wide), sd = r.next() * 6, col = { ...st, c0: 0.02, a0: 0.45, flex: 0.05, w0: 0.5, fold: 0, vein: 0, tipGlow: st.tipGlow * 0.7 }; x.r0 = 0.15 * wide;
   x.part(1, 2, (L, n) => {
     about(L, [0, -0.6, 0], 0.55, 0); const cost = k === 'needles' || k === 'curls' ? 3 : 2, c = k === 'clover' ? clamp((n / (n < 12 ? 3 : 6)) | 0, 1, m) : clamp((n / cost) | 0, Math.min(3, n), m), fat = Math.min(2.2, Math.sqrt(m / c)), per = Math.max(1, (n / c) | 0);
@@ -488,11 +493,11 @@ function kelp(x) {
 
 const FORM = {
   tree(x) {
-    x.stance = kin[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); S[x.stance](x); const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
+    x.stance = x.spec.order ? 'order' : kin[x.spec.kin] ? x.spec.kin : x.g.of(STANCE, x.r); wear(x); S[x.stance](x); if (x.spec.order) return; const { g, r } = x, B = x.axes.filter((a) => a.lvl === 1 && !a.root);
     if (x.big && B.length > 2 && x.stance !== 'weeping' && r.chance(g.droop * 0.6 + g.root * 0.5)) for (let i = 0, m = r.int(4, 9); i < m; i++) { const p = along(r.pick(B).p, r.range(0.35, 0.95)); if (p[1] > 0.35) x.seat(p, UP, 0.028, { organ: 'curtain', hang: p[1] * r.range(0.2, 0.6), pri: 0.5, plenty: 1 }); }
     fuller(x);
   },
-  shrub(x) { x.low = true; const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
+  shrub(x) { x.low = true; if (x.spec.order) { x.stance = 'order'; wear(x); S.order(x); return; } const u = under[x.spec.kin] || sea[x.spec.kin] || edge[x.spec.kin]; x.stance = u ? x.spec.kin : x.g.of(SHRUB, x.r); wear(x); (u || LOW[x.stance] || S[x.stance])(x); },
   flower, fungus, tuft, reed, kelp,
 };
 FORM.giant = FORM.tree;
@@ -535,6 +540,7 @@ export function growFlora(spec, budget = budgetOf(spec)) {      // the looms bef
 }
 export function buildFlora(spec, w = null) {      // w: the world. Where everybody begins, leaves are drawn on more quietly
   const { x, looms } = growFlora(spec), fine = looms.some((L) => L.F), [h0, w0] = looms[0].extent(), s = spec.size / h0, radius = Math.max(0.02, x.r0 * s * 1.2);
-  const lods = looms.map((L) => L.build(s, spec.size / L.extent()[0], 0.15 * radius, spec.role !== 'tuft', fine)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K), spec.role === 'tree' || spec.role === 'giant'), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: spec.role === 'tuft' ? 0.4 : { soft: 0.4, tall: spec.size, own: spec.niche?.at ? 0.4 : OWN[spec.role] ?? 1, bark: barkOf(spec, x, radius), leaf: leafOf(spec, x, w0 * s, w?.seed === 2907729923) }, swept: x.g.sweep, stance: x.stance, organ: x.organ, more: x.more || 1 };
+  if (spec.order) for (const L of looms) { const low = -0.12 * Math.max(L.extent()[0], h0 * 0.6); for (let i = 1; i < L.P.length; i += 3) if (L.P[i] < low) L.P[i] = low; }      // (what hangs from a low arm lies on the ground, it does not go into it)
+  const lods = looms.map((L) => L.build(s, spec.size / Math.max(L.extent()[0], spec.order ? h0 * 0.6 : 0), 0.15 * radius, spec.role !== 'tuft', fine)); return { lods: spec.role === 'tuft' ? lods : slides(lods, looms.map((L) => L.K), spec.role === 'tree' || spec.role === 'giant'), height: spec.size, radius, reach: w0 * s, doubleSide: true, wrap: spec.role === 'tuft' ? 0.4 : { soft: 0.4, tall: spec.size, own: spec.niche?.at ? 0.4 : OWN[spec.role] ?? 1, bark: barkOf(spec, x, radius), leaf: leafOf(spec, x, w0 * s, w?.seed === 2907729923) }, swept: x.g.sweep, stance: x.stance, organ: x.organ, more: x.more || 1 };
 }
 function vg(st, c, on) { return on && st.vein ? mix3(st.leaf(c), st.glow, 0.6) : st.leaf(c); }

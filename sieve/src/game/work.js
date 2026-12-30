@@ -8,7 +8,6 @@
 //   hud(state)                  the signs: mark, found
 //   pool() all one has here, aboard and in the boxes of this world      pay(bill) -> bool      order([ids], { id: colour }) -> bool      plan cost() lacks()      arm(result of craft/weapon.js) -> bool      page(name) what a page is given      shop() opens it
 import { have, pay, bill, heapOf, groupOf, whereFrom } from '../craft/heaps.js';
-import { price } from '../craft/weapon.js';
 import { scrapItem } from '../craft/scrap.js';
 import { perks, matterOf } from '../craft/finds.js';
 import { whereIs, PLACE } from '../craft/grades.js';
@@ -133,7 +132,7 @@ export class Work {
   // r: what grow, change, take or rankUp of craft/weapon.js gave, paid for here
   arm(r) { if (!r || (r.pay?.length && !this.pay(r.pay))) return false; this.C.arms = r.S; if (this.g.fight) this.g.fight.bl = null; this.changed = true; this.g.save(); return true; }
   // the pages, one window: what each is given. where(heap): how to get it, in words
-  page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), plan: this.plan, cost: this.cost(), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, S: C.arms, onArm: (r) => this.arm(r) } : o; }
+  page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), plan: this.plan, cost: this.cost(), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, roster: g.fight?.wild?.roster?.filter((b) => b.medium !== 'water') || [], onArm: (r) => this.arm(r) } : o; }
   shop() { this.g.ui?.open('shop'); }
   // where a rare matter lies, in words: the place, and which world has it
   where(n) { const g = this.g, w = whereIs(n, g.sys, g.body?.world); if (!w) return 'On worlds farther away'; return `${PLACE[w.place]}${w.world === g.body?.world ? ', on this world' : `, on ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`; }

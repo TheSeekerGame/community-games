@@ -3,13 +3,14 @@
 // K is a Key of fight/chain.js: K.has(word), K.el. The harm of a card is a part of what the blow did, so it grows with the weapon.
 import { ELEMENTS } from './shots.js';
 import { rnd } from './bits.js';
+import { Gifts } from './gifts.js';
 import { clamp, dist, norm, dot, smooth, TAU } from '../core/math.js';
 import { Quaternion, Vector3 } from '../three.js';
 
 const Q = new Quaternion(), Q1 = new Quaternion(), V = new Vector3(), UP = new Vector3(0, 1, 0), HOT = [1, 0.74, 0.4], STEEL = [0.2, 0.21, 0.225], PALE = [0.62, 0.57, 0.48], CURE = [0.4, 1, 0.6], tint = (el) => ELEMENTS[el]?.tint || HOT, along = (d) => Q.setFromUnitVectors(UP, V.set(d[0], d[1], d[2]).normalize());
 export class Cards {
-  constructor(H) { this.H = H; this.W = H.W; this.E = H.E; this.P = H.pieces; this.of = new Map(); this.ties = []; this.falls = []; this.beads = []; this.flung = []; this.clear(); }
-  clear() { this.of.clear(); this.ties.length = this.falls.length = this.beads.length = this.flung.length = 0; this.shield = this.wait = this.swell = this.swellT = this.answer = 0; this.power = false; }
+  constructor(H) { this.H = H; this.W = H.W; this.E = H.E; this.P = H.pieces; this.of = new Map(); this.ties = []; this.falls = []; this.beads = []; this.flung = []; this.gifts = new Gifts(this); this.clear(); }
+  clear() { this.of.clear(); this.ties.length = this.falls.length = this.beads.length = this.flung.length = 0; this.shield = this.wait = this.swell = this.swellT = this.answer = 0; this.power = false; this.gifts.clear(); }
   // what is remembered of a beast for a few seconds
   note(b) { let q = this.of.get(b); if (!q) this.of.set(b, q = { n: 0, sum: 0, stun: 0, burst: 0, el: null, side: rnd(TAU) }); q.t = 0; return q; }
   over(p, h) { const u = this.W.you.up; return [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h]; }
@@ -19,7 +20,7 @@ export class Cards {
   // everything goes up at a place: hurt by dmg in the middle, and off their feet. of: it is he who bursts, the others get less
   blast(p, r, dmg, el = '', of = null) {
     const E = this.E, S = E.flat(p), T = tint(el); E.bit(18, 5, p, { out: 5, up: 3.4, life: 0.45, size: 0.05, color: T }); E.ring(S, r, 9); E.chips(S, 7); E.scar(S, r * 0.55); this.W.X.glow(p, T, r * 0.7, 1.3); this.W.jolt(0.3); this.W.said?.('burst', { pos: p });
-    for (const b of this.round(p, r)) { const d = this.way(p, b); this.deal(b, dmg * (of && of !== b ? 0.28 : 1) * (1 - 0.4 * clamp(dist(b.mid, p) / (r + b.half), 0, 1)), el, d, { heavy: 1 }); b.fling?.(d.map((c) => c * 3.2), 3.6); }
+    if (dmg) for (const b of this.round(p, r)) { const d = this.way(p, b); this.deal(b, dmg * (of && of !== b ? 0.28 : 1) * (1 - 0.4 * clamp(dist(b.mid, p) / (r + b.half), 0, 1)), el, d, { heavy: 1 }); b.fling?.(d.map((c) => c * 3.2), 3.6); }
   }
   // what an element looks like where it strikes. Shock goes on to one more
   spark(b, p, el, dmg) {
@@ -28,9 +29,10 @@ export class Cards {
   }
   struck(b, p, a, dealt, power, cold) {
     const K = a.K, H = this.H; if (K.el) this.spark(b, p, K.el, dealt); if (b.dead) a.fell = true; if (K.has('ready')) H.waits.move = Math.max(0, H.waits.move - 0.4 * Math.min(1, dealt / a.dmg * 2)); if (K.has('swell')) { this.swell = Math.min(8, this.swell + 1); this.swellT = 1.6; }
+    this.gifts.hit(b, p, a, cold);
     if (K.has('drain')) for (let i = 0; i < 4; i++) this.beads.push({ from: p.slice(), t: -i * 0.045, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.75, 0.35) }); if (K.has('shell')) this.raise(); if (K.has('stun') && a.whole) this.daze(b, a.key === 'hit' ? 0.9 : 1.7); this.words(b, K, K.el, dealt, power, cold);
   }
-  shot(b, h) { const W = h.shot.words, K = { has: (m) => W.includes(m) }; if (K.has('stun')) this.daze(b, 0.9); this.words(b, K, h.element, h.dmg, 0.9, this.cold(b)); }
+  shot(b, h) { if (b.dead) this.gifts.hit(b, b.mid, null, false); const W = h.shot.words, K = { has: (m) => W.includes(m) }; if (K.has('stun')) this.daze(b, 0.9); this.words(b, K, h.element, h.dmg, 0.9, this.cold(b)); }
   cold(b) { return b.stun > 0 || b.frozen > 0 || b.slow > 0; }
   // nobody is stunned without end
   daze(b, s) { const q = this.note(b); if (this.H.t < q.stun) return; q.stun = this.H.t + 2.6; b.daze?.(s); }
@@ -49,6 +51,7 @@ export class Cards {
     const d = E.dir(H.yaw), l = E.dir(H.yaw + Math.PI / 2); for (let i = 1; i <= 5; i++) this.W.later(i * 0.06, () => go(E.flat([0, 1, 2].map((j) => S.p[j] + d[j] * i * 0.85 + l[j] * (i % 2 ? 0.45 : -0.45))), 0.95, 6));
   }
   landed(a) {
+    this.gifts.landed(a);
     const K = a.K, H = this.H, E = this.E, me = E.flat(this.W.you.pos), wide = a.name === 'whirl' || a.name === 'leap', S = wide ? me : E.flat(H._ahead(1.6)); if (K.has('quake')) this.quake(a, a.name === 'lunge' ? me : S, wide);
     if (K.end === 'pool') this.pool(S.p, 1.5, 2.6, a.dmg * 0.05, K.el); else if (K.end === 'burst') this.blast(this.over(S.p, 0.6), 2.4, a.dmg * 0.25, K.el); if (a.dash) return;
     if (H.K.crown === 'break') for (const [r, w] of [[1.7, 0.02], [3.1, 0.1]]) this.W.later(w, () => { E.crash(me, r, Math.round(r * 6)); this.W.jolt(0.6); if (r > 2) this.again(a, me, 3.6, 0.35, 1.2, 1.6); }); else if (H.K.crown === 'sky') this.round(this.W.you.mid, 7).slice(0, 5).forEach((b, i) => H.skies.push({ b, a, t: -i * 0.07 - 0.05 }));
@@ -61,7 +64,7 @@ export class Cards {
   }
   raise() { if (!this.shield && this.H.t > this.wait) this.shield = 1e-3; }
   guard(h) {
-    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) return false;
+    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) return false; this.gifts.hurt();
     if (a && !a.dash && a.K.has('riposte') && b?.mid && H.t > this.answer && dist(b.mid, Y.mid) < 4 + b.half) { this.answer = H.t + 1.5; this._clang(); const d = this.way(Y.pos, b); this.deal(b, a.dmg * 1.2, a.K.el, d, { heavy: 1 }); b.fling?.(d.map((c) => c * 4), 3.6); return true; }
     if (!this.shield) return false; this.shield = 0; this.wait = H.t + 4; this._clang(); for (let i = 0; i < 9; i++) { const d = this.E.dir(rnd(TAU)), v = rnd(3.4, 1.5), k = rnd(4, 1.5); this.P.fly(Y.mid, d.map((c, j) => c * v + Y.up[j] * k), [0.1, 0.16, 0.035], STEEL, 1.3); } return true;
   }
@@ -69,6 +72,7 @@ export class Cards {
   // not more than three in a row
   next(a) { return a.fell && a.K.has('chase') && a.chain < 3 ? this.W.foes().find((f) => !f.b.dead && f.l < 7.5) || null : null; }
   update(dt) {
+    this.gifts.update(dt);
     const Y = this.W.you, u = Y.up, P = this.P, E = this.E;
     for (let i = this.flung.length - 1; i >= 0; i--) { const q = this.flung[i], b = q.b; if ((q.t += dt) > 0.05 && (!b.thrown || b.gone || q.t > 2)) { this.flung.splice(i, 1); continue; } for (const o of this.round(b.mid, b.half * 0.8, b)) if (!q.met.has(o)) { q.met.add(o); const d = this.way(b.mid, o); this.deal(o, q.dmg, '', d); o.fling?.(d.map((c) => c * 2.6), 2.6); E.puff(o.pos, 4, 1.8); this.W.stop(0.03); } }      // whom a thrown one meets on its way falls with it
     if ((this.swellT -= dt) < 0) this.swell = Math.max(0, this.swell - dt * 14);

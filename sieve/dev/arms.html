@@ -1,0 +1,35 @@
+<!doctype html><html lang="en" class="fine"><head><meta charset="utf-8"><title>Arms</title>
+<style>html,body{margin:0;height:100%;background:#120f0f;color:#d8d2c6;font:14px/1.3 system-ui,sans-serif;overflow:hidden}#c{position:fixed;left:0;top:0;width:100vw;height:100vh;display:block}#o{position:fixed;left:0;top:0;display:none}nav{position:fixed;left:8px;bottom:8px;display:flex;flex-wrap:wrap;gap:4px;max-width:96vw}button{font:inherit;color:inherit;background:#221c1bcc;border:1px solid #3a302d;border-radius:6px;padding:4px 9px;cursor:pointer}</style></head>
+<body><canvas id="c"></canvas><canvas id="o"></canvas><nav id="n"></nav><script>window.READY = false</script><script type="module">
+// Weapons to look at (src/fight/looks.js, src/fight/heads.js) and the figure that uses them (src/fight/hand.js), on the stage of the weapon page. For the steps of tools/shot.mjs:
+//   arms([[kind, look, { steps, head, mods, element }], ..], { cols, tall: meters of one row, lean, yaw, speed })      all of them side by side
+//   film(kind, 'hit' | a special | 'rest', [seconds, ..], { look, steps, head, mods, w, h, cols, az, el, d, at: how far off the dummy stands, row, rows, keep })      moments of one blow side by side
+import * as THREE from '../src/three.js';
+import { Pipeline } from '../src/gfx/pipeline.js';
+import { Preview } from '../src/ui/preview.js';
+import { makeWeapon, LOOKS } from '../src/fight/looks.js';
+import { KINDS, MOVES, bare } from '../src/craft/weapon.js';
+import { U } from '../src/gfx/materials.js';
+window.LOOKS_ = LOOKS.map((l) => l.id);
+const c = document.getElementById('c'), o = document.getElementById('o'), G = o.getContext('2d'), pipe = new Pipeline(c); pipe.setDrawn(true); Object.defineProperty(c, 'pipe', { value: pipe, writable: true });
+const ui = { view: c, bus: { on: () => () => {} }, input: { tm: [0, 0], ax: [0, 0, 0, 0], down: new Set(), tap: null }, touchscreen: false, calm: false }, box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;pointer-events:none'; document.body.append(box);
+const pv = window.pv = new Preview(ui, box), R = 2000, sun = pv.own.find((q) => q[0] === U.uSunDir)[1], SUN = sun.clone(); let L = [], live = null;
+pv.W.harm = pv.F.harm = (b, h) => { b.hurt(h, h.dmg / 300); window.log.push([pv.t, Math.round(h.dmg * 10) / 10]); return h.dmg; }; window.log = [];
+const clear = () => { for (const q of L) { pv.stage.remove(q.g); q.w.dispose(); } L = []; }, eye = (...a) => { pv.cam = a; pv.fit = a; pv.dirty = true; pv.draw(pipe); };
+window.arms = (Q, { cols = Q.length, tall = 1.6, lean = 0.5, yaw = 0.35, speed = 0, el = 0.08, wide = null, base = null, secs = 1 } = {}) => {
+  clear(); live = null; o.style.display = 'none'; pv.hand.stop(); pv.body.root.visible = false; for (const d of pv.dummies) d.show(false); sun.set(-0.5, 0.62, 0.6).normalize(); const rows = Math.ceil(Q.length / cols), as = innerWidth / innerHeight, cell = wide || rows * tall * as / cols;
+  Q.forEach(([kind, look, opts], i) => { const w = makeWeapon(kind, look, opts), g = new THREE.Group(), t = new THREE.Group(), mid = base ?? (w.length / 2 + (w.tip[1] - w.length)); w.object.position.y = -mid; for (let k = 0; k < secs * 30; k++) w.update(1 / 30, speed, 1, yaw); t.add(w.object); t.rotation.z = -lean; g.add(t); g.rotation.y = 0; pv.stage.add(g, [(i % cols - (cols - 1) / 2) * cell, R + 30 + (rows - 1 - Math.floor(i / cols) - (rows - 1) / 2) * tall, 0]); L.push({ g, w }); });
+  const d = rows * tall / 2 / Math.tan(13 * Math.PI / 180) * 1.02; eye(0, el, d, 0, 30, 0, 400, 0, 0); eye(0, el, d, 0, 30, 0, 400, 0, 0);
+};
+const weapon = (kind, move, o) => { const w = { ...bare(kind), steps: 5, ...o }; if (move) w.keys = { ...w.keys, move: { ...w.keys.hit, do: move, id: 1, at: 'move' } }; return w; };
+window.film = (kind, what, times, { look = 'plates', w = 360, h = 300, cols = null, az = 125, el = 14, d = 9, at = 1.95, row = 0, col = 0, rows = null, keep = false, y = 1, z = 1.2, ...more } = {}) => {
+  clear(); live = null; sun.copy(SUN); cols ||= Math.min(times.length, Math.floor(innerWidth / w)); rows ||= Math.ceil(times.length / cols); c.style.width = `${w}px`; c.style.height = `${h}px`; pipe.resize(); if (!keep) { o.width = innerWidth; o.height = innerHeight; o.style.display = 'block'; } const a = az * Math.PI / 180, e = el * Math.PI / 180;
+  pv._measure(); pv.body.root.visible = true; window.log.length = 0; const X = weapon(kind, MOVES.includes(what) ? what : null, more); pv.k0 = null; pv.asked = MOVES.includes(what) ? 'move' : 'hit'; pv.base = { ...X, look }; pv.other = null; pv.hand.arm(pv.base, look); pv.spots = null; pv._begin(true); pv.dummies.forEach((q, i) => { if (!i && at) { q.home = [0, at]; q.clear(); } else if (!at) q.show(false); }); if (what === 'rest') pv.s = -99;
+  let t = 0; for (let i = 0; i < 20; i++) { const s = pv.s; pv._step(1 / 60); pv.s = what === 'rest' ? -99 : 0.2; } pv.s = what === 'rest' ? -99 : 0.301; const F = []; times.forEach((T, i) => { while (t < T - 1e-6) { pv.stopT = 0; pv._step(1 / 60); t += 1 / 60; } const p = pv.you.pos; eye(a, e, d, p[0], y, p[2] + z, 8, p[2] + z, p[0]); if (!i) eye(a, e, d, p[0], y, p[2] + z, 8, p[2] + z, p[0]); G.drawImage(c, (col + i % cols) * w, (row + Math.floor(i / cols)) * h, w, h); G.fillStyle = '#d8d2c6'; G.fillText(`${kind} ${what} ${T}`, (col + i % cols) * w + 6, (row + Math.floor(i / cols)) * h + 14); F.push(pv.hand.act?.name || '-'); });
+  c.style.width = '100vw'; c.style.height = '100vh'; pipe.resize(); return F.join(' ');
+};
+window.show = (kind, what = 'hit', look = 'plates', more = {}) => { film(kind, what, [0], { look, ...more }); o.style.display = 'none'; pv._measure(); pv.wake(); live = true; };
+let last = 0; const loop = (t) => { requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); last = t; if (live) { pv.still = false; pv.update(dt); pv.draw(pipe); } }; requestAnimationFrame(loop);
+let K = 'blade', W = 'hit', S = 0; for (const [Q, f] of [[KINDS, (x) => { K = x; }], [['rest', 'hit', ...MOVES], (x) => { W = x; }]]) for (const x of Q) { const b = document.createElement('button'); b.textContent = x; b.onclick = () => { f(x); show(K, W, LOOKS[S].id); }; document.getElementById('n').append(b); } { const b = document.createElement('button'); b.textContent = 'look'; b.onclick = () => { S = (S + 1) % LOOKS.length; b.textContent = LOOKS[S].name; show(K, W, LOOKS[S].id); }; document.getElementById('n').append(b); }
+if (navigator.webdriver) document.getElementById('n').remove(); else show(K); window.READY = true;
+</script></body></html>

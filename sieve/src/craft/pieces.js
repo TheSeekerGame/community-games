@@ -1,12 +1,15 @@
 // One piece of a thing, as a small body: what falls out of a beast and flies to one, what turns beside its name in the list of what was gathered, and what stands in the summary of a trip.
 // Its shape by kind, its colours the thing's own, no two seeds quite the same. About two across, its middle at 0.
-//   pieceOf(item) -> geometry (position normal color mat), shared and kept      item: of the satchel, or { kind: 'form', tint }, { kind: 'look', id }
+//   pieceOf(item) -> geometry (position normal color mat), shared and kept      item: of the satchel, or { kind: 'form', tint }, { kind: 'look', id }, { kind: 'module', id, tint }, { kind: 'head', id }
 import { Mesher, bezier } from '../gfx/kit.js';
 import { Rng, hashStr } from '../core/hash.js';
 import { hex, mix, scale } from '../core/color.js';
 import { coloursOf, petals, lighter } from '../ui/icons.js';
 import { hideOf } from '../beasts/matter.js';
 import { makeWeapon } from '../fight/looks.js';
+import { headInfo, GRIP } from './weapon.js';
+import { baseOf } from './parts.js';
+import { organOf } from './modules.js';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max } = Math, WHITE = [0.9, 0.92, 0.9], IRON = hex('#3E4650'), DARK = hex('#23272E');
 // a stub of something round, from a to b: closed, its ends in a colour of their own
@@ -49,6 +52,18 @@ const MAKE = {
   vessel(b, r, C, it) { VESSEL[it.name]?.(b); },
   form(b, r, C, it) { const c = it.tint; for (let i = 0; i < 5; i++) b.push().translate(0, -0.8 + i * 0.4, 0), ringOf(b, [0.35, 0.68, 0.82, 0.62, 0.3][i], 0.04, c, 1), b.pop(); b.push().scale(0.5, 0.8, 0.5).ball(0.7, { detail: 1, color: mix(c, DARK, 0.5), mat: { glow: 0.4, gloss: 0.9 } }).pop(); },
 };
+// a module: the organ of a beast, cut out and set into a socket of metal (craft/modules.js organOf)
+const ORGAN = {
+  gland(b, c, r) { const f = lump(r, 0.08, 3); b.push().translate(0, 0.32, 0).ball(0.6, { detail: 3, color: (u, v) => mix(c, WHITE, 0.25 * v), warp: f, mat: { gloss: 0.9, glow: 0.5 } }).pop(); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4, P = []; for (let j = 0; j <= 6; j++) { const h = -0.5 + j * 0.22, w = 0.62 * Math.sqrt(max(0.05, 1 - ((h - 0.3) / 0.7) ** 2)); P.push([sin(a) * w, h, cos(a) * w]); } b.tube(P, 0.06, { sides: 6, color: mix(c, DARK, 0.7), mat: { gloss: 0.5 } }); } },
+  fin(b, c) { for (const [y, l, z] of [[-0.3, 1.0, -0.16], [-0.3, 1.25, 0], [-0.3, 1.0, 0.16]]) b.blade([[-0.3, y, z], [0.12, y + l * 0.55, z], [0.62, y + l, z * 1.6]], [0.3, 0.26, 0.02], [0, 0, 1], { fold: 0.2, color: (u, v) => mix(mix(c, DARK, 0.45), WHITE, 0.4 * v), mat: { gloss: 0.8, glow: 0.12 } }); },
+  coil(b, c) { b.push().translate(0, 0.3, 0); coil(b, 0.42, 0.11, 1.1, 4.5, mix(c, IRON, 0.25), { glow: 0.35 }); b.lathe([[0, -0.62], [0.2, -0.62], [0.2, 0.6], [0, 0.72]], { sides: 10, color: DARK, mat: { gloss: 0.7 } }).pop(); },
+  quills(b, c, r) { for (let i = 0; i < 9; i++) { const a = i * 2.4, k = i ? 0.34 : 0; prism(b, [sin(a) * k * 0.7, -0.4, cos(a) * k * 0.7], [sin(a) * k, 1, cos(a) * k], 0.12, i ? r.range(0.95, 1.25) : 1.5, mix(c, DARK, 0.25), { sides: 5 }); } },
+  lens(b, c) { b.push().translate(0, 0.25, 0).ball(0.58, { detail: 3, color: mix(c, DARK, 0.65), mat: { gloss: 0.9 } }).pop(); b.push().translate(0, 0.3, 0.36).rotateX(TAU / 4); ringOf(b, 0.38, 0.08, IRON, 0); b.pop(); b.push().translate(0, 0.3, 0.34).ball(0.34, { detail: 2, color: mix(c, WHITE, 0.35), mat: { gloss: 1, glow: 0.8 } }).pop(); },
+  core(b, c) { b.push().translate(0, 0.3, 0).ball(0.4, { detail: 2, color: mix(c, WHITE, 0.25), mat: { glow: 0.9 } }); for (const t of [0, 1.05, 2.1]) b.push().rotateY(t).rotateX(TAU / 4), ringOf(b, 0.62, 0.08, mix(IRON, WHITE, 0.15), 0), b.pop(); b.pop(); },
+  barrel(b, c) { for (const x of [-0.26, 0.26]) stub(b, [x, -0.4, 0], [0, 1, 0], 0.2, 1.35, mix(IRON, c, 0.25), mix(c, WHITE, 0.2)); b.push().translate(0, 0.05, 0).box(0.86, 0.3, 0.5, { bevel: 0.07, color: mix(c, DARK, 0.55) }).pop(); },
+  plate(b, c) { b.push().translate(0, 0.28, 0).rotateX(-0.15); plate(b, 1.25, 1.35, 0.26, mix(c, DARK, 0.35), mix(c, WHITE, 0.2), 0.14); b.pop(); },
+};
+MAKE.module = (b, r, C, it) => { b.lathe([[0, -0.95], [0.46, -0.95], [0.56, -0.85], [0.56, -0.6], [0.42, -0.5], [0.42, -0.34], [0, -0.34]], { sides: 12, color: (u, v) => (v > 0.7 ? DARK : mix(IRON, WHITE, 0.12)), mat: { gloss: 0.7 } }); for (let i = 0; i < 3; i++) { const a = i / 3 * TAU; b.push().translate(sin(a) * 0.5, -0.5, cos(a) * 0.5).rotateY(a).box(0.14, 0.42, 0.1, { bevel: 0.02, color: mix(IRON, WHITE, 0.25) }).pop(); } ORGAN[organOf(it.id)](b, it.tint, r); };
 const STEEL = hex('#8C9BA5'), WARM = hex('#FFB266'), VESSEL = {
   cup(b) { b.lathe([[0, -0.6], [0.34, -0.6], [0.52, -0.46], [0.68, 0.1], [0.7, 0.5], [0.62, 0.5], [0.58, 0.34], [0, 0.34]], { sides: 20, color: (u, v) => (v > 0.86 ? hex('#2A1A14') : hex('#7D8B94')), mat: { gloss: 0.6 } }); const P = []; for (let i = 0; i <= 10; i++) { const a = -1.25 + i / 10 * 2.5; P.push([0.6 + cos(a) * 0.38, 0.02 + sin(a) * 0.36, 0]); } b.tube(P, 0.075, { sides: 7, color: hex('#7D8B94'), mat: { gloss: 0.6 } }); },
   fork(b) { for (const s of [-1, 1]) b.tube([[s * 0.28, 1, 0], [s * 0.28, 0.1, 0], [s * 0.24, -0.12, 0], [0, -0.3, 0]], 0.075, { sides: 7, color: STEEL, mat: { gloss: 0.9 } }); b.tube([[0, -0.28, 0], [0, -1, 0]], 0.085, { sides: 7, color: STEEL, mat: { gloss: 0.9 } }); b.push().translate(0, -0.28, 0).ball(0.13, { detail: 1, color: hex('#91CBDE'), mat: { glow: 0.8 } }).pop(); },
@@ -58,10 +73,14 @@ const STEEL = hex('#8C9BA5'), WARM = hex('#FFB266'), VESSEL = {
   hook(b) { const P = [[0.2, 0.7, 0], [0.2, -0.3, 0]]; for (let i = 0; i <= 10; i++) { const a = -i / 10 * 3.0; P.push([-0.18 + cos(a) * 0.38, -0.45 + sin(a) * 0.42, 0]); } b.tube(P, 0.06, { sides: 7, color: STEEL, mat: { gloss: 0.9 } }); b.push().translate(-0.56, -0.42, 0).rotateZ(0.25), prism(b, [0, 0, 0], [0.1, 1, 0], 0.09, 0.34, STEEL), b.pop(); b.push().translate(0.2, 0.86, 0).rotateX(Math.PI / 2), ringOf(b, 0.16, 0.05, STEEL, 0), b.pop(); },
 };
 MAKE.answer = MAKE.graft = MAKE.flower; MAKE.tree = MAKE.wood; MAKE.giant = MAKE.heart; MAKE.tuft = MAKE.reed;
+// only what of a weapon is its head: the triangles above so much of its length
+const OFF = { blade: 0.1, lance: 0.62, maul: 0.62 }, above = (g, k) => { const q = g.index ? g.toNonIndexed() : g, P = q.attributes.position; q.computeBoundingBox(); const y = q.boundingBox.min.y + (q.boundingBox.max.y - q.boundingBox.min.y) * k, I = []; for (let i = 0; i < P.count; i += 3) if (P.getY(i) + P.getY(i + 1) + P.getY(i + 2) > 3 * y) I.push(i, i + 1, i + 2); for (const n in q.attributes) { const a = q.attributes[n], z = a.itemSize, o = new a.array.constructor(I.length * z); I.forEach((v, j) => { for (let c = 0; c < z; c++) o[j * z + c] = a.array[v * z + c]; }); q.setAttribute(n, new a.constructor(o, z, a.normalized)); } return q; };
+// a lash lies coiled: its length goes round and round, a little further out each time
+const coiled = (g) => { const P = g.attributes.position, N = g.attributes.normal; g.computeBoundingBox(); const y0 = g.boundingBox.min.y, l = g.boundingBox.max.y - y0; for (let i = 0; i < P.count; i++) { const v = (P.getY(i) - y0) / l, a = v * 2.3 * TAU, R = l * (0.17 - 0.1 * v), c = cos(a), n = sin(a), x = P.getX(i), k = R + x, nx = N.getX(i), ny = N.getY(i); P.setXYZ(i, k * c, k * n, P.getZ(i) + l * 0.09 * v); N.setXYZ(i, nx * c - ny * n, nx * n + ny * c, N.getZ(i)); } return g; };
 const kept = new Map();
 export function pieceOf(it) {
-  const key = it.kind === 'look' ? `look${it.id}` : it.kind === 'form' ? `form${it.name}` : it.kind === 'bottle' || it.kind === 'keepsake' || it.kind === 'vessel' ? `${it.kind}${it.name}${it.tint || ''}` : `${it.kind}|${it.root ?? it.seed}|${it.tint || ''}`; let g = kept.get(key); if (g) { kept.delete(key); kept.set(key, g); return g; }
+  const key = it.kind === 'look' || it.kind === 'module' || it.kind === 'head' ? `${it.kind}${it.id}` : it.kind === 'form' ? `form${it.name}` : it.kind === 'bottle' || it.kind === 'keepsake' || it.kind === 'vessel' ? `${it.kind}${it.name}${it.tint || ''}` : `${it.kind}|${it.root ?? it.seed}|${it.tint || ''}`; let g = kept.get(key); if (g) { kept.delete(key); kept.set(key, g); return g; }
   const b = new Mesher(), r = new Rng((it.root ?? it.seed ?? hashStr(key)) >>> 0, 'piece'), hide = it.beast ? hideOf(it) : null, t = it.tint || WHITE; b.paint([0.5, 0.5, 0.5]);
-  try { if (it.kind === 'look') { const w = makeWeapon('blade', it.id); g = w.object.children[0].geometry.clone().rotateZ(-0.7); w.dispose(); } else if (hide) BEAST[hide](b, r, lighter(it.tint)); else if (it.kind === 'form') MAKE.form(b, r, null, { ...it, tint: t }); else (it.find && /pearl$/i.test(it.name || '') ? MAKE.pearl : MAKE[it.kind] || MAKE.flower)(b, r, coloursOf(it), it); } catch (e) { console.error('piece:', it.kind, e); b.ball(0.7, { detail: 1 }); }
+  try { if (it.kind === 'look' || it.kind === 'head') { const w = it.kind === 'head' ? makeWeapon(headInfo(it.id).kind, 'plates', { head: it.id }) : makeWeapon('blade', it.id); g = w.object.children[0].geometry.clone(); if (it.kind === 'head') g = baseOf(it.id) === 'lash' ? coiled(above(g, 0.12)) : above(g, baseOf(it.id) === 'jaws' ? 0 : baseOf(it.id) === 'rotor' ? 0.4 : OFF[GRIP[headInfo(it.id).kind]]); g.rotateZ(-0.7); w.dispose(); } else if (hide) BEAST[hide](b, r, lighter(it.tint)); else if (it.kind === 'form') MAKE.form(b, r, null, { ...it, tint: t }); else (it.find && /pearl$/i.test(it.name || '') ? MAKE.pearl : MAKE[it.kind] || MAKE.flower)(b, r, coloursOf(it), it); } catch (e) { console.error('piece:', it.kind, e); b.ball(0.7, { detail: 1 }); }
   g ||= b.build({ crease: 42 }); g.computeBoundingSphere(); const s = g.boundingSphere; g.translate(-s.center.x, -s.center.y, -s.center.z); g.scale(1 / s.radius, 1 / s.radius, 1 / s.radius); g.boundingSphere = null; kept.set(key, g); if (kept.size > 90) { const [k, o] = kept.entries().next().value; kept.delete(k); o.dispose(); } return g;
 }

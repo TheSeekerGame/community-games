@@ -6,11 +6,13 @@
 import { writeFileSync } from 'node:fs';
 import * as Num from '../src/core/numbers.js';
 import { makeSystem } from '../src/universe/system.js';
+import { SEEN } from '../src/universe/world.js';
 import * as W from '../src/universe/world.js'; const { makeWorld } = W, LATER = new Set(['shape', 'great', 'cap', 'shore', 'skin', 'g2']);
 import { hash2, hash3, hash4, hashStr, Rng } from '../src/core/hash.js';
 globalThis.location ??= { search: '' };
 const L = await import('../src/space/lattice.js'), { Terra } = await import('../src/planet/terrain.js');
-export function sums() {
+export function sums() { SEEN.has = () => true; try { return all(); } finally { delete SEEN.has; } }      // as somebody has them who was there before worlds had ideas: those may never change
+function all() {
   if (W.KEPT) W.KEPT.has = () => true; Num.build(); const out = {}, { PR, COUNT, D } = Num, S = (k, list) => { let h = 7; for (const x of list) h = hash2(h, typeof x === 'string' ? hashStr(x) : hashStr(JSON.stringify(x, (k, v) => (k === 'parent' ? v?.id : LATER.has(k) || (k === 'snow' && typeof v === 'object') ? undefined : v)))); out[k] = h; };
   let h = 7; for (let i = 0; i < COUNT; i++) h = hash3(h, PR[i], D[PR[i]]); out.suns = h;                                 // every sun and its depth
   h = 7; for (let i = 0; i < COUNT; i += 3) h = hash2(h, hashStr(Num.nameOf(PR[i]))); out.names = h;

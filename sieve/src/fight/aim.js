@@ -19,7 +19,7 @@ export const RULE = {
   away: 115, awayGap: 3, awayFor: 0.35,         // walking away from it: let go
   lost: 0.8, chain: 4,                          // behind a wall for so long: let go. Hit held since before the last one fell: the next only within 4, or where one points
 };
-export const HANDS = { blade: { reach: 1.6, near: 1.1, carry: 3 }, lance: { reach: 2.9, near: 2, carry: 1.6 }, maul: { reach: 1.3, near: 0.8, carry: 2 } }, UP = 2.2;
+export const HANDS = { blade: { reach: 1.6, near: 1.1, carry: 3 }, lance: { reach: 2.9, near: 2, carry: 1.6 }, maul: { reach: 1.3, near: 0.8, carry: 2 }, axe: { reach: 1.2, near: 0.75, carry: 2.3 }, scythe: { reach: 1.9, near: 1.2, carry: 1.8 }, claws: { reach: 1.1, near: 0.5, carry: 3 }, saw: { reach: 1.2, near: 0.65, carry: 2.4 }, whip: { reach: 3.6, near: 2.3, carry: 1.2 } }, UP = 2.2;
 // far: how far off the marked one may be for the move to go to it. high: how much air under it. past: metres beyond it
 export const MOVES = { leap: { far: 8, high: 5 }, lunge: { far: 7, high: UP, past: 2 }, slam: { far: 4, high: UP }, whirl: { far: 2.5, high: UP }, flurry: { far: 3.5, high: UP }, hook: { far: 6, high: 3 }, throw: { far: 22, high: 20 } };
 const hands = (k) => HANDS[k] || HANDS.blade;

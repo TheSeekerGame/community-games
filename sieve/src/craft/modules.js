@@ -1,0 +1,49 @@
+// What one takes off a beast for one's weapons. It follows from what the beast is: its gear gives a head, its attacks the special attacks, what it shoots with the projectile, its body and what is odd about it the modifiers. Pure; runs in node.
+//   yields(spec) -> { head: id | null (a head of its own, 'claw|code': craft/parts.js), mods: [card], rare: [card] }      always the same for the same beast. rare: from strong ones, and seldom from the others
+//   drop(spec, S, r, { elite }) -> { S, got: [{ card } | { head }] }      after a kill. S: the store of craft/weapon.js. The first few always leave something, a new kind of beast often, the others seldom; what one has not got comes first
+//   sources(roster, S, place) -> [{ spec, card }]      who here leaves what would fit there      headsHere(roster) -> [{ spec, head }]
+//   moduleItem(card), headItem(head) -> a thing for pictures (craft/pieces.js, ui/art.js)      organsOf(weapon) -> [organ] what is seen of its modules on the weapon (fight/heads.js)
+import { CARDS, CROWNS, HEADS, headInfo, card, fitting, bare, has, headOf, add, addHead, isMove, isShot, isEl, takes } from './weapon.js';
+import { partOf, partFrom, finer, CROSSED } from './parts.js';
+import { shoots } from '../beasts/genome.js';
+import { hashStr } from '../core/hash.js';
+
+export const HEAD = { blades: 'arm', jaws: 'jaws', horns: 'horn', spike: 'spike', sting: 'sting', doors: 'door', rotor: 'rotor', lashes: 'lash' };
+const MOVE = { pounce: 'leap', charge: 'lunge', thrust: 'lunge', whirl: 'whirl', reap: 'whirl', stomp: 'slam', quake: 'slam', slash: 'flurry', cross: 'flurry', stab3: 'flurry', bite: 'leap', toss: 'slam', drag: 'hook', lash: 'hook', grab: 'hook', hammer: 'slam', bash: 'slam', lunge: 'lunge', swerve: 'lunge', vault: 'leap', dive: 'leap', mow: 'whirl', rage: 'flurry' }, SENDS = { trap: 'mine', flare: 'ring', pulse: 'ring', overload: 'ring', cutwave: 'wave' }, STYLE = { guardian: ['shell', 'mirror'], stalker: ['chase', 'after'], swarm: ['quick', 'twin'], charger: ['push', 'charge'], grappler: ['tie', 'pull'], diver: ['lift', 'cut'], brawler: ['swell', 'crash'], sniper: ['long', 'mark'], trapper: ['light'] };
+const SHOT = { quill: 'needle', lance: 'needle', disc: 'disc', wave: 'wave', nova: 'ball', mine: 'mine', bolt: 'bolt', beam: 'bolt', orb: 'ball', moons: 'ball', brood: 'ball', burr: 'disc', spit: 'ball', scythe: 'throw', rain: 'rain', boulder: 'rain', gust: 'wave', shard: 'needle', swarm: 'post' };
+const GEAR = { blades: ['twin', 'cut'], jaws: ['drain', 'swell'], horns: ['push', 'charge'], spike: ['long', 'mark'], cannon: ['big', 'hold'], guns: ['ready'], sting: ['stun', 'chase'], quills: ['riposte'], glands: ['pool', 'spread'], lens: ['mark', 'ready'], doors: ['mirror', 'shell'], core: ['after', 'shell'], lashes: ['tie', 'pull'], rotor: ['swell', 'throw'], vents: ['trail', 'cut'], mast: ['post', 'ready'] };
+const HIDE = { plated: ['stun', 'crash', 'charge'], flesh: ['quick', 'lift', 'chase'], crystal: ['long', 'shatter', 'mirror'], jelly: ['pull', 'pool', 'shell'], dark: ['drain', 'after', 'trail'] };
+// what bends the rest: from strong and strange ones
+const ODD = { twin: 'repeat', swift: 'every', great: 'big', seeking: 'seek', splitting: 'split', echoing: 'repeat', hungry: 'drain', bursting: 'burst', lasting: 'pool', heavy: 'hold' }, WEIRD = { orb: 'orbit', moons: 'orbit', brood: 'seek', swarm: 'split', shard: 'split', burr: 'ricochet', disc: 'ricochet', boulder: 'burst', nova: 'burst', scythe: 'return', mine: 'light', bolt: 'every', beam: 'every', spit: 'spread' }, STRANGE = { plated: ['quake', 'split'], flesh: ['every', 'burst'], crystal: ['ricochet', 'light'], jelly: ['orbit', 'return'], dark: ['seek', 'blink'] };
+const one = (L) => [...new Set(L.filter(Boolean))], kept = new WeakMap();
+export function yields(b) {
+  let Y = kept.get(b); if (Y) return Y; const arms = b.arms || [], shot = shoots(b) ? SHOT[b.shot?.base] : null, first = MOVE[(b.moves || []).find((m) => MOVE[m])], two = GEAR[arms[0]] || [], own = HIDE[b.hide] || HIDE.plated, more = STYLE[b.style] || [], sent = SENDS[(b.moves || []).find((m) => SENDS[m])], k = (b.seed >>> 0) % 3;
+  const base = (b.frame === 'crab' && 'claw') || arms.map((a) => HEAD[a]).find(Boolean) || null;
+  // on a world nobody has been to: one of its special attacks, whichever, not always the first; fewer of what every body gives; and what only that world leaves, out of the times and the things it leans to (clan.gift)
+  if (b.clan?.gift) {
+    const s = b.seed >>> 0, G = b.clan.gift, all = one((b.moves || []).map((m) => MOVE[m])), C = CROSSED.filter((x) => G.when.includes(x.gift.when) && G.what.includes(x.gift.what)), far_ = C.filter((x) => x.gift.how === G.how), near = C.filter((x) => x.gift.how === 'at'), any = CROSSED.filter((x) => x.gift.how === 'at' && (G.when.includes(x.gift.when) || G.what.includes(x.gift.what))), at = (L, k_) => L.length ? L[(s >>> k_) % L.length].id : null, fav = all.find((m) => m === G.move), own_ = [fav || (s % 5 < 2 && all.length ? all[(s >>> 3) % all.length] : null), sent && (!shot || s % 4 === 0) ? (sent === 'ring' ? G.send : sent) : null];
+    Y = { head: base && partFrom(b, base), mods: one([shot, ...own_, b.element, k ? two[(s >>> 5) % 2] : more[(s >>> 5) % 2], own[(s >>> 7) % 3], at(near.length ? near : any, 9), k === 1 ? at(any, 12) : null]), rare: one([at(far_, 11), at(far_, 14), ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], STRANGE[b.hide]?.[s % 2], ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) };
+  } else Y = { head: base && partFrom(b, base), mods: one([shot, sent, first, b.element, two[k % 2], more[k % 2], own[0], own[1 + k % 2]]), rare: one([ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], ...(STRANGE[b.hide] || []), ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) }; Y.rare = Y.rare.filter((c) => !Y.mods.includes(c)); kept.set(b, Y); return Y;
+}
+const LEAVES = { small: 0.1, medium: 0.18, large: 0.45, mighty: 1 }, FEW = 3, RARE = { small: 0.08, medium: 0.18, large: 0.4, mighty: 0.9 }, every = (S) => Object.values(S.weapons).filter(Boolean);
+export const owned = (S, c) => (S.mods[c] || 0) + every(S).filter((w) => has(w, c)).length, ownedHead = (S, h) => (S.heads[h] || 0) + every(S).filter((w) => headOf(w) === h).length;
+export const isNew = (S) => !Object.keys(S.seen).length && !Object.keys(S.mods).length && !Object.keys(S.known).length;
+export function drop(b, S, r, { elite = false } = {}) {
+  const Y = yields(b), id = String(b.seed >>> 0), n = S.seen[id] || 0, got = []; let o = { ...S, seen: { ...S.seen, [id]: n + 1 } }; const give = (x) => { if (!x) return; got.push(x); o = x.head ? addHead(o, x.head) : add(o, x.card); };
+  if (isNew(S)) { const L = Y.mods.filter((c) => fitting(bare('blade'), 'hit').includes(c) || (CARDS[c].gift && takes(bare('blade'), 'hit', c))); give({ card: L.find(isShot) || L[0] || 'stun' }); return { S: o, got }; }
+  if (b.old && Y.head) give({ head: Y.head });      // the old one always leaves its own
+  const head = Y.head && (elite ? finer(Y.head) : Y.head), kind = head && headInfo(head).kind, alone = every(S).length < 2 && !Object.keys(S.heads).length, unarmed = head && !every(S).some((w) => w.kind === kind) && !Object.keys(S.heads).some((h) => headInfo(h).kind === kind);
+  if (alone && head) give({ head }); else if (!elite && !r.chance(n ? LEAVES[b.cls] * (b.clan && n < 4 ? 1.8 : 1) : Object.keys(S.seen).length < FEW ? 1 : 0.45)) return { S: o, got };
+  const pick = (L) => { const W = L.map((x) => (x.head ? (unarmed ? 1.6 : ownedHead(o, x.head) ? 0.05 : n && !elite ? 0.8 : 1.3) : 1 / (1 + owned(o, x.card)) ** 2 * (owned(o, x.card) > 3 ? 0 : 1))); let q = r.next() * W.reduce((a, c) => a + c, 0); for (let i = 0; i < L.length; i++) if ((q -= W[i]) < 0) return L[i]; return null; }, cards = (L) => L.map((c) => ({ card: c }));
+  for (let i = got.length; i < (b.cls === 'mighty' ? 3 : 1); i++) give(pick(Y.rare.length && r.chance(elite ? 0.55 : RARE[b.cls]) ? cards(Y.rare) : [...cards(Y.mods), ...(head ? [{ head }] : [])])); return { S: o, got };
+}
+export function sources(roster, S, at) { const W = S.weapons[S.on], F = new Set(fitting(W, at)), L = []; for (const spec of roster) for (const c of yields(spec).mods) if ((F.has(c) || (CARDS[c].gift && takes(W, at, c))) && !S.mods[c] && !L.some((x) => x.card === c)) L.push({ spec, card: c }); return L; }
+export const headsHere = (roster) => roster.map((spec) => ({ spec, head: yields(spec).head })).filter((x, i, L) => x.head && L.findIndex((y) => y.head === x.head) === i);
+
+// ---- as things
+const TINT = { plate: [0.48, 0.58, 0.7], tissue: [0.48, 0.33, 1], sinew: [0.87, 0.28, 0.19], membrane: [0.21, 0.74, 0.6], splinter: [0.28, 0.68, 1], fire: [1, 0.27, 0.07], ice: [0.32, 0.74, 1], shock: [0.61, 0.43, 1], acid: [0.47, 0.79, 0.08] };
+const thing = (kind, id, name, tint) => { const s = hashStr(`${kind} ${id}`) >>> 0; return { kind, id, seed: s, species: s, uid: s, name, tint, count: 1 }; };
+export const moduleItem = (c) => thing('module', c, card(c).name, TINT[card(c).mat]), headItem = (h) => thing('head', h, headInfo(h).name, partOf(h)?.body.map((v, i) => Math.min(1, 0.1 + v * 1.4 + 0.3 * partOf(h).glow[i])) || [0.6, 0.55, 0.48]);
+// which small organ stands for it on the weapon
+const ORGAN = { ball: 'gland', wave: 'fin', disc: 'coil', needle: 'quills', bolt: 'lens', mine: 'core', ring: 'coil', throw: 'fin', rain: 'quills', post: 'barrel', split: 'barrel', pool: 'gland', burst: 'core', orbit: 'core', seek: 'lens', mark: 'lens', ricochet: 'coil', repeat: 'barrel', big: 'plate', stun: 'plate', shell: 'plate', mirror: 'plate', charge: 'coil', quick: 'fin', cut: 'fin' };
+export const organOf = (c) => ORGAN[c] || (isEl(c) ? 'gland' : isMove(c) ? 'coil' : CARDS[c]?.way === 'foe' ? 'quills' : CARDS[c]?.way === 'self' ? 'fin' : 'core'), organsOf = (w) => one(w.parts.map((p) => organOf(p.card))).slice(0, 4);

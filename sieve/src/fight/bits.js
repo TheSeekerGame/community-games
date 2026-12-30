@@ -1,5 +1,5 @@
 // What is seen of a weapon beside itself, on any ground and round any world: every piece knows its own.
-//   Held: one weapon that moves, where its edge is and how fast      Wake: the air it stirred      Ghost: a grey one of oneself      Pieces: chips that fly, slabs and spikes that rise out of the ground, stones that fall      rnd(b, a): a number from a to b
+//   Held: one weapon that moves, where its edge is and how fast      Lash: the plates of a whip, how they hang and run out      Wake: the air it stirred      Ghost: a grey one of oneself      Pieces: chips that fly, slabs and spikes that rise out of the ground, stones that fall      rnd(b, a): a number from a to b
 import * as THREE from '../three.js';
 import { lit, fx, cast, casters, LAYER } from '../gfx/materials.js';
 import { Mesher } from '../gfx/kit.js';
@@ -57,22 +57,45 @@ export class Pieces {
   dispose() { this.W.X.stage.remove(this.m); casters.delete(this.m); this.g.dispose(); this.m.material.dispose(); }
 }
 
+// The plates of a whip, one after the other in the world. By themselves they hang, lie on the ground and are dragged behind; in a blow each goes where the hand pointed a moment before the one ahead of it, so that it runs out from the hand to the tip.
+//   move(x: the Held, p, q, size, pull: how far they are drawn apart, want(i, o): which way plate i goes in a blow, much 0..1: how far that counts, dt)      near(x, z) as Held; then at: which part of its length was the nearest, 1 the tip
+export class Lash {
+  constructor(W, L) { this.W = W; this.L = L; const n = this.n = L.n; this.p = new Float64Array((n + 1) * 3); this.v = new Float64Array((n + 1) * 3); this.s = new Float64Array(n * 3 + 3); this.D = new Float32Array(n * 3); this.now = new Float64Array((n + 1) * 3); this.was = new Float64Array((n + 1) * 3); this.fresh = true; this.at = 1; this.o = [0, 0, 0]; }
+  move(p, q, size, pull, want, much, dt) {
+    const { n, p: P, v, s, D, o, W } = this, Y = W.you, u = Y.up, h = this.L.step * size * pull; V.set(0, 1, 0).applyQuaternion(q); const ax = V.x, ay = V.y, az = V.z, y0 = this.L.y * size, b = [p[0] + ax * y0, p[1] + ay * y0, p[2] + az * y0]; let far = 0; for (let j = 0; j < 3; j++) far += (P[j] - b[j]) ** 2;
+    if (this.fresh || far > 36) { for (let i = 0; i <= n; i++) for (let j = 0; j < 3; j++) { P[i * 3 + j] = b[j] + (i < 5 ? [ax, ay, az][j] * (1 - i / 5) - u[j] * i / 5 : -u[j]) * h * i; v[i * 3 + j] = 0; } }
+    const before = s.length ? P.slice() : null, live = dt > 0.003, low = (x, y, z) => (x - Y.pos[0]) * u[0] + (y - Y.pos[1]) * u[1] + (z - Y.pos[2]) * u[2] - 0.035;
+    if (live) { const k = Math.exp(-dt * 3.2); for (let i = 1; i <= n; i++) for (let j = 0; j < 3; j++) { const e = i * 3 + j; v[e] = v[e] * k - u[j] * 15 * dt; P[e] += v[e] * dt; } }
+    P[0] = b[0]; P[1] = b[1]; P[2] = b[2]; let sx = b[0], sy = b[1], sz = b[2];
+    for (let i = 1; i <= n; i++) {
+      const e = i * 3; let x = P[e] - P[e - 3], y = P[e + 1] - P[e - 2], z = P[e + 2] - P[e - 1]; const k = [0, 0.75, 0.4, 0.15][i] || 0, f = i > 1 ? 0.22 : 0, l0 = Math.hypot(x, y, z); x += ax * k * l0 + (i > 1 ? P[e - 3] - P[e - 6] : 0) * f; y += ay * k * l0 + (i > 1 ? P[e - 2] - P[e - 5] : 0) * f; z += az * k * l0 + (i > 1 ? P[e - 1] - P[e - 4] : 0) * f;      // the first ones are stiff, and none turns sharply from the one before
+      if (much > 0) { want(i - 1, o); sx += o[0] * h; sy += o[1] * h; sz += o[2] * h; const l = Math.hypot(x, y, z) || 1; x = x / l * h * (1 - much) + (sx - P[e - 3]) * much; y = y / l * h * (1 - much) + (sy - P[e - 2]) * much; z = z / l * h * (1 - much) + (sz - P[e - 1]) * much; }
+      let l = Math.hypot(x, y, z) || 1; x *= h / l; y *= h / l; z *= h / l; const c = low(P[e - 3] + x, P[e - 2] + y, P[e - 1] + z);
+      if (c < 0) { const f = x * u[0] + y * u[1] + z * u[2], g = Math.max(-h * 0.98, Math.min(h * 0.98, f - c)); x -= u[0] * f; y -= u[1] * f; z -= u[2] * f; l = Math.hypot(x, y, z); if (l < h * 0.05) { x = -Y.n[0] - Y.e[0] * 0.4; y = -Y.n[1] - Y.e[1] * 0.4; z = -Y.n[2] - Y.e[2] * 0.4; l = Math.hypot(x, y, z); } const m = Math.sqrt(h * h - g * g) / l; x = x * m + u[0] * g; y = y * m + u[1] * g; z = z * m + u[2] * g; for (let j = 0; j < 3; j++) v[e + j] *= 0.8; }      // it lies on the ground
+      P[e] = P[e - 3] + x; P[e + 1] = P[e - 2] + y; P[e + 2] = P[e - 1] + z; V.set(x, y, z).applyQuaternion(Q1.copy(q).invert()); D[e - 3] = V.x / h; D[e - 2] = V.y / h; D[e - 1] = V.z / h;
+    }
+    if (live && !this.fresh) for (let i = 3; i < v.length; i++) v[i] = clamp((P[i] - before[i]) / dt, -7, 7) * 0.5 + v[i] * 0.5; [this.now, this.was] = [this.was, this.now]; for (let i = 0; i <= n; i++) { const e = i * 3; let a = 0, f = 0, g = 0; for (let j = 0; j < 3; j++) { const d = P[e + j] - Y.pos[j]; a += d * Y.e[j]; f += d * Y.n[j]; g += d * u[j]; } this.now[e] = a; this.now[e + 1] = f; this.now[e + 2] = g; } if (this.fresh) this.was.set(this.now); this.fresh = false;
+  }
+  point(i, o) { for (let j = 0; j < 3; j++) o[j] = this.p[i * 3 + j]; return o; }
+  near(x, z, steps) { const A = this.was, B = this.now, n = this.n; let m = 9; for (let k = 1; k <= steps; k++) { const f = k / steps, at = (i) => A[i] + (B[i] - A[i]) * f; for (let i = 1; i <= n; i++) { const e = i * 3; if (at(e + 2) > 2.4) continue; const ax = at(e - 3), az = at(e - 2), X = at(e) - ax, Z = at(e + 1) - az, l = X * X + Z * Z, t = l > 1e-6 ? clamp(((x - ax) * X + (z - az) * Z) / l, 0, 1) : 0, d = Math.hypot(ax + X * t - x, az + Z * t - z); if (d < m - 1e-3 || (d < m + 0.12 && i / n > this.at)) { this.at = i / n; m = Math.min(m, d); } } } return m; }
+}
+
 // one weapon that moves, in a hand (its place then hangs in the body's own frame) or by itself. a: a third of the way up, b: its tip, in the world
 export class Held {
-  constructor(W) { this.W = W; this.o = new THREE.Object3D(); this.wake = new Wake(W.X); this.a = [0, 0, 0]; this.b = [0, 0, 0]; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.q = new THREE.Quaternion(); this.fast = 0; this.met = new Map(); this.new = true; this.now = [0, 0, 0, 0, 0, 0]; this.was = [0, 0, 0, 0, 0, 0]; }
+  constructor(W) { this.W = W; this.o = new THREE.Object3D(); this.wake = new Wake(W.X); this.a = [0, 0, 0]; this.b = [0, 0, 0]; this.p = [0, 0, 0]; this.v = [0, 0, 0]; this.q = new THREE.Quaternion(); this.fast = 0; this.met = new Map(); this.new = true; this.now = [0, 0, 0, 0, 0, 0]; this.was = [0, 0, 0, 0, 0, 0]; this.lash = null; }
   // the weapon t itself, or a copy of it
   arm(T, first) { this.free(); this.T = T; this.m = first ? T.object : T.object.clone(); this.o.add(this.m); this.m.traverse((x) => { if (x.isMesh && !x.layers.isEnabled(LAYER.FX)) { x.frustumCulled = false; cast(x); } }); }
   free() { if (this.m) { this.m.traverse((x) => casters.delete(x)); this.o.remove(this.m); this.m = null; } }
   // p, q: the grip's place in the world and how it is turned. k: how large he is who holds it. thick, long: how large, along: how far out on its chain. now: its edge as seen from above, round him who holds it: bearing from where he looks, how far off, how high, of a and then of b
   move(p, q, thick, long, along, dt, face, k = 1) {
-    const L = this.T.tip[1] * thick * long * k, Y = this.W.you, N = this.was, W = this.now; this.was = W; this.now = N; this.from = this.face ?? face; this.face = face; this.q.copy(q); for (let i = 0; i < 3; i++) { this.p[i] = p[i]; this.v[i] = -this.b[i]; } this.m.scale.set(thick, thick * long, thick); this.m.position.set(0, along, 0);
-    for (const [o, l, i] of [[this.a, along * k + L * 0.3, 0], [this.b, along * k + L, 3]]) { V.set(0, l, 0).applyQuaternion(q); o[0] = p[0] + V.x; o[1] = p[1] + V.y; o[2] = p[2] + V.z; let e = 0, n = 0, h = 0; for (let j = 0; j < 3; j++) { const d = o[j] - Y.pos[j]; e += d * Y.e[j]; n += d * Y.n[j]; h += d * Y.up[j]; } N[i] = wrap(Math.atan2(e, n) - face); N[i + 1] = Math.hypot(e, n); N[i + 2] = h; }
+    const S = this.lash, L = (this.T.lash ? 1.4 : this.T.tip[1]) * thick * long * k, Y = this.W.you, N = this.was, W = this.now; this.was = W; this.now = N; this.from = this.face ?? face; this.face = face; this.q.copy(q); for (let i = 0; i < 3; i++) { this.p[i] = p[i]; this.v[i] = -this.b[i]; } this.m.scale.set(thick, thick * long, thick); this.m.position.set(0, along, 0); if (this.T.turns) this.m.children[0].rotation.y = this.T.object.children[0].rotation.y;
+    for (const [o, l, i] of [[this.a, along * k + L * 0.3, 0], [this.b, along * k + L, 3]]) { if (S) S.point(i ? S.n : Math.round(S.n * 0.62), o); else { V.set(0, l, 0).applyQuaternion(q); o[0] = p[0] + V.x; o[1] = p[1] + V.y; o[2] = p[2] + V.z; } let e = 0, n = 0, h = 0; for (let j = 0; j < 3; j++) { const d = o[j] - Y.pos[j]; e += d * Y.e[j]; n += d * Y.n[j]; h += d * Y.up[j]; } N[i] = wrap(Math.atan2(e, n) - face); N[i + 1] = Math.hypot(e, n); N[i + 2] = h; }
     if (this.new || dt < 1e-5) { this.new = false; this.fast = 0; this.v.fill(0); for (let i = 0; i < 6; i++) W[i] = N[i]; } else { for (let i = 0; i < 3; i++) this.v[i] = (this.v[i] + this.b[i]) / dt; this.fast = Math.hypot(this.v[0], this.v[1], this.v[2]); } const n = this.steps = 1 + Math.min(5, Math.ceil(this.fast * dt * 8)), w = smooth(7, 20, this.fast), out = (g) => [0, 1, 2].map((j) => Y.pos[j] + Y.e[j] * g[0] + Y.n[j] * g[1] + Y.up[j] * g[2]); this.wake.now.value += dt; if (n > 1 && w > 0) for (let i = 1; i < n; i++) this.wake.add(out(this._edge(0, i / n)), out(this._edge(3, i / n)), w); this.wake.add(this.a, this.b, w);
   }
   // where its edge was at the part f of the last picture: [to the left, ahead, up]. A blow turns by half a circle in one, so it goes round, not straight across, and past his face, not behind his back; if he turns himself, that comes on top
   _edge(k, f) { const N = this.now, W = this.was, a = this.from + wrap(this.face - this.from) * f + W[k] + (N[k] - W[k]) * f, r = W[k + 1] + (N[k + 1] - W[k + 1]) * f; return [Math.sin(a) * r, Math.cos(a) * r, W[k + 2] + (N[k + 2] - W[k + 2]) * f]; }
   // how near it came to a place [to the left, ahead] since the last picture
-  near(x, z) { let m = 9; for (let i = 1; i <= this.steps; i++) { const [ax, az] = this._edge(0, i / this.steps), [bx, bz] = this._edge(3, i / this.steps), X = bx - ax, Z = bz - az, l = X * X + Z * Z, t = l > 1e-6 ? clamp(((x - ax) * X + (z - az) * Z) / l, 0, 1) : 0; m = Math.min(m, Math.hypot(ax + X * t - x, az + Z * t - z)); } return m; }
+  near(x, z) { if (this.lash) { this.lash.at = 0; return this.lash.near(x, z, this.steps + 1); } let m = 9; for (let i = 1; i <= this.steps; i++) { const [ax, az] = this._edge(0, i / this.steps), [bx, bz] = this._edge(3, i / this.steps), X = bx - ax, Z = bz - az, l = X * X + Z * Z, t = l > 1e-6 ? clamp(((x - ax) * X + (z - az) * Z) / l, 0, 1) : 0; m = Math.min(m, Math.hypot(ax + X * t - x, az + Z * t - z)); } return m; }
   show(on) { this.o.visible = on; if (!on) this.wake.clear(); }
   dispose() { this.free(); this.o.removeFromParent(); this.wake.dispose(); }
 }

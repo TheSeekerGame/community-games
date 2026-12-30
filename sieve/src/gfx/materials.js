@@ -37,6 +37,7 @@ export const U = {
   uLightCol: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Vector3()) },
   tShadow: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 1 / 1024 }, uShadowGrid: { value: 0.1 },       // uShadowGrid: meters across one point of the shadow map
  
+  tPass: { value: null }, uPass: { value: new THREE.Vector4() }, uPassX: { value: new THREE.Vector4() }, uPassY: { value: new THREE.Vector4() },      // the shadow of what goes by overhead (moments/shade.js): how dark (0: nothing there), under which height it falls; across the picture, up it
   tLocal: { value: null }, uLocalOrg: C(), uLocalE: C(1, 0, 0), uLocalN: C(0, 0, 1), uLocalInv: { value: 1 / 2048 }, uLocalOn: { value: 0 }, uLocalTop: { value: 1e9 }, uR: { value: 25000 },
   tNoise: { value: null },
   uCloud: { value: new THREE.Vector4(1400, 0, 0, 0) },       // height, cover 0..1, darkness, kind (gfx/skies.js)
@@ -114,7 +115,11 @@ float shadowNear(vec3 p, vec3 n){
 }
 // The map says itself when to stop (b: the highest thing within 130 m of there, uLocalTop: of all of it): what the way to the sun has once passed over cannot shade it any more
 ${[3, 4, 5, 6].map(farOf).join('\n')}
-float shadowCloud(vec3 p){
+uniform sampler2D tPass; uniform vec4 uPass, uPassX, uPassY;
+float shadowPass(vec3 p){ vec4 q = vec4(p, 1.0); vec2 s = vec2(dot(uPassX, q), dot(uPassY, q)); if (any(lessThan(s, vec2(0.0))) || any(greaterThan(s, vec2(1.0))) || altitudeOf(p) > uPass.y) return 1.0; return 1.0 - uPass.x * textureLod(tPass, s, 1.6).r; }
+float shadowSky(vec3 p);
+float shadowCloud(vec3 p){ float k = shadowSky(p); return uPass.x > 0.0 && k > 0.0 ? k * shadowPass(p) : k; }
+float shadowSky(vec3 p){
   if (uCloud.y < 0.02) return 1.0;
   float up = dot(normalize(p - uPlanet), uSunDir); if (up <= 0.02) return 1.0; float t = (uCloud.x - altitudeOf(p)) / max(up, 0.12);
   return t < 0.0 ? 1.0 : 1.0 - 0.82 * cloudCover(p + uSunDir * t) * smoothstep(0.02, 0.2, up);
@@ -419,6 +424,22 @@ attribute vec4 lineB;
   float ll = length(ln.xyz); if (ll > 0.2 && projectionMatrix[2][3] < -0.5 && dot(transformed, transformed) > 1e-8) {
     float most = exp2(ln.w * 16.0 - 14.0) * iPos.w, w = most * max(0.0, ll * 2.0 - 1.0), need = min(1.5 * -(viewMatrix * vec4(wp, 1.0)).z * uTan.y / uRes.y, most * 4.0);
     vec3 sd = (X * ln.x + up * ln.y + Z * ln.z) / ll, p = sd - wp * (dot(sd, wp) / dot(wp, wp)); float l = length(p); if (l > 0.04) { wp += p / l * max(0.0, need - w * l); vP = wp; } } }`,
+};
+
+// Extra for lit({ instanced }): plants that notice who comes near (essence/order.js web). uNear: who is there, from the eye, and how far each is felt, in meters. uHear: what they do (1: they fold up, 2: they
+// stand folded until somebody comes, 3: they lean away, 4: nothing), how far folded they stand by themselves (the hour of the day), how much they mind anybody, how tall they are
+// uPulse: a wave that goes through all of them, where it began (from the eye) and how far it is; uBeat: how broad, how bright, how far they fold as it passes, 1 if there is one (planet.js _beat)
+export const HEAR = {
+  parsV: 'uniform vec4 uNear[6]; uniform vec4 uHear, uPulse, uBeat; uniform vec3 uBeatC; vec4 vHear = vec4(0.0); float vBeat = 0.0;\n',
+  vert: `if (uHear.x > 0.5) {
+    vec3 hp = (modelMatrix * vec4(iPos.xyz, 1.0)).xyz; for (int i = 0; i < 6; i++) if (uNear[i].w > 0.0) { vec3 q = hp - uNear[i].xyz; float k = 1.0 - smoothstep(uNear[i].w * 0.35, uNear[i].w, length(q)); if (k > vHear.w) vHear = vec4(q, k); }
+    vHear.w *= uHear.z; float f = uHear.x < 1.5 ? max(uHear.y, vHear.w) : uHear.x < 2.5 ? uHear.y * (1.0 - vHear.w) : uHear.x < 3.5 ? uHear.y : 0.0, h = clamp(transformed.y / uHear.w, 0.0, 1.0), l = length(transformed.xz);
+    if (uBeat.w > 0.5) { float d = (length(hp - uPulse.xyz) - uPulse.w) / uBeat.x; vBeat = exp(-d * d) * (d < 0.0 ? 1.0 : exp(-d * d)); f = max(f, vBeat * uBeat.z); vBeat *= uBeat.y * (0.25 + 0.75 * h); }
+    f *= smoothstep(0.04, 0.4, h + l / uHear.w * 0.6); transformed.xz *= 1.0 - 0.74 * f; transformed.y += 0.5 * f * l * (1.0 - 0.55 * h); }
+  `,
+  vertEnd: `if (vBeat > 0.01) { vMat.x += vBeat; vCol = mix(vCol, uBeatC, min(0.85, vBeat)); }
+  if (uHear.x > 2.5 && uHear.x < 3.5 && vHear.w > 0.0) { vec3 q = vHear.xyz - up * dot(vHear.xyz, up); float h = clamp(rest.y / uHear.w, 0.0, 1.0), b = vHear.w * h * h * uHear.w * iPos.w * 0.5; wp += normalize(q + 1e-4) * b - up * b * 0.45; vP = wp; }
+  `,
 };
 
 // ---- life that is somewhere else (planet.js)

@@ -63,7 +63,7 @@ const things = new Map();
 export function treasureOf(seed) {
   let b = things.get(seed); if (b) return b; const r = new Rng(seed, 'case');
   for (let i = 0; i < 40 && (i < 5 || !b); i++) {
-    const p = Num.PR[r.int(300, Num.COUNT - 2)], S = makeSystem(p); for (const o of S.bodies) { const w = o.world; if (w.moonOf || o.parent || !['land', 'dark'].includes(w.kind)) continue; const e = ecologyOf(w), L = [...e.flora, ...e.minerals].filter((s) => s.take && ['flower', 'crystal', 'fungus', 'shrub'].includes(s.role)); if (!L.length) continue; const rare = L.filter((s) => s.veil >= 0), spec = r.pick(rare.length && r.chance(0.7) ? rare : L); const v = (w.rings ? 1.2 : 0) + (w.kind === 'dark' ? 1.5 : 0) + (w.air.aurora || 0) + Math.abs(w.heat) * 0.6 + w.life * 0.8 + r.next() * 0.8; if (!b || v > b.v) b = { v, world: w, spec }; }
+    const p = Num.PR[r.int(300, Num.COUNT - 2)], S = makeSystem(p); for (const o of S.bodies) { const w = o.world; if (w.moonOf || o.parent || !['land', 'dark'].includes(w.kind)) continue; const e = ecologyOf(w), L = [...e.flora, ...e.minerals].filter((s) => s.take && ['flower', 'crystal', 'fungus', 'shrub'].includes(s.role)); if (!L.length) continue; const rare = L.filter((s) => s.veil >= 0), spec = r.pick(rare.length && r.chance(0.7) ? rare : L); const v = (w.rings ? 1.2 : 0) + (w.kind === 'dark' ? 1.5 : 0) + (w.air.aurora || 0) + Math.abs(w.heat) * 0.6 + w.life * 0.8 + r.next() * 0.8; if ((!b || v > b.v) && Num.sunOf(w.n) === w.sun) b = { v, world: w, spec }; }      // only where one can go: some numbers are at home at another sun
   }
   if (things.size > 60) things.clear(); if (b) things.set(seed, b); return b;
 }

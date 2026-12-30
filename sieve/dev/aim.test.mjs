@@ -61,8 +61,9 @@ is('a weapon that shoots: 15 m ahead is marked, 15 m at the side is not', [0, 70
 // ---- how far one is carried
 const seen = (gap, more = {}) => { const A = new Aim(); return run(A, [foe('a', 0, gap, more)], {}); };
 is('a blow at 4 m: the sword lands, the spear lands, the hammer does not', ['blade', 'lance', 'maul'].map((k) => lands(k, seen(4))), [true, true, false]);
-is('no blow carries one further than its limit, nor into the body', Object.keys(HANDS).map((k) => [0.2, 2, 8].every((g) => { const c = carry(k, seen(g)); return c <= HANDS[k].carry && c <= g; })), [true, true, true]);
-is('Hit held at one that is too far off: no running after it', Object.keys(HANDS).map((k) => carry(k, seen(8))), [0, 0, 0]);
+is('no blow carries one further than its limit, nor into the body', Object.keys(HANDS).every((k) => [0.2, 2, 8].every((g) => { const c = carry(k, seen(g)); return c <= HANDS[k].carry && c <= g; })), true);
+is('Hit held at one that is too far off: no running after it', Object.keys(HANDS).every((k) => carry(k, seen(8)) === 0), true);
+is('five kinds from beasts: at 4.5 m only the whip lands, at 1 m all of them', [4.5, 1].map((g) => ['axe', 'scythe', 'claws', 'saw', 'whip'].filter((k) => lands(k, seen(g))).length), [1, 5]);
 is('stepping back while hitting: not pulled in', carry('blade', seen(3), true), 0);
 is('a leap goes onto the marked one at 6 m, but not at 8.5 m: then only that way', [6, 8.5].map((g) => moveTo('leap', seen(g), [0, 1]).to), [true, false]);
 is('a charge ends 2 m behind it', Math.round((moveTo('lunge', seen(4), [0, 1]).dist - (4 + ME + R + R)) * 10) / 10, 2);

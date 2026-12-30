@@ -22,7 +22,7 @@ export function meekPlan(spec, world) {
   const B = MEEK[spec.meek], q = new Rng(spec.seed, spec.meek), top = ranked(spec.chord), t1 = top[1] ?? top[0], giant = spec.role === 'giant', C = coat(spec, world);
   const X = { own: true, meek: true, kind: 'own', form: spec.meek, spec, seed: spec.seed, size: spec.size, C, rig: new Rig(), ax: new Axis(), legs: [], lights: [], parts: [], chord: spec.chord, t0: top[0], t1, role: spec.role, crit: spec.role === 'critter', giant, grows: [], w: {}, g: { bulk: .4, gloss: mean(spec.chord, GLOSS) * (giant ? .5 : 1) }, r: Array.from({ length: 16 }, () => q.next()), h: (i, k = 0) => unit(hash3(spec.seed, i | 0, k + 577)),
     mark: { kind: MARKS[t1][q.int(0, 1)], scale: q.range(.7, 1.5) * (giant ? 2.2 : 1), k: q.range(.35, .8), off: q.next() * 9 }, headless: true, slow: giant ? 1.7 : 1 };
-  X.sock = q.pick([C.deep, C.dark, C.bone, C.belly]); X.sockAt = q.range(.35, .8); X.film = mix(C.mark, C.belly, .35); B.build(X, q); X.height = X.size; X.hip = X.hip || X.legs[0].H[1]; X.torso = [X.root]; X.rig.finish(); return X;
+  if (spec.livery) { X.mark.kind = spec.livery.kind; X.mark.k = spec.livery.k; X.mark.scale *= spec.livery.scale; } X.sock = q.pick([C.deep, C.dark, C.bone, C.belly]); X.sockAt = q.range(.35, .8); X.film = mix(C.mark, C.belly, .35); B.build(X, q); X.height = X.size; X.hip = X.hip || X.legs[0].H[1]; X.torso = [X.root]; X.rig.finish(); return X;
 }
 const skin = (X, o = {}) => (u, a, c, ca = 1) => ({ gloss: X.g.gloss, pat: .75 * sm(-.7, .1, ca), ao: .5 + .5 * sm(-1, .2, ca), along: u, ...o });
 const coatOf = (X, dark = .4) => (u, a, c, ca = 1) => l3(l3(X.C.belly, X.C.body, sm(-.6, .2, ca)), X.C.dark, dark * sm(.4, 1, ca));

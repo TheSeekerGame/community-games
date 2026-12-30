@@ -12,7 +12,7 @@ import { blendOf } from './hides.js';
 export const FORMS = 8;
 const QUICK = 0.36, SIZE = [1.3, 2.1], STILL = [0, 0, 0];
 // what is kept of one
-export const formOf = (b, n) => { const s = JSON.parse(JSON.stringify(b.spec)); s.size = clamp(s.size, SIZE[0], SIZE[1]); s.id = (s.id ^ 0x5f0a) >>> 0; return { spec: s, name: s.name, world: n }; };
+export const formOf = (b, n) => { const s = JSON.parse(JSON.stringify(b.spec)); s.size = clamp(s.size, SIZE[0], SIZE[1]); s.id = (s.id ^ 0x5f0a) >>> 0; if (s.clan) s.clan.ways = null; return { spec: s, name: s.name, world: n }; };
 export class Worn extends Beast {
   constructor(F, form) {
     super(F, form.spec, F.place.world, F.g.walker.pos, { facing: [F.g.walker.facing.x, F.g.walker.facing.y, F.g.walker.facing.z] }); this.side = 'you'; this.form = form; this.you = true; this.state = 'fight'; this.power = 1.55 + .12 * (form.spec.level || 1); this.mix = blendOf([[BEASTLY[form.spec.hide].prop, 4], ['hard', 1]]); this.pace = clamp(form.spec.speed / 6, .85, 1.35); this.hover = this.air ? Math.max(.55, this.low * .9) : 0; this.h = this.hover; this.slowK = QUICK; this.aimed = { pos: [0, 0, 0], mid: [0, 0, 0], vel: STILL, dead: false };

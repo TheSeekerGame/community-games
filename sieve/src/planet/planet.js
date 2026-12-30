@@ -4,13 +4,14 @@
 //   const p = new Planet({ stage, world, eco }); p.update(dt, t, eye, look, opts); p.dispose()
 // Life of a veil that is shut can be asked for: ghosts() shows its outlines, find() where it is, grow() brings it up.
 import * as THREE from '../three.js';
-import { lit, U, LAYER, cast, GROW, THREAD, waveTime, ghostMat, ghostView, ghostGlow } from '../gfx/materials.js';
+import { lit, U, LAYER, cast, GROW, THREAD, HEAR, waveTime, ghostMat, ghostView, ghostGlow } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
 import { Terra } from './terrain.js';
 import { groundMaterial, groundLook } from './ground.js';
 import { dirOf, faceOf, keyOf } from './cube.js';
 import { indices } from './build.js';
 import { clamp, cross, norm } from '../core/math.js';
+import { Aloft } from './aloft.js';
 import { Jobs } from '../core/jobs.js';
 import { shift } from '../core/color.js';
 import { TINT } from '../essence/tones.js';
@@ -18,7 +19,7 @@ import { TINT } from '../essence/tones.js';
 const CLASS = [                                               // plants by how far they are worth drawing
   { roles: ['giant'], cell: 620, far: 2600 }, { roles: ['tree'], cell: 155, far: 880 }, { roles: ['shrub', 'stone', 'crystal'], cell: 78, far: 250 }, { roles: ['flower', 'fungus', 'reed', 'kelp'], cell: 39, far: 120 },
 ];
-const PLANT = { ...GROW, parsV: GROW.parsV + THREAD.parsV, vertEnd: THREAD.vertEnd };
+const PLANT = { ...GROW, parsV: GROW.parsV + THREAD.parsV + HEAR.parsV, vert: HEAR.vert + GROW.vert, vertEnd: HEAR.vertEnd + THREAD.vertEnd }, KINDS = { shut: 1, open: 2, bow: 3 };
 const LOW = (s) => !!s.scenery && s.kin !== 'drift';      // broad low plants that nobody asks for (life/under.js): they reach far to the side, and may not cover a way in or the eye
 const LIFTED = TINT.map((c) => new THREE.Vector3(...shift(c, { l: 0.1, c: 1.15 })));      // a veil's colour, as light
 const GHOSTS = 48, RING = 24, BIG = (s) => s.role === 'tree' || s.role === 'giant';
@@ -44,10 +45,12 @@ export class Planet {
     this.species = []; this.taken = new Set(); this.clears = []; this.sown = []; this.holes = { value: Array.from({ length: HOLES }, () => new THREE.Vector4(0, 0, 0, 0)) }; this._hk = Array(HOLES).fill(null); this._hd = new Float64Array(HOLES); this._f = [0, 0, 0]; this._d = [0, 0, 0]; this._v = new THREE.Vector3();
     this.woods = eco.flora.reduce((n, s) => n + dense(s), 0);
     for (const s of [...eco.flora, ...eco.minerals]) if (s.role !== 'tuft') this._species(s, eco.minerals.includes(s));
-    this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.clock = { value: 0 }; this.lead = 4; this.coverAt = { F: null, k: 0, half: 0, e: [0, 0, 0], d: new THREE.Vector3(), m: 0 }; this.stats = {};
+    this.aloft = world.idea?.aloft ? new Aloft({ stage, world, terra: this.terra }) : null;
+    this.near4 = { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }; this.about = Array.from({ length: 5 }, () => [0, 0, 0, 0]); this.night = 0; const R = eco.order?.rare; this.wave = R?.kinds.includes('pulse') ? { ...R.pulse, at: [0, 0, 0], t0: -1e9, next: 0 } : null; this.pulse = { value: new THREE.Vector4() }; this.beats = { value: new THREE.Vector4(1, 0, 0, 0) }; this.beatC = { value: new THREE.Vector3(...(eco.order?.tints?.glow || [1, 1, 1])) }; this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.clock = { value: 0 }; this.lead = 4; this.coverAt = { F: null, k: 0, half: 0, e: [0, 0, 0], d: new THREE.Vector3(), m: 0 }; this.stats = {};
   }
   _ask(msg, done, transfer) { msg.id = this.id; this.pool.ask(msg, (d) => { if (this.alive) done((!d.stale && d.r) || null); }, transfer); }
   skin(spec, done) { this._ask({ type: 'skin', spec }, done); }      // the skin of a creature (life/fauna.js foresee)
+  moment(m, done) { this._ask({ type: 'moment', m }, done); }      // the body of what comes over (moments/body.js)
   get busy() { return this.pool.busy; }
 
   // ---- ground
@@ -92,7 +95,7 @@ export class Planet {
 
   // ---- plants
   _species(spec, mineral) {
-    const ci = spec.great ? 0 : CLASS.findIndex((c) => c.roles.includes(spec.role)); if (ci < 0) return; const C = this.classes[ci], sp = { spec, slot: C.species.length, cls: C, lods: null, on: spec.veil < 0, k: spec.veil < 0 ? 1 : 0, i: this.species.length, wave: null, birth: { value: new THREE.Vector4(0, 0, 0, -1) }, rise: clamp(0.5 + 0.16 * Math.sqrt(spec.size), 0.55, 1.7), ghost: null }; C.species.push(spec); C.thick.push(thicker(spec)); C.large.push(larger(spec)); this.species.push(sp);
+    const ci = spec.great ? 0 : CLASS.findIndex((c) => c.roles.includes(spec.role)); if (ci < 0) return; const C = this.classes[ci], sp = { spec, slot: C.species.length, cls: C, lods: null, on: spec.veil < 0, k: spec.veil < 0 ? 1 : 0, i: this.species.length, wave: null, birth: { value: new THREE.Vector4(0, 0, 0, -1) }, hear: { value: new THREE.Vector4(KINDS[spec.hears] || (spec.nightly ? 1 : spec.pulse ? 4 : 0), 0, spec.hears ? 1 : 0, spec.size) }, rise: clamp(0.5 + 0.16 * Math.sqrt(spec.size), 0.55, 1.7), ghost: null }; C.species.push(spec); C.thick.push(thicker(spec)); C.large.push(larger(spec)); this.species.push(sp);
     this._ask({ type: 'plant', spec, mineral }, (r) => { if (!r || r.error) { if (r) console.error('plant', spec.role, spec.id, r.error); return; } this._models(sp, r); });
   }
   _models(sp, r) {
@@ -101,7 +104,7 @@ export class Planet {
     const small = s.scenery && this.world.land?.edges && tall < 1.6;      // of what is that low only what stands close throws a shadow one can see
     sp.lods = r.lods.map((g, i) => {
       const G = new THREE.InstancedBufferGeometry(); for (const k in g.attrs) G.setAttribute(k, new THREE.BufferAttribute(g.attrs[k].array, g.attrs[k].size, g.attrs[k].norm)); G.setIndex(new THREE.BufferAttribute(g.index, 1)); G.instanceCount = 0;
-      const sure = !LOW(s) || i > 0, look = { name: 'plant', instanced: true, glow: sp.spec.niche?.under && sp.spec.glows ? 5 : 1, grain: 0.75, doubleSide: r.doubleSide, wrap: r.wrap ?? 0.35, morph: g.attrs.posB ? slide[i] : null, reach: true, fade: LOW(s) ? [0.9, 2.4, 1e9, 2e9] : null, extra: PLANT, uniforms: { uRes: A.uRes, uTan: A.uTan, uClock: this.clock, uBirth: sp.birth, uRise: { value: sp.rise }, uVeil: { value: LIFTED[s.veil] || LIFTED[0] }, ...(s.great ? { uBeds: { value: new THREE.Vector3(...this.world.pal.g1) } } : {}) } }, mat = lit({ ...look, whole: sure && s.veil < 0 });
+      const sure = !LOW(s) || i > 0, look = { name: 'plant', instanced: true, glow: sp.spec.niche?.under && sp.spec.glows ? 5 : 1, grain: 0.75, doubleSide: r.doubleSide, wrap: r.wrap ?? 0.35, morph: g.attrs.posB ? slide[i] : null, reach: true, fade: LOW(s) ? [0.9, 2.4, 1e9, 2e9] : null, extra: PLANT, uniforms: { uRes: A.uRes, uTan: A.uTan, uClock: this.clock, uBirth: sp.birth, uRise: { value: sp.rise }, uNear: this.near4, uHear: sp.hear, uPulse: this.pulse, uBeat: this.beats, uBeatC: this.beatC, uVeil: { value: LIFTED[s.veil] || LIFTED[0] }, ...(s.great ? { uBeds: { value: new THREE.Vector3(...this.world.pal.g1) } } : {}) } }, mat = lit({ ...look, whole: sure && s.veil < 0 });
       const all = sure && s.veil >= 0 ? lit({ ...look, whole: true, uniforms: mat.uniforms }) : null;      // all: the same once its veil is open, and nothing of it need be sifted any more
       const m = new THREE.Mesh(G, all && sp.k >= 1 ? all : mat); m.frustumCulled = false; m.visible = false; this.stage.add(m, this.anchor); if (i < (small ? 1 : 2) && s.role !== 'kelp') cast(m); if (all) { const f = new THREE.Mesh(G, all); f.userData.casts = i < (small ? 1 : 2); this.stage.fresh.push(f); } return { m, G, mat, all, cap: 0, n: 0, buf: null, arr: null, cold: true };
     }); sp.full = [d1, d2, d3]; if (this.ease < 1) this._ease(sp); if (this.low < 1 && s.scenery) this._lower(sp); this.lastFill = -9; if (s.veil >= 0) this._ghostModel(sp);
@@ -198,13 +201,20 @@ export class Planet {
   }
 
   update(dt, t, eye, look, { speed = 0, fov = 62, aspect = 1.6, fogFar = 1e9, wet = 0, snow = 0 } = {}) {
-    this.tick++; this.now = t; if (this.unseen) return; if (this.weave && this.tick & 1) { this.woven.push(this.weave.shift()()); if (!this.weave.length) { this.cover = this.woven; this.weave = this.woven = null; } } this.fogFar = fogFar; this._ground(eye, speed); const half = Math.atan(Math.tan(fov * Math.PI / 360) * Math.hypot(1, aspect)) + 0.24;
+    this.tick++; this.now = t; this.aloft?.update(eye); if (this.unseen) return; if (this.weave && this.tick & 1) { this.woven.push(this.weave.shift()()); if (!this.weave.length) { this.cover = this.woven; this.weave = this.woven = null; } } this.fogFar = fogFar; this._ground(eye, speed); const half = Math.atan(Math.tan(fov * Math.PI / 360) * Math.hypot(1, aspect)) + 0.24;
     const C = this.classes[this.tick % this.classes.length]; this._cells(C, eye, speed); this._maps(eye, speed);
     let ch = false; for (const sp of this.species) { const to = this.sees(sp.spec.veil) ? 1 : 0; if (sp.k !== to) { sp.k = to > sp.k ? Math.min(1, sp.k + dt / 5) : Math.max(0, sp.k - dt / 3); if (sp.lods) for (const L of sp.lods) { L.mat.uniforms.uDissolve.value = sp.k; if (L.all) L.m.material = sp.k < 1 ? L.mat : L.all; } ch = ch || sp.k === 0 || sp.k <= dt; } if (sp.wave) this._wave(sp, eye); }
     const mv = Math.hypot(eye[0] - this.fillEye[0], eye[1] - this.fillEye[1], eye[2] - this.fillEye[2]); const since = t - this.lastFill, to = look.dot(this.fillDir); this.clock.value = t; this.lead = clamp(3 + speed * 0.35, 3, 40); if (ch || since > 0.2 && (mv > this.lead * 0.5 || to < 0.994 || since > 1.5) || mv > this.lead * 0.8 || to < 0.975) this._fill(eye, look, Math.cos(Math.min(1.5, half)));
-    this._warm(speed); this._ghostUpdate(eye); this._coverUpdate(eye); this._coverFill(eye, look, half); this.mat.uniforms.uWetness.value = wet; this.mat.uniforms.uSnowFall.value = snow; groundLook(this.mat); const h = this.world.land.shore; if (!h) { A.uShore.value.set(0, 0, 0, 0); A.uAxis.value.w = 2; } else {      // no shore of its own: not the ice of the world before
+    this._hear(eye); this._warm(speed); this._ghostUpdate(eye); this._coverUpdate(eye); this._coverFill(eye, look, half); this.mat.uniforms.uWetness.value = wet; this.mat.uniforms.uSnowFall.value = snow; groundLook(this.mat); const h = this.world.land.shore; if (!h) { A.uShore.value.set(0, 0, 0, 0); A.uAxis.value.w = 2; } else {      // no shore of its own: not the ice of the world before
       A.uShore.value.set(h.ice, h.foam, h.glow, 0); A.uShoreC.value.set(...this.world.pal.accent); const x = this.world.axis; A.uAxis.value.set(x[0], x[1], x[2], this.world.land.cap ?? 2); }
   }
+  // who is about, for plants that mind: the one who looks first, then up to five others ([x y z, how far it is felt], written by life/herd.js, 0: nobody)
+  // a world that is one being (essence/wonder.js pulse): every so often a wave of light goes out through all that grows, from its oldest stem near here or from whoever stands in it
+  _beat(eye) {
+    const W = this.wave, t = this.now; if (t > W.next) { const q = W.from === 'old' ? this.find(eye, 900, (s) => s.pulse && s.role === 'giant') || this.find(eye, 300, (s) => s.pulse && s.role === 'tree') : null; for (let i = 0; i < 3; i++) W.at[i] = q ? q.pos[i] : eye[i]; W.t0 = t; W.next = t + Math.max(W.every, 1100 / W.fast * 0.6); }
+    this.pulse.value.set(W.at[0] - eye[0], W.at[1] - eye[1], W.at[2] - eye[2], (t - W.t0) * W.fast); this.beats.value.set(W.wide, W.lit * (0.35 + 0.65 * this.night), W.fold, 1);
+  }
+  _hear(eye) { if (this.wave) this._beat(eye); const N = this.near4.value; N[0].set(0, 0, 0, 7); this.about.forEach((a, i) => N[i + 1].set(a[0] - eye[0], a[1] - eye[1], a[2] - eye[2], a[3])); for (const sp of this.species) if (sp.hear.value.x) { const s = sp.spec, n = this.night; sp.hear.value.y = s.hears === 'open' ? 0.72 - (s.nightly ? 0.72 * n : 0) : s.nightly ? 0.92 * (1 - n) : 0; } }
   // deep in a cave none of it can be seen: it stays, and is not drawn
   dark(on) { if (!!on === !!this.unseen) return; this.unseen = !!on; for (const n of this.drawn) if (n.mesh) n.mesh.visible = !on; if (on) { for (const sp of this.species) for (const L of sp.lods || []) L.m.visible = false; for (const c of this.cover || []) c.m.visible = false; } else { this.lastFill = -9; this._ge = null; } }
   // the plants within r of pos that can be gathered (or, solid: trunks and rocks): fills out with { sp, spec, pos, scale, id, cell, i, d }
@@ -320,7 +330,7 @@ export class Planet {
   _clear(c, C, k) { if (!c.sets) return; const cx = c.center[0] - k.pos[0], cy = c.center[1] - k.pos[1], cz = c.center[2] - k.pos[2]; if (Math.hypot(cx, cy, cz) > c.radius + k.tall + 20) return; C.species.forEach((s, j) => { const S = c.sets[j], R = s.role === 'tree' ? k.tall + s.size * 0.28 : s.role === 'giant' ? k.tall + s.size * 0.2 : s.great ? k.tall + s.size * 0.7 : k.r + (LOW(s) ? s.size * 1.4 : 0); for (let i = 0; i < S.length; i += 8) if (Math.hypot(S[i] + cx, S[i + 1] + cy, S[i + 2] + cz) < (S[i + 7] >= 9000 ? k.r * 0.6 : R)) S[i + 3] = 0; }); }      // what was laid by hand may lie nearer
   dispose() {
     if (this.ghostView) { this.stage.scene.remove(this.ghostView); this.stage.scene.remove(this.glow.m); this.glow.G.dispose(); this.glow.m.material.dispose(); this.ghostView.geometry.dispose(); this.ghostView.material.dispose(); this.ghostMat.dispose(); this.ghostRT?.dispose(); for (const sp of this.species) if (sp.ghost) for (const G of sp.ghost) G.G.dispose(); }
-    this.alive = false; for (const n of this.nodes.values()) if (n.mesh) { this.stage.remove(n.mesh); n.mesh.geometry.dispose(); } this.mat.dispose(); for (const m of this.mats || []) m.dispose();
+    this.aloft?.dispose(); this.alive = false; for (const n of this.nodes.values()) if (n.mesh) { this.stage.remove(n.mesh); n.mesh.geometry.dispose(); } this.mat.dispose(); for (const m of this.mats || []) m.dispose();
     for (const sp of this.species) if (sp.lods) for (const L of sp.lods) { cast(L.m, false); this.stage.remove(L.m); L.G.dispose(); for (const m of [L.mat, L.all]) if (m) { m.dispose(); m.userData.sm?.dispose(); } } for (const c of this.cover || this.woven || []) { this.stage.scene.remove(c.m); c.G.dispose(); c.m.material.dispose(); } for (const k of ['far', 'near']) this.maps[k]?.tex.dispose(); U.uLocalOn.value = 0;
   }
 }

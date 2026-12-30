@@ -6,6 +6,8 @@ import { clamp, lerp } from '../core/math.js';
 import { MUL, TINT, STILL, TIDE, SPARK } from './tones.js';
 import { cross, pure } from './essence.js';
 import { place, chain } from '../core/numbers.js';
+import { orderOf } from './order.js';
+import { arrange } from './cast.js';
 
 // role: how it is built and used. size: typical height in meters. per: how many on a hectare (100 x 100 m) where it is happy.
 const ROLE = {
@@ -174,5 +176,7 @@ export function ecologyOf(w) {
     // and small ones that go about with a giant, if there is one (life/swarm.js court)
     if (out.fauna.some((s) => s.role === 'giant')) { const a = new Rng(w.seed, 'court'); if (a.chance(0.6)) { const s = beast('flyer', a.pick([t0, t1, t2])); s.swarm = 'court'; s.size = a.range(0.5, 1); s.herd = [110, 190]; out.fauna.push(s); } }
   }
+  // worlds nobody has been to: a form of their own that plants and animals share, a cast, a pattern (order.js, cast.js)
+  k = k0 + 1100; const O = orderOf(w); if (O) { out.order = O; arrange(w, out, O, { spec, beast, natures: [t0, t1, t2] }); }
   return out;
 }

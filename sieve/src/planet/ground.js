@@ -6,20 +6,21 @@ import { A } from '../gfx/composite.js';
 import { DRAWN } from '../gfx/drawn.js';
 import { cellTexture } from '../gfx/noise3d.js';
 import { SHOWS } from './terrain.js';
+import { BUILT } from '../universe/idea.js';
 
 export function groundMaterial(world) {
-  const p = world.pal, v = (c) => ({ value: new THREE.Vector3(...c) }), land = world.kind === 'land';
+  const p = world.pal, v = (c) => ({ value: new THREE.Vector3(...c) }), land = world.kind === 'land', K = world.land.rock;
   // ripples run across the wind. Whole numbers of them in 512 m, for there uTile begins again
   const a = world.air.windDir, W = [Math.cos(a) * 0.8, Math.sin(a * 1.7) * 0.5, Math.sin(a) * 0.8], l = Math.hypot(...W), rip = new THREE.Vector3(...W.map((x) => Math.round(x / l * 300)));
   // strokes of a brush: a noise drawn out along one direction. Whole numbers again, for the same reason
   const t = Math.abs(W[1]) < 0.6 * l ? [0, 1, 0] : [1, 0, 0], u = W.map((x) => x / l), s = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]], m = Math.hypot(...s), f = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]], I = (v, k) => v.map((x) => Math.round(x * k)), brush = new THREE.Matrix3().set(...I(s, 6), ...I(u, 34), ...I(f, 34 / m));
   const none = { d: [0, 1, 0], wide: 1, reach: 0, seed: 0 }, young = Array.from({ length: 5 }, (_, i) => world.land.scar?.young[i] || none);      // craters with rays, five at most
   return new THREE.ShaderMaterial({
-    name: 'ground', uniforms: { ...U, uTan: A.uTan, uRes: A.uRes, tCells: { value: cellTexture() }, uFine: { value: 0 }, uMorph: { value: new THREE.Vector2(1e9, 2e9) }, uAccent: v(p.accent), uRock: v(p.rock), uHigh: v(p.g1), uOther: v(p.g2 || p.g1), uSkin: { value: world.land.skin?.kind || 0 }, uShows: { value: SHOWS[world.land.skin?.kind || 0] }, uYoung: { value: young.map((c) => new THREE.Vector4(...c.d, c.wide)) }, uThrow: { value: young.map((c) => new THREE.Vector3(c.reach / c.wide, c.seed, world.radius / c.wide)) }, uRip: { value: rip }, uBrush: { value: brush }, uSnow: v(p.snow), uSnowAt: { value: land ? world.land.snow + (world.land.sea ?? 0) : 1e6 }, uWetness: { value: 0 }, uSnowFall: { value: 0 }, uStrata: { value: land ? 1 : 0.3 }, uSeaH: { value: world.land.sea ?? world.land.sheet ?? -1e5 }, uSteps: { value: world.land.sheet === undefined ? new THREE.Vector2(5, 16) : new THREE.Vector2(-2, -1) }, uPulse: { value: 1 } },
+    name: 'ground', uniforms: { ...U, uTan: A.uTan, uRes: A.uRes, tCells: { value: cellTexture() }, uFine: { value: 0 }, uMorph: { value: new THREE.Vector2(1e9, 2e9) }, uAccent: v(p.accent), uRock: v(p.rock), uHigh: v(p.g1), uOther: v(p.g2 || p.g1), uSkin: { value: world.land.skin?.kind || 0 }, uShows: { value: SHOWS[world.land.skin?.kind || 0] }, uYoung: { value: young.map((c) => new THREE.Vector4(...c.d, c.wide)) }, uThrow: { value: young.map((c) => new THREE.Vector3(c.reach / c.wide, c.seed, world.radius / c.wide)) }, uRip: { value: rip }, uBrush: { value: brush }, uSnow: v(p.snow), uSnowAt: { value: land ? world.land.snow + (world.land.sea ?? 0) : 1e6 }, uWetness: { value: 0 }, uSnowFall: { value: 0 }, uStrata: { value: K ? { beds: 1, folds: 1, courses: 0.8 }[K.kind] ?? 0 : land ? 1 : 0.3 }, uSeaH: { value: world.land.sea ?? world.land.sheet ?? -1e5 }, uSteps: { value: world.land.sheet === undefined ? new THREE.Vector2(5, 16) : new THREE.Vector2(-2, -1) }, uPulse: { value: 1 }, uBuilt: { value: new THREE.Vector4(K ? BUILT.indexOf(K.kind) : 0, K ? K.thick : 1, K ? K.much : 1, K ? K.second : 0.34) }, uRock2: v(K ? K.color : p.g1) },
     vertexShader: `attribute vec4 aPos, aNor, aCol, aMore; uniform vec3 uPlanet; uniform vec2 uMorph; varying vec3 vP, vN, vC; varying vec2 vG; varying vec3 vM;
       void main(){ vec3 w = (modelMatrix * vec4(aPos.xyz, 1.0)).xyz; float m = smoothstep(uMorph.x, uMorph.y, length(w)); w += normalize(w - uPlanet) * (aPos.w * m); vP = w; vN = aNor.xyz; vC = aCol.rgb * aCol.rgb; vG = vec2(aNor.w, aCol.a); vM = aMore.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `precision highp float; precision highp sampler3D; ${NOISE_GLSL} ${SUN_GLSL} ${LIGHT_GLSL}
-      uniform sampler3D tCells; uniform mat3 uBrush; uniform vec2 uTan, uRes; uniform vec3 uOther, uRip, uAccent, uRock, uHigh, uSnow, uTile; uniform float uWetness, uSnowFall, uStrata, uSeaH, uPulse, uFine, uSnowAt, uSkin, uShows; uniform vec2 uSteps; uniform vec4 uYoung[5]; uniform vec3 uThrow[5]; varying vec3 vP, vN, vC; varying vec2 vG; varying vec3 vM;
+      uniform sampler3D tCells; uniform mat3 uBrush; uniform vec2 uTan, uRes; uniform vec3 uOther, uRip, uAccent, uRock, uHigh, uSnow, uTile; uniform float uWetness, uSnowFall, uStrata, uSeaH, uPulse, uFine, uSnowAt, uSkin, uShows; uniform vec2 uSteps; uniform vec4 uBuilt; uniform vec3 uRock2; uniform vec4 uYoung[5]; uniform vec3 uThrow[5]; varying vec3 vP, vN, vC; varying vec2 vG; varying vec3 vM;
       #ifdef HOLE
       uniform vec4 uMouths[4];                                 // the way into a cave (src/caves): its own skin begins there
       #endif
@@ -83,9 +84,20 @@ export function groundMaterial(world) {
         // bare rock in the steep places: beds of it, some paler, a dark joint between two where one can see it
         float rough = (n1 - 0.5) * 0.10 + (n2 - 0.5) * 0.07 * mid, rock = smoothstep(0.185, 0.225 + 0.05 * (1.0 - mid), slope + rough);
         if (rock > 0.0) {
-          float h = alt + (n0 - 0.5) * 16.0 + (n1 - 0.5) * 5.0 + (n2 - 0.5) * 0.5, b = h * 0.33 + 0.9 * sin(h * 0.21) + 0.5 * sin(h * 0.083 + 1.0), k = floor(b), e = fract(b), w = clamp(px * 0.5, 0.05, 0.5), t = fract(k * 0.618034 + 0.13); vec3 c = uRock * (0.80 + 0.36 * mix(t, 0.5, w)); c = mix(c, uHigh, step(0.72, t) * 0.34 * (1.0 - w) * mix(1.0, 0.8 * smoothstep(0.38, 0.6, n0 * 0.5 + n1 * 0.5), smoothstep(0.06, 0.35, px)));
-          c *= 1.0 - 0.34 * (1.0 - smoothstep(0.0, 0.09, min(e, 1.0 - e))) * (1.0 - smoothstep(0.05, 0.6, px)); c *= 1.0 + (n1 - 0.5) * 0.3 + (n3 - 0.5) * 0.14 * near;
-          alb = mix(alb, mix(uRock * (1.0 + (n1 - 0.5) * 0.3), c, uStrata), rock); gloss = mix(gloss, 0.05, rock);
+          vec3 c; float built = uBuilt.x;      // how the rock of a world is built (universe/idea.js rockOf): 0 beds, 1 folds, 2 courses (beds, every other one of columns), 3 columns, 4 blocks, 5 veins, 6 smooth
+          if (built < 2.5) {
+          float h = (alt + (n0 - 0.5) * (built > 0.5 && built < 1.5 ? 130.0 : 16.0) + (n1 - 0.5) * (built > 0.5 && built < 1.5 ? 22.0 : 5.0) + (n2 - 0.5) * 0.5) * uBuilt.y, b = h * 0.33 + 0.9 * sin(h * 0.21) + 0.5 * sin(h * 0.083 + 1.0), k = floor(b), e = fract(b), w = clamp(px * 0.5 * uBuilt.y, 0.05, 0.5), t = fract(k * 0.618034 + 0.13); c = uRock * (0.98 + (0.36 * mix(t, 0.5, w) - 0.18) * uBuilt.z); c = mix(c, uRock2, step(0.72, t) * uBuilt.w * (1.0 - w) * mix(1.0, 0.8 * smoothstep(0.38, 0.6, n0 * 0.5 + n1 * 0.5), smoothstep(0.06, 0.35, px)));
+          c *= 1.0 - 0.34 * (1.0 - smoothstep(0.0, 0.09, min(e, 1.0 - e))) * (1.0 - smoothstep(0.05, 0.6, px * uBuilt.y));
+          if (built > 1.5 && fract(k * 0.5) > 0.25) { vec4 ce = texture(tCells, up * uR * 90.0 * uBuilt.y / 512.0 + (n2 - 0.5) * 0.002); c *= 1.0 + ((ce.g - 0.5) * 0.3 - 0.45 * (1.0 - smoothstep(0.05, 0.14 + foot, ce.r))) * (1.0 - smoothstep(0.3, 1.6, px * uBuilt.y)); }
+          c *= 1.0 + (n1 - 0.5) * 0.3 + (n3 - 0.5) * 0.14 * near;
+          } else if (built < 4.5) {      // joints that stand upright (asked at the foot of each point, so they run straight up a wall), or on all sides
+            float k = (built < 3.5 ? 62.0 : 34.0) * uBuilt.y, see = 1.0 - smoothstep(0.5, 2.6, foot * uBuilt.y); vec4 ce = texture(tCells, (built < 3.5 ? up * uR : q) * floor(k) / 512.0 + (n2 - 0.5) * 0.004); float w = 0.05 + foot * 0.12 * uBuilt.y, t = ce.g;
+            c = uRock * (1.0 + (t - 0.5) * 0.5 * uBuilt.z * see + (n0 - 0.5) * 0.3); c = mix(c, uRock2, smoothstep(0.62, 0.7, t) * uBuilt.w * (built < 3.5 ? 0.8 : 0.35) * see); c *= 1.0 - 0.5 * (1.0 - smoothstep(w * 0.5, w, ce.r)) * see; c *= 1.0 + 0.14 * smoothstep(0.1, 0.4, ce.r) * see; if (built < 3.5) c *= 1.0 - 0.2 * (1.0 - smoothstep(0.0, 0.05, abs(fract((alt + ce.g * 40.0) * 0.12 * uBuilt.y) - 0.5))) * see;
+          } else {
+            c = uRock * (1.0 + (n0 - 0.5) * 0.55 * uBuilt.z + (n1 - 0.5) * 0.25);
+            if (built < 5.5) { float r1 = abs(n0 - 0.5 + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.03), r2 = abs(n1 - 0.5 + (n5 - 0.5) * 0.25), a = clamp(px * 0.006, 0.0, 0.05); c = mix(c, uRock2, max(1.0 - smoothstep(0.010 + a * 0.5, 0.016 + a * 2.0, r1), (1.0 - smoothstep(0.006 + a * 0.5, 0.012 + a * 2.0, r2)) * 0.7) * clamp(uBuilt.w * 1.6, 0.0, 1.0) * (1.0 - smoothstep(4.0, 24.0, px))); }
+          }
+          alb = mix(alb, mix(uRock * (1.0 + (n1 - 0.5) * 0.3), c, built > 2.5 ? 1.0 : uStrata), rock); gloss = mix(gloss, 0.05, rock);
         }
         float over = alt - uSnowAt + (n0 - 0.5) * 210.0 + (n1 - 0.5) * 50.0 + (n2 - 0.5) * 8.0, cw3 = 0.02 + clamp(px * 0.002, 0.0, 0.25), sn = max(smoothstep(-4.0, 4.0 + 30.0 * (1.0 - mid), over), vM.z > 0.01 ? smoothstep(0.5 - cw3, 0.5 + cw3, vM.z + (n0 - 0.5) * 0.3 + (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.02) : 0.0) * smoothstep(0.34, 0.29, slope + rough * 0.7) * smoothstep(-0.25, 0.1, alt - uSeaH); alb = mix(alb, uSnow * (0.88 + 0.14 * (n1 - 0.5) + 0.06 * c3) * (1.0 - 0.3 * smoothstep(12.0, 70.0, px)), sn); gloss += sn * 0.12;
         // what the eye holds on to close by: strokes of a brush on what is soft, cracks and thin beds in what is hard. Each as sharp as the picture, and gone before it is finer than that

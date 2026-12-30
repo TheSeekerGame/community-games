@@ -1,8 +1,9 @@
 // What the workers do: ground meshes, the plants that stand on them, and height maps.
 import { Terrain, rocky, steepRock } from './terrain.js';
-import { dirOf } from './cube.js';
+import { dirOf, faceOf } from './cube.js';
 import { hash2, hash4, unit } from '../core/hash.js';
 import { Edges } from './edges.js';
+import { Sowing } from './sowing.js';
 
 export const GRID = 32;                                        // quads along a chunk
 const V = GRID + 1, W = V + 4, SK = 4 * GRID;                  // vertices along a side, with a border of two, skirt vertices
@@ -31,7 +32,7 @@ export function tufts(reach, step) {
 export class Builder {
   constructor(world, eco) {
     this.world = world; this.T = new Terrain(world); this.d = [0, 0, 0]; this.pos = new Float64Array(W * W * 3); this.alt = new Float32Array(W * W); this.info = new Float32Array(W * W * 6); this.caps = new Float32Array(W * W); this.steep = new Float32Array(W * W); this.eco = eco;
-    const p = world.pal; this.pal = [p.g0, p.g1, p.rock, p.sand, p.f0, p.f1, p.snow, p.water, p.bark]; indices(); this.E = new Edges(this.T, eco);
+    const p = world.pal; this.pal = [p.g0, p.g1, p.rock, p.sand, p.f0, p.f1, p.snow, p.water, p.bark]; indices(); this.E = new Edges(this.T, eco); this.S = new Sowing(this.T); this.f = [0, 0, 0];
   }
   // what changes slowly over a piece of ground is asked at some of its points only (terrain.js washes, slows, patches): every fourth, every second, or all of
   // them, by how far apart they lie. The points kept are the same for the piece next door, so there is no seam
@@ -123,21 +124,22 @@ export class Builder {
     const n = 2 ** level, T = this.T, R = T.R, size = (Math.PI / 2) * R / n, ha = size * size / 1e4, d = [0, 0, 0], e = [0, 0, 0], sea = T.sea, C = [0, 0, 0], out = [], woods = this.world.sun !== 213799;      // at the first sun they stay as everybody knows them
     dirOf(face, (ix + 0.5) / n * 2 - 1, (iy + 0.5) / n * 2 - 1, d); const a0 = T.sample(d[0], d[1], d[2]).alt; for (let i = 0; i < 3; i++) C[i] = d[i] * (R + a0);
     const seed = hash4(this.world.seed, face * 32 + level, ix, iy), lay = species.some((s) => s.niche.at) ? this._lay(face, n, ix, iy) : null;
-    species.forEach((s) => {
-      const h0 = hash2(seed, s.id), N = s.niche; const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; let want = s.per * ha * (geo ? geo[1] : 1); let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); if (N.at) { out.push(this._edge(face, n, ix, iy, s, h0, count, C, lay)); return; } const buf = new Float32Array(count * 8); let m = 0;
+    species.forEach((s) => {      // (N.hardy: grows as thick on poor ground as on good)
+      const h0 = hash2(seed, s.id), N = s.niche; const geo = N.geo && (this.world.kind === 'land' || this.world.kind === 'dark') ? N.geo : null; const sow = N.sow && !N.at ? this.S : null; let want = (sow ? sow.set(s) : s.per * (geo ? geo[1] : 1)) * ha; let count = Math.floor(want) + (unit(h0) < want % 1 ? 1 : 0); count = Math.min(count, 900); if (N.at) { out.push(this._edge(face, n, ix, iy, s, h0, count, C, lay)); return; } const buf = new Float32Array(count * 8); let m = 0;
       for (let i = 0; i < count; i++) {
-        const h = hash2(h0, i + 1), hb = hash2(h, 77), u = ((ix + unit(h)) / n) * 2 - 1, v = ((iy + unit(hb)) / n) * 2 - 1; dirOf(face, u, v, d); const o = T.sample(d[0], d[1], d[2]), alt = o.alt, above = sea === null ? 50 : alt - sea;
+        const h = hash2(h0, i + 1), hb = hash2(h, 77), u = ((ix + unit(h)) / n) * 2 - 1, v = ((iy + unit(hb)) / n) * 2 - 1; dirOf(face, u, v, d); let set = 0; if (sow) { if (!(set = sow.at(d, h))) continue; if (sow.snaps) { const f = faceOf(d, this.f); if (f[0] !== face || Math.floor((f[1] + 1) / 2 * n) !== ix || Math.floor((f[2] + 1) / 2 * n) !== iy) continue; } }      // each place of a pattern belongs to the node it lies in
+        const o = T.sample(d[0], d[1], d[2]); if (N.side && T.on > 0.3 && (N.side > 0 ? T.pat < 0.6 : T.pat > 0.4)) continue; const alt = o.alt, above = sea === null ? 50 : alt - sea;
         if (N.under ? above > -0.8 - s.size * 0.7 || above < -(N.deep || 26) : N.shore ? above < -0.7 || above > 1.6 : above < (N.wade ? -N.wade : 0.7)) continue;
         const pick = unit(hash2(h, 5)); let dens = 1, rock = 0, grow = 1;
         if (!N.under && !N.shore) {
           if (o.moist < N.wet[0] - 0.08 || o.moist > N.wet[1] || o.high > N.high[1] || o.high < N.high[0] - 0.01) continue;
-          const pt = T.M.fbm(d[0] * R + (s.id % 9973), d[1] * R, d[2] * R + (s.id % 7919), N.scale, 2) * 0.9 + 0.5, k = S(N.patch - 0.16, N.patch + 0.2, pt), lush = s.role === 'stone' || s.role === 'crystal' ? 1 : s.veil >= 0 ? 0.75 : 0.25 + 0.75 * o.veg; if (woods && s.role === 'tree') { grow = this._wood(s, d[0] * R, d[1] * R, d[2] * R, pt) * this._hard(s, o, d[0], d[1], d[2]); if (pick > k * lush * Math.min(1, 0.3 + grow)) { if (pt > N.patch - 0.16 || pt < N.patch - 0.55 || unit(hash2(h, 23)) > 0.03 * lush) continue; grow = 9 * this._hard(s, o, d[0], d[1], d[2]); } if (!grow) continue; } else if (pick > k * lush || (geo && pick > k * lush * (geo[0] + (geo[1] - geo[0]) * rocky(o, this.world.kind, 1)) / geo[1])) continue; dens = k * lush; rock = geo ? rocky(o, this.world.kind) : 0;
+          const pt = T.M.fbm(d[0] * R + (N.same ?? s.id % 9973), d[1] * R, d[2] * R + (N.same ?? s.id % 7919), N.scale, 2) * 0.9 + 0.5, k = S(N.patch - 0.16, N.patch + 0.2, pt), lush = s.role === 'stone' || s.role === 'crystal' || N.hardy ? 1 : s.veil >= 0 ? 0.75 : 0.25 + 0.75 * o.veg; if (set) { if (k < 0.06 || !sow.high(alt)) continue; grow = set * this._hard(s, o, d[0], d[1], d[2]); } else if (woods && s.role === 'tree') { grow = this._wood(s, d[0] * R, d[1] * R, d[2] * R, pt) * this._hard(s, o, d[0], d[1], d[2]); if (pick > k * lush * Math.min(1, 0.3 + grow)) { if (pt > N.patch - 0.16 || pt < N.patch - 0.55 || unit(hash2(h, 23)) > 0.03 * lush) continue; grow = 9 * this._hard(s, o, d[0], d[1], d[2]); } if (!grow) continue; } else if (pick > k * lush || (geo && pick > k * lush * (geo[0] + (geo[1] - geo[0]) * rocky(o, this.world.kind, 1)) / geo[1])) continue; dens = k * lush; rock = geo ? rocky(o, this.world.kind) : 0;
         }
         // slope from two more samples, kept cheap by only asking plants that got this far
         const k = 1.6 / R, l = Math.abs(d[1]) < 0.9 ? Math.hypot(d[2], d[0]) : Math.hypot(d[2], d[1]); if (Math.abs(d[1]) < 0.9) { e[0] = d[2] / l; e[1] = 0; e[2] = -d[0] / l; } else { e[0] = 0; e[1] = -d[2] / l; e[2] = d[1] / l; }
         const a1 = T.sample(d[0] + e[0] * k, d[1] + e[1] * k, d[2] + e[2] * k).alt, fx = d[1] * e[2] - d[2] * e[1], fy = d[2] * e[0] - d[0] * e[2], fz = d[0] * e[1] - d[1] * e[0], a2 = T.sample(d[0] + fx * k, d[1] + fy * k, d[2] + fz * k).alt, sl = Math.hypot(a1 - alt, a2 - alt) / 1.6;
         if (sl > N.slope * 1.25) continue; if (geo && pick > dens * (geo[0] + (geo[1] - geo[0]) * Math.max(rock, steepRock(sl))) / geo[1]) continue;
-        const r = R + alt - Math.min(0.5, sl * s.size * 0.03), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; const q = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 3] = grow === 1 ? q : grow > 2 ? (1.45 + 0.4 * g) * grow / 9 : Math.min(1.9, q * grow); buf[b + 4] = unit(hash2(h, 11)) * 6.2832; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
+        const r = R + alt - Math.min(0.5, sl * s.size * 0.03), b = m * 8, g = unit(hash2(h, 9)); buf[b] = d[0] * r - C[0]; buf[b + 1] = d[1] * r - C[1]; buf[b + 2] = d[2] * r - C[2]; const q = 0.62 + 0.75 * g * (0.4 + 0.6 * g) + (g > 0.965 ? 0.45 : 0); buf[b + 3] = set ? grow * (0.86 + 0.28 * g) : grow === 1 ? q : grow > 2 ? (1.45 + 0.4 * g) * grow / 9 : Math.min(1.9, q * grow); buf[b + 4] = unit(hash2(h, 11)) * 6.2832; buf[b + 5] = unit(hash2(h, 13)); buf[b + 6] = unit(hash2(h, 15)); buf[b + 7] = i; m++;
       }
       out.push(buf.slice(0, m * 8));
     });
@@ -146,7 +148,7 @@ export class Builder {
   // heights about a point, on its tangent plane: res x res, `span` meters wide. R, G: ground, crowns. near: also cover + wetness; far: B the highest thing about, and top, the highest of all
   map(org, E, Nn, span, res, near) {
     const T = this.T, R = T.R, out = new Float32Array(res * res * 4), sea = T.sea; let o;
-    const trees = this.eco.flora.filter((s) => (s.role === 'tree') && s.veil < 0), cut = near ? 0 : span / res, white = this.world.land.edges && this.world.land.cap !== undefined;      // no grass under the white of the poles, but where a wood ends
+    const trees = this.eco.flora.filter((s) => (s.role === 'tree') && s.veil < 0 && !s.niche.sow), cut = near ? 0 : span / res, white = this.world.land.edges && this.world.land.cap !== undefined;      // no grass under the white of the poles, but where a wood ends
     const M = 10, belts = near && white ? new Float32Array((M + 1) ** 2) : null; if (belts) for (let j = 0; j <= M; j++) for (let i = 0; i <= M; i++) {      // the belt before and under the rim of a wood, asked at a few points only
       const a = (i / M - 0.5) * span, b = (j / M - 0.5) * span, x = org[0] + E[0] * a + Nn[0] * b, y = org[1] + E[1] * a + Nn[1] * b, z = org[2] + E[2] * a + Nn[2] * b, l = Math.hypot(x, y, z), w = T.cap(x / l, y / l, z / l) > 0.3 ? this.E.wood(x / l, y / l, z / l) : 0; belts[j * (M + 1) + i] = S(0.01, 0.12, w) * S(0.95, 0.6, w); }
     const belt = (a, b) => { const x = (a / span + 0.5) * M, y = (b / span + 0.5) * M, i = Math.min(M - 1, x | 0), j = Math.min(M - 1, y | 0), u = x - i, v = y - j, k = j * (M + 1) + i; return (belts[k] * (1 - u) + belts[k + 1] * u) * (1 - v) + (belts[k + M + 1] * (1 - u) + belts[k + M + 2] * u) * v; };

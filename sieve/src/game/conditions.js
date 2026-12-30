@@ -27,7 +27,11 @@ export class Conditions {
     const pour = o[1]; w.falls = a.falls; w.rain = pour; w.storm = o[2];
     w.fog = clamp(0.35 + a.fogness * 0.85 + (still - 0.5) * 1.1 + low * 0.28 * a.valley + pour * 0.25, 0.12, 1.9); w.wind = clamp(a.wind * (0.45 + 0.8 * other) + w.storm * 0.4 + pour * 0.12, 0.03, 1.2);
     const wetTo = a.falls === 'rain' ? smooth(0, 0.35, pour) : 0, snowTo = a.falls === 'snow' ? smooth(0, 0.5, pour) * 0.85 : 0; w.wet += (wetTo - w.wet) * (1 - Math.exp(-dt / (wetTo > w.wet ? 25 : 90))); w.snow += (snowTo - w.snow) * (1 - Math.exp(-dt / 60)); w.flash = 0;
+    // what comes back every day at the same hour (universe/idea.js, day), over whatever the weather is
+    const D = a.daily; if (D && m < 1) { const e = (D.at === 'noon' ? smooth(0.45, 0.8, mu) : D.at === 'night' ? smooth(-0.1, -0.3, mu) : (D.at === 'dawn') === !!rising ? smooth(0.32, 0.12, mu) * smooth(-0.22, -0.05, mu) : 0) * (1 - m); if (e > 0) switch (D.what) {
+      case 'mist': w.fog = Math.min(1.9, w.fog + 0.9 * e); break; case 'wind': w.wind = Math.max(w.wind, 0.95 * e); break; case 'cloud': w.cloud = lerp(w.cloud, 0.95, e); break; case 'clear': w.cloud = lerp(w.cloud, 0.06, e); w.fog = lerp(w.fog, 0.2, e); w.rain *= 1 - e; w.storm *= 1 - e; break;
+      case 'fall': w.rain = Math.max(w.rain, 0.8 * e); w.cloud = Math.max(w.cloud, 0.7 * e); } }
     if (this.askT > 0) { this.askT -= dt; this.askK = Math.min(1, (this.askK || 0) + dt / 5); } else this.askK = Math.max(0, (this.askK || 0) - dt / 14); const q = this.askK; if (q > 0) { if (this.asked === 'rain') { if (w.falls === 'none') w.falls = 'rain'; w.rain = Math.max(w.rain, 0.7 * q); w.cloud = Math.max(w.cloud, 0.8 * q); } else if (this.asked === 'clear') { w.fog = lerp(w.fog, 0.1, q); w.cloud = lerp(w.cloud, 0.08, q); w.rain *= 1 - q; } else { w.cloud = Math.max(w.cloud, 0.75 * q); w.storm = Math.max(w.storm, 0.6 * q); } for (let i = 0; i < 4; i++) { H.cloud[i] = lerp(H.cloud[i], w.cloud, q); H.rain[i] = lerp(H.rain[i], w.rain, q); } H.tall *= 1 - q; }
-    w.sky = w.storm > 0.35 ? 'storm' : pour > 0.25 ? (a.falls === 'none' ? 'cloud' : a.falls) : w.fog > 1.25 ? 'fog' : c.night > 0.8 && a.aurora > 0.45 && cloud < 0.4 ? 'aurora' : cloud > 0.62 ? 'cloud' : 'clear';
+    w.sky = w.storm > 0.35 ? 'storm' : (D ? w.rain : pour) > 0.25 ? (a.falls === 'none' ? 'cloud' : a.falls) : w.fog > 1.25 ? 'fog' : c.night > 0.8 && a.aurora > 0.45 && cloud < 0.4 ? 'aurora' : cloud > 0.62 ? 'cloud' : 'clear';
   }
 }

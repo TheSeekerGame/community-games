@@ -13,7 +13,9 @@ export function airOf(w) {
   const a = w.air, top = a.height, H = top / 7, R = w.radius, max = Math.max(...w.pal.sky, 1e-4);
   const k = 0.23 * a.density / H, beta = w.pal.sky.map((v) => k * Math.pow(Math.max(v, 0.02) / max, 1.35));
   const sig = a.density ? 3.0 / a.see : 0;
-  return { R, top, H, beta, mie: a.density * (0.035 + 0.12 * a.haze) / H, sigma: sig, hazeH: a.density ? Math.min(520, 1.1 / Math.max(sig, 1e-5)) : 1, fog: w.pal.fog, pal: w.pal, air: a, world: w, sky: skyOf(w) };
+  // a pale land in the sun burnt out to one white: there the eye closes a little, more under a deep sky, for nothing else in sight is as bright
+  const p = w.pal, pale = w.idea && w.land ? Math.max(luma(p.g0) * 0.4 + luma(p.g1) * 0.6, (w.land.snowline ?? 1e9) < 150 ? luma(p.snow) * 0.95 : 0) : 0, glare = pale > 0.22 ? Math.pow(0.22 / pale, lerp(1, 0.75, a.ink ?? 1)) : 1;
+  return { R, top, H, beta, glare, mie: a.density * (0.035 + 0.12 * a.haze) / H, sigma: sig, hazeH: a.density ? Math.min(520, 1.1 / Math.max(sig, 1e-5)) : 1, fog: w.pal.fog, pal: w.pal, air: a, world: w, sky: skyOf(w) };
 }
 
 function scatter(air, alt, up, d, sun, sunI) {
@@ -50,18 +52,20 @@ export function light(air, o) {
   const t1 = Math.abs(o.up[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], ex = [o.up[1] * t1[2] - o.up[2] * t1[1], o.up[2] * t1[0] - o.up[0] * t1[2], o.up[0] * t1[1] - o.up[1] * t1[0]], el = Math.hypot(...ex), E = ex.map((v) => v / el), F = [o.up[1] * E[2] - o.up[2] * E[1], o.up[2] * E[0] - o.up[0] * E[2], o.up[0] * E[1] - o.up[1] * E[0]];
   const z = scatter(air, a, o.up, o.up, o.sun, sunI); let h = [0, 0, 0];
   for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) h = add(h, scatter(air, a, o.up, [0, 1, 2].map((i) => (E[i] * x + F[i] * y) * 0.95 + o.up[i] * 0.31), o.sun, sunI), 0.25);
-  const night = 1 - day, moon = [0.021, 0.027, 0.041].map((v, i) => v * (0.55 + 0.45 * air.pal.sky[i] / Math.max(...air.pal.sky)) * (o.nightLight ?? 1));
+  const nc = air.pal.night, nl = nc ? 0.0275 / luma(nc) : 0, night = 1 - day, moon = (nc ? nc.map((v) => lerp(0.0275, v * nl, 0.85)) : [0.021, 0.027, 0.041]).map((v, i) => v * (0.55 + 0.45 * air.pal.sky[i] / Math.max(...air.pal.sky)) * (o.nightLight ?? 1));
   const grey = luma(h) * 0.9, over = 0.75 * cl; let sky = add(z.map((v, i) => lerp(v, h[i], 0.5) * 2.0), moon), hor = add(h.map((v) => v * 1.55), moon, 0.8);
   sky = sky.map((v, i) => lerp(v, grey * 1.25 + moon[i], over * 0.6)); hor = hor.map((v, i) => lerp(v, grey * 1.35 + moon[i] * 0.8, over * 0.4));
   // the night is dark, and it falls soon after the sun is down: the eye gets used to it (exposure), so without this it would look like a grey day, in fog most of all
   const dim = lerp(1, 0.36, smooth(0.0, -0.16, mu)); sky = sky.map((v) => v * dim); hor = hor.map((v) => v * dim);
+  // air.ink: how bright the air of a world is by day, 1 as everywhere. Below that the sky is deep and what the sun reaches stands out against it
+  const way = air.air.way, pours = way ? smooth(0.1, 0.7, W.rain ?? 0) : 0, ink = lerp(1, (air.air.ink ?? 1) * (way ? lerp(1, way.light, pours) : 1), day), half = (1 + ink) / 2; if (ink !== 1) { sky = sky.map((v) => v * half); hor = hor.map((v) => v * half); }
   const g = air.pal.g0, gnd = g.map((v, i) => v * (luma(sky) * 0.5 + sunCol[i] * Math.max(0, mu) * 0.55 + moon[i] * 0.3));
   set(U.uSunCol, sunCol); set(U.uSkyCol, sky); set(U.uHorCol, hor); set(U.uGndCol, gnd);
-  set(A.uSunI, sunI.map((v) => v * dim)); set(A.uBetaR, beta); A.uBetaM.value = mie; A.uHr.value = H; A.uAirTop.value = top; U.uR.value = R;
+  set(A.uSunI, sunI.map((v) => v * dim * ink)); set(A.uBetaR, beta); A.uBetaM.value = mie; A.uHr.value = H; A.uAirTop.value = top; U.uR.value = R;
   set(A.uSunDisc, sunI.map((v) => v * 3.2 * (1 - 0.7 * smooth(0.5, 1, cl))));
   // fog takes the colour of the world, lit by the same sky
-  const fk = W.fog ?? 1, L = luma(hor) * 0.62 + luma(sky) * 0.38, fc = air.fog, fm = luma(fc) || 1; const tint = fc.map((v) => lerp(1, v / fm, 0.75));
-  const fogAmb = tint.map((t, i) => t * lerp(L, hor[i], 0.35) * 1.02 * lerp(1, 0.75, smooth(0.0, -0.16, mu))); set(A.uFogAmb, fogAmb); set(A.uFogSun, sunCol.map((v, i) => v * 0.16 * tint[i]));
+  const fk = W.fog ?? 1, L = luma(hor) * 0.62 + luma(sky) * 0.38, fc = pours * (way?.own || 0) > 0.01 ? mix(air.fog, air.pal.accent, pours * way.own * 0.6) : air.fog, fm = luma(fc) || 1; const tint = fc.map((v) => lerp(1, v / fm, 0.75));
+  const fogAmb = tint.map((t, i) => t * lerp(L, hor[i], 0.35) * 1.02 * lerp(1, 0.75, smooth(0.0, -0.16, mu)) * ink / half); set(A.uFogAmb, fogAmb); set(A.uFogSun, sunCol.map((v, i) => v * 0.16 * tint[i] * ink));
   A.uSigma.value = air.sigma * lerp(0.55, 1.9, clamp(fk - 0.4, 0, 1)) * (W.haze ?? 1); A.uHazeH.value = air.hazeH; const aa = air.air;
   A.uMist.value.set(clamp(0.0006 + 0.0046 * aa.valley * fk * fk, 0, 0.05) * (W.mist ?? 1), aa.fogTop * lerp(0.6, 1.3, fk), 0.85, 0); A.uFogBase.value = o.ground ?? 0;
   U.uCloud.value.set(aa.cloudHeight, clamp(cl, 0, 1), W.storm ?? 0, air.sky.cloud); const cs = be.map((b) => Math.exp(-Math.min(60, b * Math.exp(-aa.cloudHeight / H) * H * chap((R + aa.cloudHeight) / H, mu + 0.03))));
@@ -83,6 +87,6 @@ export function light(air, o) {
   // by day a breath of white, and for a while after the sun is down the brightest thing there is. Then night, as dark as ever
   const late = K.high ? smooth(-0.2, -0.09, mu) * smooth(0.1, -0.05, mu) : 0; A.uHigh.value.set(aa.cloudHeight * 2.6, K.high ? K.highPow * smooth(aa.cloudHeight, aa.cloudHeight * 0.6, o.alt) * lerp(0.16 * smooth(0.1, 0.35, mu), 1, late) : 0, K.high, 0); if (K.high) { const hc = tone(K.highC, 0.85 * late); set(A.uHighC, hc.map((v) => v * lerp(luma(hor) * 0.9, 0.14, late))); }
   A.uStarPow.value = 1; A.uAurora.value = (o.aurora ?? 0) * smooth(0, -0.14, mu); A.uAurKind.value = air.sky.aurora; set(A.uAur1, air.pal.accent.map((v) => v * 0.9)); set(A.uAur2, air.pal.accent2.map((v) => v * 0.8));
-  const w = air.world; const sheet = w.land.sheet; A.uSea.value.set(w.land.sea === null && sheet === undefined ? 0 : 1, w.land.sea ?? sheet ?? 0, w.kind === 'silent' || sheet !== undefined ? 0.05 : lerp(0.25, 1, aa.wind), clamp(1 - air.air.haze * 0.6, 0.2, 1)); set(A.uWater, air.pal.water); A.uMirror.value = w.kind === 'silent' ? 0.72 : sheet !== undefined ? 0.6 : 0;      // a sheet: a hand of water that stands on a level pan. One walks through it, so nothing else counts it as a sea
-  return { exposure: lerp(2.7, 0.98, smooth(-0.14, 0.16, mu)), day, night };
+  const w = air.world; const sheet = w.land.sheet, glassy = !!w.idea && aa.wind < 0.035 && w.land.sea !== null; A.uSea.value.set(w.land.sea === null && sheet === undefined ? 0 : 1, w.land.sea ?? sheet ?? 0, w.kind === 'silent' || sheet !== undefined || glassy ? 0.05 : lerp(0.25, 1, aa.wind), clamp(1 - air.air.haze * 0.6, 0.2, 1)); set(A.uWater, air.pal.water); A.uMirror.value = w.kind === 'silent' ? 0.72 : sheet !== undefined ? 0.6 : glassy ? 0.5 : 0;      // a sheet: a hand of water that stands on a level pan. One walks through it, so nothing else counts it as a sea
+  return { exposure: lerp(2.7, 0.98, smooth(-0.14, 0.16, mu)) * lerp(1, air.glare, smooth(0, 0.3, mu) * (1 - 0.6 * smooth(0.5, 1, cl))), day, night };
 }

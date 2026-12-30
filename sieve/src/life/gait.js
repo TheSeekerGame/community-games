@@ -63,7 +63,7 @@ export class Pose {
       }
       D[d + 15] = 1;
     }
-    this.tex.needsUpdate = true;
+    this.rig.after?.(this); this.tex.needsUpdate = true;      // after: parts that were changed or doubled (beasts/graft.js)
   }
   // a point fixed to bone i in the bind pose (x, y, z), where it is now
   point(i, p, out) { const D = this.data, d = i * 16; for (let r = 0; r < 3; r++) out[r] = D[d + r] * p[0] + D[d + 4 + r] * p[1] + D[d + 8 + r] * p[2] + D[d + 12 + r]; return out; }

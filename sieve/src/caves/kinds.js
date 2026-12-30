@@ -4,9 +4,12 @@
 //   carve[kind](c) -> plan of its rooms       c: the tools plan.js gives (see draw there): r, rooms, ways, grow(), run(), seat(), first, depth
 // Sorts:  warren  small rooms, narrow ways     gallery  one large hall after another     vault  one enormous space, entered high up, a ledge leads down round its wall
 //         rift    a deep narrow gorge          tube     one long round tunnel            well   a shaft with a way winding down it      comb  very many small round rooms, joined everywhere
+// On worlds with an idea of their own (deep.js) also:  grid  halls at right angles     hub  one hall and ways out of it all round     stair  a way that winds down through the rock     string  rooms like beads, one behind another     meander  long halls side by side, there and back
 // Small:  warren, den (one round hall), slit (a short gorge), burrow (a short tunnel)
 import { Rng, hash2, unit } from '../core/hash.js';
 import { lerp } from '../core/math.js';
+import { deepOf } from './deep.js';
+import { beatOf } from '../universe/idea.js';
 
 export const LARGE = ['warren', 'gallery', 'vault', 'rift', 'tube', 'well', 'comb'], SMALL = ['warren', 'den', 'slit', 'burrow'];
 export const ROCKS = ['worn', 'shelf', 'smooth', 'cells', 'columns', 'folds'];      // how the stone of a world breaks: build.js
@@ -17,7 +20,7 @@ export function styleOf(world) {
   const own = deal(LARGE.filter((k) => k !== 'vault'), 3), two = deal(SMALL, 2); s = { large: LARGE.map((k) => [k, k === 'vault' ? 3 : own[0] === k ? 5 : own[1] === k ? 3 : own[2] === k ? 1.6 : 0.3]), small: SMALL.map((k) => [k, two[0] === k ? 4 : two[1] === k ? 2 : 0.5]), rock: r.pick(ROCKS), moods: deal(MOODS, 3), lush: r.range(0.55, 1.3), own, water: 0.55 };
   // and it goes with what the world is like above: crystal under the cold ones, chimneys under the hot, dripping stone and more lakes under the wet
   { const h = world.heat ?? 0, w = world.wet ?? 0.4, m = h < -0.25 ? 'glass' : h > 0.4 ? 'pipes' : w > 0.6 ? 'drops' : null; if (m) s.moods = [m, ...s.moods.filter((x) => x !== m)].slice(0, 3); s.water = Math.min(0.95, 0.2 + w); if (world.kind === 'moon') { s.water = 0.12; s.lush *= 0.7; } }      // an enormous one is to be found on every world
-  memo.set(world, s); return s;
+  { const D = deepOf(world); if (D) { s.large = D.ways.large; s.small = D.ways.small; s.deep = D; } } memo.set(world, s); return s;
 }
 export function kindOf(world, seed, small) { const L = styleOf(world)[small ? 'small' : 'large']; let n = 0; for (const x of L) n += x[1]; n *= unit(hash2(seed, 0x91d)); for (const x of L) if ((n -= x[1]) <= 0) return x[0]; return L[0][0]; }
 
@@ -61,6 +64,30 @@ export const carve = {
       for (let i = 0, k = r.int(3, 5); i < k; i++) c.grow(q, r.next() * 6.2832, 0.8, [7, 14], r.range(4.5, 8), r.range(4.5, 7.5), i ? 'pocket' : 'room', { tries: 10 }); let end = q; for (const o of rooms) if (o.up === q && (end === q || o.y < end.y)) end = o; if (end !== q) end = c.grow(end, end.a, 1.6, [7, 13], r.range(5, 7), r.range(4.5, 6), 'nest') || end;
       for (let i = 0, k = r.int(0, 3); i < k; i++) { const b = r.next() * 6.2832, e = b + r.range(1.2, 2.4), y = F + h * r.range(0.36, 0.6); c.beams.push({ a: { x: x + Math.sin(b) * R * 1.1, y, z: z + Math.cos(b) * R * 1.1 }, b: { x: x + Math.sin(e) * R * 1.1, y: y + r.range(-5, 5), z: z + Math.cos(e) * R * 1.1 }, r: r.range(1.4, 2.8) }); }
       return { end, full: true };
+    } return { end: first, full: false };
+  },
+  // ---- what follows is there only on worlds with an idea of their own. c.axis: the way its pattern runs, c.beat its rhythm: how large the k-th hall is
+  grid(c) {
+    const { r, grow } = c, Q = Math.PI / 2, sq = (a) => c.axis + Math.round((a - c.axis) / Q) * Q, o = { w: [2.3, 3.4], hk: 1.6, tries: 7, bow: 0 }, size = (k, last) => (last ? r.range(14, 18) : 5.5 + 8 * beatOf(c.beat, k)); let at = c.first, a = sq(at.a), k = 0; const main = [at], n = r.int(5, 8); for (let t = 0; t < 40 && main.length <= n; t++) { const last = main.length === n, s = size(k, last), q = grow(at, a + [0, 1, -1, 1, -1][r.weighted([3, 2, 2, 0, 0])] * Q, 0.03, [4, 11], s, s * 0.78 + 1, last ? 'hall' : 'room', o); if (!q) { if (t % 5 === 4) at = r.pick(main); continue; } q.a = sq(q.a); main.push(q); at = q; a = q.a; k++; }
+    for (let i = 0; i < 5; i++) { const q = main[1 + i % (main.length - 1 || 1)]; if (q) grow(q, q.a + r.sign() * Q, 0.03, [4, 10], r.range(3.8, 6), r.range(3.8, 5.6), 'pocket', o); } if (!c.rooms.some((q) => q.k === 'hall')) { let b = main[main.length - 1]; for (const q of main) if (q.r > b.r) b = q; b.k = 'hall'; } const end = nest(c, at); c.loops(2, 0.7); return { end, full: main.length >= 5 };
+  },
+  hub(c) {
+    const { r, grow } = c, R = r.range(15, 20), q = grow(c.first, c.first.a, 0.9, [7, 14], R, R * 0.8, 'hall') || grow(c.first, c.first.a, 2.6, [6, 14], 12, 10, 'hall'); if (!q) return { end: c.first, full: false }; const n = r.int(5, 8), o = { w: [2.2, 3], hk: 1.7, tries: 6, bow: 0 }; let end = q, far = 0; for (let i = 1; i < n; i++) { const a = q.a + Math.PI + i / n * 6.2832, s = 4 + 5 * beatOf(c.beat, i), p = grow(q, a, 0.12, [9, 17], s, s * 0.85 + 0.8, 'room', o); if (!p) continue; const e = r.chance(0.6) ? grow(p, a, 0.3, [6, 13], r.range(4.5, 8), r.range(4.5, 7), 'pocket', o) || p : p, d = Math.hypot(e.x - q.x, e.z - q.z); if (d > far) { far = d; end = e; } } end.k = end === q ? 'hall' : 'nest'; return { end, full: c.rooms.length >= 6 };
+  },
+  string(c) {
+    const { r, grow } = c, n = r.int(6, 9), bend = r.range(-0.35, 0.35), o = { w: [2.1, 3], hk: 1.7, bow: 0.4 }, main = [c.first]; let at = c.first, big = null; for (let i = 0; i < n; i++) { const s = 4.4 + 11 * beatOf(c.beat, i), q = grow(at, at.a + bend, 0.5, [1.8, 4.5], s, s * 0.85, 'room', o) || grow(at, at.a - bend * 2, 1.8, [1.8, 6], s * 0.7, s * 0.6 + 1, 'room', o); if (!q) continue; main.push(q); at = q; if (!big || q.r > big.r) big = q; } if (big) big.k = 'hall'; const end = nest(c, at); pockets(c, main, 2); return { end, full: main.length >= 6 };
+  },
+  // long halls side by side, there and back, and every wall between them runs as the pattern of the world does
+  meander(c) {
+    const { r, run } = c, Q = Math.PI / 2, side = r.sign(), base = c.axis + Q + (Math.cos(c.first.a - c.axis - Q) < 0 ? Math.PI : 0), w = r.range(3.4, 4.8), h = r.range(8, 13), main = [c.first]; let at = c.first, n = 0; for (let i = 0; i < 9; i++) { const long = i % 2 === 0, a = long ? base + (i % 4 === 2 ? Math.PI : 0) : base + side * Q, q = run(at, a, long ? r.range(28, 44) : w * 2 + r.range(5, 9), w, h * (0.7 + 0.5 * beatOf(c.beat, i >> 1)), w + 0.6, 4.5); if (!q) { if (++n > 2) break; continue; } main.push(q); at = q; }
+    const end = c.grow(at, at.a, 2, [6, 12], r.range(12, 16), r.range(9, 13), 'hall') || at; pockets(c, main, 3); return { end, full: main.length >= 5 };
+  },
+  // it winds down through the rock, two or three times round, and at the foot of it is a hall
+  stair(c) {
+    const { r, first, way, rooms, over } = c; for (let n = 0; n < 24; n++) {
+      const rl = r.range(8, 13) * (1 - n * 0.012), a = (first.a || 0) + (r.next() - 0.5) * (1.4 + n * 0.12), L = first.r + r.range(6, 12), d = L + rl, x = first.x + Math.sin(a) * d, z = first.z + Math.cos(a) * d; if (Math.hypot(x, z) > 116 || z - rl < 12) continue; const ye = first.y - (L - first.r) * 0.2, grade = r.range(0.24, 0.31), each = grade * rl * 6.2832; if (each < 10) continue; const down = Math.min(c.depth + ye - 1, each * r.range(1.6, 3)); if (down < 15) continue; const h = Math.min(6.4, each - 6), m = Math.ceil(down / grade / 5), da = down / grade / m / rl, t0 = Math.atan2(first.x - x, first.z - z), s = r.sign(), at = (i) => ({ x: x + Math.sin(t0 + s * da * i) * rl, y: ye - down * i / m, z: z + Math.cos(t0 + s * da * i) * rl, a: t0 + s * da * i + s * Math.PI / 2, r: 2.8 }); let ok = true; for (let i = 0; i <= m && ok; i += 2) { const q = at(i); ok = over(q.x, q.y, q.z, 3, h + 1); } if (!ok) continue;
+      const E = at(0); way(first, E, 2.5, h, { t0: first.r * 0.85 / L, t1: 1 }); const steps = [E]; let p = E; for (let i = 1; i <= m; i++) { const q = at(i); way(p, q, 2.7, h, { ledge: true }); steps.push(q); p = q; } for (let i = 4; i < m - 1; i += r.int(4, 6)) c.grow(steps[i], steps[i].a - s * Math.PI / 2, 0.6, [5, 11], r.range(4, 7), r.range(4, 6.5), 'pocket', { tries: 6 });
+      const q = c.grow(p, p.a, 2.2, [5, 11], r.range(14, 19), r.range(12, 16), 'hall', { w: [2.6, 3.2], hk: 1.6, tries: 20 }); if (!q) { rooms.push({ ...p, r: 5, h: 5, k: 'hall', up: first, lobes: [] }); return { end: rooms[rooms.length - 1], full: false }; } let end = q; for (let i = 0; i < 3; i++) { const o = c.grow(q, r.next() * 6.2832, 1.2, [6, 12], r.range(5, 8), r.range(5, 7), 'room', { tries: 8 }); if (o) end = o; } return { end: end === q ? q : nest(c, end), full: true };
     } return { end: first, full: false };
   },
   // a shaft, and a way winding down along its wall. Rooms open off it at every height

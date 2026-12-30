@@ -19,7 +19,7 @@ const near2 = (a, b, p) => { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - 
 export class Arms {
   constructor(F) { this.F = F; this.L = Array.from({ length: MAX }, () => ({ on: false, S: null, by: null, side: 'you', pos: [0, 0, 0], was: [0, 0, 0], vel: [0, 0, 0], end: [0, 0, 0], q: new THREE.Quaternion(), hitId: new Array(24).fill(0), hitT: new Float32Array(24), hits: 0, at: [0, 0, 0], base: [0, 0, 0] })); this.next = 0; this.late = []; this.pools = []; this.n = 0; this.t = 0; }
   // may this one hurt that one?
-  can(side, by, o) { return !o.dead && o !== by && (side === 'you' ? o.side === 'wild' : o.side === 'you'); }
+  can(side, by, o) { return !o.dead && !o.hid && o !== by && (side === 'you' ? o.side === 'wild' : o.side === 'you' || (!!by?.rival && by.rival === o)); }
   each(side, f) { for (const o of this.F.actors) if (!o.dead && (side === 'you' ? o.side === 'wild' : o.side === 'you')) f(o); }
   touch(o, a, b, r) { const R = o.reach + r; if (near2(a, b, o.mid) > R * R) return null; let best = null, m = 1e9; for (const s of o.sph) { const q = near2(a, b, s.p), k = s.r + r; if (q < k * k && q / (k * k) - (s.weak ? 0.5 : 0) < m) { m = q / (k * k) - (s.weak ? 0.5 : 0); best = s; } } return best; }
   nearest(side, p, r, not = null, notId = null) { let best = null, m = r; for (const o of this.F.actors) { if (o === not || !this.can(side, null, o) || (notId && notId.includes(o.id))) continue; const d = Math.max(0, far(o.mid, p) - o.reach * 0.6); if (d < m) { m = d; best = o; } } return best; }

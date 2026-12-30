@@ -5,6 +5,7 @@
 //     patch, w[8] (which landforms are here), vein 0..1 (light in dark ground), flat
 // cut: skip shapes shorter than this many meters (for far, coarse meshes)
 import { Noise } from '../core/noise.js';
+import { BEATS } from '../universe/idea.js';
 import { STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 
 const S = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
@@ -19,12 +20,18 @@ export const SHOWS = [0, 0.92, 0.78, 0.72, 0.75, 0.75, 0.62, 0.85, 0.5];
 
 export const steepRock = (sl) => 0.6 * S(0.3, 0.65, sl);
 
+// the cross sections of a pattern (_lay): how high its middle is, for a mesh too coarse to show it. And six directions as even as can be, whose waves together never repeat
+const MEAN = { swell: 0.5, crest: 0.38, blade: 0.14, cut: 0.72, bank: 0.42, lean: 0.5, rib: 0.42, stair: 0.45 }, G5 = 0.5257311, G6 = 0.8506508, SIX = [[0, G5, G6], [0, -G5, G6], [G5, G6, 0], [-G5, G6, 0], [G6, 0, G5], [G6, 0, -G5]];
+
+const R_ = (R, c) => R * Math.asin(c < -1 ? -1 : c > 1 ? 1 : c);      // metres along the ground from the belt about an axis
+
 export class Terrain {
   constructor(world) {
     this.world = world; this.R = world.radius; this.land = world.land; this.sea = world.land.sea; this.N = new Noise(world.land.seed); this.M = new Noise(world.land.seed ^ 0x5bd1e9);
     this.c = new Float64Array(6); this.o = { alt: 0, moist: 0, high: 0, veg: 0, patch: 0, vein: 0, w: new Float64Array(8), mount: 0 };
     const g = world.land.grain; this.gx = Math.cos(g); this.gy = Math.sin(g * 1.7) * 0.6; this.gz = Math.sin(g); const l = Math.hypot(this.gx, this.gy, this.gz); this.gx /= l; this.gy /= l; this.gz /= l;
-    this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null; this._places();
+    this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null;
+    this.pat = this.on = 0; const P = this.land.lay; if (P) { const D = P.dir, t = Math.abs(D[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e = [D[1] * t[2] - D[2] * t[1], D[2] * t[0] - D[0] * t[2], D[0] * t[1] - D[1] * t[0]], q = Math.hypot(...e), E = e.map((v) => v / q); this.lay = { E, F: [D[1] * E[2] - D[2] * E[1], D[2] * E[0] - D[0] * E[2], D[0] * E[1] - D[1] * E[0]], beat: BEATS[P.beat], sum: BEATS[P.beat].reduce((a, b) => a + b, 0) }; } this._places();
   }
   // The few great places of a world (universe/world.js greatOf): of those named there, the first that lie dry and outside the ranges. Asked for once
   _places() {
@@ -95,6 +102,78 @@ export class Terrain {
       default: { const u = (x * this.gx + y * this.gy + z * this.gz + N.n(x / 1900, y / 1900 + 5, z / 1900) * 700) / P.len, t = u - Math.floor(u), e = 0.45 + 0.55 * S(-0.3, 0.4, M.n(x / 2100, y / 2100 - 4, z / 2100)); return h + big * g * e * (t < 0.95 ? t / 0.95 : 1 - S(0.95, 1, t)); }      // scarp: land in leaning steps
     }
   }
+  // The pattern of a world's idea (universe/idea.js, land.lay): a field that says how it runs over the globe, a cross section, and a rhythm. What lay there before
+  // sinks to a quarter or less, but for the ranges. this.pat: 0 in the hollows .. 1 on top, this.on: how much of it there is here; skin() colours by them
+  _lay(h, dx, dy, dz, x, y, z, cut) {
+    const P = this.land.lay, N = this.N, M = this.M, B = this.lay.beat, n = B.length, g = this.on = S(0.34, 0.5, 0.5 + 0.55 * (this.slow ? this.slow[2] : this._where(x, y, z)) + P.much); this.pat = 0.5; if (g <= 0) return h;
+    const mount = this.o.mount, low = P.base + (h - P.base) * (1 - g * P.calm * (1 - 0.9 * mount)), len = P.len; let v = 0;
+    if (P.field === 'levels') {      // steps of an uneven rhythm, their edges wandering
+      const T = P.deep * this.lay.sum, q = (h - P.base) * 1.5 + N.n(x / 900 + 3, y / 900, z / 900) * P.deep * 0.8 + (cut < 90 ? N.n(x / 170, y / 170, z / 170 + 8) * 5 : 0), k = Math.floor(q / T); let r = q - k * T, i = 0, b = 0; while (i < n - 1 && r > B[i] * P.deep) { r -= B[i] * P.deep; b += B[i] * P.deep; i++; }
+      const st = B[i] * P.deep, f = r / st; this.pat = (i % 2 ? 0.25 : 0.75) + 0.2 * (f - 0.5); this.flat = 0.4 * g; return h + (P.base + (k * T + b + (S(0.86, 1, f) * 0.93 + f * 0.07) * st) / 1.5 - h) * g * (1 - 0.8 * mount);
+    }
+    const w = P.wob ? N.n(x / P.wlen + 7, y / P.wlen, z / P.wlen) * P.wob : 0;
+    if (P.tiles) v = this._tile(P, B, n, dx, dy, dz, x, y, z, w, cut);
+    else {
+      let u = 0, f = 1, u2 = 0, mix = 0; const D = P.dir;
+      switch (P.field) {
+        case 'lines': u = (R_(this.R, dx * D[0] + dy * D[1] + dz * D[2]) + w) / len; break;
+        case 'fan': case 'spiral': {      // from pole to pole, straight or turning; each line parts in two where there is room
+          const a = dx * D[0] + dy * D[1] + dz * D[2], { E, F } = this.lay, p = dx * E[0] + dy * E[1] + dz * E[2], q = dx * F[0] + dy * F[1] + dz * F[2], s = Math.sqrt(Math.max(1e-9, p * p + q * q)), K = 6.283185307 * this.R * s, L = Math.max(0, Math.log2(K / (P.arms * len * Math.sqrt(1 + P.twist * P.twist)))), l = Math.floor(L), A = Math.atan2(q, p) / 6.283185307 + 0.5 + w / K + (P.twist ? P.twist * Math.log((1 + a) / s) / 6.283185307 : 0);
+          u = A * P.arms * 2 ** l; mix = S(0.72, 1, L - l); if (mix > 0) u2 = u * 2; f = S(0.3, 0.9, K / (P.arms * len)); break; }
+        case 'ponds': { const c = this.c; N.cell(x / P.size, y / P.size, z / P.size, c); u = (c[0] * P.size + w) / len; f = S(0, 0.14, c[1] - c[0]); break; }
+        case 'iso': u = (M.n(x / P.size + 3, y / P.size, z / P.size) * P.size * 0.9 + w * 0.4) / len; break;
+        case 'maze': { const k = 3.0 / len, X = (x + w) * k, Y = (y - w * 0.6) * k, Z = (z + w * 0.8) * k; u = 0.5 + 0.3333 * (Math.sin(X) * Math.cos(Y) + Math.sin(Y) * Math.cos(Z) + Math.sin(Z) * Math.cos(X)); u = u < 0 ? 0 : u > 0.9999 ? 0.9999 : u; break; }
+        default: { const k = 6.283185307 / len; for (let i = 0; i < 6; i++) { const s = SIX[i]; u += Math.cos((x * s[0] + y * s[1] + z * s[2]) * k); } u = 0.5 + u * 0.13; u = u < 0 ? 0 : u > 0.9999 ? 0.9999 : u; }
+      }
+      const free = P.gap > 0.5 && P.edge !== 'cut' && P.edge !== 'bank' ? 1 : M.n(x / (len * 2.3), y / (len * 2.3) + 4, z / (len * 2.3));
+      v = this._edge(P.edge, u, len, cut, P, B, n, free); if (mix > 0) v += (this._edge(P.edge, u2, len, cut, P, B, n, free) - v) * mix; v *= f;
+      if (P.over) { const O = P.over, q = this._edge(P.edge, R_(this.R, dx * O.dir[0] + dy * O.dir[1] + dz * O.dir[2]) / O.len, O.len, cut, P, B, n, free); v = P.edge === 'cut' ? Math.min(v, q) : P.edge === 'blade' || P.edge === 'crest' ? Math.max(v, q) : v * q; }
+      if (P.echo && cut < len / P.echo.n) v += this._edge(P.echo.edge, u * P.echo.n, len / P.echo.n, cut, P, BEATS.even, 1, 1) * P.echo.deep / P.deep * (1 - 0.6 * v);
+    }
+    this.pat = v < 0 ? 0 : v > 1 ? 1 : v; return low + P.deep * g * v * (1 - 0.6 * mount);
+  }
+  _edge(e, u, len, cut, P, B, n, free) {
+    const k = Math.floor(u), t = u - k, i = k % n, a = B[i < 0 ? i + n : i], c = Math.abs(t - 0.5) * 2, far = S(len * 0.22, len * 0.45, cut); if (far >= 1) return MEAN[e] * (e === 'cut' ? 1 : a);
+    const s = Math.min(0.4, Math.max(P.soft, cut * 0.7) * 2 / len), w = Math.max(P.wide, Math.min(0.4, cut * 1.6 / len)), hold = P.gap > 0.5 ? 1 : S(P.gap - 0.3, P.gap - 0.16, free + 0.12); let v = 0;
+    switch (e) {
+      case 'swell': v = a * (0.5 + 0.5 * Math.cos(3.14159265 * c)); break;
+      case 'crest': v = a * Math.pow(1 - c, 1.6) * (0.35 + 0.65 * hold); break;
+      case 'blade': v = a * hold * S(w + s, w - s, c); break;
+      case 'cut': v = 1 - a * (1 - S(w - s, w + s + 0.42 * S(0.05, 0.5, free), c)); break;      // here and there a side leans back: the way in and out
+      case 'bank': v = a * S(w + s + 0.35 * S(0.05, 0.5, free), w - s, c); break;
+      case 'lean': v = a * (t < 0.93 ? t / 0.93 : 1 - S(0.93, 1, t)); break;
+      case 'rib': { const q = c / (0.45 + P.wide); v = q < 1 ? a * hold * Math.sqrt(1 - q * q) : 0; break; }
+      default: { const q = (1 - c) * 3.4, f = Math.floor(q); v = Math.min(1, (f + S(0.78, 1, q - f)) / 3) * a; }
+    }
+    return far > 0 ? v + (MEAN[e] * (e === 'cut' ? 1 : a) - v) * far : v;
+  }
+  // what one walks over (universe/idea.js smallOf). It comes and goes in patches, and none of it lies in the ranges
+  _small(h, x, y, z, cut, mount) {
+    const P = this.land.small, N = this.N, c = this.c, len = P.len, g = S(-0.25, 0.1, N.n(x / 620 + 9, y / 620, z / 620 - 4) + 0.1) * (1 - mount) * S(len * 0.4, len * 0.2, cut) * (this.land.sheet === undefined ? 1 : 1 - this.flat); if (g <= 0) return h;
+    switch (P.kind) {
+      case 'step': return h + (terrace(h, P.tall, 0.72) - h) * g;
+      case 'furrow': { const t = this.land.lay?.over?.dir, u = (t ? x * t[0] + y * t[1] + z * t[2] : x * this.gx + y * this.gy + z * this.gz) / len + N.n(x / 140, y / 140 + 2, z / 140) * 90 / len; return h + P.tall * g * (0.5 - 0.5 * Math.cos(6.283185307 * u)); }
+      case 'hummock': { N.cell(x / len, y / len, z / len, c); const q = c[0] / 0.5; return q < 1 ? h + P.tall * g * (0.4 + 0.6 * c[2]) * Math.sqrt(1 - q * q) * S(0, 0.12, c[1] - c[0]) : h; }
+      case 'pock': { N.cell(x / len, y / len, z / len, c); const q = c[0] / (0.25 + 0.2 * c[2]); return q < 1.5 ? h + P.tall * g * (q < 1 ? q * q * 1.25 - 1 : 0.25 * S(1.5, 1, q)) * S(0, 0.12, c[1] - c[0]) : h; }
+      default: { N.cell(x / len, y / len, z / len, c); const a = c[2] * 40; return h + P.tall * g * S(0.02, 0.09, c[1] - c[0]) * (c[2] + (c[3] * Math.cos(a) + c[4] * Math.sin(a)) * 0.9); }
+    }
+  }
+  _tile(P, B, n, dx, dy, dz, x, y, z, w, cut) {
+    const len = P.len, s = Math.min(0.4, Math.max(P.soft, cut * 0.7) * 2 / len); let id, rim, p, q, i = 0, j = 0;
+    if (P.field === 'cells') { const c = this.c; this.N.cell((x + w) / len, (y + w * 0.7) / len, (z - w) / len, c); id = Math.round(c[2] * 255); p = c[3]; q = c[4] + c[5]; rim = P.edge === 'post' || P.edge === 'pit' ? Math.min(1, Math.max(c[0] * 2, 1.12 - (c[1] - c[0]) * 1.6)) : Math.max(0, 1 - (c[1] - c[0]) * 1.5); }
+    else {      // squares, a whole number of them along each side of the cube the globe is made from
+      const X = Math.abs(dx), Y = Math.abs(dy), Z = Math.abs(dz), f = X >= Y && X >= Z ? (dx > 0 ? 0 : 1) : Y >= Z ? (dy > 0 ? 2 : 3) : dz > 0 ? 4 : 5, a = f < 2 ? X : f < 4 ? Y : Z, u = (Math.atan((f < 2 ? dy : dx) / a) * 1.27323954 + 1) * 0.5 * P.count, v = (Math.atan((f < 4 ? dz : dy) / a) * 1.27323954 + 1) * 0.5 * P.count, T = this.N.p; i = Math.floor(u); j = Math.floor(v); p = u - i - 0.5; q = v - j - 0.5; id = T[T[T[i & 255] + (j & 255)] + f]; rim = P.round ? Math.hypot(p, q) * 2 : Math.max(Math.abs(p), Math.abs(q)) * 2;
+    }
+    const a = B[(P.beat === 'grow' || P.beat === 'pairs' ? i + j + (P.field === 'cells' ? id : 0) : id) % n], far = S(len * 0.22, len * 0.45, cut), lane = 0.93 - P.wide; let v = 0, mean = 0.5 * a;
+    switch (P.edge) {
+      case 'plate': v = (0.15 + 0.85 * a) * S(lane + s, lane - s, rim); break;
+      case 'post': { const k = Math.max(P.wide * 1.5, Math.min(0.5, cut * 1.6 / len)); v = a > 0.3 ? a * S(k + s, k - s, rim) : 0; mean = 0.12; break; }
+      case 'pit': { const l = Math.hypot(p, q) || 1, t = id * 0.7, k = 0.42 + P.wide; v = 1 - a * S(k + s + 0.5 * S(0.5, 0.95, (p * Math.cos(t) + q * Math.sin(t)) / l), k - s, rim); mean = 0.7; break; }
+      case 'tilt': { const t = id * 0.7; v = S(lane + s, lane - s, rim) * Math.max(0.05, 0.3 + 0.35 * a + (p * Math.cos(t) + q * Math.sin(t)) * 0.8); break; }
+      default: v = (i + j) & 1 ? (0.6 + 0.4 * a) * S(0.97 + s, 0.97 - s, rim) : 0; mean = 0.4;
+    }
+    return far > 0 ? v + (mean - v) * far : v;
+  }
   // what makes one moon unlike another (universe/world.js scarOf)
   _lie(x, y, z, F, at) {      // the slow part of it: where it rules, and the long lines of cracks and ridges
     const P = this.land.scar, N = this.N, M = this.M, W = P.way; F[at] = M.n(x / 3900 + 51, y / 3900, z / 3900 - 17);
@@ -134,10 +213,11 @@ export class Terrain {
     // ranges: every world has some, somewhere
     const mk = S(0.12, 0.55, (Q ? Q[1] : M.fbm(x + 777, y, z, 8800, 2, cut)) + 0.12 * (this.forms[STILL] + this.forms[GLASS] + this.forms[SPARK])); o.mount = mk;
     if (mk > 0.01) h += mk * N.ridge(x, y, z, 3100, 6, cut) * 820 * L.relief;
-    this.flat = this.sand = 0; if (L.shape) h = this._shape(h, x, y, z, cut);
+    this.flat = this.sand = 0; if (L.shape) h = this._shape(h, x, y, z, cut); else if (L.lay) h = this._lay(h, dx, dy, dz, x, y, z, cut);
     if (this.great) h = this._great(h, dx, dy, dz, x, y, z, cut);
     if (L.craters > 0.1) h += this._craters(x, y, z, Math.max(cut, 300)) * L.craters * 0.7;
     if (cut < 160) h += (N.fbm(x, y, z, 170, 5, cut, 0.46) * 11 + (mk > 0.05 ? mk * N.fbm(x, y, z, 90, 3, cut) * 9 : 0)) * L.rough * (this.kind === 'dark' ? 0.5 : 1) * (1 - (L.sheet === undefined ? 0.96 : 0.983) * this.flat);
+    if (L.small && cut < L.small.len * 0.4) h = this._small(h, x, y, z, cut, mk);
     if (L.sheet !== undefined && h < L.sheet - 0.4) h = L.sheet - 0.4;
     if (L.sea !== null) { const d = h - L.sea, a = Math.abs(d); if (a < 16) h = L.sea + d * (0.3 + 0.7 * S(0, 16, a)); }      // beaches and shallows
     o.alt = h; const above = L.sea !== null ? h - L.sea : h + 60;
@@ -157,7 +237,7 @@ export class Terrain {
   // and what of the heights changes slowly, as this.slow: the largest shapes, the ranges, where the great shape lies and where each landform rules. Near the eye the mesh lies a centimetre off at most
   slows(dx, dy, dz, cut, F, at) {
     if (this.kind === 'moon') return this._lie(dx * this.R, dy * this.R, dz * this.R, F, at);
-    const R = this.R, L = this.land, M = this.M, x = dx * R, y = dy * R, z = dz * R; F[at] = this.N.fbm(x, y, z, L.continent, 4, cut); F[at + 1] = M.fbm(x + 777, y, z, 8800, 2, cut); F[at + 2] = L.shape ? this._where(x, y, z) : 0;
+    const R = this.R, L = this.land, M = this.M, x = dx * R, y = dy * R, z = dz * R; F[at] = this.N.fbm(x, y, z, L.continent, 4, cut); F[at + 1] = M.fbm(x + 777, y, z, 8800, 2, cut); F[at + 2] = L.shape || L.lay ? this._where(x, y, z) : 0;
     for (let i = 0; i < 8; i++) F[at + 3 + i] = this.forms[i] < 0.04 ? 0 : this._rules(i, x, y, z);
   }
   _where(x, y, z) { return this.M.n(x / 6200 + 51, y / 6200, z / 6200 - 17); }
@@ -170,6 +250,7 @@ export class Terrain {
     const K = this.land.skin, o = this.o, R = this.R; if (!K || !K.kind || K.kind === 8) return 0; if (this.land.scar?.kind === 'dust') return this.flat; const n = 0.5 + (this.wash ? this.wash[1] : this._other(dx * R, dy * R, dz * R)), low = 1 - S(0.02, 0.4, o.high);
     if (this.land.shape?.kind === 'pan') return Math.max(this.flat, 0);
     if (this.sand > 0) return Math.min(1, 0.35 + 0.65 * this.sand);
+    if (K.side && this.on > 0) { const v = 0.5 + ((this.pat - (K.side > 0 ? 0.62 : 0.3)) * K.side * 1.7 + (n - 0.5) * 1.1) * this.on + (n - 0.62) * 2 * (1 - this.on); return v < 0 ? 0 : v > 1 ? 1 : v; }      // the pattern of the land in two colours: on what stands up, or in what lies low
     return Math.max(0, Math.min(1, 0.5 + (n * 0.62 + (K.at < 0 ? low : K.at > 0 ? 1 - low * 0.9 : 0.5) * 0.38 - K.cut) * 3.6 - (K.kind === 1 || K.kind === 4 ? o.veg * 0.3 : 0)));
   }
   // the white of the poles: over one half inside. Its border wanders, and is drawn finer in ground.js

@@ -49,7 +49,7 @@ export class Flight {
   }
   // Fly itself to course: { pos, radius, hold, way: [{ pos, r }], land }. way: what to go round. Returns how fast.
   _steer(dt) {
-    const c = this.course, P = this.pos, d = this.dir.set(c.pos[0] - P[0], c.pos[1] - P[1], c.pos[2] - P[2]), l = d.length() || 1, left = l - c.radius - c.hold; d.divideScalar(l); if (c.way) this._round(d, l, c.way);
+    const c = this.course, P = this.pos, d = this.dir.set(c.pos[0] - P[0], c.pos[1] - P[1], c.pos[2] - P[2]), l = d.length() || 1, left = l - c.radius - c.hold; d.divideScalar(l); if (c.way) this._round(d, l, c.way); if (c.hung?.length) this._round(d, l, c.hung);
     const face = v2.copy(d); if (c.land && left < 1500) { v3.set(0, 0, 1).applyQuaternion(this.q); face.copy(d).addScaledVector(this.up, -d.dot(this.up)); if (face.lengthSq() < 0.02) face.copy(v3).addScaledVector(this.up, -v3.dot(this.up)); face.normalize().addScaledVector(this.up, -0.22 * smooth(100, 1500, left)).normalize(); }
     v3.copy(this.up); if (Math.abs(face.dot(v3)) > 0.985) v3.set(0, 1, 0).applyQuaternion(this.q); m1.lookAt(face, ZERO, v3); q1.setFromRotationMatrix(m1); const off = this.q.angleTo(q1); this.turn = Math.min(off * 2.4 + 0.02, 0.8 * this.jet, (this.turn || 0) + dt * 0.9 * this.jet); if (off > 1e-5) this.q.rotateTowards(q1, off * (1 - Math.exp(-dt * this.turn / off))); this.held = false; this.on = c.land && left < 1500 ? 1 : v3.set(0, 0, 1).applyQuaternion(this.q).dot(d); this.throttle = damp(this.throttle, left < 0 ? 0 : 0.8, 2, dt);
     if (left < (c.land ? 70 : Math.max(4, c.radius * 0.03))) { this.arrived = c; this.course = null; this.throttle = 0; return 0; } return (left * 1.1 + 12) * smooth(0.1, 0.8, this.on);

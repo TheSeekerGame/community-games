@@ -21,6 +21,7 @@ import { WET, SNOW, v3 } from '../ruins/parts.js';
 import { Terra } from '../planet/terrain.js';
 import { Rng, hash2 } from '../core/hash.js';
 import { skyOf } from './skies.js';
+import { beatOf } from '../universe/idea.js';
 import { mix } from '../core/color.js';
 import { clamp, damp, lerp, smooth, norm, cross, TAU } from '../core/math.js';
 
@@ -46,7 +47,7 @@ float sceneAt(vec3 p){ float z = dot(p, uFwd); if (z < 0.05) return -1.0; vec2 u
 #define NOWHERE { ${GONE} return; }
 `;
 const FALL_V = COMMON + /* glsl */`
-attribute vec4 iS; attribute vec2 iT; uniform vec3 uOff, uVel, uCam, uTint, uGlowC; uniform float uKind, uAmt, uFlut, uExpo; varying vec2 q; varying vec4 c; varying vec3 hard;      // hard: the shape (0 soft, 1 a streak, 2 a splinter, 3 a seed under its hoop, 4 a thread), its own number, how much of the width a line takes
+attribute vec4 iS; attribute vec2 iT; uniform vec3 uOff, uVel, uCam, uTint, uGlowC; uniform float uKind, uAmt, uFlut, uExpo, uBig; uniform vec4 uHue; varying vec2 q; varying vec4 c; varying vec3 hard;      // hard: the shape (0 soft, 1 a streak, 2 a splinter, 3 a seed under its hoop, 4 a thread), its own number, how much of the width a line takes
 void main(){
   q = position.xy; c = vec4(0.0); bool drop = uKind < 0.5 || uKind > 9.5; hard = vec3(drop ? 1.0 : 0.0, iS.w * 50.0, 0.1); if (iT.y > uAmt) NOWHERE
   float L = iT.x < 0.5 ? 16.0 : iT.x < 1.5 ? 32.0 : 64.0, k = (7.0 + floor(iS.w * 3.0)) / 8.0, h = fract(iS.w * 7.3), h2 = fract(iS.w * 31.7); vec3 p = wrap(iS.xyz, L, uOff * k);
@@ -69,6 +70,7 @@ void main(){
     else { float r = 0.007 + 0.012 * h * h2; w = max(r, px * 1.2); a = edge * near * exp(-over * 0.09) * smoothstep(0.0, 0.6, over) * (0.45 + 0.35 * sin(uTime * (0.3 + 0.5 * h) + h2 * 50.0)) * clamp(r * r / (w * w) * 3.0, 0.4, 1.0); col = mix(amb * 1.7 + uSunCol * (0.1 + 0.5 * pow(fw, 5.0)), uGlowC * 0.9, 0.25 + 0.6 * dark) + lamp * 0.5; }
   }
   else { w = max(0.002, px * 0.95); a = edge * 0.42 * exp(-over * (0.25 + 0.6 * h)) * min(1.0, 9.0 / d); col = uTint * (amb * 1.3 + uSunCol * (0.2 + 0.6 * pow(fw, 5.0)) + lamp); }
+  w *= uBig; e *= sqrt(uBig); col = mix(col, uHue.rgb * (dot(col, vec3(0.3, 0.5, 0.2)) + 0.02), uHue.w);
   if (a < 0.004) NOWHERE
   vec3 s = normalize(cross(length(e) > 1e-4 ? e : up, F) + 1e-5), t = cross(F, s); c = vec4(col, a); vec3 P = p + e * q.y + t * (w * q.y) + s * (w * q.x); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
 }`;
@@ -147,10 +149,11 @@ export class Weather {
     this.stage = stage; this.world = world; this.sky = skyOf(world); this.glim = -1; this.gNext = 4; this.gAt = [0, 0, 0]; this.gd = [0, 0, 0]; this.gp = [0.4, 1]; this.gPow = 0; this.r2 = new Rng(world.seed, 'glim'); this.r3 = new Rng(world.seed, 'shoot'); this.met = -1; this.mNext = this.sky.starEach * this.r3.range(0.2, 1); this.mRun = this.sky.starRun; this.mA = [0, 1, 0]; this.mT = [1, 0, 0]; A.uMetC.value.set(...mix(world.pal.accent, [1, 0.9, 0.8], 0.25)); this.terra = terra || new Terra(world); this.bus = bus; this.hole = 0; this.up = [0, 1, 0]; this.wd = [0, 0, 0]; this.amt = 0; this.falls = 'none'; this.vel = [0, 0, 0]; this.was = null; this.next = 6; this.bolt = -1; this.r = new Rng(hash2(world.seed, 0x57), 'sky'); this.off = [0, 0, 0]; this.wOff = [0, 0, 0]; this.root = new THREE.Group(); this.meshes = []; this.at = [0, 0, 0];
     const p = world.pal, S = this.S = { uTile: A.uTile, uPlanet: U.uPlanet, uUpv3: V3([0, 1, 0]), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uHorCol: U.uHorCol, uLocalOrg: U.uLocalOrg, uLocalE: U.uLocalE, uLocalN: U.uLocalN, uTan: A.uTan, uRes: A.uRes, tLocal: U.tLocal, tScene: A.tScene, uTime: U.uTime, uR: U.uR, uLocalInv: U.uLocalInv, uLocalOn: U.uLocalOn, uGround: F1(0), uSeaAlt: F1(-1e5), uHole: F1(0), uShip: { value: new THREE.Matrix4().makeTranslation(0, -1e4, 0) }, uSigma: A.uSigma, uMist: A.uMist, uLightPos: U.uLightPos, uLightCol: U.uLightCol, uRight: A.uRight, uUpv: A.uUpv, uFwd: A.uFwd, uCam: V3(), uGlowC: V3(p.accent), tNoise: U.tNoise };
     const quad = new THREE.PlaneGeometry(2, 2), make = (name, n, kinds, vert, frag, uniforms, order) => { const [iS, iT] = seeds(n, name, kinds), m = film(name, many(quad, n, { iS, iT }), vert, frag, { ...S, ...uniforms }, order); m.userData.at = null; stage.scene.add(m); this.meshes.push(m); return m; };
-    this.fall = make('fall', 12000, [[0, 3600], [1, 4200], [2, 4200]], FALL_V, FALL_F, this.fu = { uOff: V3(), uVel: V3(), uTint: V3(), uKind: F1(0), uAmt: F1(0), uFlut: F1(0), uExpo: F1(0) }, 9);
+    this.fall = make('fall', 12000, [[0, 3600], [1, 4200], [2, 4200]], FALL_V, FALL_F, this.fu = { uOff: V3(), uVel: V3(), uTint: V3(), uKind: F1(0), uAmt: F1(0), uFlut: F1(0), uExpo: F1(0), uBig: F1(1), uHue: { value: new THREE.Vector4(1, 1, 1, 0) } }, 9);
     this.splash = make('splash', 1000, [[0, 380], [1, 620]], SPLASH_V, SPLASH_F, this.su = { uAmt: F1(0), uLit: F1(0) }, 3);
     this.drift = make('drift', 1420, [[0, 240], [1, 420], [2, 130], [3, 520], [4, 110]], DRIFT_V, DRIFT_F, this.du = { uOff: V3(), uLeafA: V3(mix(p.f0, p.f1, 0.5)), uLeafB: V3(p.f2), uFire: F1(0), uPollen: F1(0), uLeaf: F1(0), uDeep: F1(0) }, 8);
     this.veil = make('veil', 132, [[0, 40], [1, 24], [2, 44], [3, 24]], VEIL_V, VEIL_F, this.vu = { uOff: V3(), uWindDir: V3([1, 0, 0]), uFogAmb: A.uFogAmb, uFogSun: A.uFogSun, uTint: V3(mix(p.sand, p.g1, 0.4)), uWisp: F1(0), uCurtain: F1(0), uDust: F1(0), uFly: F1(0), uSpeed: F1(0), uFall: F1(0.2) }, 2);
+    const Y = world.air.way; if (Y) { const g = p.accent, l = Math.max(0.05, 0.3 * g[0] + 0.5 * g[1] + 0.2 * g[2]); this.fu.uBig.value = Y.size; this.fu.uHue.value.set(g[0] / l, g[1] / l, g[2] / l, Y.hue); }
     this._bolts(); this.fu.uTint.value.set(...mix(p.sand, p.g1, 0.35)); this.spore = mix(p.accent, p.f1, 0.4); this.dust = mix(p.sand, p.g1, 0.35); this.glow = p.accent; this.warm = mix(p.accent, [1, 0.32, 0.08], 0.75); this.flash = 0; this.pulse = [0, 0, 0];
   }
   _bolts() {
@@ -181,7 +184,15 @@ export class Weather {
     const wx = this.wd[0] * wk, wy = this.wd[1] * wk, wz = this.wd[2] * wk, ws = Math.min(1, Math.hypot(wx, wy, wz)), air = a.density > 0 && alt < a.height * 0.6;
     // what is falling: one kind fades before the next begins
     const own = (W.falls ?? 'none') === (a.falls ?? 'none') ? this.sky.fall : W.falls, want = own === 'none' ? 'none' : own, amount = !air || !(want in KIND) ? 0 : want === 'motes' ? W.still ? 0 : smooth(0.3, 0.6, W.cloud ?? 0) : clamp(W.rain ?? 0, 0, 1); if (want !== this.falls) { this.amt = damp(this.amt, 0, 1.6, dt); if (this.amt < 0.02 || !(this.falls in KIND)) { this.falls = want; this.amt = 0; } } else this.amt = damp(this.amt, amount, 0.9, dt); const form = this.falls in KIND ? this.falls : 'rain', how = HOW[form] || HOW.rain, kind = PLAIN[form] || form, raining = kind === 'rain' ? this.amt : 0, high = smooth(a.cloudHeight + 250, a.cloudHeight - 100, alt);
-    const f = this.fu, amt = this.amt * high * (1 - deep); this.fall.visible = amt > 0.01; f.uAmt.value = (kind === 'rain' ? amt : amt ** 0.7) * (how[4] ?? 1); f.uKind.value = KIND[form]; this.su.uLit.value = form === 'lit' ? 1 : 0; f.uFlut.value = how[2]; f.uExpo.value = how[3]; const vf = how[0], vw = how[1] * (0.35 + ws), gust = 1 + 0.25 * Math.sin(t * 0.31) + 0.15 * Math.sin(t * 0.83 + 1), dx = ws > 0.01 ? wx / ws : 0, dy = ws > 0.01 ? wy / ws : 0, dz = ws > 0.01 ? wz / ws : 0, k = vw * ws * gust * (kind === 'dust' ? 1.4 : 1.5);
+    const f = this.fu, amt = this.amt * high * (1 - deep); this.fall.visible = amt > 0.01; f.uAmt.value = (kind === 'rain' ? amt : amt ** 0.7) * (how[4] ?? 1); f.uKind.value = KIND[form]; this.su.uLit.value = form === 'lit' ? 1 : 0; f.uFlut.value = how[2]; f.uExpo.value = how[3]; const Y = a.way; let vf = how[0], vw = how[1] * (0.35 + ws), gust = 1 + 0.25 * Math.sin(t * 0.31) + 0.15 * Math.sin(t * 0.83 + 1); let dx = ws > 0.01 ? wx / ws : 0, dy = ws > 0.01 ? wy / ws : 0, dz = ws > 0.01 ? wz / ws : 0;
+    if (Y && own === this.sky.fall) {      // the ways of a world's own (universe/idea.js airs): how it moves has nothing to do with what it is
+      f.uAmt.value *= Y.many; const u = t / Y.beat; switch (Y.move) {
+        case 'up': vf *= -0.7; break; case 'slow': vf *= 0.22; vw *= 0.4; break; case 'breath': vf *= Math.cos(u * 3.1416) * 0.9; break;                        // up and down again, like something breathing
+        case 'halt': { const b = beatOf(Y.gate, Math.floor(u)), g = b > 0.5 ? 1 : 0.03, q = smooth(0, 0.12, u - Math.floor(u)), was = beatOf(Y.gate, Math.floor(u) - 1) > 0.5 ? 1 : 0.03, m = was + (g - was) * q; vf *= m; vw *= m; break; }      // it stands still in the air, and goes on
+        case 'sweep': vf *= 0.12; vw = Math.max(vw * 1.6, how[1] * 0.9 + 3); break;
+        case 'turn': { const c = Math.cos(u), s = Math.sin(u), x = up[1] * dz - up[2] * dy, y = up[2] * dx - up[0] * dz, z = up[0] * dy - up[1] * dx; dx = dx * c + x * s; dy = dy * c + y * s; dz = dz * c + z * s; vw *= 1.4; }      // the wind goes round
+      } }
+    const k = vw * (Y ? Math.max(0.35, ws) : ws) * gust * (kind === 'dust' ? 1.4 : 1.5);
     f.uVel.value.set(dx * k - up[0] * vf, dy * k - up[1] * vf, dz * k - up[2] * vf); const O = this.off, v = f.uVel.value; O[0] = mod(O[0] + v.x * dt, 512); O[1] = mod(O[1] + v.y * dt, 512); O[2] = mod(O[2] + v.z * dt, 512); f.uOff.value.set(O[0], O[1], O[2]); const tint = kind === 'spores' ? this.spore : this.dust; f.uTint.value.set(...tint); S.uGlowC.value.set(...(kind === 'ash' && this.amt > 0.05 ? this.warm : this.glow));
     this.splash.visible = raining > 0.03 && form !== 'up' && !deep && alt - ground < 60; this.su.uAmt.value = Math.min(1, raining * 1.15);
     const Q = this.wOff, q = 1.1 + 2.4 * ws; Q[0] = mod(Q[0] + dx * q * dt, 1024); Q[1] = mod(Q[1] + dy * q * dt, 1024); Q[2] = mod(Q[2] + dz * q * dt, 1024);

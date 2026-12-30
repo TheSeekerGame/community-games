@@ -3,7 +3,7 @@
 //   new Chain(F) is the Arms of a fight that knows trees as well      .release(tree, from, dir, { by, side, reach, not, there })      .hit = (beast, h): called for whoever a shot of a tree meets (fight/hand.js)      .E: the Earth of the Hand, for stones and posts
 // Directions are vectors; to the side means about the up of the one who fights, and `left`, `ahead` are his plane (F.you.e, F.you.n).
 import { clamp, norm, cross, dot, smooth, dist as far, TAU } from '../core/math.js';
-import { CARDS } from '../craft/weapon.js';
+import { CARDS, headed } from '../craft/weapon.js';
 import { Arms } from './arms.js';
 import { rnd } from './bits.js';
 import { ELEMENTS, makeShot, ready } from './shots.js';
@@ -114,6 +114,6 @@ export function read(w) {
     if (!n) return new Key({ el: was }); const p = parts(n), el = p.el || was, end = p.mods.includes('pool') ? 'pool' : p.mods.includes('burst') ? 'burst' : null; let then = n.then && deep < 3 ? n.then : null; if (SHOTS.has(n.do)) return new Key({ el, tree: growTree({ root: shot(n), element: el, titan }), then: then && DOES.has(then.do) ? key(then, el, deep + 1) : null });
     const mods = [...p.mods]; let tree = null; if (n.fork?.length) { const K = n.fork.filter(Boolean), f = K.filter((k) => SHOTS.has(k.do)); if (f.length) tree = growTree({ root: { what: f[0].do, mods: [], fork: f.map(shot) }, element: el, titan }); if (f.length < K.length) mods.push('split'); for (const k of K) if (!SHOTS.has(k.do)) for (const m of parts(k).mods) if (!mods.includes(m)) mods.push(m); } return new Key({ el, move: DOES.has(n.do) ? n.do : null, mods, end, tree, then: then && !SHOTS.has(then.do) ? key(then, el, deep + 1) : null, kids: mods.includes('split') ? n.fork.filter((k) => k && !SHOTS.has(k.do)).map((k) => { const q = parts(k); return new Key({ el: q.el || el, move: DOES.has(k.do) ? k.do : DOES.has(n.do) ? n.do : null, mods: [...new Set([...p.mods, ...q.mods])], end: q.mods.includes('pool') ? 'pool' : q.mods.includes('burst') ? 'burst' : end, then: k.then ? key(k.then, el, deep + 1) : null }); }) : null, tail: then && SHOTS.has(then.do) ? growTree({ root: shot(then), element: el, titan }) : null });
   };
-  const K = w.keys, crown = w.crown || null, hit = key(K.hit, null), move = key(K.move, hit.el), dash = key(K.dash, hit.el); if (hit.tail) { hit.tree = hit.tail; hit.tail = null; hit.when = hit.has('every') ? 'blow' : 'third'; } if (dash.tail) { dash.tree = dash.tail; dash.tail = null; }
+  const K = headed(w), crown = w.crown || null, hit = key(K.hit, null), move = key(K.move, hit.el), dash = key(K.dash, hit.el); if (hit.tail) { hit.tree = hit.tail; hit.tail = null; hit.when = hit.has('every') ? 'blow' : 'third'; } if (dash.tail) { dash.tree = dash.tail; dash.tail = null; }
   return { hit, move, dash, crown, el: hit.el || move.el || dash.el };
 }

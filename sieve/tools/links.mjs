@@ -1,0 +1,7 @@
+// Does every name that is imported exist where it is taken from? Links all modules of src (and those of dev that need no browser) without running them: a name that was moved or renamed stops the whole game before it starts.
+import { SourceTextModule, SyntheticModule } from 'node:vm'; import { readFileSync, readdirSync, existsSync } from 'node:fs'; import { join, dirname, resolve } from 'node:path';
+const all = (d) => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.name === 'archive' ? [] : f.isDirectory() ? all(join(d, f.name)) : /\.m?js$/.test(f.name) ? [join(d, f.name)] : [])), M = new Map(); let bad = 0;
+const load = (p) => { let m = M.get(p); if (!m) M.set(p, (m = new SourceTextModule(readFileSync(p, 'utf8'), { identifier: p, importModuleDynamically: () => null, initializeImportMeta: () => {} }))); return m; };
+const link = async (s, from) => { if (s[0] === '.' || s[0] === '/') { const p = s[0] === '/' ? resolve('.' + s) : resolve(dirname(from.identifier), s); if (!existsSync(p)) throw new Error(`no file ${s}`); return load(p); } const o = await import(s), names = Object.keys(o); if (!M.has(s)) M.set(s, new SyntheticModule(names, () => {}, { identifier: s })); return M.get(s); };
+for (const f of ['src', 'dev'].flatMap(all)) { const m = load(resolve(f)); if (m.status !== 'unlinked') continue; try { await m.link(link); } catch (e) { if (/^dev/.test(f) && /Cannot find package|no file/.test(e.message)) continue; bad++; console.log(`BAD ${f}: ${e.message}`); } }
+process.exitCode = bad ? 1 : 0;

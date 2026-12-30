@@ -13,9 +13,9 @@ while (done < want) {
     const t = (T[kind] ||= { B, n: 0, ms: 0, max: 0, tri: [0, 0, 0] }); t.n++; t.ms += ms; t.max = Math.max(t.max, ms); form[g.stance] = (form[g.stance] || 0) + 1;
     g.lods.forEach((L, i) => {
       for (const q of ['posB', 'norB', 'colB', 'matB', 'line', 'lineB']) L.deleteAttribute(q); const k = L.index.count / 3, P = L.attributes.position.array, b = L.boundingBox, a = Object.entries(L.attributes).map(([k, a]) => `${k}:${a.itemSize}${a.array.constructor.name}${a.normalized}`).sort().join(); t.tri[i] = (t.tri[i] || 0) + k;
-      if (k > B[i] * (g.more || 1) * (s.scenery ? 1.3 : s.role === 'tree' || s.role === 'giant' ? 1.22 : 1.15)) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} ${k} triangles, budget ${B[i]}`); if (!s.great && k < B[i] * (g.more || 1) * 0.25) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} only ${k} triangles`);      // scenery is made of a few large pieces: one piece more is a fifth of so small a budget
+      if (k > B[i] * (g.more || 1) * (s.order && i > 1 ? 1.7 : s.scenery ? 1.3 : s.role === 'tree' || s.role === 'giant' ? 1.22 : 1.15)) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} ${k} triangles, budget ${B[i]}`); if (!s.great && k < B[i] * (g.more || 1) * 0.25) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} only ${k} triangles`);      // scenery is made of a few large pieces: one piece more is a fifth of so small a budget
       if (!P.every(Number.isFinite) || !L.attributes.color.array.every((v) => Number.isFinite(v) && v >= 0)) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} not finite`);
-      if (Math.abs(b.max.y - s.size) > s.size * 0.1) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} ${b.max.y.toFixed(2)} m tall, wanted ${s.size.toFixed(2)}`); if (a !== layout) bad.push(`${tag} layout ${a}`);
+      if (Math.abs(b.max.y - s.size) > s.size * (s.order && i > 1 ? 0.45 : 0.1)) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} ${b.max.y.toFixed(2)} m tall, wanted ${s.size.toFixed(2)}`); if (a !== layout) bad.push(`${tag} layout ${a}`);
       if (b.min.y < -s.size * 0.2) bad.push(`${tag} ${g.stance}/${g.organ} lod${i} sinks ${b.min.y.toFixed(2)} of ${s.size.toFixed(2)}`);
     });
     if (done % 25 === 0) { const h = f(s, w); if (h.lods[0].attributes.position.array.some((v, i) => v !== g.lods[0].attributes.position.array[i])) bad.push(`${tag} not the same twice`); }

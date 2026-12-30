@@ -15,6 +15,8 @@ const stage = (foes) => {
 { // one that shoots from far off: it is a fight for as long as it goes on, and every blow is heard
   const b = beast(4), s = stage([b]); s.go(0.5); assert(s.g.input.fight && s.w.eyes, 'close by'); b.pos[2] = b.mid[2] = b.dist = 30; s.go(12); assert(s.g.input.fight, 'and thirty meters away'); assert(s.bar().armed && s.bar().keys, 'the attacks stay on the screen'); s.hits.add('hit'); s.go(0.05); assert(s.pressed.includes('hit'), 'and work'); s.hits.clear();
   b.dead = true; s.go(3); assert(!s.g.input.fight && !s.w.eyes && !s.w.fights, 'then it is over'); }
+{ // shot from far off with the weapon put away: the attacks come with the first hit
+  const s = stage([beast(31)]); s.go(0.5); assert(!s.g.input.fight, 'not touched yet'); s.F.you.since = 0; s.go(0.1); assert(s.g.input.fight && s.bar().keys, 'hit from thirty meters'); s.F.you.since = 99; s.go(9); assert(s.g.input.fight, 'and it lasts'); }
 { // the weapon in the hand: its attacks are there, and the bar never shows weapons without them
   const s = stage([]); s.F.drawn = true; s.go(5); assert(s.g.input.fight && s.bar().keys, 'drawn'); const t = stage([beast(30)]); t.go(0.1); assert(!t.bar().armed || t.bar().keys, 'no weapons without attacks'); }
 { // into the ship in the middle of it: nobody is looked at any more

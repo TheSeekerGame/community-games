@@ -27,12 +27,15 @@ const SIGN = {
   plus: 'x5 M32 10v44M10 32h44', crown: 'x0 M38 32a6 6 0 1 1-12 0 6 6 0 1 1 12 0z|x3 M32 14V5M32 59v-9M14 32H5M59 32h-9M19 19l-6-6M45 45l6 6M45 19l6-6M19 45l-6 6|x2.6 M44.5 32a12.5 12.5 0 1 1-25 0 12.5 12.5 0 1 1 25 0z|m2 M54 32a22 22 0 1 1-44 0 22 22 0 1 1 44 0z', play: 'x0 M16 9l38 23-38 23z',
   hit: 'x5 M10 56L54 12M10 34l20 20', power: 'x4.5 M32 6l7 19 19 7-19 7-7 19-7-19-19-7 19-7z', walk: 'x4 M32 8v48M8 32h48', dash: 'x5 M12 12l20 20-20 20M34 12l20 20-20 20', one: 'x0 M39 14a7 7 0 1 1-14 0 7 7 0 1 1 14 0zM20 58V34a12 12 0 0 1 24 0v24z', many: 'x0 M37 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0zM24 54V26a8 8 0 0 1 16 0v28zM18 20a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM7 56V32a7 7 0 0 1 14 0v24zM54 20a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM43 56V32a7 7 0 0 1 14 0v24z',
 };
+// a crossed module (craft/parts.js CROSSED) has the sign of what it does, smaller, and beneath it how often or where: one, a row, a ring, one after another, all, two
+const SIGN_OF = { stones: 'quake', blast: 'burst', pool: 'pool', pull: 'pull', shards: 'split', bolt: 'bolt', rain: 'rain', daze: 'stun', chill: 'ice', quake: 'slam', lift: 'lift', heal: 'drain', shield: 'shell', power: 'charge', ghost: 'after', ready: 'ready' }, DOT = (x, r = 3) => `M${x + r} 59a${r} ${r} 0 1 1 ${-2 * r} 0 ${r} ${r} 0 1 1 ${2 * r} 0z`, FOOT = { at: `x0 ${DOT(32, 3.4)}`, line: `x0 ${DOT(14)}${DOT(26)}${DOT(38)}${DOT(50)}`, ring: 'x2.4 M50 59a18 4 0 1 1 -36 0 18 4 0 1 1 36 0z', jump: `x0 ${DOT(16, 3.4)}${DOT(48, 3.4)}|x2 M20 57q12-9 24 0`, each: `x0 ${DOT(8, 2.4)}${DOT(20, 2.4)}${DOT(32, 2.4)}${DOT(44, 2.4)}${DOT(56, 2.4)}`, twice: `x0 ${DOT(24, 3.4)}${DOT(40, 3.4)}` };
 const INK = { m: '#929baa', d: 'rgba(7,8,12,.6)' }, made = new Map(); FINE.look(() => made.clear());
 export function cardSign(id, size, { col = colOf(id), k = 1 } = {}) {
   const dpr = globalThis.devicePixelRatio || 1, n = Math.round(FINE.on ? size * Math.max(2, dpr) : size / k), key = `${id}${n}${col}`; let s = made.get(key);
   if (!s) {
     s = document.createElement('canvas'); s.width = s.height = n; const g = s.getContext('2d'), z = n / 64; g.scale(z, z); g.lineCap = g.lineJoin = 'round'; made.set(key, s);
-    for (const part of (SIGN[id] || SIGN.crown).split('|')) {
+    const X = card(id)?.gift, S = X ? SIGN[SIGN_OF[X.what]] : SIGN[id] || SIGN.crown, foot = X ? S.split('|').length : 1e9; if (X) { g.save(); g.translate(7, 0); g.scale(.78, .78); } for (const [i, part] of (X ? `${S}|${FOOT[X.how]}` : S).split('|').entries()) {
+      if (i === foot) g.restore();
       const [, who, w, dash, d] = /^(.)([\d.]+)(?:\[(.*)\])? (.*)$/.exec(part), p = new Path2D(d), ink = INK[who] || col; g.setLineDash(dash ? dash.split(',').map(Number) : []); if (+w) { g.strokeStyle = ink; g.lineWidth = Math.max(+w, (FINE.on ? 1 : 1.1) / z); g.stroke(p); } else { g.fillStyle = ink; g.fill(p, 'evenodd'); }
     }
     if (!FINE.on) { const I = g.getImageData(0, 0, n, n), a = I.data; for (let i = 3; i < a.length; i += 4) a[i] = a[i] > 110 ? 255 : 0; g.putImageData(I, 0, 0); }

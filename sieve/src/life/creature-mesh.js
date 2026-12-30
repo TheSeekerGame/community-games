@@ -159,7 +159,7 @@ export class Skin {
     const pos = new Float32Array(m * 3), nor = new Int8Array(m * 4), col = new Float32Array(m * 3), mat = new Uint8Array(m * 4), skn = new Uint8Array(m * 4), si = new Uint8Array(m * 4), sw = new Uint8Array(m * 4), b8 = (v) => (v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255));
     const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (let i = 0; i < n; i++) {
-      const o = map[i]; if (o < 0) continue; const l = 127 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1);
+      const o = map[i]; if (o < 0) continue; if (!N[i * 3] && !N[i * 3 + 1] && !N[i * 3 + 2]) N[i * 3 + 1] = 1; /* a corner of nothing: any way out is better than none */ const l = 127 / (Math.hypot(N[i * 3], N[i * 3 + 1], N[i * 3 + 2]) || 1);
       for (let j = 0; j < 3; j++) { const v = P[i * 3 + j]; pos[o * 3 + j] = v; if (v < lo[j]) lo[j] = v; if (v > hi[j]) hi[j] = v; nor[o * 4 + j] = Math.round(N[i * 3 + j] * l); col[o * 3 + j] = this.col[i * 3 + j]; }
       for (let j = 0; j < 4; j++) { mat[o * 4 + j] = b8(j ? this.mat[i * 4 + j] : this.mat[i * 4] / 3.984); skn[o * 4 + j] = b8(this.skn[i * 4 + j]); }
       si[o * 4] = this.bi[i * 2]; si[o * 4 + 1] = this.bi[i * 2 + 1]; sw[o * 4 + 1] = b8(this.bw[i * 2 + 1]); sw[o * 4] = 255 - sw[o * 4 + 1];

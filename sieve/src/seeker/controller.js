@@ -9,7 +9,7 @@ import { modsOf } from '../essence/pairs.js';
 
 export class WorldEnv {
   constructor(terra, ship, planet) { this.terra = terra; this.ship = ship; this.planet = planet; this.g = terra.world.gravity; this.sea = terra.sea === null ? null : terra.R + terra.sea; this.f = { h: 0, normal: [0, 1, 0], surface: 'soil', inside: false }; this.v = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.trunks = []; this.tick = 0; this.foot = [0, 0, 0]; }
-  things() { const T = this._th || (this._th = [null, null, null]), P = this.place?.parts; T[0] = P?.marks || null; T[1] = P?.ruins || null; T[2] = this.place?.game?.gate || null; T[3] = P?.holds || null; T[4] = P?.build || null; T[5] = P?.works || null; return T; }      // the door only pushes
+  things() { const T = this._th || (this._th = [null, null, null]), P = this.place?.parts; T[0] = P?.marks || null; T[1] = P?.ruins || null; T[2] = this.place?.game?.gate || null; T[3] = P?.holds || null; T[4] = P?.build || null; T[5] = P?.works || null; T[6] = P?.moments || null; return T; }      // the door only pushes
   up(p, o) { const l = len(p) || 1; o.set(p[0] / l, p[1] / l, p[2] / l); return o; }
   level(p) { return len(p); }
   local(p) { const s = this.ship; return this.v.set(p[0] - s.pos[0], p[1] - s.pos[1], p[2] - s.pos[2]).applyQuaternion(this.q.copy(s.q).invert()); }

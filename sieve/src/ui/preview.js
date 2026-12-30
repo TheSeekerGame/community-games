@@ -18,6 +18,7 @@ import { SeekerBody } from '../seeker/body.js';
 import { FightFx } from '../fight/fx.js';
 import { ELEMENTS } from '../fight/shots.js';
 import { Chain, read } from '../fight/chain.js';
+import { GRIP } from '../craft/weapon.js';
 import { Hand } from '../fight/hand.js';
 import { Fight } from '../game/fight.js';
 import { Aim, Follow, lands, steer } from '../fight/aim.js';
@@ -159,7 +160,7 @@ export class Preview {
     const c = Y.cur, to = o?.face ? null : !this.free ? 0 : c && c.gap < 7 ? Math.atan2(c.n[0], c.n[1]) : Math.hypot(v[0], v[1]) > 0.3 ? Math.atan2(v[0], v[1]) : was; this.face = to === null ? Math.atan2(o.face[0], o.face[2]) : wrap(was + wrap(to - was) * (1 - Math.exp(-dt * 14))); const s = Math.sin(this.face), k = Math.cos(this.face); Y.facing[0] = Y.aim[0] = s; Y.facing[1] = Y.aim[2] = k;
     this.at[0] = P[0]; this.at[1] = R + lift; this.at[2] = P[2]; Y.mid[0] = P[0]; Y.mid[1] = R + 1 + lift; Y.mid[2] = P[2]; for (let i = 0; i < 3; i++) Y.sph[0].p[i] = Y.mid[i]; m.vel[0] = clamp(v[0] * k - v[1] * s, -9, 9); m.vel[1] = clamp(v[0] * s + v[1] * k, -9, 9); m.speed = Math.min(9, Math.hypot(v[0], v[1])); m.turn = clamp(wrap(this.face - was) / dt, -9, 9); m.action = null; this.hand.motion(m); this.body.root.rotation.y = this.face; this.body.update(dt, this.t, m);
   }
-  _harm(b, h) { const d = h.dir || UP, p = h.pos || b.mid; b.hurt(h, h.dmg / (3.4 * 14 * (this.hand.force.hit || 1) * { blade: 1, lance: 1.2, maul: 3 }[this.hand.kind])); if (!h.small) this.X.streak([0, 1, 2].map((i) => p[i] - d[i] * 0.3), [0, 1, 2].map((i) => p[i] + d[i] * 0.7), { color: [1, 0.95, 0.85], wide: 0.09, power: 1.5, life: 0.1, kind: 'spark' }); return h.dmg; }
+  _harm(b, h) { const d = h.dir || UP, p = h.pos || b.mid; b.hurt(h, h.dmg / (3.4 * 14 * (this.hand.force.hit || 1) * { blade: 1, lance: 1.2, maul: 3 }[GRIP[this.hand.kind]])); if (!h.small) this.X.streak([0, 1, 2].map((i) => p[i] - d[i] * 0.3), [0, 1, 2].map((i) => p[i] + d[i] * 0.7), { color: [1, 0.95, 0.85], wide: 0.09, power: 1.5, life: 0.1, kind: 'spark' }); return h.dmg; }
 
   // ---- the eye: held still, and so far off that all of it is in its box, whatever its shape. From one place to another it glides
   // -> [bearing, height (radians), distance, x, y, z it looks at, how wide the ground is seen, and about where: z, x]

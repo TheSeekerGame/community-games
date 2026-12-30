@@ -74,10 +74,11 @@ void main(){
 }`;
 
 const RING_VERT = /* glsl */`uniform vec3 uC, uRingE, uRingF; uniform float uRd, uFarZ; uniform vec4 uRing; varying vec3 vQ, vW; void main(){ float r = mix(uRing.x, uRing.y, position.y) / (position.y < 0.5 ? 1.0 : 0.9995); vQ = (uRingE * cos(position.x) + uRingF * sin(position.x)) * r; vW = uC + vQ * uRd; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); if (uFarZ > 0.5) gl_Position.z = gl_Position.w - 0.1; }`;
-const RING_FRAG = /* glsl */`precision highp float; precision highp sampler3D; ${NOISE_GLSL} uniform sampler3D tNoise; uniform vec3 uTint, uTint2, uSunD, uSunL, uAmb, uBetaR, uPlanet, uC; uniform float uOpacity, uInAir, uBetaM, uHr, uAlt, uSigma, uHazeH, uFogBase, uR, uDayDim, uRd; uniform vec2 uVeil; uniform vec4 uMist, uCloud; uniform vec3 uCloudOff; varying vec3 vQ, vW;
+const RING_FRAG = /* glsl */`precision highp float; precision highp sampler3D; ${NOISE_GLSL} uniform sampler3D tNoise; uniform vec3 uTint, uTint2, uSunD, uSunL, uAmb, uBetaR, uPlanet, uC; uniform vec3 uRingE, uRingF; uniform float uBroken, uOpacity, uInAir, uBetaM, uHr, uAlt, uSigma, uHazeH, uFogBase, uR, uDayDim, uRd; uniform vec2 uVeil; uniform vec4 uMist, uCloud; uniform vec3 uCloudOff; varying vec3 vQ, vW;
 ${RING_GLSL} ${CLOUD_FN}
 void main(){
-  float r = length(vQ), a = ringDens(r, fwidth(r)); if (a < 0.004) discard; vec3 d = normalize(vW), S = uSunD; float along = dot(vQ, S), off = length(vQ - S * along), sh = along < 0.0 ? smoothstep(0.965, 1.02, off) : 1.0;
+  float r = length(vQ), a = ringDens(r, fwidth(r)); if (uBroken > 0.5) { vec3 u = vQ / r; vec2 k = vec2(dot(u, uRingE), dot(u, uRingF)); float p = textureLod(tNoise, vec3(k * uBroken * 0.045, uRing.w), 0.0).r * 0.7 + textureLod(tNoise, vec3(k * uBroken * 0.19, r * 0.7), 0.0).g * 0.3; a *= smoothstep(0.47, 0.52, p); }      // in pieces
+  if (a < 0.004) discard; vec3 d = normalize(vW), S = uSunD; float along = dot(vQ, S), off = length(vQ - S * along), sh = along < 0.0 ? smoothstep(0.965, 1.02, off) : 1.0;
   float same = dot(uRingN, S) * dot(uRingN, -d), up = abs(dot(uRingN, S)), fw = pow(max(0.0, dot(d, S)), 5.0), grain = 0.86 + 0.28 * textureLod(tNoise, vec3(r * 31.0, 0.4, 0.1), 0.0).g;
   vec3 tint = mix(uTint, uTint2, textureLod(tNoise, vec3(r * 2.3, 0.1, uRing.w), 0.0).r);
   float lit = same > 0.0 ? 0.42 + 0.58 * sqrt(up) : (0.16 + 0.50 * (1.0 - a)); lit *= sh; float tr = 0.9 * fw * (1.0 - a * 0.6);
@@ -147,7 +148,7 @@ export class SystemView {
     const it = { body, u, at: [0, 0, 0], dist: 1e9, opacity: 1, maps: [], asked: false, dead: false, R, ring: null };
     it.mesh = this.mk(quad, new THREE.ShaderMaterial({ name: 'world', side: THREE.DoubleSide, uniforms: u, vertexShader: BALL_VERT, fragmentShader: WORLD_FRAG }), LAYER.WORLD, 12);
     if (rings) {
-      const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uFront', 'uAheadC', 'uAheadR', 'uR']) f[k] = U[k];
+      const f = it.ringU = { ...u, uRingE: V3(), uRingF: V3(), uTint: V(mix(rings.tint, hex('#D8CFC4'), 0.35)), uTint2: V(mix(shift(rings.tint, { l: -0.1, h: 0.3 }), p.rock, 0.3)), uBroken: { value: rings.broken || 0 }, uInAir: { value: 0 }, uDayDim: { value: 1 }, uVeil: A.uVeil, uOpacity: { value: 1 } }; for (const k of ['uBetaR', 'uBetaM', 'uHr', 'uAlt', 'uSigma', 'uHazeH', 'uFogBase', 'uMist']) f[k] = A[k]; for (const k of ['uPlanet', 'uCloud', 'uCloudOff', 'uFront', 'uAheadC', 'uAheadR', 'uR']) f[k] = U[k];
       it.ring = this.mk(annulus(), new THREE.ShaderMaterial({ name: 'ring', side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: f, vertexShader: RING_VERT, fragmentShader: RING_FRAG }), LAYER.FX, -10);
     }
     if (!body.parent) {                                         // the ring lies as flat as the place of the world allows
@@ -188,7 +189,7 @@ export class SystemView {
         if (!shine) u.uShineC.value.set(0, 0, 0); u.uSunSee.value = see;
       }
       if (it.ring || b.world.rings) {
-        const a = b.world.axis, n = u.uRingN.value.set(e[0] * a[0] + e[3] * a[1] + e[6] * a[2], e[1] * a[0] + e[4] * a[1] + e[7] * a[2], e[2] * a[0] + e[5] * a[1] + e[8] * a[2]), f = it.ringU, own = b === cur && D < R * HAND[1]; it.ring.visible = rp > 0.8;
+        const a = b.world.rings.axis || b.world.axis, n = u.uRingN.value.set(e[0] * a[0] + e[3] * a[1] + e[6] * a[2], e[1] * a[0] + e[4] * a[1] + e[7] * a[2], e[2] * a[0] + e[5] * a[1] + e[8] * a[2]), f = it.ringU, own = b === cur && D < R * HAND[1]; it.ring.visible = rp > 0.8;
         f.uRingE.value.set(n.y, -n.x, 0).normalize(); f.uRingF.value.crossVectors(n, f.uRingE.value); f.uInAir.value = own || cur ? inAir : 0; f.uDayDim.value = 1.25 - 0.35 * smooth(-0.05, 0.25, cur ? (this.sunDir[0] * eye[0] + this.sunDir[1] * eye[1] + this.sunDir[2] * eye[2]) / Math.max(1, Math.hypot(eye[0], eye[1], eye[2])) : 0);
       }
     }

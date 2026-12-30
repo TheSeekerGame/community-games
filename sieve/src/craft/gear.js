@@ -6,10 +6,10 @@
 import { GOODS, JOIN, next, open } from './goods.js';
 import { have, bill, pay } from './heaps.js';
 import { propsOf } from './matter.js';
-import { fresh } from './weapon.js';
+import { fresh, lift } from './weapon.js';
 
 export class Craft {
-  constructor(d = null) { if (d?.v !== 2) d = {}; const o = (k) => d[k] || {}; this.marks = Object.fromEntries(Object.entries(GOODS).filter(([id, G]) => (o('marks')[id] ?? G.own) > 0).map(([id, G]) => [id, Math.min(G.top, o('marks')[id] ?? G.own)])); this.floor = o('floor'); this.tints = o('tints'); this.known = o('known'); this.mixes = o('mixes'); this.parcel = d.parcel || []; this.arms = d.arms || fresh(); this._gear(); }
+  constructor(d = null) { if (d?.v !== 2) d = {}; const o = (k) => d[k] || {}; this.marks = Object.fromEntries(Object.entries(GOODS).filter(([id, G]) => (o('marks')[id] ?? G.own) > 0).map(([id, G]) => [id, Math.min(G.top, o('marks')[id] ?? G.own)])); this.floor = o('floor'); this.tints = o('tints'); this.known = o('known'); this.mixes = o('mixes'); this.parcel = d.parcel || []; this.arms = lift(d.arms) || fresh(); this._gear(); }
   save() { return { v: 2, marks: this.marks, floor: this.floor, tints: this.tints, known: this.known, parcel: this.parcel, mixes: this.mixes, arms: this.arms }; }
   _gear() { this.gear = Object.fromEntries(Object.keys(this.marks).map((id) => [id, { id, mark: this.marks[id], tints: this.tints[id] || null, parts: [] }])); }
   level(id) { return this.marks[JOIN[id] || id] || 0; }

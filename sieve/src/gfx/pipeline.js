@@ -184,7 +184,7 @@ export class Pipeline {
     if (this.waits?.length) this._waits(); const r = this.renderer, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once for the three passes over it
     const e = cam.matrixWorld.elements, q = cam.projectionMatrix.elements, x = q[8] / q[0], y = q[9] / q[5]; A.uRight.value.set(e[0], e[1], e[2]); A.uUpv.value.set(e[4], e[5], e[6]); A.uTan.value.set(1 / q[0], 1 / q[5]);
     A.uFwd.value.set(e[0] * x + e[4] * y - e[8], e[1] * x + e[5] * y - e[9], e[2] * x + e[6] * y - e[10]);      // to the middle of the picture, one meter deep: not straight ahead if the view is set off to a side (camera.setViewOffset)
-    const D = DRAWN.on ? this.drawn : null; D?.before(); this._shadow(scene);
+    const D = DRAWN.on ? this.drawn : null; D?.before(); this._shadow(scene); this.passing?.draw(r);
     const st = r.state.buffers; st.depth.setMask(true); st.color.setMask(true);      // clears obey the last material's masks
     r.setRenderTarget(this.rtA); r.setClearColor(0x000000, 1); r.setClearAlpha(60000); r.clear(true, true, false);
     cam.layers.set(LAYER.WORLD); r.render(scene, cam);

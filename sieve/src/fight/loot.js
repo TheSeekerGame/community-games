@@ -9,7 +9,7 @@ const LIFE = [.35, 1, .6], LIVES = { small: 3, medium: 5, large: 9, mighty: 24 }
 export class Loot {
   constructor(F) { this.F = F; this.L = []; }
   from(b, S) {
-    for (let i = 0; i < LIVES[b.spec.cls]; i++) this._out(b, 'life'); for (const L of S) { const it = L.item, n = Math.min(5, L.n); for (let i = 0; i < n; i++) this._out(b, 'matter', { ...L, n: Math.floor(L.n * (i + 1) / n) - Math.floor(L.n * i / n) }, it, worth(it) > 1 ? .27 : .22, i * .09); }
+    for (let i = 0; i < LIVES[b.spec.cls]; i++) this._out(b, 'life'); for (const L of S) { const it = L.item, n = Math.min(5, L.n); for (let i = 0; i < n; i++) this._out(b, 'matter', { ...L, n: Math.floor(L.n * (i + 1) / n) - Math.floor(L.n * i / n) }, it, it.kind === 'head' ? .5 : it.kind === 'module' ? .36 : worth(it) > 1 ? .27 : .22, i * .09); }
   }
   _out(b, kind, L = null, it = null, size = 0, wait = 0) { const r = this.F.r, q = it ? 2.6 : 4, m = { kind, L, p: b.mid.slice(), v: [0, 1, 2].map((i) => b.up[i] * r.range(it ? 5 : 3, 7) + r.range(-q, q)), t: 0, was: b.mid.slice(), wait, a: r.range(0, 6), mesh: null, size }; if (it) { mat = mat || lit({ name: 'loot', wrap: .3, doubleSide: true, glow: 1.3 }); m.mesh = new THREE.Mesh(pieceOf(it), mat); m.mesh.raycast = () => {}; m.mesh.scale.setScalar(.001); this.F.stage.add(m.mesh, m.p); } this.L.push(m); }
   _have(m) { const F = this.F, Y = F.you; if (m.mesh) F.stage.remove(m.mesh); if (m.kind !== 'life') { F.wild?.take(m.L); F.X.glow(m.p, m.L.color, .9, 1.4); } else { F.heal(2.2); if (Y.hp < Y.max) F.said('mote', { pos: m.p }); } }

@@ -15,13 +15,14 @@ import { blend, mix, shift, hex, toLab } from '../core/color.js';
 import { clamp, lerp, smooth } from '../core/math.js';
 import { N, toneOf, STILL, EMBER, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { normalize, ranked, pure } from '../essence/essence.js';
-import { PLACES, OTHER } from './palettes.js';
+import { PLACES, OTHER, dye, besides } from './palettes.js';
+import { ideaOf, airs, rockOf, smallOf, ringOf } from './idea.js';
 
 // What the ground is dressed in (planet/ground.js draws them; the numbers are its uSkin). It never moves the ground.
 export const SKIN = { none: 0, pan: 1, ripple: 2, bands: 3, slabs: 4, rings: 5, net: 6, mare: 7, rays: 8 };
 //            Still Tide Ember Haze Gale Glass Loam Spark, how common; where: -1 in low places, 1 on high ground, 0 anywhere
 const DRESS = { pan: [[.9, .5, .6, .3, .7, .6, .2, .3], -1], ripple: [[.2, .3, .8, .2, 1.3, .2, 0, .1], 0], bands: [[.7, .3, 1, .5, .5, .3, .4, .3], 0], slabs: [[.8, .1, .4, 0, .2, 1, .1, .9], 1], rings: [[.2, 1, .1, .9, .1, .1, 1.3, .2], 0], net: [[.2, .3, .2, .8, .1, .8, .3, .9], 0] };
-function dress(seed, kind, chord, nature, pal, wet, must, rays) {
+function dress(seed, kind, chord, nature, pal, wet, must, rays, idea) {
   if (kind !== 'land' && kind !== 'moon') return [{ kind: 0, at: 0, cut: 1 }, pal.g1]; const r = new Rng(seed, 'skin'), ks = Object.keys(DRESS), moon = kind === 'moon';
   const k = moon ? 'mare' : must ? must : ks[r.weighted(ks.map((q) => chord.reduce((s, v, i) => s + v * DRESS[q][0][i], 0) ** 1.5 * (q === 'pan' ? 1.4 - wet : q === 'rings' ? 0.5 + wet : 1)))];
   const g = [toLab(pal.g0), toLab(pal.g1)], far = (c) => { const a = toLab(c); return Math.min(...g.map((b) => Math.hypot(a[0] - b[0], 1.6 * (a[1] - b[1]), 1.6 * (a[2] - b[2])))); };
@@ -31,6 +32,8 @@ function dress(seed, kind, chord, nature, pal, wet, must, rays) {
 }
 // A great shape of its own for about two worlds in three (planet/terrain.js _shape). It moves the ground, so worlds somebody has been to
 // before there were such shapes (KEPT, filled from the save by game/game.js) never get one, nor those of the sun where everyone begins
+// SEEN: worlds somebody has been to before the great variety of 2026-12-30. Whatever is new since then asks `isNew(n, moonOf, seed)` first: never there, and never on the planet where everyone begins
+export const SEEN = new Set(), FIRST_SEED = 2907729923, isNew = (n, moonOf, seed) => seed !== FIRST_SEED && !SEEN.has(keyOf(n, moonOf));
 export const KEPT = new Set(), keyOf = (n, moonOf) => `${n}.${moonOf || 0}`;
 function shapeOf(seed, n, sun, moonOf, sea, wet) {
   if (sun === 213799 || KEPT.has(keyOf(n, moonOf))) return null; const r = new Rng(seed, 'shape'); if (!r.chance(0.68)) return null;
@@ -83,7 +86,7 @@ export function makeWorld(n, sunPrime, { moonOf = 0, slot = 0 } = {}) {
   const size = clamp(r.next() * 0.6 + Math.log2(Math.max(2, n < LIM ? n : n / Math.log(n))) / 20 * 0.45, 0, 1);
   const radius = Math.round(kind === 'moon' ? lerp(3800, 7600, r.next()) : kind === 'one' ? 2600 : lerp(15000, 34000, size));
   const gravity = kind === 'moon' ? lerp(1.5, 3, r.next()) : lerp(5.8, 10.5, size * 0.6 + r.next() * 0.4);
-  const day = Math.round(lerp(1300, 2600, r.next()));           // seconds from dawn to dawn
+  let day = Math.round(lerp(1300, 2600, r.next()));           // seconds from dawn to dawn
   const tilt = lerp(-0.5, 0.5, r.next()), az = r.next() * Math.PI * 2;
   const axis = [Math.sin(tilt) * Math.cos(az), Math.cos(tilt), Math.sin(tilt) * Math.sin(az)];
 
@@ -140,9 +143,14 @@ export function makeWorld(n, sunPrime, { moonOf = 0, slot = 0 } = {}) {
     falls: !airy || kind === 'silent' ? 'none' : heat < -0.25 && wet > 0.2 ? 'snow' : wet > 0.45 ? 'rain' : chord[LOAM] > 0.25 ? 'spores' : chord[EMBER] > 0.3 ? 'ash' : chord[GALE] > 0.25 ? 'dust' : wet > 0.3 ? 'rain' : 'none',
     storm: clamp(chord[SPARK] * 1.6 + chord[GALE] * 0.4, 0, 1), aurora: clamp(chord[GLASS] * 1.2 + chord[SPARK] * 0.8 + (heat < -0.3 ? 0.3 : 0) + (kind === 'dark' ? 0.6 : 0), 0, 1),
   };
-  const rings = odd.some((x) => x[1] >= 2) && kind === 'land' ? { inner: 1.45 + r.next() * 0.2, outer: 1.95 + r.next() * 0.5, bands: odd.find((x) => x[1] >= 2)[0] % 23, tint: mix(pal.g1, pal.sky, 0.35) } : null;
+  let rings = odd.some((x) => x[1] >= 2) && kind === 'land' ? { inner: 1.45 + r.next() * 0.2, outer: 1.95 + r.next() * 0.5, bands: odd.find((x) => x[1] >= 2)[0] % 23, tint: mix(pal.g1, pal.sky, 0.35) } : null;
 
-  if (kind === 'land') { const s = shapeOf(seed, n, sunPrime, moonOf, land.sea, wet); if (s) land.shape = s; if (s?.kind === 'pan' && new Rng(seed, 'mirror').chance(0.7)) land.sheet = s.at + 0.42; const g = greatOf(seed, n, sunPrime, moonOf); if (g && !(g.kind === 'well' && land.sheet !== undefined)) land.great = g; }
+  // the idea of the world (universe/idea.js), and the ground that follows from it. Three worlds in four have a ground of the idea's own, the others one of the older great shapes
+  const idea = (kind === 'land' || kind === 'dark') && isNew(n, moonOf, seed) ? ideaOf(seed, { chord, heat, wet, sea: land.sea, radius, kind }) : null, own = idea?.own;
+  if (idea) land.sea = idea.sea;
+  if (idea && kind === 'land') { pal = dye(pal, idea, seed); air.ink = idea.tone.air; day = airs(air, idea, seed, wet, heat); }
+  if (own) { land.lay = idea.lay; land.rough *= lerp(0.9, 0.35, idea.hard) * clamp(idea.lay.deep / 60, 0.35, 1); }
+  if (kind === 'land') { const s = own ? null : shapeOf(seed, n, sunPrime, moonOf, land.sea, wet); if (s) land.shape = s; if (s?.kind === 'pan' && new Rng(seed, 'mirror').chance(0.7)) land.sheet = s.at + 0.42; const g = greatOf(seed, n, sunPrime, moonOf); if (g && !(g.kind === 'well' && land.sheet !== undefined)) land.great = g; }
   if (kind === 'moon') { const s = scarOf(seed, n, sunPrime, moonOf); if (s) { land.scar = s; for (const k of ['g0', 'g1', 'rock', 'sand']) pal[k] = shift(pal[k], { l: s.tone }); } }
   // edges: life of its own at rims, shores, cliffs, heights and poles (essence/ecology.js, planet/edges.js), but not where somebody has been already
   // white poles, the wider the colder it is, none where it is hot. On some worlds what freezes has a colour. The first sun and worlds in the save keep the poles they had
@@ -150,11 +158,13 @@ export function makeWorld(n, sunPrime, { moonOf = 0, slot = 0 } = {}) {
   // the edge of its sea: ice where it is cold, foam, and on some a foam that glows by night
   if (land.sea !== null) { const q = new Rng(seed, 'shore'); land.shore = { ice: kind === 'land' ? smooth(-0.26, -0.6, heat) : 0, foam: kind === 'land' ? q.range(0.7, 1) : 0, glow: kind === 'land' && q.chance(0.3) && sunPrime !== 213799 ? q.range(0.5, 1) : 0 }; }
   [land.skin, pal.g2] = dress(seed, kind, chord, nature, pal, wet, { pan: 'pan', dunes: 'ripple' }[land.shape?.kind], land.scar?.young.length > 0);
+  if (idea && kind === 'land') { pal.g2 = besides(pal.g2, pal.g0, seed); land.rock = rockOf(idea, pal, seed); const s = smallOf(idea, seed); if (s) land.small = s; rings = ringOf(idea, pal, axis, seed) || rings; }
+  if (land.lay) land.skin.side = new Rng(seed, 'side').chance(0.5) ? 1 : -1;
 
   return {
     n, sun: sunPrime, moonOf, slot, seed, kind, name: nameOf(moonOf ? hash2(seedOf(n), seedOf(moonOf)) & 0xffffff : n), tier: tierOf(n),
     factors: f, chord, nature, twos, parts, essence: { seed, chord: nature.length ? chord : pure(STILL) },
-    radius, gravity, day, axis, heat, wet, life, pal, land, air, rings,
+    radius, gravity, day, axis, heat, wet, life, pal, land, air, rings, ...(idea ? { idea } : {}),
     sunTone: sunPrime > 2 ? toneOf(sunPrime) : STILL,
   };
 }

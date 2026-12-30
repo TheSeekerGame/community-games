@@ -1,6 +1,6 @@
 # Combat
 
-An addition to exploring, not a replacement: fast, readable, tactile. One explores to get materials, and with them and the parts of what one beats a weapon grows, one card at a time. Forms are learnt from beasts.
+An addition to exploring, not a replacement: fast, readable, tactile. What one beats leaves parts of itself, and of those one builds one's weapons: a head decides the kind, modules what it does. Forms are learnt from beasts.
 
 ## What the player has to understand (and can see)
 - Five properties of materials (`hard light springy electric clear`, craft/matter.js) are also the five ways to hurt. Nothing new to learn.
@@ -13,7 +13,8 @@ An addition to exploring, not a replacement: fast, readable, tactile. One explor
 | | |
 |---|---|
 | `src/fight/hides.js` | bodies, `against(mix, hide, element, own)` |
-| `src/craft/weapon.js` | how a weapon grows: places, cards, prices, power. Pure |
+| `src/craft/weapon.js` | the rules of a weapon: kinds, heads, places, modules, what one owns, power. Pure |
+| `src/craft/modules.js` | which beast leaves what (`yields`), what comes after a kill (`drop`), who here has it (`sources`). Pure |
 | `src/fight/hand.js` | what the three keys do, the same code in the game and in the preview of the weapon page |
 | `src/fight/moves.js` `bits.js` `earth.js` | the poses of every blow; the weapon in the hand and its pieces; what a heavy blow does to the ground |
 | `src/fight/cards.js` `chain.js` | what cards add to a blow; shots that fork and let go of others |
@@ -26,19 +27,29 @@ An addition to exploring, not a replacement: fast, readable, tactile. One explor
 | `src/game/sword.js`, `src/audio/fray.js` | the fight on one's own body, the sound |
 | `src/beasts/genome.js` | who lives on a world |
 | `src/beasts/bodies/`, `gear.js` | silhouettes, weapons on bodies (`kit.js` says how one is made) |
-| `src/beasts/moves.js`, `beast.js` | 38 moves, one mind and body |
+| `src/beasts/moves.js`, `beast.js` | 53 moves, one mind and body |
 | `src/beasts/wild.js` | who comes when and where, what they leave |
 
 ## Hands
 Three keys, the same for every weapon: **E** hit, **F** the special attack once the weapon has one, **Space** dash (nothing touches one for 0.26 s). Pad: X, Y, B. They mean this only while an enemy is marked and two seconds longer (`input.fight`), or with a weapon taken out; elsewhere they do what they always did.
 A blow goes to whoever is marked before it falls. Hold R on a beast while it attacks (pad LB): its form is learnt. 1 to 3: weapons, 4 to 6: forms, K: the page of the weapons, X and Z: potions.
 
-## How a weapon grows
-- There are three, all there from the start: sword (`blade`, many hits), spear (`lance`, reach), hammer (`maul`, weight). Each grows by itself; `A.on` is the one in the hand.
-- **Press a +, take one of three.** The same weapon at the same + always shows the same three: nothing is random. A card changes the hit, the special (`move`, from the third step on), the dash (from the sixth) or stands at the end of a branch (`hit/then`); after a splitter there are three branches. After 14 steps one of five last cards (`CROWNS`), and from then on parts can be made stronger without end (`rankUp`).
-- The page (`ui/forge.js`) shows the figure doing it at once (`ui/preview.js`, drawn by the game's own renderer: no second context). A card can be changed or taken back.
-- `offer(w, place)`, `price(card, w, S, have)`, `apply`, `swap`, `grow`, `power(w)`, `sentence(w, key)`. `work.arm(result)` pays, keeps and says `card` or `rank`.
-- The very first upgrade costs stone and, for most cards, two enemy parts. Until then (`wild.green`) one armored enemy waits near the ship, the goal leads to it, and no other comes: one at a time, small or medium, no strong ones, nobody for 45 s after a kill (`REST`), and dying costs nothing. Strong ones (`ELITES`) come only after the third upgrade (`wild.young`). Test: `dev/wild.test.mjs`.
+## How they fight
+Each kind has a `style` (`STYLES` in `beasts/genome.js`, from its gear, frame, size and temper), and it steers the distance it keeps, how it comes and goes and which attacks it has. About 63 in 100 kinds only strike: brawler, charger, stalker, guardian (a shield ahead: go round it), swarm, grappler, diver. 14 do both (skirmisher), 23 shoot (gunner, lobber, sniper, trapper): these keep away, back off and are weak up close, and only one shoots at a time. Every attack is told at least 0.35 s before. `shoots(spec)`: whether anything flies from it. Test: `dev/temper.test.mjs`.
+
+### Clans
+On a world nobody has been to (`isNew`) the enemies are kin (`beasts/clan.js`, carried in `spec.clan`): 10 to 13 kinds of two to four bodies, one change done to every body (`FORMS`: more heads, more limbs, one part huge, parts that float apart, a second body, stretched, pieces that circle it), one growth (`GROWS` x `HOWS`), one livery, a leaning in gear and styles, and two or three ways of their own (`clan-ways.js`: out of the ground or from above; stand still while one looks; bound in pairs; ring; burst, split, feed or leave a pool when they die). It leans on `world.idea` and on the colours life wears there. Six worlds in ten have one stranger thing as well (`beasts/wonders.js`: two camps that fight each other, parts that break off, a pack that becomes one body, a carried piece of ground); one in ten has an old one, and over some a very large relative flies (`oldOf` in `genome.js`, `_rarely` in `wild.js`). `beasts/graft.js` knows no body by name: it finds the parts on the rig. How light each hide is stays the same everywhere, so it can be told apart.
+
+## How a weapon is built
+- Eight kinds (`KINDS`): sword to begin with; hammer from a claw or an armor plate, spear from a spike or a stinger, axe from a horn, scythe from an arm blade, claws from jaws, saw from a rotor, whip from a tentacle (`HEADS`). `GRIP[kind]` is which of the first three (`blade`, `lance`, `maul`) its words and rules follow. A head is seen on the weapon, and brings something of its own to the hit and to the special (`HEADS[h].hit`, `.move`, joined in `headed(w)`).
+- A head comes off one certain beast: `claw|code` (`craft/parts.js`). The code holds its hide, element, colours, tier and a number of its own, and all else follows: its shape and what grows on it (`fight/heads.js` `bent`, `extras`), what it adds to hit, what it is better at (`nums`), its name, and its gift: when x where x what (`WHEN`, `HOW`, `WHAT`), done by `fight/gifts.js`. The strongest leave the weapon standing after the special, and it does its gift every second for five. `headInfo(h)` answers for both kinds of id; plain heads (`claw`) are as they were.
+- The same three axes are modules too (`CROSSED` in `craft/parts.js`, 705 of them, `kill.ring.chill`): they lie in `CARDS` but are not listed, so `takes(w, place, id)` asks for them and `fitting` leaves them out. A world leans to a few (`clan.gift`). While a weapon has no special, a gift that waits for it comes with the last hit of a combo.
+- Three places for weapons (`SLOTS`, keys 1 2 3), `S.on` is the one in the hand. The second and third are empty until one has another head. Another head on a weapon keeps every module that still fits.
+- **Press a +, put in one of the modules one has.** Only what fits there is shown (`loose(S, place)`); where one has nothing, the page says which enemies of this planet drop it. A module changes the hit, the special (`move`, from the third step on), the dash (from the sixth) or stands at the end of a branch (`hit/then`); after a splitter there are three branches. After 14 steps a final one (`CROWNS`, from giants). Putting in and taking out is free, nothing is lost. A module that is in can be made stronger without end (`rankUp`: metal and enemy parts, from the fourth time on rare ore).
+- The page (`ui/forge.js`) shows the figure fighting with it at once (`ui/preview.js`, drawn by the game's own renderer: no second context).
+- `fitting(w, place)`, `apply`, `swap`, `grow`, `change`, `take`, `setHead`, `add`, `addHead`, `power(w)`, `sentence(w, key)`. `offer` only grows a weapon by itself, for older saves (`craft/convert.js`; `lift` for those of before the modules). `work.arm(result)` pays, keeps and says `card` or `rank`.
+- What a beast leaves follows from what it is: gear gives the head, attacks the special, what it really shoots the projectile, body and element the rest; what bends the rest (split, ricochet, homing ..) comes from strong and strange ones and seldom from others. The first three kinds one beats always leave something, a new kind often, the others seldom, and what one has not got comes first. `module` { item } on the bus. Tests: `dev/modules.test.mjs`, `dev/forge.test.mjs`.
+- The first enemy always leaves a module that goes on the sword at once. Until it is in (`wild.green`) one armored enemy waits near the ship, the goal leads to it, and no other comes: one at a time, small or medium, no strong ones, nobody for 45 s after a kill (`REST`), and dying costs nothing. Strong ones (`ELITES`) come only after the third module (`wild.young`). Test: `dev/wild.test.mjs`.
 - Looks are found where it is hard to be, one a place (`game/looks.js`), and change nothing else.
 
 ## Potions
@@ -47,7 +58,7 @@ X and Z drink what hangs at the belt, in the middle of anything (`game/potions.j
 ## What `Fight` offers to the interface
 - `fight.hud(s)` puts `s.fight = { hp, max, hurt 0..1, armed, keys, dash { left, all }, move { id, name, left, all } or null, foe, nums }` or null. `left` and `all` are seconds of the wait. `foe` is a beast: `hp max shield elite gauge { ice stun shock } burn acid frozen stun spec { name hide element cls level } mid reach up`. `nums`: `{ p, up, n, t seconds, k: 2 weak, 1, -1 tough, 0 small, x, tint }`, gone after 0.9 s. `fight.hurtFrom`: where the last hit came from.
 - `fight.forms [{ spec, name, world }]`, `fight.form` (index or -1), `fight.wear(i)`, `fight.learn` `{ beast, k 0..1 }` while one is scanning.
-- `fight.blade()`: the weapon in the hand. `fight.racks`: the ids of the three (`blade`, `lance`, `maul`). `fight.hand` is the `Hand`, `fight.cur` what `Aim` says, `fight.on` the beast it says it of.
+- `fight.blade()`: the weapon in the hand. `{ id: its kind, slot, weapon }`. `fight.racks`: the places that have one (`1`, `2`, `3`). `fight.hand` is the `Hand`, `fight.cur` what `Aim` says, `fight.on` the beast it says it of.
 
 ## Events (all `fight-`...)
 `armed eased` · `drawn away { id }` · `rouse { by }` a beast has seen one · `wind { by, move }` it is about to · `swing { by, size }` · `fire { by, S, pos }` · `strike { id, n 0..2 }` one's own blow · `move { id, name }` the special · `hit { on, pos, k factor, dmg, hide, element }` · `turned { n }` shots sent back · `hurt { dmg, element }` · `dash` · `fell { by, beast, size }` · `shatter` · `stun { on }` · `mote` · `matter { name, n, spec, item }` · `form { form }` learnt · `wear { form | null }` · `down`

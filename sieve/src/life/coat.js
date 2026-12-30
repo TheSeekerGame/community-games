@@ -3,6 +3,7 @@
 import { mix, shift, hex, toLab } from '../core/color.js';
 
 export function coatOf(spec, world) {
+  if (spec.livery) { const u = ((spec.seed >>> 7) % 97) / 97 - 0.5; return shift(spec.colors.body, { l: u * 0.07, h: u * 0.22 }); }
   const p = world?.pal, c = spec.colors, L = toLab(c.body)[0]; let body = c.body;
   if (p && spec.medium === 'ground') { const g = toLab(p.g1)[0]; if (Math.abs(L - g) < 0.08) body = shift(body, { l: L < g ? -(0.09 - (g - L)) : -0.12 }); }
   if (spec.singular) body = mix(shift(body, { c: 0.5 }), hex('#D3D9DC'), 0.62);                    // the one: pale, as if lit from inside

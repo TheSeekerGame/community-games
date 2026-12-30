@@ -8,6 +8,7 @@ import { Rng } from '../core/hash.js';
 import { mix, shift } from '../core/color.js';
 import { lerp, TAU, times } from '../core/math.js';
 import { ball } from '../gfx/forms.js';
+import { folk } from './folk.js';
 
 const bone = [0.60, 0.57, 0.52];
 // a cap on a stem, lit from below: its folds hold the light
@@ -51,6 +52,7 @@ export function thing(key, spec) {
 
 // parts of a body, in `sway`: 0 it stays; what else it says is told in beings.js
 export function being(key, spec) {
+  if (spec.form) return folk(key, spec);
   const b = new Mesher(), { body, belly, glow } = spec.colors;
   if (key === 'sleepers') {                                    // a thread, a bud of six long leaves (sway 0.2 at the root .. 1 at the tip) round a bright heart
     b.paint(mix(body, bone, 0.2), { ao: 0.9 }).tube([[0, 0.1, 0], [0, -0.55, 0]], [0.03, 0.022], { sides: 4, cap: false }); b.at(0, -0.55, 0); b.paint(body, { gloss: 0.3 }).lathe([[0, -0.2], [0.10, -0.13], [0.12, -0.02], [0.03, 0.05], [0, 0.06]], { sides: 8 });

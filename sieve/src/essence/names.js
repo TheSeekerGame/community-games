@@ -13,7 +13,7 @@ import { ecologyOf } from './ecology.js';
 export const LONG = 21;                                            // the longest a name may be
 export const low = (name) => String(name || '').toLowerCase();
 const PLANT = { flower: 'Flower', tree: 'Tree', giant: 'Giant Tree', shrub: 'Bush', fungus: 'Mushroom', tuft: 'Grass', reed: 'Water Grass', kelp: 'Sea Plant', crystal: 'Crystal', stone: 'Rock' };
-const ANIMAL = { critter: 'Runner', grazer: 'Walker', stalker: 'Hunter', flyer: 'Flyer', drifter: 'Floater', giant: 'Giant', fish: 'Fish', leviathan: 'Sea Giant' }, SWARM = { tide: 'Sea Lights', patter: 'Bugs' };
+const ANIMAL = { critter: 'Runner', grazer: 'Walker', stalker: 'Hunter', flyer: 'Flyer', drifter: 'Floater', giant: 'Giant', fish: 'Fish', leviathan: 'Sea Giant' }, SWARM = { tide: 'Sea Lights', patter: 'Bugs', choir: 'Swarm' };
 const KIND = { wood: 'Tree', heart: 'Giant Tree', fibre: 'Bush', metal: 'Metal' };      // where only the item is left to go by
 export function nounOf(s) {
   if (s.medium || s.role === 'fish') return s.pod ? 'Whale' : s.aloft ? 'Sky Giant' : s.swarm ? SWARM[s.swarm] || 'Flies' : ANIMAL[s.role] || 'Animal';

@@ -12,5 +12,6 @@ onmessage = async (e) => {
   else if (m.type === 'map') { r = B.map(m.org, m.E, m.N, m.span, m.res, m.near); t = [r.map.buffer]; }
   else if (m.type === 'plant') { try { const W = B.world, [buildFlora, buildMineral] = await makers, p = (m.mineral ? buildMineral : buildFlora)(m.spec, W); r = { ...p, lods: p.lods.map(raw) }; if (m.carpet) for (const a of r.carpet = m.carpet.map((c) => tufts(c[0], c[1]))) t.push(a.buffer); for (const l of r.lods) { t.push(l.index.buffer); for (const k in l.attrs) t.push(l.attrs[k].array.buffer); } } catch (err) { r = { error: String(err && err.stack || err) }; } }
   else if (m.type === 'skin') { try { const W = B.world, { skins } = await import('../life/creature-lay.js'); r = skins(m.spec, W).map((g) => { const o = raw(g), b = g.boundingBox; o.lo = [b.min.x, b.min.y, b.min.z]; o.hi = [b.max.x, b.max.y, b.max.z]; t.push(o.index.buffer); for (const k in o.attrs) t.push(o.attrs[k].array.buffer); return o; }); } catch { r = null; } }
+  else if (m.type === 'moment') { try { const { growth } = await import('../moments/body.js'); r = growth(m.m); for (const k in r.b.attrs) t.push(r.b.attrs[k].buffer); t.push(r.b.index.buffer); for (const d of [r.d, r.d2]) if (d) t.push(d.buffer); } catch (err) { console.error(err); r = null; } }
   postMessage({ job: m.job, id: m.id, r }, [...new Set(t)]);
 };

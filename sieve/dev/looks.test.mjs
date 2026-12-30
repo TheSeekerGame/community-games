@@ -1,4 +1,4 @@
-// node dev/looks.test.mjs: every look is there as a sword, a spear and a hammer, its hands and its far end are where a fight expects them, and what is thrown away is gone
+// node dev/looks.test.mjs: every look is there as each kind of weapon, with every head and organ, its hands and its far end are where a fight expects them, and what is thrown away is gone
 import assert from 'node:assert/strict';
 globalThis.window = globalThis; globalThis.location = { search: '' };
 const { LOOKS, makeWeapon } = await import('../src/fight/looks.js'), { casters } = await import('../src/gfx/materials.js');
@@ -19,4 +19,12 @@ for (const { id } of LOOKS) for (const [kind, K] of Object.entries(KINDS)) for (
 // heavy, heavier, heaviest; and what was paid shows
 const [a, b, c] = Object.keys(KINDS).map((k) => makeWeapon(k, 'plates')); assert(a.weight < b.weight && b.weight < c.weight); const red = makeWeapon('blade', 'plates', { tints: [[0.4, 0.05, 0.05]] }); assert(red.object.children[0].geometry !== a.object.children[0].geometry); for (const w of [a, b, c, red]) w.dispose(); assert.equal(casters.size, 0);
 makeWeapon('blade', 'none').dispose();
+// the kinds that begin with a beast, the heads of beasts on a hammer and a spear, and up to four organs. One mesh; something to hold where the hands are; nothing of the organs in a hand
+const IDS = ['barrel', 'gland', 'lens', 'quills', 'core', 'fin', 'coil', 'plate'], shape = (kind, look, o) => { const w = makeWeapon(kind, look, o), g = w.object.children[0].geometry, a = [g.index.count / 3, ...g.attributes.position.array]; w.dispose(); return a; };
+for (const { id } of LOOKS) for (const [kind, head, grips] of [['axe', null, 2], ['scythe', null, 2], ['claws', null, 1], ['saw', null, 2], ['whip', null, 1], ['maul', 'claw', 2], ['maul', 'door', 2], ['lance', 'spike', 2], ['lance', 'sting', 2]]) for (const [element, steps, mods] of [[null, 1, []], ['fire', 6, IDS.slice(0, 4)], ['ice', 12, IDS.slice(4)]]) {
+  const what = `${id} ${kind} ${head} ${steps}`, w = makeWeapon(kind, id, { element, steps, head, mods }), mesh = w.object.children[0], g = mesh.geometry, P = g.attributes.position.array; assert.equal(w.object.children.length, 1, what); assert(g.index.count / 3 < 7500, `${what}: ${g.index.count / 3} triangles`); assert(ok([...P]) && ok([...g.attributes.normal.array]), what); assert(Math.max(...g.attributes.skinIndex.array) < mesh.skeleton.bones.length, what); assert.equal(w.grips.length, grips, what); assert.equal(!!w.lash, kind === 'whip');
+  if (w.lash) { const D = new Float32Array(w.lash.n * 3); for (let i = 0; i < w.lash.n; i++) { const a = i * 0.12; D[i * 3] = Math.sin(a); D[i * 3 + 1] = Math.cos(a); } w.bend(D, 1.4); } for (const v of [0, 1, 1, 1, 0]) w.update(0.03, v, 1, 0.4); assert(ok([...mesh.skeleton.boneMatrices]) && ok(w.tip) && w.tip[1] > 0.2 && w.weight > 0 && w.weight <= 1, what); w.dispose();
+}
+for (const [kind, head] of [['maul', 'claw'], ['maul', 'door'], ['lance', 'spike'], ['lance', 'sting']]) assert.notDeepEqual(shape(kind, 'plates', { head }), shape(kind, 'plates')); for (const [kind, head] of [['blade', 'sword'], ['lance', 'spear'], ['maul', 'hammer'], ['axe', 'horn'], ['scythe', 'arm'], ['claws', 'jaws'], ['saw', 'rotor'], ['whip', 'lash']]) { assert.deepEqual(shape(kind, 'plates', { head, mods: [] }), shape(kind, 'plates')); const bare = shape(kind, 'plates')[0]; for (const m of IDS) assert(shape(kind, 'plates', { mods: [m] })[0] > bare + 40, `${kind} ${m} is not seen`); }
+assert.equal(casters.size, 0);
 console.log('looks ok');

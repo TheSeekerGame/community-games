@@ -10,7 +10,7 @@ const WORDS = new Set(L(`White Gray Black Red Orange Yellow Green Blue Purple Pi
   Flower Tree Bush Mushroom Grass Water Plant Crystal Rock Stone Metal Fruit Lights Runner Walker Hunter Flyer Floater Fish Whale Flies Bugs Bat Snake Animal Coffee
   Fire Ice Shock Acid Armored Soft Jelly Dark Iron Diamond Star Pearl Old Thin Spring Battery Glass Light Electric Elastic Wire Armor Plate Muscle Shard Skin Flesh Rare
   Wheel Bridge Rocket Arrow Needle Claw Cube Disc Knife Cloud Ring Hook Skeleton Flag Screen Wing Pipes Umbrella Swing Spikes Trap Mouth Lamp Fan Sticks Wall Hand Egg Shell Ghost Shark Carpet Door Cannon Blocks Hammer Head Ball Fork Frame Rope
-  Drill Jumper Octopus Chain Slime Tower Triangle Spider Comb Bowl Bow Gate Table Gorilla Long Arm Guard Hill Fence Monster Wolf Bull Crab Tripod Worm Snail Balloon Drone Bird`));
+  Drill Jumper Octopus Chain Slime Tower Triangle Spider Comb Bowl Bow Gate Table Gorilla Long Arm Guard Hill Fence Monster Wolf Bull Crab Tripod Worm Snail Balloon Drone Bird Swarm`));
 const plain = (n, long = LONG) => { assert(n && n.length <= long, `too long: ${n}`); for (const w of n.split(' ')) assert(WORDS.has(w), `"${w}" in "${n}" is not on the list`); };
 const count = Number(process.argv[2] || 300); let all = 0, twos = 0; const kinds = {}; for (let i = 0, n = 2; i < count; i++, n = (n * 3) % 99991 + 1) {
   const w = makeWorld(n, Num.sunOf(n)), e = ecologyOf(w), S = [...e.flora, ...e.minerals, ...e.fauna, ...e.fish, e.singular].filter((s) => s && !s.scenery && !s.great), had = new Map(), C = cavernAll(w), B = rosterOf(w);

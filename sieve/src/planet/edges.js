@@ -25,6 +25,6 @@ export class Edges {
   axes(x, y, z) { const e = this.e, f = this.f; let l; if (Math.abs(y) < 0.95) { l = Math.hypot(z, x); e[0] = z / l; e[1] = 0; e[2] = -x / l; } else { l = Math.hypot(z, y); e[0] = 0; e[1] = -z / l; e[2] = y / l; } f[0] = y * e[2] - z * e[1]; f[1] = z * e[0] - x * e[2]; f[2] = x * e[1] - y * e[0]; }
   // fn: what falls toward where it shall look; step: over how many meters it is asked
   down(x, y, z, step, fn) { this.axes(x, y, z); const { e, f } = this, k = step / this.T.R, a = fn(x, y, z), p = fn(x + e[0] * k, y + e[1] * k, z + e[2] * k) - a, q = fn(x + f[0] * k, y + f[1] * k, z + f[2] * k) - a; return p * p + q * q > 1e-7 ? Math.atan2(p, -q) : null; }
-  bed(x, y, z, alt) { const r = (this.T.R + alt) / 512, h = alt + (tex(x * r, y * r, z * r) - 0.5) * 16 + (tex(x * r * 3, y * r * 3, z * r * 3) - 0.5) * 5; return h * 0.33 + 0.9 * Math.sin(h * 0.21) + 0.5 * Math.sin(h * 0.083 + 1); }
+  bed(x, y, z, alt) { const r = (this.T.R + alt) / 512, K = this.T.land.rock, f = K?.kind === 'folds', h = (alt + (tex(x * r, y * r, z * r) - 0.5) * (f ? 130 : 16) + (tex(x * r * 3, y * r * 3, z * r * 3) - 0.5) * (f ? 22 : 5)) * (K ? K.thick : 1); return h * 0.33 + 0.9 * Math.sin(h * 0.21) + 0.5 * Math.sin(h * 0.083 + 1); }
   out(x, y, z) { return this.down(x, y, z, 9, (a, b, c) => this.wood(a, b, c)); }
 }

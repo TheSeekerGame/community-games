@@ -94,7 +94,7 @@ export class Creature {
     const wake = 1 - W.sleep, br = t * this.breath * (1 - .45 * W.sleep) + this.phase;
     I[0] = this.fade; I[4] = this.light * (1 - .75 * W.sleep) * (1 + .35 * W.display + .5 * this.alert * W.rush) + this.wavelit; I[5] = Math.max(this.wavelit * .75, Math.min(X.spec.singular ? .8 : .6, X.spec.glows * (X.spec.singular ? 1 : .7) * Math.max(0, this.light - .5)) * (.72 + .28 * Math.sin(t * .8 + this.phase))); I[6] = this.flash || 0; I[7] = this.drain;
     if (X.own) this._owns(dt, t, k, br, wake); else if (X.legs.length) this._walks(dt, t, k, br, wake); else if (this.hugs) this._slides(dt, t, k, br, wake); else if (X.kind === 'drift') this._drifts(dt, t, k, br, wake); else if (X.kind === 'fly') this._flies(dt, t, k, wake); else this._swims(dt, t, k);
-    P.write();
+    P.now = t; P.write();
   }
   // where to look: toward a point, or idly about
   _gaze(dt, t, wake) {

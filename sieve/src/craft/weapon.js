@@ -8,7 +8,7 @@
 //   lit(w, ok) -> place | null     the plain next step (null: finished). ok(place): only among these
 //   tree(w) -> { hit, move, dash } what to draw: { at, kind: 'blow'|'move'|'dash'|'shot', id, card, mods: [{ id, card }], fork: [3]|null, then, plus: bool, lit: bool }      card/id of the thing itself are null for blows and dash
 // CARDS    CARDS[id] = { name, mat, way: 'self'|'foe'|'world', on: [kinds of node] }      crowns are CROWNS[id]; card(id) finds either
-//   offer(w, place) -> [id, id, id]      three that suit it well; only for growing a weapon by itself (craft/convert.js)      fitting(w, place) -> [id]      all that fit there
+//   offer(w, place) -> [id, id, id]      three that suit it well; only for growing a weapon by itself (tests)      fitting(w, place) -> [id]      all that fit there
 //   line(id, w, place) -> 'one plain line'      why(id, w) -> 'Works with Stun.' | ''      mates(id, w) -> [ids of parts it works with], to light them
 //   better(id, w, place) -> 'many' | 'one' | ''  against whom it helps more
 // CHANGE   apply(w, place, id) -> weapon | null
@@ -210,10 +210,12 @@ export function better(c, w, at) { const o = put(w, at, c, 0); if (!o || CROWNS[
 // ---- what is owned. A module is a thing: it lies loose or it is fitted, and it comes out as it went in
 const plus = (o, k, n) => { const r = { ...o, [k]: (o[k] || 0) + n }; if (r[k] <= 0) delete r[k]; return r; }, holds = (S) => S.weapons[S.on];
 export const fresh = () => ({ v: 3, on: '1', weapons: { 1: bare('blade'), 2: null, 3: null }, mods: {}, heads: {}, known: {}, looks: ['plates'], ranks: { 1: {}, 2: {}, 3: {} }, seen: {} });
-// a store from before the modules (v 2: three weapons, cards once paid for were known for good): the same weapons, and one of each known card that is on none of them lies loose
+// a store from before the modules (v 2), and one of now that such a one was made into (2026-12-30, for some hours: a spear and a hammer nobody had taken off a beast): everyone builds their weapons anew (the user's choice). What was surely won since then stays: heads of beasts, and modules that were never paid for before
+const basic = (h) => h === 'sword' || h === 'spear' || h === 'hammer', carried = (S) => ['2', '3'].some((k) => S.weapons?.[k] && !S.weapons[k].head) || !!S.heads?.spear || !!S.heads?.hammer;
 export function lift(S) {
-  if (!S || S.v === 3) return S; const o = fresh(), K = ['blade', 'lance', 'maul'], W = S.weapons || {}; K.forEach((k, i) => { const w = W[k] || bare(k); o.weapons[i + 1] = { ...w, head: null, parts: w.parts.map(({ over, ...p }) => p) }; o.ranks[i + 1] = S.ranks?.[k] || {}; }); o.on = String(Math.max(0, K.indexOf(S.on)) + 1); o.known = { ...S.known }; o.looks = S.looks || o.looks;
-  for (const c in o.known) if (card(c) && !Object.values(o.weapons).some((w) => has(w, c))) o.mods[c] = 1; return o;
+  if (!S || (S.v === 3 && !carried(S))) return S; const o = fresh(); if (Array.isArray(S.looks)) o.looks = S.looks; if (S.v !== 3) return o;
+  for (const h of [...Object.entries(S.heads || {}).flatMap(([h, n]) => Array(Math.min(99, n || 0)).fill(h)), ...Object.values(S.weapons).map((w) => w?.head)]) if (h && !basic(h) && headInfo(h)) o.heads[h] = (o.heads[h] || 0) + 1;
+  for (const c in S.mods) if (card(c) && S.mods[c] > 0 && !S.known?.[c]) o.mods[c] = S.mods[c]; return o;
 }
 export const add = (S, c, n = 1) => ({ ...S, mods: plus(S.mods, c, n) }), addHead = (S, h, n = 1) => ({ ...S, heads: plus(S.heads, h, n) });
 const back = (S, L) => L.reduce((o, c) => add(o, c), S), set = (S, w, out = []) => ({ S: back({ ...S, weapons: { ...S.weapons, [S.on]: w } }, out), out });

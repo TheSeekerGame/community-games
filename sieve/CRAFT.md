@@ -37,7 +37,7 @@ The bag has no end and shows the same heaps (`ui/bag.js`). There is no storage a
 - The shop shows six things at most, and never many that are new at once (`open(marks)`); a thing waits for the one before it.
 - What was paid for belongs to one at once. It comes down in one parcel near whoever ordered it, at a free, even place in sight; what is not down yet is in `C.parcel` and is sent again after loading. Then `built` for each thing.
 - `Craft` (`gear.js`) is what one owns: marks, the weapons, the potions one knows, the parcel. `C.gear[id]` `{ id, mark, tints }` is what the models are drawn from (`gear-model.js`, `big-model.js`); the colors are those of what was paid, or chosen.
-- An older journey is made into one of now by `convert.js`: nobody comes back weaker (`C.floor`), and no heap gets smaller. Nothing is said about it.
+- An older journey is made into one of now by `convert.js`: no tool comes back weaker (`C.floor`), and no heap gets smaller. Weapons start anew with a bare sword, since their parts are won from beasts now (user's choice, 2026-12-30); `lift` in `weapon.js` does the same for saves made between, and keeps heads of beasts and modules never paid for before.
 Tests: `craft`, `parcel`, `gear-model`, `convert`, `path` (one player from the first stone to the last mark), `start`, all `dev/*.test.mjs`.
 
 ## The weapons: `src/craft/weapon.js`, `src/ui/forge.js`

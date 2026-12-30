@@ -107,7 +107,7 @@ export const MORE = [
 ];
 const named = (g, id) => `Order: ${markName(id, g.work.C.level(id) + 1)}`;
 export class Goals {
-  constructor(game) { this.g = game; const k = game.known; this.done = k.goals && typeof k.goals === 'object' ? k.goals : (k.goals = {}); this.aside = k.aside && typeof k.aside === 'object' ? k.aside : (k.aside = {}); this.slow = 0; this.t = 0; this.first = true; this.at = null; this.flash = null; game.bus.on('*', (type, d) => this.heard(type, d || {})); }
+  constructor(game) { this.g = game; const k = game.known; this.done = k.goals && typeof k.goals === 'object' ? k.goals : (k.goals = {}); this.aside = k.aside && typeof k.aside === 'object' ? k.aside : (k.aside = {}); { const S = game.work?.C?.arms; if (S && !S.weapons[2] && !S.weapons[3] && !S.weapons[1]?.steps) for (const id of ['arm', 'second', 'move', 'power']) delete this.done[id]; }      /* a bare sword, as after an older save: they are to do again */ this.slow = 0; this.t = 0; this.first = true; this.at = null; this.flash = null; game.bus.on('*', (type, d) => this.heard(type, d || {})); }
   open(q) { return !this.done[q.id] && (!q.when || q.when(this.g)); }
   // the first that is still open; after the last of them, whatever else one knows how to build
   get now() { const L = GOALS.filter((x) => this.open(x)), q = L.find((x) => !this.aside[x.id]) || L[0]; if (q) return q; const id = this.g.work.C.open()[0]; return id ? { id: `make-${id}`, text: named(this.g, id), plan: id } : null; }

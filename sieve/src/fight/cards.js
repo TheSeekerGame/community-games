@@ -4,15 +4,16 @@
 import { ELEMENTS } from './shots.js';
 import { rnd } from './bits.js';
 import { Gifts } from './gifts.js';
+import { Powers } from './powers.js';
 import { clamp, dist, norm, dot, smooth, TAU } from '../core/math.js';
 import { Quaternion, Vector3 } from '../three.js';
 
 const Q = new Quaternion(), Q1 = new Quaternion(), V = new Vector3(), UP = new Vector3(0, 1, 0), HOT = [1, 0.74, 0.4], STEEL = [0.2, 0.21, 0.225], PALE = [0.62, 0.57, 0.48], CURE = [0.4, 1, 0.6], tint = (el) => ELEMENTS[el]?.tint || HOT, along = (d) => Q.setFromUnitVectors(UP, V.set(d[0], d[1], d[2]).normalize());
 export class Cards {
-  constructor(H) { this.H = H; this.W = H.W; this.E = H.E; this.P = H.pieces; this.of = new Map(); this.ties = []; this.falls = []; this.beads = []; this.flung = []; this.gifts = new Gifts(this); this.clear(); }
-  clear() { this.of.clear(); this.ties.length = this.falls.length = this.beads.length = this.flung.length = 0; this.shield = this.wait = this.swell = this.swellT = this.answer = 0; this.power = false; this.gifts.clear(); }
+  constructor(H) { this.H = H; this.W = H.W; this.E = H.E; this.P = H.pieces; this.of = new Map(); this.ties = []; this.falls = []; this.beads = []; this.flung = []; this.gifts = new Gifts(this); this.powers = new Powers(this); this.clear(); }
+  clear() { this.of.clear(); this.ties.length = this.falls.length = this.beads.length = this.flung.length = 0; this.shield = this.wait = this.swell = this.swellT = this.answer = 0; this.power = false; this.gifts.clear(); this.powers.clear(); }
   // all over again, as if nothing had been struck yet (a round of ui/preview.js): what lies about or stands there may stay
-  renew() { this.of.clear(); this.ties.length = this.falls.length = 0; this.shield = this.wait = this.swell = this.answer = 0; this.power = false; const G = this.gifts; G.n = G.dashed = G.ghost = 0; G.fresh = new WeakSet(); for (const o of G.G) { o.last = -9; o.met = new Map(); } }
+  renew() { this.of.clear(); this.ties.length = this.falls.length = 0; this.shield = this.wait = this.swell = this.answer = 0; this.power = false; const G = this.gifts; G.n = G.dashed = G.ghost = 0; G.fresh = new WeakSet(); this.powers.renew(); for (const o of G.G) { o.last = -9; o.met = new Map(); } }
   // what is remembered of a beast for a few seconds
   note(b) { let q = this.of.get(b); if (!q) this.of.set(b, q = { n: 0, sum: 0, stun: 0, burst: 0, el: null, side: rnd(TAU) }); q.t = 0; return q; }
   over(p, h) { const u = this.W.you.up; return [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h]; }
@@ -31,10 +32,10 @@ export class Cards {
   }
   struck(b, p, a, dealt, power, cold) {
     const K = a.K, H = this.H; if (K.el) this.spark(b, p, K.el, dealt); if (b.dead) a.fell = true; if (K.has('ready')) H.waits.move = Math.max(0, H.waits.move - 0.4 * Math.min(1, dealt / a.dmg * 2)); if (K.has('swell')) { this.swell = Math.min(8, this.swell + 1); this.swellT = 1.6; }
-    this.gifts.hit(b, p, a, cold);
+    this.gifts.hit(b, p, a, cold); this.powers.hit(b, p, a, dealt, cold);
     if (K.has('drain')) for (let i = 0; i < 4; i++) this.beads.push({ from: p.slice(), t: -i * 0.045, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.75, 0.35) }); if (K.has('shell')) this.raise(); if (K.has('stun') && a.whole) this.daze(b, a.key === 'hit' ? 0.9 : 1.7); this.words(b, K, K.el, dealt, power, cold);
   }
-  shot(b, h) { if (b.dead) this.gifts.hit(b, b.mid, null, false); const W = h.shot.words, K = { has: (m) => W.includes(m) }; if (K.has('stun')) this.daze(b, 0.9); this.words(b, K, h.element, h.dmg, 0.9, this.cold(b)); }
+  shot(b, h) { if (h.shot.own) { if (b.dead) this.powers.kill(b); } else if (h.by === this.W.you) this.powers.hit(b, b.mid, null, h.dmg, this.cold(b)); if (b.dead) this.gifts.hit(b, b.mid, null, false); const W = h.shot.words, K = { has: (m) => W.includes(m) }; if (K.has('stun')) this.daze(b, 0.9); if (K.has('drain')) this.beads.push({ from: b.mid.slice(), t: 0, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.75, 0.35) }); if (K.has('shell')) this.raise(); for (const e of h.shot.also || []) if (!b.dead) this.deal(b, h.dmg * 0.22, e, h.dir, { small: true }); if (K.has('pull')) { const q = this.note(b); if (!(this.H.t < q.pull)) { q.pull = this.H.t + 0.7; this.round(b.mid, 4.2, b).slice(0, 6).forEach((c, i) => { const w = this.way(b.mid, c); c.drag?.(this.W.drop(b.mid.map((v, j) => v + w[j] * (b.half + c.half * 0.6 + 0.1 * i))), 0.26); }); } } this.words(b, K, h.element, h.dmg, 0.9, this.cold(b)); }
   cold(b) { return b.stun > 0 || b.frozen > 0 || b.slow > 0; }
   // nobody is stunned without end
   daze(b, s) { const q = this.note(b); if (this.H.t < q.stun) return; q.stun = this.H.t + 2.6; b.daze?.(s); }
@@ -66,15 +67,15 @@ export class Cards {
   }
   raise() { if (!this.shield && this.H.t > this.wait) this.shield = 1e-3; }
   guard(h) {
-    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) return false;
+    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) { this.powers.hurt(); return false; }
     if (a && !a.dash && a.K.has('riposte') && b?.mid && H.t > this.answer && dist(b.mid, Y.mid) < 4 + b.half) { this.answer = H.t + 1.5; this._clang(); const d = this.way(Y.pos, b); this.deal(b, a.dmg * 1.2, a.K.el, d, { heavy: 1 }); b.fling?.(d.map((c) => c * 4), 3.6); return true; }
-    if (!this.shield) { this.gifts.hurt(); return false; } this.shield = 0; this.wait = H.t + 4; this._clang(); for (let i = 0; i < 9; i++) { const d = this.E.dir(rnd(TAU)), v = rnd(3.4, 1.5), k = rnd(4, 1.5); this.P.fly(Y.mid, d.map((c, j) => c * v + Y.up[j] * k), [0.1, 0.16, 0.035], STEEL, 1.3); } return true;
+    if (!this.shield) { this.gifts.hurt(); this.powers.hurt(); return false; } this.shield = 0; this.wait = H.t + 4; this._clang(); this.powers.broke(); for (let i = 0; i < 9; i++) { const d = this.E.dir(rnd(TAU)), v = rnd(3.4, 1.5), k = rnd(4, 1.5); this.P.fly(Y.mid, d.map((c, j) => c * v + Y.up[j] * k), [0.1, 0.16, 0.035], STEEL, 1.3); } return true;
   }
   _clang() { const Y = this.W.you; this.W.stop(0.08); this.W.jolt(0.25); this.E.bit(12, 5, Y.mid, { out: 4.5, up: 2, life: 0.35, size: 0.04, color: HOT }); this.W.said?.('guard', { pos: Y.pos }); }
   // not more than three in a row
   next(a) { return a.fell && a.K.has('chase') && a.chain < 3 ? this.W.foes().find((f) => !f.b.dead && f.l < 7.5) || null : null; }
   update(dt) {
-    this.gifts.update(dt);
+    this.gifts.update(dt); this.powers.update(dt);
     const Y = this.W.you, u = Y.up, P = this.P, E = this.E;
     for (let i = this.flung.length - 1; i >= 0; i--) { const q = this.flung[i], b = q.b; if ((q.t += dt) > 0.05 && (!b.thrown || b.gone || q.t > 2)) { this.flung.splice(i, 1); continue; } for (const o of this.round(b.mid, b.half * 0.8, b)) if (!q.met.has(o)) { q.met.add(o); const d = this.way(b.mid, o); this.deal(o, q.dmg, '', d); o.fling?.(d.map((c) => c * 2.6), 2.6); E.puff(o.pos, 4, 1.8); this.W.stop(0.03); } }      // whom a thrown one meets on its way falls with it
     if ((this.swellT -= dt) < 0) this.swell = Math.max(0, this.swell - dt * 14);

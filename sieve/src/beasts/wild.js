@@ -75,6 +75,11 @@ export class Wild {
   guard(o) {
     const F = this.F, id = `g${o.id}`; if (this.green || this.live.has(id) || (this.done[id] || 0) > F.g.t || !this.asked) return; const L = this.roster.filter((s) => s.where !== 'cave' && s.medium !== 'water'), s = L.find((x) => x.cls === 'mighty') || L.slice().sort((a, b) => b.hp - a.hp)[0]; if (!s || !grown(s)) return; const u = o.up, k = [1, 1.35, 1.8, 2.4][Math.max(0, o.guard - 9)], a = this.F.r.next() * 6.28, f = o.F, d = 9 + s.size * 1.5, p = [0, 1, 2].map((i) => o.pos[i] + (f.x[i] * Math.sin(a) + f.z[i] * Math.cos(a)) * d); void u; F.drop(p); const b = this.add(s, p); b.max = b.hp = Math.round(b.max * k * (s.cls === 'mighty' ? 1 : 2)); b.power *= 1 + (k - 1) * .35; b.cell = id; b.stay = true; this.live.set(id, { n: 1 });
   }
+  // the ancient one of this world: the largest kind there is, half as large again, and it leaves a legendary part (game/legend.js)
+  ancient(at, L) {
+    const F = this.F; if (!at || this.green || !this.asked || this.live.has('ancient') || (this.done.ancient || 0) > F.g.t) return; const C = this.roster.filter((s) => s.where !== 'cave' && s.medium !== 'water'), s = C.find((x) => x.cls === 'mighty') || C.slice().sort((a, b) => b.hp - a.hp)[0]; if (!s || !grown(s)) return; const p = at.slice(); F.drop(p); const b = this.add(s, p, { huge: s.cls === 'mighty' ? 1.4 : 2.1 }), k = s.cls === 'mighty' ? 3.2 : 9; void L;
+    b.max = b.hp = Math.round(b.max * k); b.power *= 1.45; b.cell = 'ancient'; b.stay = b.ancient = true; this.live.set('ancient', { n: 1 });
+  }
   call(b, n) { const L = this.roster.filter((s) => s.cls === 'small' && (s.where === 'cave') === (b.spec.where === 'cave')), s = L[0]; if (!s || this.green || this.F.actors.length > this.max) return; for (let i = 0; i < n; i++) { const p = b.at(1.5 + b.half, (i - .5) * 3); this.F.drop(p); const x = this.add(s, p); x.now = true; x._rouse(true); this.F.burst('blast', p, b.tint, 1); } }
   fell(b) { const L = this.live.get(b.cell); this.rest = this.F.g.t + REST; if (L && --L.n <= 0) { this.done[b.cell] = this.F.g.t + 900; this.live.delete(b.cell); } }
   calm() { for (const b of this.F.actors) if (b.side === 'wild') b.gone = true; for (const k of this.live.keys()) this.done[k] = this.F.g.t + 90; this.live.clear(); }

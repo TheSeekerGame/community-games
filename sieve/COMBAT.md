@@ -14,6 +14,8 @@ An addition to exploring, not a replacement: fast, readable, tactile. What one b
 |---|---|
 | `src/fight/hides.js` | bodies, `against(mix, hide, element, own)` |
 | `src/craft/trio.js` | the three parts: what each is and does, what they make together, what one owns, levels and prices. Pure |
+| `src/craft/tree.js` `lodes.js` `legends.js` | modules and prisms, where they lie, the legendary parts and where those are. Pure |
+| `src/fight/powers.js` | what the legendary parts do |
 | `src/craft/weapon.js` | how the fight reads a weapon: kinds, cards, keys, power. Pure |
 | `src/craft/modules.js` | which beast leaves what (`yields`), what comes after a kill (`drop`), who here has it (`sources`). Pure |
 | `src/fight/hand.js` | what the three keys do, the same code in the game and in the preview of the weapon page |
@@ -51,7 +53,22 @@ On a world nobody has been to (`isNew`) the enemies are kin (`beasts/clan.js`, c
 - `craft/weapon.js` still knows the longer tree (`apply`, `fitting`, `open`, `offer`): the tests build all kinds of weapons with it, the game only `assemble`.
 - What a beast leaves follows from what it is (`yields` in `craft/modules.js`, `partsOf` in `trio.js`): gear gives the top, attacks the middle, what it shoots, its body and what is odd about it the bottom. Strong ones leave a second word on the middle and rarer bottoms. The first three kinds one beats always leave something, a new kind often, the others seldom, and what one has not got comes first. `module` { item } on the bus. Tests: `dev/trio.test.mjs`, `dev/modules.test.mjs`, `dev/forge.test.mjs`; all parts to look at: `dev/trio.html`.
 - The first enemy always leaves a part. Until one has it (`wild.green`) one armored enemy waits near the ship, the goal leads to it, and no other comes: one at a time, small or medium, no strong ones, nobody for 45 s after a kill (`REST`), and dying costs nothing. Strong ones (`ELITES`) come only once a weapon has six levels (`wild.young`). Test: `dev/wild.test.mjs`.
-- A store of before (`lift`): heads become tops, modules middles and bottoms, how far a weapon had grown goes over to its parts. What had come for nothing before 2026-12-30 starts anew.
+- A store from before the three parts starts anew (`lift`); one with them keeps everything.
+
+### Staffs
+A top can send something off instead of cutting: `s:<what>.<shape>|code` (`isCast`, `sentBy`, `shapeOf`). It makes a Rod or a Staff (`CASTS`); every swing lets go what it says, and it bends to whoever one looks at, up to 22 m. Beasts that shoot leave them, and crystal ones with a spike. From afar a weapon does about 0.6 to 0.8 of what a blade does close by.
+
+### Prisms and modules: `craft/tree.js`, `ui/branches.js`
+- Each of the three parts has a tree of its own, empty at first. A **module** changes everything after it, a **prism** splits into two, three, four or five, and each branch goes on by itself. Every order is allowed and does something. How many go in: two more than the level of the part, eight at most (`room`).
+- The tree of the top is let go with every swing (a blade sends sparks once it has a prism or a module that flies), the middle's with the special, the bottom's with every third hit. `compile` makes nodes of it, `weapon.fly = { hit, move, low }`, `chain.js` walks them. Every branch gets a smaller share of the damage, so that five are stronger than one but not five times.
+- One module found can be in all three weapons, but twice in one weapon only if one has two. Taking out is free.
+- They lie as large crystals on some worlds (`craft/lodes.js`: `vein` high in the mountains, `cave`, `sea`, `guard` next to a giant), about two kinds a world, and need a cutter of the level in `BAND`. The page says where the nearest one is. With a rod of level 2 or 3 a fish now and then carries one too.
+- `node dev/tree.test.mjs` makes random trees on random weapons and compares what they do.
+
+### Legendary parts: `craft/legends.js`, `fight/powers.js`, `game/legend.js`
+- 38 powers, each does what no other part can. One on a weapon. About one land world in six has one, always the same (`legendOf`), marked on the map and gone once one has it (`known.legends`).
+- Four ways: **giant** (the ancient one, `wild.ancient`), **rock** (the heart of the rock, cutter 10, the prism of five lies here too), **fish** (over the deepest water, at its hour, rod 3, five pulls; `craft/waters.js` finds deep water by a shore), **place** (on the highest peak, under a light one sees from afar).
+- `Powers` hangs on the hits, kills, dashes and specials of `cards.js` and `hand.js`; what a power itself sends off is marked `own` and wakes no power again. `node dev/legends.test.mjs [each]` plays all of them against five and compares.
 
 ## Potions
 X and Z drink what hangs at the belt, in the middle of anything (`game/potions.js`, rules in CRAFT.md). `potions.E` works in `fight.js`: `harm()` (elements, damage, healing, the first hit out of the shadow), the `Hand` (shots split and repeated, speed, a giant's reach), `update()` (time slower for the other side, nobody to see). On a pad, armed: up and the right stick.

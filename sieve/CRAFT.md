@@ -42,6 +42,7 @@ Tests: `craft`, `parcel`, `gear-model`, `convert`, `path` (one player from the f
 
 ## The weapons: `src/craft/trio.js`, `src/ui/forge.js`
 How a weapon is built and what its keys do is in COMBAT.md. Swapping parts is free, a few plain parts are made of wood, stone, metal and crystal (`MAKE`), and every part can be upgraded: metal and what such a beast is made of, from the fifth level on rare ore.
+Modules and prisms are cut out of large crystals with a good cutter, and legendary parts are won in four ways; both are in COMBAT.md.
 
 ## The pot: `src/craft/potion.js` (rules), `src/game/potions.js`, `src/ui/pot.js`, `src/ui/potion-signs.js`
 In the ship or at a hearth in a base. Any three things make a potion. What it does goes by the kinds of the three (wood, stone, metal, crystal, plant, fish, enemy, rare), the same in any order: 84 mixes, 19 effects.

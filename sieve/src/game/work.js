@@ -11,6 +11,8 @@ import { have, pay, bill, heapOf, groupOf, whereFrom } from '../craft/heaps.js';
 import { scrapItem } from '../craft/scrap.js';
 import { perks, matterOf } from '../craft/finds.js';
 import { whereIs, PLACE } from '../craft/grades.js';
+import { says } from '../craft/legends.js';
+import { BAND, LIES, lodeKey, lodeMatter, whereLode } from '../craft/lodes.js';
 import { START } from './home-sun.js';
 import { Craft } from '../craft/gear.js';
 import { Potions } from './potions.js';
@@ -75,7 +77,7 @@ export class Work {
     this.view?.beam?.({ from: hand, to: to3, seam, on, k: o.k, spec: T.spec }); g.bus.emit('cut', { pos: to3, seam, on, k: o.k, spec: T.spec }); if (o.k >= 1) { const share = o.good / Math.max(0.1, o.all); this._done(o, { f, more: o.sure ? SURE(share) : 0.75 + 0.5 * share, good: o.all > 2 && share > 0.6 }); } return true;
   }
   _done(o, r) {
-    const g = this.g, T = o.T, h = T.hit, n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * r.more), dir = r.f.map((c) => -c); this.stop(true); if (r.good) g.face.did('seam'); const job = { n, all: 0, in: 0, said: 0, say: null }, wait = this.view?.fell?.(h, dir, job, r.fine)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait, job); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n, fine: !!r.fine }); if (T.spec.role === 'giant') g.jolt = 0.6;
+    const g = this.g, T = o.T, h = T.hit, n = lootOf(T.spec, T.spec.size * Math.min(1.5, h.scale), this.C.stat('cutter', 'gain', 1) * r.more), dir = r.f.map((c) => -c); this.stop(true); if (r.good) g.face.did('seam'); if (T.spec.mod) { this.view?.fell?.(h, dir, null, r.fine); this.take(T); if (h.find?.v?.heart) g.legend.won(); else g.hunt.module(T.spec.mod); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item: null, n: 0, fine: !!r.fine }); return; } const job = { n, all: 0, in: 0, said: 0, say: null }, wait = this.view?.fell?.(h, dir, job, r.fine)?.home ?? 1; this.take(T); const item = this.gain(T.spec, n, wait, job); g.bus.emit('felled', { pos: h.pos.slice(), spec: T.spec, size: T.tall, item, n, fine: !!r.fine }); if (T.spec.role === 'giant') g.jolt = 0.6;
   }
   // a creature, held in the light of the scanner until it is known
   _life(o, dt) {
@@ -104,7 +106,7 @@ export class Work {
     const want = new Set(this.lacks().map((q) => q.k)), per = new Map(), F = this.found; F.length = 0; this._look(p); const all = [...P.planet.near(p, R, [], 'cut'), ...P.planet.near(p, R * 0.6, [])]; for (const h of all) { const k = heapOf({ kind: kindOf(h.spec), species: h.spec.id, grade: h.spec.grade }); h.want = want.has(k) || want.has(groupOf(k)); h.fresh = !this.C.known[h.spec.id]; h.rank = h.d - (h.want ? 30 : 0) - (h.fresh ? 14 : 0) - (h.spec.ore ? 12 : 0); } all.sort((a, b) => a.rank - b.rank);
     for (const h of all) { const n = per.get(h.spec.id) || 0; if (n >= (h.want ? 2 : 1) || h.d < 1.5 || F.some((x) => x.id === h.id)) continue; per.set(h.spec.id, n + 1); const u = norm(h.pos), up = clamp((h.sp.height || h.spec.size) * h.scale * 0.7, 0.3, 2.2); F.push({ id: h.id, pos: h.pos.map((c, i) => c + u[i] * up), d: h.d, t: 0, kind: kindOf(h.spec), band: bandOf(h.spec), tint: tintOf(h.spec, g.body.world), want: h.want }); if (F.length >= 9) break; }
     for (const m of P.parts.ruins?.machines?.(p, R) || []) if (!P.memory.asks?.[m.id]?.done && far(m.pos, p) > 16) F.push({ id: `m${m.id}`, pos: m.pos.map((c, j) => c + m.up[j] * 1.7), d: far(m.pos, p), t: 0, kind: 'machine', band: 0, tint: [0.75, 0.6, 0.35], want: true });
-    for (const o of P.parts.finds?.near(p, R * 1.6, []) || []) { const m = o.type === 'vein' ? matterOf(o.kind) : o.type === 'pearl' ? matterOf(o.what) : null; if (o.type !== 'star') F.push({ id: o.id, pos: o.pos.map((c, i) => c + o.up[i] * (o.type === 'vein' ? 2.4 : 0.6)), d: far(o.pos, p), t: 0, kind: o.type === 'vein' ? kindOf(m) : o.type, band: m?.band || 0, tint: m ? m.colors.glow : [0.9, 0.6, 0.3], want: true }); }
+    for (const o of P.parts.finds?.near(p, R * 1.6, []) || []) { const m = o.type === 'vein' ? o.spec : o.type === 'pearl' ? matterOf(o.what) : null; if (o.type !== 'star') F.push({ id: o.id, pos: o.pos.map((c, i) => c + o.up[i] * (o.type === 'vein' ? 2.4 : 0.6)), d: far(o.pos, p), t: 0, kind: o.type === 'vein' ? kindOf(m) : o.type, band: m?.band || 0, tint: m ? m.colors.glow : [0.9, 0.6, 0.3], want: true }); }
     P.parts.caves?.scan(p, g.goals?.at?.id === 'cave' ? 1000 : Math.max(360, R * 6));      /* caves are found from further off, and more so while one is asked for */
     for (const h of P.parts.scrap?.near(p, R, []) || []) F.push({ id: h.id, pos: h.pos.slice(), d: far(h.pos, p), t: 0, kind: 'scrap', band: 0, tint: scrapItem(h.prop).tint, want: true, heap: h });
     for (const b of P.parts.herd?.near?.(p, R) || []) if (b.spec && !this.C.known[`b${b.spec.id}`] && !per.has(b.spec.id)) { per.set(b.spec.id, 1); F.push({ id: b.id, pos: b.pos, d: far(b.pos, p), t: 0, kind: 'life', band: 0, tint: b.spec.colors?.mark || [0.6, 0.6, 0.6] }); if (F.length >= 12) break; }
@@ -132,7 +134,9 @@ export class Work {
   // r: what grow, change, take or rankUp of craft/weapon.js gave, paid for here
   arm(r) { if (!r || (r.pay?.length && !this.pay(r.pay))) return false; this.C.arms = r.S; if (this.g.fight) this.g.fight.bl = null; this.changed = true; this.g.save(); return true; }
   // the pages, one window: what each is given. where(heap): how to get it, in words
-  page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), plan: this.plan, cost: this.cost(), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, roster: g.fight?.wild?.roster?.filter((b) => b.medium !== 'water') || [], onArm: (r) => this.arm(r) } : o; }
+  page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), plan: this.plan, cost: this.cost(), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, roster: g.fight?.wild?.roster?.filter((b) => b.medium !== 'water') || [], onArm: (r) => this.arm(r), lode: (id) => this.lode(id), legends: (place) => g.legend?.where(place) || [], legendHere: () => g.legend?.L && says(g.legend.L) } : o; }
+  // a module: where the nearest one lies, for the page of the weapons. near: 0 on this world, 1 round this star, 2 further off
+  lode(id) { const g = this.g, l = id === 'p5' ? g.legend?.where(null)[0] : null; if (l) return { near: l.near, text: l.text, needs: this.C.level('cutter') < BAND.p5 ? BAND.p5 : 0 }; const w = whereLode(id, g.sys, g.body?.world), b = this.C.level('cutter'), n = w ? lodeMatter(lodeKey(id, w.place)).band : BAND[id]; return { near: !w ? 3 : w.world === g.body?.world ? 0 : w.sun ? 2 : 1, text: !w ? 'On worlds farther away' : `${LIES[w.place]}${w.world === g.body?.world ? ', on this planet' : `, ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`, needs: n > b ? n : 0 }; }
   shop() { this.g.ui?.open('shop'); }
   // where a rare matter lies, in words: the place, and which world has it
   where(n) { const g = this.g, w = whereIs(n, g.sys, g.body?.world); if (!w) return 'On worlds farther away'; return `${PLACE[w.place]}${w.world === g.body?.world ? ', on this world' : `, on ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`; }

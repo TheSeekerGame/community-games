@@ -9,8 +9,10 @@ export function grown({ rows, spin, FREE, BACK, OUT, HIGH, DOWN, TUG, HAUL, DRAG
     claws: { ...FREE, y: -0.18, lean: 0.26, hip: -0.12, chest: -0.06, bend: 0.18, h: [-0.27, 1.12, 0.36], d: [0.3, 0.9, 0.3], L: [0.24, 1.02, 0.42], M: [-0.3, 0.9, 0.3], l: [0.18, 0.28, 0], r: [0.19, -0.26, 0] },
     saw: { ...FREE, y: -0.16, lean: 0.16, hip: -0.3, chest: -0.14, bend: 0.12, h: [-0.22, 0.88, 0.4], d: [-0.3, 0.3, 0.9], l: [0.18, 0.26, 0], r: [0.19, -0.26, 0], g: -0.33 },
     whip: { ...FREE, y: -0.12, lean: 0.12, hip: -0.36, chest: -0.2, h: [-0.36, 0.95, 0.14], d: [-0.4, 0.35, 0.85] },
+    staff: { ...FREE, y: -0.08, lean: 0.06, hip: -0.34, chest: -0.16, h: [-0.34, 1.0, 0.24], d: [-0.06, 0.97, 0.22], g: 0.34 },
+    wand: { ...FREE, y: -0.1, lean: 0.08, hip: -0.34, chest: -0.18, h: [-0.3, 1.08, 0.3], d: [-0.1, 0.62, 0.78] },
   };
-  const { axe: A, scythe: S, claws: C, saw: W, whip: P } = HOLD, U = [0.2, 0.95, 0.15], IN = [0.86, 0.42, 0.1], SIX = ['whirl', 'lunge', 'slam', 'leap', 'flurry', 'hook'];
+  const { axe: A, scythe: S, claws: C, saw: W, whip: P, staff: T, wand: V } = HOLD, U = [0.2, 0.95, 0.15], IN = [0.86, 0.42, 0.1], SIX = ['whirl', 'lunge', 'slam', 'leap', 'flurry', 'hook'];
   // a move of another kind at a pace of its own, begun and ended as this one is held. f: what is different in every row
   const like = (M, G, q, f = null, more = null) => {
     const g = rows(G, [[0, {}]])[0].v, t = (k) => k * q, n = M.K.length, K = M.K.map((r, i) => { let v = r.v.slice(); if (!i || i === n - 1) { const [z, yaw] = [v[18], v[20]]; v = g.slice(); v[18] = z; v[20] = yaw; } else if (f) v = f(v); return { t: t(r.t), k: r.k, v }; });
@@ -63,6 +65,13 @@ export function grown({ rows, spin, FREE, BACK, OUT, HIGH, DOWN, TUG, HAUL, DRAG
       }),
     },
   };
-  const HURT = { axe: { hit1: 23, hit2: 23, hit3: 34, ...some(H.maul, 0.8) }, scythe: { hit1: 22, hit2: 22, hit3: 36, ...some(H.lance, 1) }, claws: { hit1: 8, hit2: 8, hit3: 17, ...some(H.blade, 0.9) }, saw: { hit1: 26, hit2: 26, hit3: 42, ...some(H.maul, 0.85) }, whip: { hit1: 25, hit2: 25, hit3: 43, ...some(H.lance, 1) } };
+  // the two that send something off: the tip is swung at whoever is marked, from the right, from the left, from above. Whoever stands close is pushed away
+  const cast = (G, q, k) => ({
+    hit1: { land: 0.2 * q, far: 0.05, free: 0.37 * q, cut: [[0.13 * q, 0.24 * q, k, 0]], K: rows(G, [[0, {}], [0.12 * q, { y: -0.16, lean: 0.02, hip: -0.55, chest: -0.6, h: [-0.42, 1.18, -0.02], d: [-0.72, 0.62, -0.3], l: [0.17, 0.3, 0], r: [0.2, -0.32, 0] }], [0.2 * q, { y: -0.2, lean: 0.2, hip: 0.1, chest: 0.2, bend: 0.08, h: [-0.08, 1.14, 0.5], d: [0.06, 0.42, 0.9], z: 1 }, 'in'], [0.29 * q, { chest: 0.32, h: [0.04, 1.1, 0.48], d: [0.26, 0.4, 0.88] }, 'out'], [0.6 * q, { ...G, z: 1 }]]) },
+    hit2: { land: 0.2 * q, far: 0.05, free: 0.37 * q, cut: [[0.13 * q, 0.24 * q, k, 0]], K: rows(G, [[0, {}], [0.12 * q, { y: -0.16, lean: 0.02, hip: 0.35, chest: 0.5, h: [0.14, 1.2, 0.22], d: [0.74, 0.62, -0.1], l: [0.2, -0.1, 0], r: [0.18, 0.28, 0] }], [0.2 * q, { y: -0.2, lean: 0.2, hip: -0.1, chest: -0.12, bend: 0.08, h: [-0.16, 1.14, 0.5], d: [-0.04, 0.42, 0.9], z: 1 }, 'in'], [0.29 * q, { chest: -0.25, h: [-0.26, 1.1, 0.44], d: [-0.26, 0.4, 0.88] }, 'out'], [0.6 * q, { ...G, z: 1 }]]) },
+    hit3: { land: 0.34 * q, far: 0.1, free: 0.58 * q, cut: [[0.26 * q, 0.38 * q, k * 1.6, 0.3]], K: rows(G, [[0, {}], [0.2 * q, { y: 0.02, lean: -0.12, bend: -0.24, hip: -0.1, chest: -0.12, h: [-0.12, 1.62, 0.1], d: [-0.06, 0.94, -0.34], l: [0.14, 0.22, 0], r: [0.17, -0.26, 0] }], [0.25 * q, { h: [-0.12, 1.66, 0.08] }], [0.34 * q, { y: -0.3, lean: 0.32, bend: 0.2, hip: 0.05, chest: 0.08, h: [-0.06, 1.06, 0.56], d: [0.0, 0.3, 0.95], l: [0.2, 0.42, 0], r: [0.2, -0.42, 0], z: 1 }, 'in'], [0.5 * q, {}], [0.86 * q, { ...G, z: 1 }]]) },
+  });
+  Object.assign(MOVES, { staff: { ...cast(T, 1, 0.8), ...six('lance', T, 1) }, wand: { ...cast(V, 0.72, 0.5), ...six('blade', V, 1) } });
+  const HURT = { staff: { hit1: 5, hit2: 5, hit3: 9, ...some(H.lance, 0.95) }, wand: { hit1: 3, hit2: 3, hit3: 6, ...some(H.blade, 0.9) }, axe: { hit1: 23, hit2: 23, hit3: 34, ...some(H.maul, 0.8) }, scythe: { hit1: 22, hit2: 22, hit3: 36, ...some(H.lance, 1) }, claws: { hit1: 8, hit2: 8, hit3: 17, ...some(H.blade, 0.9) }, saw: { hit1: 26, hit2: 26, hit3: 42, ...some(H.maul, 0.85) }, whip: { hit1: 25, hit2: 25, hit3: 43, ...some(H.lance, 1) } };
   return { HOLD, MOVES, HURT };
 }

@@ -21,8 +21,8 @@ const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), CH = ['yaw', 'pitch', '
 const back = (x) => 1 + 2.7 * (x - 1) ** 3 + 1.7 * (x - 1) ** 2;      // comes in past its mark and settles
 let NEXT = 1;
 export class Beast {
-  constructor(F, spec, world, pos, { elite = null, facing = null } = {}) {
-    this.F = F; this.spec = spec; this.id = NEXT++; this.side = 'wild'; this.kin = spec.id; this.elite = elite; this.c = makeCreature(spec, world, { scale: elite ? 1.18 : 1 }); this.c.act = this.act = Object.fromEntries(CH.map((k) => [k, 0])); this.size = spec.size; const X = this.c.plan;
+  constructor(F, spec, world, pos, { elite = null, facing = null, huge = 0 } = {}) {
+    this.F = F; this.spec = spec; this.id = NEXT++; this.side = 'wild'; this.kin = spec.id; this.elite = elite; this.c = makeCreature(spec, world, { scale: huge || (elite ? 1.18 : 1) }); this.c.act = this.act = Object.fromEntries(CH.map((k) => [k, 0])); this.size = spec.size; const X = this.c.plan;
     this.pos = pos.slice(); this.up = norm(pos); this.f = facing ? facing.slice() : [0, 0, 1]; if (Math.abs(this.up[2]) > .9 && !facing) this.f = [1, 0, 0]; flat(this.f, this.up); this.x = [1, 0, 0]; this.vel = [0, 0, 0]; this.vy = 0; this.lift = 0; this.air = spec.medium === 'air'; this.low = this.air ? (BODY[spec.body?.plan]?.low || 0) * spec.size + .2 : 0; this.hover = this.air ? Math.max(clamp(spec.size * .9, 1.3, 5) + 0.6, this.low) : 0;      // low: how far beneath its middle it reaches
     this.h = this.hover; this.v = 0; this.alt = 0; this.q = this.c.root.quaternion; this.k = this.c.scale;
     this.max = this.hp = Math.round(spec.hp * (elite ? 2.6 : 1)); this.power = spec.power * (elite ? 1.25 : 1); this.speed = spec.speed * (elite === 'quick' ? 1.35 : 1); this.half = Math.max(.4, X.kind === 'drift' ? X.R : Math.min(X.length * .5, X.kind === 'coil' ? X.height * .6 : 1e9), X.legs?.length ? X.BR : 0) * this.k; this.wide = Math.max(.5, (X.BR || X.R * .6) * this.k * 1.3); this.mass = clamp(this.max / 70, .35, 30) * (spec.cls === 'mighty' ? 5 : 1); this.tint = spec.colors.glow; this.mid = [0, 0, 0]; this._joints();

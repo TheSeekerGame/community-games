@@ -5,6 +5,7 @@
 import { CROWNS } from './weapon.js';
 import { partFrom, CROSSED } from './parts.js';
 import { part, partsOf, give, has, found } from './trio.js';
+import { MODS } from './tree.js';
 import { shoots } from '../beasts/genome.js';
 import { hashStr } from '../core/hash.js';
 
@@ -22,8 +23,8 @@ export function yields(b) {
   // on a world nobody has been to: one of its special attacks, whichever, not always the first; fewer of what every body gives; and what only that world leaves, out of the times and the things it leans to (clan.gift)
   if (b.clan?.gift) {
     const s = b.seed >>> 0, G = b.clan.gift, all = one((b.moves || []).map((m) => MOVE[m])), C = CROSSED.filter((x) => G.when.includes(x.gift.when) && G.what.includes(x.gift.what)), far_ = C.filter((x) => x.gift.how === G.how), near = C.filter((x) => x.gift.how === 'at'), any = CROSSED.filter((x) => x.gift.how === 'at' && (G.when.includes(x.gift.when) || G.what.includes(x.gift.what))), at = (L, k_) => L.length ? L[(s >>> k_) % L.length].id : null, fav = all.find((m) => m === G.move), own_ = [fav || (s % 5 < 2 && all.length ? all[(s >>> 3) % all.length] : null), sent && (!shot || s % 4 === 0) ? (sent === 'ring' ? G.send : sent) : null];
-    Y = { head: base && partFrom(b, base), mods: one([shot, ...own_, b.element, k ? two[(s >>> 5) % 2] : more[(s >>> 5) % 2], own[(s >>> 7) % 3], at(near.length ? near : any, 9), k === 1 ? at(any, 12) : null]), rare: one([at(far_, 11), at(far_, 14), ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], STRANGE[b.hide]?.[s % 2], ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) };
-  } else Y = { head: base && partFrom(b, base), mods: one([shot, sent, first, b.element, two[k % 2], more[k % 2], own[0], own[1 + k % 2]]), rare: one([ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], ...(STRANGE[b.hide] || []), ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) }; Y.rare = Y.rare.filter((c) => !Y.mods.includes(c)); kept.set(b, Y); return Y;
+    Y = { shot, head: base && partFrom(b, base), mods: one([shot, ...own_, b.element, k ? two[(s >>> 5) % 2] : more[(s >>> 5) % 2], own[(s >>> 7) % 3], at(near.length ? near : any, 9), k === 1 ? at(any, 12) : null]), rare: one([at(far_, 11), at(far_, 14), ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], STRANGE[b.hide]?.[s % 2], ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) };
+  } else Y = { shot, head: base && partFrom(b, base), mods: one([shot, sent, first, b.element, two[k % 2], more[k % 2], own[0], own[1 + k % 2]]), rare: one([ODD[b.shot?.traits?.[0]], shot && WEIRD[b.shot?.base], ...(STRANGE[b.hide] || []), ...(b.cls === 'mighty' ? Object.keys(CROWNS) : [])]) }; Y.rare = Y.rare.filter((c) => !Y.mods.includes(c)); kept.set(b, Y); return Y;
 }
 const LEAVES = { small: 0.1, medium: 0.18, large: 0.45, mighty: 1 }, FEW = 3;
 // after a kill: one of its three parts (craft/trio.js partsOf), all of them from the largest. The first few enemies always leave something, a new kind often, the others seldom; what one has not got comes first, and what one has makes that a level better
@@ -38,4 +39,5 @@ export const sources = (roster, S, place) => { const L = []; for (const spec of 
 
 // ---- as things
 const thing = (kind, id, name, tint) => { const s = hashStr(`${kind} ${id}`) >>> 0; return { kind, id, seed: s, species: s, uid: s, name, tint, count: 1 }; };
+export const modThing = (id) => { const m = MODS[id]; return thing('weapon', `mod:${id}`, m.name, [1, 3, 5].map((i) => parseInt(m.col.slice(i, i + 2), 16) / 255)); };
 export const partThing = (id) => { const p = part(id), c = p.hide ? [0, 1, 2].map((i) => Math.min(1, 0.12 + p.body[i] * 1.3 + 0.35 * p.glow[i])) : [0.6, 0.62, 0.66]; return thing('weapon', id, p.name, c); };      // for pictures and pop-ups

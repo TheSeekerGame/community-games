@@ -24,7 +24,7 @@ import { hex, mix, shift, toLab } from '../core/color.js';
 import { clamp, lerp, smooth, TAU } from '../core/math.js';
 import { middle, bottom, foot as foot3 } from './limbs.js';      // like heads.js
 import { partOf, baseOf } from '../craft/parts.js';
-import { part as partSay, NATIVE, sortOf } from '../craft/trio.js';
+import { part as partSay, NATIVE, sortOf, shapeOf } from '../craft/trio.js';
 import { KIND, HEAD, organs, bent, extras } from './heads.js';      // which uses the pieces below: see the end of this file
 
 const { sin, cos, abs, max, min, PI, hypot, round, floor, exp } = Math;
@@ -428,9 +428,9 @@ const stuff = (kind, element, up = 0) => { const key = kind + element + up; if (
 const CUT = { blade: 0.095, lance: 0.86, maul: 0.74, axe: 0.66, scythe: 1, claws: -9, saw: 0.235, whip: 0.125 }, REAR = { claws: 0.03 };
 function paint(G) { const L = LOOKS[0]; gene = G?.hide ? G : null; body = brush(hex(L.colors[0]), L.gloss); edge = brush(hex(L.colors[1]), 0.65); trim = gene ? brush(tame(gene.glow, 0.3, 0.52, 0.075), 0.5) : brush(hex(L.colors[2]), 0.65); dark = brush(shift(body.color, { l: -0.1, c: 0.9 }), L.gloss); ink = { ...blend(edge, black, 0.82), mat: { gloss: 1 } }; cord = blend(trim, RED, 0.4); }
 function join(S, was, kind, t, only) {
-  const like = KIND[kind]?.like || kind, long = partSay(t.mid).long, y1 = (like === 'lance' ? 0.13 : like === 'maul' ? 0.1 : 0.085) + long, cut = CUT[was], root = REAR[was] ?? cut, up = y1 - root, L = [], small = was === 'blade' && long > 0.45 ? 0.74 : 1, lift = (y) => root + (y - root) * small + up; for (let i = 0; i < m.count; i += 3) if (only && only !== 'top' || (m.pos[i * 3 + 1] + m.pos[i * 3 + 4] + m.pos[i * 3 + 7]) / 3 < cut) L.push([i, i + 3]); m.drop(L);
+  const like = KIND[kind]?.like || { staff: 'lance', wand: 'blade' }[kind] || kind, long = partSay(t.mid).long, y1 = (like === 'lance' ? 0.13 : like === 'maul' ? 0.1 : 0.085) + long, cut = CUT[was], root = REAR[was] ?? cut, up = y1 - root, L = [], small = was === 'blade' && long > 0.45 ? 0.74 : 1, lift = (y) => root + (y - root) * small + up; for (let i = 0; i < m.count; i += 3) if (only && only !== 'top' || (m.pos[i * 3 + 1] + m.pos[i * 3 + 4] + m.pos[i * 3 + 7]) / 3 < cut) L.push([i, i + 3]); m.drop(L);
   const D = new THREE.Matrix4().makeTranslation(0, up, 0), B = new THREE.Matrix4().makeTranslation(0, -up, 0); for (let i = 1; i < m.pos.length; i += 3) m.pos[i] = lift(m.pos[i]); for (const b of bones.slice(1)) { b.p = [b.p[0], lift(b.p[1]), b.p[2]]; if (b.E) { b.E = D.clone().multiply(b.E).multiply(B); b.I = D.clone().multiply(b.I).multiply(B); } } S.far = [S.far[0], lift(S.far[1]), S.far[2]]; if (S.lash) S.lash = { ...S.lash, y: S.lash.y + up };
-  if ((!only || only === 'top') && (was === 'lance' || was === 'maul')) { still(); post(worn(iron, 0.3), was === 'lance' ? [0.014, y1, 0.014, y1 + 0.17] : [0.027, y1, 0.027, y1 + 0.09], 8); } S.half = 0; for (let i = 0; i < m.pos.length; i += 3) S.half = max(S.half, abs(m.pos[i])); if (only !== 'top') { seams = []; rims = []; if (only !== 'low') { paint(partSay(t.mid)); middle(partSay(t.mid), like, y1); } if (only !== 'mid') { paint(partSay(t.low)); bottom(partSay(t.low), like); } } low = foot3(like) - 0.2; S.up = up; S.weight = KIND[kind]?.weight ?? { maul: 0.9, lance: 0.42 }[kind] ?? 0.2;
+  if ((!only || only === 'top') && (was === 'lance' || was === 'maul')) { still(); post(worn(iron, 0.3), was === 'lance' ? [0.014, y1, 0.014, y1 + 0.17] : [0.027, y1, 0.027, y1 + 0.09], 8); } S.half = 0; for (let i = 0; i < m.pos.length; i += 3) S.half = max(S.half, abs(m.pos[i])); if (only !== 'top') { seams = []; rims = []; if (only !== 'low') { paint(partSay(t.mid)); middle(partSay(t.mid), like, y1); } if (only !== 'mid') { paint(partSay(t.low)); bottom(partSay(t.low), like); } } low = foot3(like) - 0.2; S.up = up; S.weight = KIND[kind]?.weight ?? { maul: 0.9, lance: 0.42 }[like] ?? 0.2;
 }
 function forge(kind, look, element, steps, tints, grown, mods, own, t = null) {
   const X = KIND[kind], L = LOOKS.find((l) => l.id === look) || LOOKS[0], paid = (i, ...range) => { const c = tints?.[i]; return c ? tame(shift(c.tint || c, { l: i === 1 ? -0.04 : -0.08 }), ...range) : hex(L.colors[i]); }, c = paid(0, 0.26, 0.56, 0.05);
@@ -449,12 +449,21 @@ const M = new THREE.Matrix4(), E = new THREE.Euler(), V = new THREE.Vector3(), P
 export function makeWeapon(kind, look, { element = null, steps = 1, tints = null, head: grown = null, mods = null, trio = null, only = '' } = {}) {
   if (trio) return threefold(kind, trio, element, only);
   return shown(kind, look, element, steps, tints, grown, mods, null); }
-const threefold = (kind, t, element, only) => { const P = partSay(t.top), b = t.top.split(/[.|]/)[0]; return shown(kind, P.look || 'plates', element, 7, null, t.top.includes('|') || KIND[NATIVE[sortOf(t.top)]] || HEAD[b] ? t.top : null, null, { top: t.top, mid: t.mid, low: t.low, kind, only }); };
+const threefold = (kind, t, element, only) => { const P = partSay(t.top); const ids = [t.top, t.mid, t.low]; t = { ...t, top: shapeOf(t.top) }; const b = t.top.split(/[.|]/)[0]; return shown(kind, P.look || 'plates', element, 7, null, t.top.includes('|') || KIND[NATIVE[sortOf(t.top)]] || HEAD[b] ? t.top : null, null, { top: t.top, mid: t.mid, low: t.low, kind, only, ids }); };
+// splinters in the color of the part, on two rings that lean against each other. i: 0 top, 1 middle, 2 bottom; y1: where the top begins
+function haloOf(p, i, y1, geo, object) {
+  geo.computeBoundingBox(); const b = geo.boundingBox, y = i === 0 ? lerp(y1, b.max.y, 0.4) : i === 1 ? (0.16 + y1) / 2 : b.min.y + 0.05, R = i === 0 ? clamp((b.max.x - b.min.x) * 0.55, 0.17, 0.4) : i === 1 ? 0.13 : 0.12, h = i === 0 ? clamp((b.max.y - y1) * 0.3, 0.05, 0.4) : i === 1 ? (y1 - 0.16) * 0.36 : 0.04, L = [], N = i === 0 ? 7 : 5; let t = 0;
+  const g = Math.max(...p.glow, 0.01), chip = new Mesher().paint(p.glow.map((c) => 0.08 + 0.92 * c / g), { glow: 1.5 }).lathe([[0, -1], [0.34, -0.1], [0.3, 0.2], [0, 1]], { sides: 4 }).build({ crease: 10 }); const M = lit({ name: 'legend', glow: 1.4 });
+  for (let k = 0; k < N; k++) { const m_ = new THREE.Mesh(chip, M), s = 0.018 + 0.012 * ((k * 7) % 5) / 4; m_.scale.set(s, s * 2.2, s); m_.frustumCulled = false; object.add(m_); L.push(m_); }
+  const go = (dt) => { t += dt; L.forEach((m_, k) => { const a = k / N * TAU + t * (k % 2 ? 0.9 : -0.6), r_ = R * (1 + 0.12 * Math.sin(t * 1.7 + k)); m_.position.set(Math.sin(a) * r_, y + h * Math.sin(t * 0.8 + k * 2.4), Math.cos(a) * r_); m_.rotation.set(0.4 * Math.sin(t + k), a, 0.5 * Math.cos(t * 0.7 + k)); }); }; go(0); go.off = () => { M.dispose(); chip.dispose(); }; return go;
+}
 function shown(kind, look, element, steps, tints, grown, mods, t) {
   const made_ = t ? NATIVE[sortOf(t.top)] : kind, X = KIND[kind], rest = X ? X.rest : REST, own = partOf(grown); grown = baseOf(grown); grown = (made_ === 'maul' && (grown === 'claw' || grown === 'door')) || (made_ === 'lance' && (grown === 'spike' || grown === 'sting')) ? grown : null; mods = mods?.length ? mods.slice(0, 4) : null;
   steps = clamp(round(steps), 1, 12); const key = JSON.stringify([kind, look, element, steps, tints, tints?.past, grown, mods, own?.id, t]); if (!shapes.has(key)) shapes.set(key, forge(made_, look, element, steps, tints, grown, mods, own, t)); const S = shapes.get(key), B = S.bones, N = B.length; S.users++;
   const sk = new THREE.Skeleton(B.map(() => new THREE.Bone()), B.map(() => new THREE.Matrix4())), mesh = new THREE.SkinnedMesh(S.geometry, S.material), object = new THREE.Group(), world = B.map(() => new THREE.Matrix4()), tip = [...S.far]; sk.update = () => {}; sk.computeBoneTexture();
   mesh.bindMode = THREE.DetachedBindMode; mesh.skeleton = sk; mesh.bindMatrix.identity(); mesh.bindMatrixInverse.identity(); mesh.frustumCulled = false; cast(mesh); object.name = `weapon ${look} ${kind}`; object.add(mesh);
+  // only a legendary part shines by itself, and pieces of it go round it
+  const at_ = t ? t.ids.findIndex((id, i) => partSay(id).legend && (!t.only || t.only === ['top', 'mid', 'low'][i])) : -1, halo = at_ < 0 ? null : haloOf(partSay(t.ids[at_]), at_, partSay(t.mid).long + 0.12, S.geometry, object);
   const A = { t: 3, s: 0, k: 0, v: 0, q: 0, a: 0, r: 1, was: 0 }; let turn = rest, bent = null, pull = 1;      // time, speed, a spring and how fast it goes, what still rings, an angle that runs on, drawn, the speed before
   const put = () => {
     for (let i = 1; i < N; i++) {
@@ -476,8 +485,8 @@ function shown(kind, look, element, steps, tints, grown, mods, t) {
     turn += ((roll ?? rest * (1 - A.s)) - turn) * (1 - exp(-dt * 22)); mesh.rotation.y = turn; dt = min(dt, 0.05); speed = clamp(speed, 0, 1); A.t += dt; A.s += (speed - A.s) * (1 - exp(-dt * (speed > A.s ? 26 : 7))); A.r += (ready - A.r) * (1 - exp(-dt * 6)); A.q = max(A.q * exp(-dt * 3.2), speed); A.a += dt * (0.25 + 16 * A.s);
     A.v += (speed - A.was) * 5.5; A.was = speed; for (let i = 0; i < 2; i++) { A.v += (-260 * A.k - 13 * A.v) * dt / 2; A.k = clamp(A.k + A.v * dt / 2, -0.6, 0.6); } if (element === 'fire') S.material.uniforms.uGlow.value = 0.8 + 0.12 * sin(A.t * 2.3) + 0.08 * sin(A.t * 5.1) + 0.35 * A.s; put();
   };
-  world[0].toArray(sk.boneMatrices); put(); const N0 = KIND[made_], head = (N0 ? N0.head : HANDS[made_][0]) + (S.up || 0), left = X ? X.left : HANDS[kind][1]; let gone = false;
-  return { object, tip, grips: [[0, 0, 0], ...(left ? [[0, left, 0]] : [])], head: [0, head, 0], half: S.half, weight: S.weight, length: S.length, lash: S.lash || null, turns: !!X, bend(D, k = 1) { bent = D; pull = k; }, update, dispose() { if (gone) return; gone = true; casters.delete(mesh); object.removeFromParent(); sk.dispose(); if (!--S.users) { S.geometry.dispose(); shapes.delete(key); } } };
+  world[0].toArray(sk.boneMatrices); put(); const N0 = KIND[made_], head = (N0 ? N0.head : HANDS[made_][0]) + (S.up || 0), left = X ? X.left : HANDS[{ staff: 'lance', wand: 'blade' }[kind] || kind][1]; let gone = false;
+  return { object, tip, grips: [[0, 0, 0], ...(left ? [[0, left, 0]] : [])], head: [0, head, 0], half: S.half, weight: S.weight, length: S.length, lash: S.lash || null, turns: !!X, bend(D, k = 1) { bent = D; pull = k; }, update: halo ? (dt, ...a) => { halo(dt); update(dt, ...a); } : update, dispose() { if (gone) return; gone = true; halo?.off(); casters.delete(mesh); object.removeFromParent(); sk.dispose(); if (!--S.users) { S.geometry.dispose(); shapes.delete(key); } } };
 }
 
 // the pieces, and what is made just now, for fight/heads.js. Only asked for while something is made, so that it does not matter who of the two is read first

@@ -1,7 +1,7 @@
 // The weapons. One sees the weapon itself, turning in the air, and three places on it: top, middle, bottom. Press one, and beside it lies all one has for it; what is pointed at is tried on at once, what is pressed stays on. ui.open('forge'), given by game/work.js page('forge'): { craft, have, where, items, roster, onArm({ S, pay }) -> bool }
 //   The rules are in craft/trio.js, the picture in ui/preview.js, how it lies on the page in forge.css. Three ways to lie: wide, up (a phone), side (a phone on its side)
 //   The page is laid out in CSS pixels of its own and made larger as a whole on a large screen: k CSS pixels on the screen are one here
-//   `at`: the place one works on, or null      `pick`: the part that is tried on      `how`: 'desk' the weapon by itself, 'watch' the figure shows what the part does, 'play' one fights oneself
+//   `at`: the place one works on, or null      `pick`: the part that is tried on      `deep`: its modules are open (ui/branches.js)      `how`: 'desk' the weapon by itself, 'watch' the figure shows what the part does, 'play' one fights oneself
 import { el, button, key } from './dom.js';
 import { heading, footing, pages } from './frame.js';
 import { cardSign, heapPic } from './cards.js';
@@ -12,23 +12,28 @@ import { smooth } from '../core/math.js';
 import { sources, partThing } from '../craft/modules.js';
 import { bill, enough } from '../craft/heaps.js';
 import * as T from '../craft/trio.js';
+import { MODS, all, size } from '../craft/tree.js';
 import { card, SLOTS, KEYS } from '../craft/weapon.js';
+import { Branches } from './branches.js';
 
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../../forge.css', import.meta.url); document.head.append(l); }
 const NS = 'http://www.w3.org/2000/svg', HEAD = { top: 'How you attack', mid: 'Length and Special', low: 'Extra effect' }, KEYOF = { top: 'hit', mid: 'move' }, KEYNAME = { hit: 'Attack', move: 'Special', dash: 'Dash' }, rectOf = (e) => e.getBoundingClientRect(), pct = (v) => `${Math.round(v * 100)}%`;
 
 export class Forge {
   constructor(ui, d, was = null) {
-    this.ui = ui; this.d = d; this.at = this.pick = null; this.how = 'desk'; this.shut = false; Object.assign(this, was); const r = this.root = el('section', 'forge'), p = this.page_ = el('div', 'fg', r); heading(ui, r, 'forge'); this.page = pages(ui, 'forge'); this.foot = footing(ui, r, []);
+    this.ui = ui; this.d = d; this.at = this.pick = null; this.how = 'desk'; this.deep = false; Object.assign(this, was); const r = this.root = el('section', 'forge'), p = this.page_ = el('div', 'fg', r); heading(ui, r, 'forge'); this.page = pages(ui, 'forge'); this.foot = footing(ui, r, []);
     this.scene = el('div', 'scene', p); this.wires = document.createElementNS(NS, 'svg'); this.wires.setAttribute('class', 'wires'); p.append(this.wires); for (const c of ['guns', 'name', 'slots', 'list', 'acts']) this[`${c}_`] = el('div', `w${c}`, p); this.name_.setAttribute('role', 'status');
-    this.slot = {}; for (const k of T.PLACES) { const b = this.slot[k] = button(this.slots_, 'wsl', null, () => this.open(k)); b.k = k; } this.paths = {}; for (const k of T.PLACES) { const g = this.paths[k] = document.createElementNS(NS, 'g'); g.append(document.createElementNS(NS, 'path'), document.createElementNS(NS, 'circle')); this.wires.append(g); }
+    // after a press the list lies anew under a pointer that has not moved: what is there now is not what one points at, until it moves
+    this.quiet = null; this.last_ = [0, 0]; p.addEventListener('pointermove', (e) => { const q = this.quiet; this.last_ = [e.clientX, e.clientY]; if (!q || Math.hypot(e.clientX - q[0], e.clientY - q[1]) < 5) return; this.quiet = null; e.target.closest?.('.wit, .md')?.onpointerenter?.(e); }); p.addEventListener('pointerdown', (e) => { this.last_ = [e.clientX, e.clientY]; }, true); this.seen_ = new Set();
+    this.slot = {}; for (const k of T.PLACES) { const b = this.slot[k] = button(this.slots_, 'wsl', null, () => this.open(k)); b.k = k; } this.branches = new Branches(this); this.paths = {}; for (const k of T.PLACES) { const g = this.paths[k] = document.createElementNS(NS, 'g'); g.append(document.createElementNS(NS, 'path'), document.createElementNS(NS, 'circle')); this.wires.append(g); }
   }
+  hush() { this.quiet = this.last_; }
   get S() { return this.d.craft.arms; }
   get w() { return this.S.weapons[this.S.on]; }
   get playing() { return this.how === 'play'; }
-  get shown() { return this.pick ? T.build({ ...this.w.trio, [this.at]: this.pick }, this.S) : this.w; }
+  get shown() { const t = this.deep && this.branches.trial; return t ? T.build(this.w.trio, this.S, { ...this.w.tree, [this.at]: t }) : this.pick ? T.build({ ...this.w.trio, [this.at]: this.pick }, this.S, this.w.tree) : this.w; }
   get fight() { return this.pv.fight; }
-  keep() { const { at, pick, how, pv } = this; this.kept = true; return { at, pick, how, pv }; }
+  keep() { const { at, pick, how, pv, deep } = this; this.kept = true; return { at, pick, how, pv, deep }; }
   placed() { this.fit(); if (this.pv) this.pv.move(this.scene); else this.pv = new Preview(this.ui, this.scene); this.playing ? this.play(true, true) : this.draw(); }
   dispose() { this.gone = true; if (!this.kept) this.pv?.dispose(); }
   refresh(d) { this.d = d; if (!this.playing) this.draw(); }
@@ -36,7 +41,7 @@ export class Forge {
   // which way it lies, and how large
   fit() {
     const ui = this.ui, W = ui.W * ui.u, H = ui.H * ui.u, side = H < 500 && W > H, up = !side && W <= 700, k = this.k = up || side ? 1 : (FINE.on ? Math.max(1, Math.min(W / 1440, H / 900)) : ui.u / 2) * (FINE.on ? 1 + 0.12 * (ui.settings.textSize || 0) : 1), c = this.page_.classList;
-    this.up = up; this.side = side; this.px = ui.u / k; Object.assign(this.page_.style, { width: `${W / k}px`, height: `${H / k}px`, transform: k === 1 ? '' : `scale(${k})` }); this.page_.style.setProperty('--px', `${this.px}px`); c.toggle('up', up); c.toggle('side', side); c.toggle('wide', !up && !side); c.toggle('mid', !up && !side && W / k <= 1180); this.dark = null; void smooth;
+    this.up = up; this.side = side; this.px = ui.u / k; Object.assign(this.page_.style, { width: `${W / k}px`, height: `${H / k}px`, transform: k === 1 ? '' : `scale(${k})` }); this.page_.style.setProperty('--px', `${this.px}px`); c.toggle('up', up); c.toggle('side', side); c.toggle('wide', !up && !side); c.toggle('low', !up && !side && H / k < 780); c.toggle('mid', !up && !side && W / k <= 1180); this.dark = null; void smooth;
   }
   sign(id, size, p, col) { const c = cardSign(id, size, { k: this.px, ...(col && { col }) }); p?.append(c); return c; }
   hint(c, p) { if (!this.ui.touchscreen) key(p, c); }
@@ -47,10 +52,10 @@ export class Forge {
   // what a part does, on this weapon: the key it belongs to, and the words
   keyFor(id) { const p = T.part(id); if (KEYOF[p.place]) return KEYOF[p.place]; const c = p.cards.at(-1), w = T.build({ ...this.w.trio, low: id }, this.S), q = w.parts.find((x) => x.card === c && x.of === 'low'); return q ? (q.at === 'crown' ? 'hit' : q.at.split('/')[0]) : 'hit'; }
   title(id) { const p = T.part(id); return p.place === 'mid' ? card(p.cards[0]).name : ''; }
-  say(id, E) { const p = T.part(id), t = this.title(id), l = el('span', 'ln', E); if (t) el('b', '', l, `${t}. `); l.append(T.says(id, this.w.trio)); if (p.place === 'mid' && !this.slim) el('small', '', E, p.long > T.LONG ? 'Long' : 'Short'); return l; }
-  draw() { if (this.gone) return; this.drawTop(); this.drawName(); this.drawSlots(); this.drawList(); this.drawActs(); this.show(); this.page_.classList.toggle('open', !!this.at); }
+  say(id, E) { const p = T.part(id), t = this.title(id), l = el('span', 'ln', E); if (t) el('b', '', l, `${t}. `); l.append(T.says(id, this.w.trio)); if (p.place === 'mid') el('small', '', E, p.long > T.LONG ? 'Long' : 'Short'); else if (p.place === 'top') { const o = T.other({ ...this.w.trio, top: id }); if (o) el('small', '', E, `With a ${o.long ? 'long' : 'short'} middle: ${o.name}`); } return l; }
+  draw() { if (this.gone) return; this.drawTop(); this.drawName(); this.drawSlots(); this.drawList(); this.drawActs(); this.page_.classList.toggle('open', !!this.at && !this.deep); this.page_.classList.toggle('deep', this.deep); if (this.deep) this.branches.draw(); this.show(); }
   show() {
-    const V = this.pv; if (!V) return; if (this.how === 'desk') { V.desk(this.shown, this.at); return; } V.desk(null); const id = this.pick || (this.at ? this.w.trio[this.at] : null), p = id && T.part(id), k = id ? this.keyFor(id) : 'hit', c = p?.cards.at(-1); V.set(this.w, 'plates'); V.with(this.pick ? this.shown : null); V.key(k); V.about(c ? { card: c } : null); V.foes(1);
+    const V = this.pv; if (!V) return; if (this.how === 'desk') { V.desk(this.shown, this.at); return; } V.desk(null); if (this.deep) { const w = this.shown, k = { top: 'hit', mid: 'move', low: 'hit' }[this.at], p = T.part(w.trio[this.at]), F = w.fly[{ top: 'hit', mid: 'move', low: 'low' }[this.at]]; V.set(this.w, 'plates'); V.with(this.branches.trial ? w : null); V.key(k); V.about({ tree: { far: w.kind === 'staff' || w.kind === 'wand', cure: JSON.stringify(F).includes('drain') || p.cards.includes('drain') } }); return; } const lit_ = T.PLACES.find((q) => T.part(this.w.trio[q]).power), id = this.pick || (this.at ? this.w.trio[this.at] : lit_ ? this.w.trio[lit_] : null), p = id && T.part(id), k = id ? this.keyFor(id) : 'hit', c = p?.cards.at(-1); V.set(this.w, 'plates'); V.with(this.pick ? this.shown : null); V.key(k); V.about(p?.power ? { power: p.power, far: T.isCast(this.shown.trio.top) } : c ? { card: c } : null); V.foes(1);
   }
   drawTop() {
     const E = this.guns_, S = this.S; E.replaceChildren(); let free = false; SLOTS.forEach((k, i) => { const w = S.weapons[k]; if (w) { const b = button(E, `gun ${k === S.on ? 'on' : ''}`, null, () => this.gun(k)); if (!this.ui.touchscreen) key(b, `${i + 1}`); b.append(w.name); } else if (!free) { free = true; const b = button(E, 'gun new', null, () => this.gun(k)); if (!this.ui.touchscreen) key(b, `${i + 1}`); b.append(this.up || this.side ? '+' : 'New weapon'); b.setAttribute('aria-label', 'New weapon'); } });
@@ -61,41 +66,46 @@ export class Forge {
   }
   drawSlots() {
     for (const k of T.PLACES) {
-      const b = this.slot[k], id = this.at === k && this.pick || this.w.trio[k], n = T.levelOf(this.S, id), face = [id, n, this.at === k, T.news(this.S, k).length, JSON.stringify(this.shown.trio), this.up, this.side].join('|'); if (b.face === face) continue; b.face = face; b.className = `b wsl ${this.at === k ? 'on' : ''}`; b.setAttribute('aria-pressed', String(this.at === k)); b.replaceChildren();
-      const h = el('small', '', b, T.NAMES[k]); if (T.news(this.S, k).length && this.at !== k) el('i', 'wnew', h, 'New'); const t = el('b', '', b, T.part(id).name); if (n) el('em', '', t, ` ${n}`); if (this.up) continue; const l = el('span', 'ln', b); if (KEYOF[k]) this.press_(KEYOF[k], l); const p = T.part(id); l.append(k === 'mid' ? `${card(p.cards[0]).name}${p.cards[1] ? `, ${card(p.cards[1]).name}` : ''}` : T.says(id, this.shown.trio));
+      const b = this.slot[k], id = this.at === k && this.pick || this.w.trio[k], n = T.levelOf(this.S, id), face = [id, n, this.at === k, T.news(this.S, k).length, JSON.stringify(this.w.tree[k]), JSON.stringify(this.shown.trio), this.up, this.side].join('|'); if (b.face === face) continue; b.face = face; b.className = `b wsl ${this.at === k ? 'on' : ''}`; b.setAttribute('aria-pressed', String(this.at === k)); b.replaceChildren();
+      const h = el('small', '', b, T.NAMES[k]); if (T.news(this.S, k).length && this.at !== k) el('i', 'wnew', h, 'New'); const t = el('b', T.part(id).power ? 'leg' : '', b, T.part(id).name); if (n) el('em', '', t, ` ${n}`); if (T.part(id).power && (this.up || this.side)) el('span', 'pw', b, T.powerSays(id)); if (this.up) continue; const l = el('span', 'ln', b); if (KEYOF[k]) this.press_(KEYOF[k], l); const p = T.part(id); this.chips(this.w.tree[k], b, 18); l.append(k === 'mid' ? `${card(p.cards[0]).name}${p.cards[1] ? `, ${card(p.cards[1]).name}` : ''}${p.power ? `. ${T.powerSays(id)}` : ''}` : T.says(id, this.shown.trio));
     }
+    const L = this.d.legendHere?.(); if (!this.near) this.near = el('p', 'wnear', this.slots_); this.near.textContent = L ? `Legendary on this planet: ${L[0].toLowerCase()}${L.slice(1)}` : ''; this.near.hidden = !L;
   }
   cost(P, p) { const D = el('span', 'price', p); for (const q of P) { const e = el('span', `cost ${q.have < q.n ? 'no' : ''}`, D); e.append(heapPic(q.k, this.d.items)); const t = el('span', '', e); el('span', 'n', t, `${Math.min(q.have, 999)}/${q.n}`); el('small', '', t, q.name); } return D; }
   drawList() {
-    const E = this.list_, k = this.at, S = this.S, was = this.pool?.scrollTop || 0, same = this.lastAt === k; this.lastAt = k; E.replaceChildren(); E.hidden = !k; this.pool = null; if (!k) return; const on = this.w.trio[k], h = el('h3', '', E, HEAD[k]), x = button(h, 'x', '\u00d7', () => this.close()); x.setAttribute('aria-label', 'Close');
+    const E = this.list_, k = this.at, S = this.S, was = this.pool?.scrollTop || 0, same = this.lastAt === k; this.lastAt = k; E.replaceChildren(); E.hidden = !k || this.deep; this.pool = null; if (!k || this.deep) return; const on = this.w.trio[k], h = el('h3', '', E, HEAD[k]), x = button(h, 'x', '\u00d7', () => this.close()); x.setAttribute('aria-label', 'Close');
     // the part that is on: what it does, and what the next level costs
-    { const c = el('div', 'cur', E), P = T.price(S, on, this.d.have), poor = !enough(P), n = T.levelOf(S, on), t = el('div', 'hd', c); t.append(thingArt(partThing(on), this.up || this.side ? 40 : 64)); const q = el('div', '', t), nm = el('b', 'nm', q, T.part(on).name); if (n) el('em', '', nm, ` ${n}`); this.say(on, q); const r = el('div', 'rw', c); this.cost(P, r); const g = button(r, `go ${poor ? 'lack' : ''}`, null, () => this.raise(on)); if (!poor) this.hint('X', g); g.append('Upgrade'); if (poor) { const m = P.find((q) => q.have < q.n), w = this.d.where(m.k); if (w) el('small', 'wh', c, `${m.name}: ${w[0].toLowerCase()}${w.slice(1)}`); } }
+    { const c = el('div', 'cur', E), P = T.price(S, on, this.d.have), poor = !enough(P), n = T.levelOf(S, on), t = el('div', 'hd', c); t.append(thingArt(partThing(on), this.up || this.side ? 40 : 64)); const q = el('div', '', t), nm = el('b', `nm ${T.part(on).power ? 'leg' : ''}`, q, T.part(on).name); if (n) el('em', '', nm, ` ${n}`); this.say(on, q); const r = el('div', 'rw', c); this.cost(P, r); const g = button(r, `go ${poor ? 'lack' : ''}`, null, () => this.raise(on)); if (!poor) this.hint('X', g); g.append(T.room(S, on) < T.MOST ? 'Upgrade: +1 module' : 'Upgrade'); if (poor) { const m = P.find((q) => q.have < q.n), w = this.d.where(m.k); if (w) el('small', 'wh', c, `${m.name}: ${w[0].toLowerCase()}${w.slice(1)}`); } this.mods_(c, k); }
     const B = this.pool = el('div', 'pool', E), own = T.owned(S, k).filter((id) => id !== on), mk = T.makes(S, k), L = sources(this.d.roster || [], S, k).slice(0, 4); if (own.length) el('h4', '', B, 'Replace with'); const N = own.map((id) => T.part(id).name); for (const id of own) this.item(B, id, null, '', N.filter((x) => x === T.part(id).name).length > 1 ? this.S.from[id] || '' : '');
-    if (mk.length) { el('h4', '', B, 'Make'); for (const id of mk) this.item(B, id, bill(T.MAKE[id], this.d.have)); } if (L.length) { el('h4', '', B, 'Dropped on this planet'); for (const { spec, id } of L) this.item(B, id, null, spec.name); } B.scrollTop = same ? was : 0;
+    if (mk.length) { el('h4', '', B, 'Make'); for (const id of mk) this.item(B, id, bill(T.MAKE[id], this.d.have)); } for (const [i, q] of (this.d.legends?.(k) || []).slice(0, 3).entries()) { if (!i) el('h4', '', B, 'Legendary'); this.item(B, q.id, null, q.needs ? `${q.text}. ${q.needs}` : q.text); } if (L.length) { el('h4', '', B, 'Dropped on this planet'); for (const { spec, id } of L) this.item(B, id, null, spec.name); } B.scrollTop = same ? was : 0;
   }
+  // the way into the modules of that part: what is in it, and how many there is room for
+  mods_(c, k) { const t = this.w.tree[k], n = size(t), b = button(c, 'mods', null, () => this.enter()); this.hint('M', b); el('b', '', b, 'Modules'); el('em', '', b, `${n}/${T.room(this.S, this.w.trio[k])}`); this.chips(t, b, 20); if (T.newMods(this.S).length) el('i', 'wnew', b, 'New'); return b; }
+  chips(t, p, s) { const L = all(t).slice(0, 8); if (!L.length) return; const c = el('span', 'chips', p); for (const id of L) this.sign(id, s, c, MODS[id].col); }
   item(B, id, P, from = '', whose = '') {      // whose: said where two have the same name
-    const b = button(B, `wit ${this.pick === id ? 'on' : ''} ${from ? 'far' : ''}`, null, () => (from ? this.try_(id) : P ? this.make(id, P) : this.put(id))), n = T.levelOf(this.S, id); b.id_ = id; b.append(thingArt(partThing(id), this.up || this.side ? 40 : 56)); const t = el('span', 'wtx', b), m = el('b', 'nm', t, T.part(id).name); if (n && !from) el('em', '', m, ` ${n}`); if (this.S.fresh?.[id]) el('i', 'wnew', m, 'New'); this.say(id, t); if (from) el('small', 'fr', t, from); else if (whose) el('small', '', t, `From ${whose}`); if (P) this.cost(P, t);
-    b.onpointerenter = (e) => { if (e.pointerType !== 'touch') this.try_(id); }; b.onpointerleave = (e) => { if (e.pointerType !== 'touch' && !(P && this.held === id)) this.try_(null); }; b.onfocus = () => { if (b.matches(':focus-visible')) this.try_(id); };
+    const b = button(B, `wit ${this.pick === id ? 'on' : ''} ${from ? 'far' : ''}`, null, () => (from ? this.try_(id) : P ? this.make(id, P) : this.put(id))), n = T.levelOf(this.S, id); b.id_ = id; b.append(thingArt(partThing(id), this.up || this.side ? 40 : 56)); const t = el('span', 'wtx', b), m = el('b', `nm ${T.part(id).power ? 'leg' : ''}`, t, T.part(id).name); if (n && !from) el('em', '', m, ` ${n}`); if (this.S.fresh?.[id] && !this.seen_.has(id)) el('i', 'wnew', m, 'New'); this.say(id, t); if (from) el('small', 'fr', t, from); else if (whose) el('small', '', t, `From ${whose}`); { const o = !from && T.ousted(this.S, id); if (o) el('small', 'fr', t, `Replaces ${T.part(o).name}: one legendary part per weapon`); } if (P) this.cost(P, t);
+    b.onpointerenter = (e) => { if (e.pointerType !== 'touch' && !this.quiet) this.try_(id); }; b.onpointerleave = (e) => { if (e.pointerType !== 'touch' && !(P && this.held === id)) this.try_(null); }; b.onfocus = () => { if (b.matches(':focus-visible')) this.try_(id); };
   }
   drawActs() {
     const A = this.acts_; A.replaceChildren(); const w = button(A, `do ${this.how === 'watch' ? 'on' : ''}`, null, () => this.watch()); this.hint('V', w); w.append(this.how === 'watch' ? 'Show weapon' : 'See it in action'); const b = button(A, 'try', null, () => this.play(true)); this.hint('T', b); b.append('Try it');
   }
   // the lines from the three places to the weapon
   wire() {
-    const on = this.how === 'desk' && !this.up; this.wires.style.display = on ? '' : 'none'; if (!on) return; const O = rectOf(this.page_), k = this.k; for (const p of T.PLACES) { const q = this.pv?.spot(p), g = this.paths[p]; if (!q) continue; const b = this.slot[p], a = this.edges ||= {}, r = a[p] && a[p].k === `${this.ui.W}|${this.ui.H}|${this.at}` ? a[p] : (a[p] = (() => { const c = rectOf(b); return { k: `${this.ui.W}|${this.ui.H}|${this.at}`, x: (c.right - O.left) / k, y: (c.top + c.height / 2 - O.top) / k }; })()), x = (q[0] - O.left) / k - 26, y = (q[1] - O.top) / k, m = Math.max(r.x + 14, Math.min(r.x + 60, x - 30)); g.firstChild.setAttribute('d', `M${r.x} ${r.y}H${m}L${x} ${y}`); g.lastChild.setAttribute('cx', x + 5); g.lastChild.setAttribute('cy', y); g.lastChild.setAttribute('r', 5); g.setAttribute('class', this.at === p ? 'on' : ''); }
+    const on = this.how === 'desk' && !this.up && !this.deep; this.wires.style.display = on ? '' : 'none'; if (!on) return; const O = rectOf(this.page_), k = this.k; for (const p of T.PLACES) { const q = this.pv?.spot(p), g = this.paths[p]; if (!q) continue; const b = this.slot[p], a = this.edges ||= {}, r = a[p] && a[p].k === `${this.ui.W}|${this.ui.H}|${this.at}` ? a[p] : (a[p] = (() => { const c = rectOf(b); return { k: `${this.ui.W}|${this.ui.H}|${this.at}`, x: (c.right - O.left) / k, y: (c.top + c.height / 2 - O.top) / k }; })()), x = (q[0] - O.left) / k - 26, y = (q[1] - O.top) / k, m = Math.max(r.x + 14, Math.min(r.x + 60, x - 30)); g.firstChild.setAttribute('d', `M${r.x} ${r.y}H${m}L${x} ${y}`); g.lastChild.setAttribute('cx', x + 5); g.lastChild.setAttribute('cy', y); g.lastChild.setAttribute('r', 5); g.setAttribute('class', this.at === p ? 'on' : ''); }
   }
 
   // ---- what one does
   open(k) { if (this.playing) return; this.ui.pick(); this.pick = this.held = null; const was = this.at; this.at = was === k ? null : k; if (was) this.look(was); this.draw(); if (this.at && this.list_.querySelector) requestAnimationFrame(() => { if (document.activeElement?.matches?.(':focus-visible')) this.pool?.querySelector('.wit')?.focus({ preventScroll: true }); }); }
   look(k) { if (T.news(this.S, k).length) this.d.onArm({ S: T.looked(this.S, k), pay: [] }); }
-  close() { const k = this.at; if (!k) return false; this.at = this.pick = this.held = null; if (this.how === 'watch') this.how = 'desk'; this.look(k); this.draw(); this.slot[k].focus({ preventScroll: true }); return true; }
-  try_(id) { if (this.pick === id) return; this.pick = id; if (id !== this.held) this.held = null; for (const b of this.pool?.querySelectorAll('.wit') || []) b.classList.toggle('on', b.id_ === id); this.drawName(); this.drawSlots(); this.show(); }
+  enter() { if (!this.at || this.playing) return; this.ui.pick(); this.pick = this.held = null; this.deep = true; this.was_ = this.how; this.how = 'watch'; this.draw(); }
+  close() { const k = this.at; if (!k) return false; if (this.deep) { this.deep = false; this.branches.leave(); this.how = this.was_ || 'desk'; if (T.newMods(this.S).length) this.d.onArm({ S: T.lookedMods(this.S), pay: [] }); this.ui.pick(); this.draw(); return true; } this.at = this.pick = this.held = null; if (this.how === 'watch') this.how = 'desk'; this.look(k); this.draw(); this.slot[k].focus({ preventScroll: true }); return true; }
+  try_(id) { if (this.pick === id) return; this.pick = id; if (id) this.seen_.add(id); if (id !== this.held) this.held = null; for (const b of this.pool?.querySelectorAll('.wit') || []) b.classList.toggle('on', b.id_ === id); this.drawName(); this.drawSlots(); this.show(); }
   put(id) { const S = T.fit(this.S, this.at, id); if (!S || !this.d.onArm({ S, pay: [] })) return this.no(); this.done('card', id); }
   // what is not made yet is tried on by the first touch, made by the second; with a mouse it is on already while one points at it
   make(id, P) { if (this.ui.touchscreen && this.pick !== id) { this.held = id; return this.try_(id); } if (!enough(P)) return this.no(); const r = T.make(this.S, id, this.d.have); if (!r || !this.d.onArm({ S: T.fit(r.S, this.at, id), pay: r.pay })) return this.no(); this.done('card', id); }
   raise(id) { const r = T.raise(this.S, id, this.d.have); if (!r || !this.d.onArm(r)) return this.no(); this.done('rank', id); }
   no() { this.ui.bus.emit('ui-no', {}); }
-  done(what, id) { this.pick = this.held = null; this.ui.bus.emit(what, { id }); this.draw(); const s = this.slot[this.at]; s?.animate?.([{ background: '#ffb877' }, {}], { duration: 450 }); }
+  done(what, id) { this.hush(); this.pick = this.held = null; this.ui.bus.emit(what, { id }); this.draw(); const s = this.slot[this.at]; s?.animate?.([{ background: '#ffb877' }, {}], { duration: 450 }); }
   gun(k) { const S = this.S.weapons[k] ? T.turn(this.S, k) : T.first(this.S, k); if (!S || k === this.S.on || this.playing) return; this.ui.pick(); this.pick = null; this.d.onArm({ S, pay: [] }); this.draw(); }
   watch() { this.ui.pick(); this.how = this.how === 'watch' ? 'desk' : 'watch'; this.draw(); }
 
@@ -110,7 +120,7 @@ export class Forge {
   // ---- hands
   key(c, e) {
     if (this.playing) { if (c === 'KeyT' || c === 'Escape' || c === 'KeyQ') { if (!e.repeat) this.play(false); } else if (!e.repeat) this.pv.down(c); return true; } if (e.repeat && !/Arrow|Key[WASD]/.test(c)) return true; const n = /^Digit([1-3])$/.exec(c);
-    if (c === 'KeyT') this.play(true); else if (c === 'KeyV') this.watch(); else if (c === 'KeyX' && this.at) this.raise(this.w.trio[this.at]); else if (n) this.gun(n[1]); else return false; return true;
+    if (this.deep && c === 'KeyC') this.branches.out(); else if (c === 'KeyM' && this.at && !this.deep) this.enter(); else if (c === 'KeyT') this.play(true); else if (c === 'KeyV') this.watch(); else if (c === 'KeyX' && this.at) this.raise(this.w.trio[this.at]); else if (n) this.gun(n[1]); else return false; return true;
   }
   main() { this.watch(); }
   back() { if (this.playing) this.play(false); else return this.close(); return true; }

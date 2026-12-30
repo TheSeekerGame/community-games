@@ -21,7 +21,6 @@
 //   short(being)          a ring that stopped with a gap: it looks at you, and is not impressed
 //   goal = (being) -> pos | null       set by the game: something hidden near it, for it to show you
 //   push(pos, strength)   the fork rung at nothing       startle(being)   a ring that went wrong
-//   startleAt(pos, radius, strength)                     a loud thing happened there
 //   lights -> [{ pos, color, radius }]                   what gives light here just now (one array, reused)
 // Says: creature-near, startle { spec, pos, dist }, giant-seen, giant-lift { dist, pos, secs }, giant-step { dist, size, pos }, knock { from, strength, giant },
 // creature-watch { being, pos, dist }, creature-leads { being, to }, creature-there { being, pos }, stalker-near { being, pos, dist, seen }, stalker-took { being, pos }.
@@ -122,7 +121,6 @@ export class Herd {
   short(b) { if (!b?.group) return; this.heedT = 0; b.short = this.t + 4.6; b.grace = this.t + 24; b.think = 0; b.group.calm = Math.max(b.group.calm, this.t + 10); }
   startle(b) { if (!b?.group || b.giant || b.rung) return; if (b.role === 'stalker') this._off(b, null, 120); else this._flee(b.group, this.last || b.pos, .8); }
   push(pos, k = 1) { let any = false; for (const b of this.beings) { if (b.giant || b.rung || b.hidden || b.file >= 0 || far(b.pos, pos) > 9 + 8 * k) continue; any = true; if (b.role === 'stalker') this._off(b, null, 90); else this._flee(b.group, pos, k); } return any; }
-  startleAt(pos, radius, strength = 1) { for (const g of this.groups.values()) if (!g.giant && g.spec.role !== 'stalker' && far(g.at, pos) < radius + 20 && g.calm < this.t) this._flee(g, pos, strength); }
 
   // ---------------------------------------------------------------- who is here
   _people(player) {

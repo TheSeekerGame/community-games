@@ -16,6 +16,7 @@
 import * as THREE from '../three.js';
 import { Mesher } from '../gfx/kit.js';
 import { lit, cast, U, LAYER, FOGU, NOISE_GLSL } from '../gfx/materials.js';
+import { SHOW } from '../gfx/glsl.js';
 import { hex, toLab, fromLab, mix } from '../core/color.js';
 import { Rng } from '../core/hash.js';
 import { clamp, damp, TAU } from '../core/math.js';
@@ -86,7 +87,7 @@ void main(){ int i = int(aI + 0.5); vec4 A = uA[i], B = uB[i]; vC = uC[i]; vQ = 
   if (vC.w < 0.5) { vec3 F = normalize(p), R = normalize(cross(up, F)); float l = length(p), k = 1.0 - min(0.4, l * 0.35) / l; p = p * k + (R * vQ.x + cross(F, R) * vQ.y) * A.w * k; }   // drawn nearer, the same size: its own body does not cut it
   else if (vC.w < 1.5) { vec3 n = normalize(B.xyz), e = normalize(cross(abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), n)); p += (e * vQ.x + cross(n, e) * vQ.y) * A.w; }
   else { float s = vQ.y * 0.5 + 0.5; vec3 q = p + B.xyz * s, S = normalize(cross(B.xyz, q)); p = q + S * vQ.x * (vC.w < 2.5 ? A.w : mix(A.w, A.w * B.w, s)); }
-  vP = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+  vP = p; ${SHOW} }`;
 const FXF = /* glsl */`precision highp float; ${NOISE_GLSL} varying vec2 vQ; varying vec4 vC; varying vec3 vP; varying float vW; uniform float uTime, uFogged, uFogSigma;
 void main(){ float r2 = dot(vQ, vQ), a;
   if (vC.w < 0.5) a = (exp(-r2 * 5.0) - 0.0067) * step(r2, 1.0);

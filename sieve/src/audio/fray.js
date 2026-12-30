@@ -5,7 +5,7 @@
 //   told by the bus, `fight-...` (COMBAT.md)      update(d, s, now)   s.fight { armed, heat 0..1 } | null      level(w, now, tau)      voiceOf(spec) -> how one of them sounds: pitch by size, colour by hide, manner by frame
 //   near   what one does oneself and what happens to one (R.here)       out   what is over there: placed by `pos`, duller and quieter with the way (R.out, the open air R.far)
 //   Drawn sounds are in draw.js: sweep-*, hit-*, el-*, loose-*, hurt, dash, hum-on, hum-off, turn
-import { clamp, lerp } from '../core/math.js';
+import { clamp } from '../core/math.js';
 import { Rng } from '../core/hash.js';
 import { ranked } from '../essence/essence.js';
 import { MOVES } from '../beasts/moves.js';
@@ -61,21 +61,23 @@ export class Fray {
   }
   _same() { return this.now - (this.hitAt ?? -9) < 0.02; }
   element(e, W, k = 1) { if (!['fire', 'ice', 'shock', 'acid'].includes(e) || !this.may('el')) return; this.shot(`el-${e}`, { gain: 0.17 * k * W.k, rate: this.r.range(0.9, 1.12), lp: W.lp, pan: W.pan, far: W.far * 0.4 }); }
-  // ---------------------------------------------------------------- what flies. Both sides say `fire`; `shoot` is only the hand behind one's own
+  // ---------------------------------------------------------------- what flies. Both sides say `fire`
   fire(d) {
     const S = d.S; if (!S) return; const own = d.by === this.me || d.by?.id === 0 || d.by?.side === 'you', g = this.may('loose', own); if (!g) return; const r = this.r, name = S.path === 'beam' && S.look !== 'bolt' ? 'loose-beam' : S.path === 'nova' || S.path === 'crawl' ? 'loose-wave' : COLD.shoot[S.look] || 'loose-thin', W = own ? { pan: 0.08, k: 1, lp: 12000, far: 0.12 } : this.where(d, 9), z = clamp(+S.size || 1, 0.5, 3), up = clamp(1.1 / z ** 0.5, 0.6, 1.4);
     this.shot(name, { gain: (own ? 0.27 : 0.21) * g * W.k * (S.heavy ? 1.2 : 1), rate: up * r.range(0.93, 1.08), lp: W.lp, pan: W.pan, far: W.far, dest: own ? this.here : this.push }); if (S.heavy || S.path === 'rain') this.shot('thunk', { gain: 0.14 * g * W.k, rate: 1.1 * up, lp: 420, pan: W.pan, dest: own ? this.here : this.push }); if (S.element && S.look !== 'bolt') this.element(S.element, W, own ? 0.7 : 0.55);
   }
-  shoot() { this.shot('tap', { gain: 0.10, rate: this.r.range(0.7, 0.8), lp: 900, dest: this.here }); }
-  empty() { this.shot('tap', { gain: 0.10, rate: 0.62, lp: 700, dest: this.here }); this.shot('tick', { gain: 0.05, rate: 0.7, lp: 1600, dest: this.here, when: this.now + 0.07 }); }
   // sent back: it rings, and goes up
   turned(d) { const g = this.may('turn'); if (!g) return; const W = this.where(d, 12), T = ranked(this.chord()), f = near(T[0] ?? 0, 880), t = this.now; this.shot('turn', { gain: 0.34 * g, rate: this.r.range(0.97, 1.06), pan: W.pan, room: 0.2 }); for (const [i, k] of [1, 1.5, 2].entries()) this.note(f * k, { when: t + 0.02 + i * 0.045, gain: 0.034 * g, r: 0.6, pan: (i - 1) * 0.3, hall: 0.5 }); this.duck(0.35, 0.16); }
   // a potion: the cork, two swallows; then it takes hold, a rising pair of notes, falling when it is over; and the glass on the ground
   gulp() { const t = this.now, r = this.r; this.shot('tap', { gain: 0.16, rate: 1.5, lp: 3200, dest: this.here }); for (const [i, w] of [0.17, 0.27].entries()) this.shot('tap', { gain: 0.20, rate: 0.42 + 0.07 * i + r.range(-0.02, 0.02), lp: 620, dest: this.here, when: t + w }); }
   potion(d) { const T = ranked(this.chord()), f = near(T[0] ?? 0, 420), t = this.now; for (const [i, k] of (d.on ? [1, 1.5, 2] : [1.5, 1]).entries()) this.note(f * k, { when: t + i * 0.07, gain: d.on ? 0.04 : 0.022, r: 0.5 }); if (d.on) this.element(d.potion?.id, { k: 1, lp: 9000, pan: 0, far: 0 }, 0.9); }
   broke(d) { const W = this.where(d, 12), r = this.r, t = this.now; this.shot('crack', { gain: 0.30 * W.k, rate: r.range(1.5, 1.75), lp: 12000, pan: W.pan, far: W.far * 0.4 }); for (let i = 0; i < 6; i++) this.shot('tick', { gain: 0.10 * W.k * (1 - i * 0.12), rate: r.range(1.7, 2.9), lp: 14000, pan: W.pan + r.range(-0.15, 0.15), when: t + 0.02 + i * r.range(0.025, 0.05) }); this.element(d.element, W, 1); }
+  // a special begins; the head of a hammer, or something as heavy, comes down (k 0..1); something bursts; a blow is taken by the shield
+  move(d) { this.shot('sweep-c', { gain: 0.34, rate: this.r.range(0.74, 0.82) * (d.id === 'lance' ? 1.25 : 1), dest: this.here, room: 0.1 }); }
+  thump(d) { const g = this.may('fall'), k = clamp(+d.k || 0.5, 0.2, 1.2), W = this.where(d, 12); if (!g) return; this.shot('thunk', { gain: (0.24 + 0.2 * k) * g, rate: 1 - 0.4 * k, lp: 520, pan: W.pan, dest: this.here }); this.shot('earth', { gain: (0.12 + 0.2 * k) * g, rate: this.r.range(0.8, 0.95) - 0.2 * k, lp: 800, pan: W.pan, dest: this.here }); this.duck(0.4, 0.12); }
+  burst(d) { const g = this.may('fall'), W = this.where(d, 11); if (!g) return; this.shot('crack', { gain: 0.24 * g * W.k, rate: this.r.range(0.8, 0.95), lp: W.lp, pan: W.pan, far: 0.2 }); this.shot('thunk', { gain: 0.28 * g * W.k, rate: 0.85, lp: 600, pan: W.pan }); }
+  guard() { this.shot('knock', { gain: 0.3, rate: this.r.range(1.1, 1.25), lp: 3200, dest: this.here }); this.shot('turn', { gain: 0.2, rate: 0.7, dest: this.here, room: 0.1 }); }
   dash() { this.shot('dash', { gain: 0.24, rate: this.r.range(0.93, 1.09), dest: this.here, room: 0.06 }); }
-  throwBack(d) { const r = this.r, t = this.now; this.shot('loose-wave', { gain: 0.27, rate: 0.72 * r.range(0.96, 1.04), dest: this.here, room: 0.2 }); this.shot('thunk', { gain: 0.2, rate: 0.9, lp: 500, dest: this.here }); const T = ranked(this.chord()), f = near(T[0] ?? 0, 165); if (this.R.free(1.1)) bend(this.R, f * 2, f, { when: t, a: 0.03, h: 0.05, r: 0.9, at: 0.02, over: 0.1, gain: 0.09, bright: 1500, wave: 'warm', hall: 0, dest: this.here }); this.duck(0.3, 0.3); void d; }
   // ---------------------------------------------------------------- what is done to one
   hurt(d) { const g = this.may('hurt'), r = this.r, k = clamp((d.dmg || 8) / 18, 0.5, 1.4); if (!g) return; this.shot('hurt', { gain: 0.42 * k ** 0.5, rate: r.range(0.94, 1.06) / k ** 0.15, dest: this.here, weight: 1.3 }); this.duck(0.35, 0.22); this.S.dim(0.55, 0.6, 0.35, 9); if (d.element) this.element(d.element, { pan: 0, k: 1, lp: 7000, far: 0 }, 0.8); }
   down() { const t = this.now, f = near(ranked(this.chord())[0] ?? 0, 110); if (t - this.downAt < 2) return; this.downAt = t; this.S.dim(0.12, 0.2, 3.2, 3); this.shot('hurt', { gain: 0.46, rate: 0.62, lp: 1600, dest: this.here, weight: 1.3 }); if (this.R.free(1.2)) { bend(this.R, f * 2, f * 0.5, { when: t + 0.02, a: 0.08, h: 0.5, r: 2.2, at: 0.1, over: 0.6, gain: 0.15, bright: 900, wave: 'sub', hall: 0, dest: this.here }); hum(this.R, f, { when: t + 0.1, a: 0.6, h: 0.5, r: 2.4, gain: 0.06, hall: 0, dest: this.here }); } this.duck(0.15, 2); }
@@ -115,9 +117,7 @@ export class Fray {
   mote() { const g = this.may('mote'), now = this.now; if (!g) return; this.run = now - this.runAt < 0.7 ? this.run + 1 : 0; this.runAt = now; const T = ranked(this.chord()), S = [near(T[0] ?? 0, 440), near(1, 660), near(T[1] ?? 2, 740), near(0, 880)], i = this.run % 4, f = S[i] * (this.run > 11 ? 2 : this.run > 3 && i < 2 ? 2 : 1); this.note(f, { gain: 0.11 * g, r: 0.32, a: 0.012, pan: this.r.range(-0.3, 0.3), bright: 2000, hall: 0.3 }); }
   tune(list, { gap = 0.1, gain = 0.05, r = 1.2, low = 0 } = {}) { const t = Math.max(this.now + 0.02, this.sayAt || 0), T = ranked(this.chord()), f = near(T[0] ?? 0, 294); if (t > this.now + 1.6) return; this.sayAt = t + gap * list.length + 0.15; list.forEach((k, i) => this.note(f * k, { when: t + gap * i, gain: gain / (1 + i * 0.12), r: i === list.length - 1 ? r * 1.8 : r * 0.6, pan: (i % 2 ? 0.25 : -0.25), hall: 0.8, two: i === list.length - 1 })); if (low && this.R.free(1.1)) { felt(this.R, f / 2, { when: t, gain: low, hall: 0, dest: this.here }); } }
   won() { this.shot('stud', { gain: 0.16, rate: 1.2, dest: this.here }); this.tune([1, 1.5, 1.125, 2], { gap: 0.095, gain: 0.062, low: 0.12 }); }
-  again() { this.shot('stud', { gain: 0.09, rate: 1.35, dest: this.here }); this.tune([1.5, 2], { gap: 0.08, gain: 0.06, r: 0.7 }); }
   rise() { this.shot('hum-on', { gain: 0.12, rate: 1.25, dest: this.here }); this.tune([1, 1.25, 1.5, 2, 3], { gap: 0.075, gain: 0.06, r: 1.5, low: 0.14 }); }
-  matter() { this.shot('cloth', { gain: 0.08, rate: 1, lp: 2600, dest: this.here }); this.shot('tap', { gain: 0.12, rate: this.r.range(0.8, 1), lp: 1200, dest: this.here, when: this.now + 0.05 }); this.tune([1.5], { gain: 0.03, r: 0.6 }); }
   learnt(d) { const s = d.form?.spec; this.S.dim(0.7, 0.45, 1.3, 2.5); if (s) this.sing(this.voice(s), { pan: 0, k: 1, lp: 5200, far: 0.3 }, { t: this.now + 0.5, gain: 0.22, up: 1.5 }); this.tune([1, 0.75, 1.5, 1.125, 2.25], { gap: 0.12, gain: 0.055, r: 1.6, low: 0.14 }); }
   wear(d) { const f = near(ranked(this.chord())[0] ?? 0, 165), on = !!d.form; this.shot('hum-on', { gain: 0.12, rate: on ? 0.7 : 1, dest: this.here }); if (this.R.free(1.1)) bend(this.R, on ? f * 2 : f, on ? f : f * 2, { a: 0.05, h: 0.1, r: 0.7, at: 0.06, over: 0.12, gain: 0.07, bright: 1300, wave: 'bow', hall: 0, dest: this.here }); }
 

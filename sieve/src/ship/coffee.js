@@ -123,7 +123,7 @@ export class CoffeeMachine {
     const st = new Mesher().paint([1, 1, 1], { gloss: 0.9 }).tube([[0, 0, 0], [0, -0.25, 0], [0, -0.5, 0], [0, -0.75, 0], [0, -1, 0]], [0.0036, 0.0028, 0.0024, 0.0022, 0.002], { sides: 5, cap: false }); this.stream = new THREE.Mesh(st.build(), liquidMat([0.05, 0.022, 0.01])); this.stream.position.set(0, 0.262, 0.055); this.root.add(this.stream);
     this.spill = new THREE.Mesh(this.stream.geometry, this.stream.material); this.spill.visible = false; this.root.add(this.spill);
     this.steamA = steam(0.11, 0.30, 0.1); this.steamA.position.set(0, 0.43, 0.055); this.steamB = steam(0.07, 0.22, 0.6); this.steamB.position.set(0, 0.235, 0.075); this.root.add(this.steamA, this.steamB);
-    this.level = 0; this.warm = 0; this.pourP = 0; this._brew = 0; this.drink = { color: COFFEE, glow: 0 };
+    this.level = 0; this.warm = 0; this.pourP = 0; this.drink = { color: COFFEE, glow: 0 };
   }
   // what is in the carafe: coffee by itself, or something steeped in it, faintly alight
   setDrink({ color = COFFEE, glow = 0 } = {}) { this.drink = { color, glow }; for (const o of [this.coffee.mesh]) { o.material.uniforms.uTint.value.set(...color); const M = o.geometry.attributes.mat; for (let i = 0; i < M.count; i++) M.setX(i, glow / 3.984); M.needsUpdate = true; } this.stream.material.uniforms.uTint.value.set(...mix(color, [0.05, 0.022, 0.01], 0.4)); }

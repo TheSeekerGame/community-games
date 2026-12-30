@@ -5,10 +5,10 @@
 import { Plot, hold } from '../craft/build.js';
 import { state, run, take, offered } from '../craft/works.js';
 import { bandOf, kindOf, lootOf } from '../craft/matter.js';
-import { norm, dot } from '../core/math.js';
+import { norm, dot, cross, dist as far } from '../core/math.js';
 
 export const MANY = 2, REACH = 9;
-const TAKES = new Set(['wood', 'stone', 'metal', 'fibre']), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const TAKES = new Set(['wood', 'stone', 'metal', 'fibre']);
 export class Pocket {
   constructor(game) { this.g = game; this.t = 0; }
   get can() { const g = this.g, w = g.walker; return g.work.C.has('pocket') && g.mode === 'foot' && !w.inside && !!g.place?.parts.build && !g.ride?.on && w.mode !== 'swim' && !g.scene; }
@@ -22,10 +22,10 @@ export class Pocket {
     for (const h of [...P.near(at, REACH, [], 'cut'), ...P.near(at, REACH, [])]) if (ok(h.spec)) { const m = M.get(h.spec.id) || { s: h.spec, k: 0 }; m.k += lootOf(h.spec) / (2 + h.d); M.set(h.spec.id, m); } let b = null; for (const m of M.values()) if (!b || m.k > b.k) b = m; return b?.s || null;
   }
   lay() {
-    const g = this.g, w = g.walker; if (!this.can) return false; const o = this.near; if (o) return this.home({ d: o.d, w: g.place.memory, here: true }, true); const B = g.place.parts.build, T = g.place.terra, u = norm(w.pos), v = [w.facing.x, w.facing.y, w.facing.z], k = dot(v, u), x = [v[1] * u[2] - v[2] * u[1], v[2] * u[0] - v[0] * u[2], v[0] * u[1] - v[1] * u[0]], q = norm(w.pos.map((c, i) => c + (v[i] - u[i] * k) * 0.75 + x[i] * 1.05)), alt = T.alt(q), no = (text) => { g.bus.emit('ui-no', {}); g.face.tell(text); return false; };
+    const g = this.g, w = g.walker; if (!this.can) return false; const o = this.near; if (o) return this.home({ d: o.d, w: g.place.memory, here: true }, true); const B = g.place.parts.build, T = g.place.terra, u = norm(w.pos), v = [w.facing.x, w.facing.y, w.facing.z], k = dot(v, u), x = cross(v, u), q = norm(w.pos.map((c, i) => c + (v[i] - u[i] * k) * 0.75 + x[i] * 1.05)), alt = T.alt(q), no = (text) => { g.bus.emit('ui-no', {}); g.face.tell(text); return false; };
     if (!w.ground || (T.sea !== null && alt < T.sea + 0.1) || g.place.parts.caves?.inside) return no('It needs dry ground outside'); const s = this.source(w.pos); if (!s) return no('Put it next to a rock, a tree or metal'); const L = this.out(); if (L.length >= MANY) this.home(L[0], false);
-    const G = g.work.C.gear.pocket, it = g.build.bare(g.work.matter(s, 1)), n = B.open(q.map((c) => c * (T.R + alt)), 0), p = { t: 'pocket', x: 0, y: 0, z: 0, r: 0, m: 0, s: { it, every: +((9 + 3 * bandOf(s)) / g.work.C.stat('pocket', 'quick', 1)).toFixed(2), t: 0, n: 0 } }, b = G.parts.find((x) => x.slot === 'body') || {}; n.d.pocket = Date.now() / 1000; n.d.mats.push({ kind: b.kind || 'stone', seed: b.species, species: b.species, tint: b.tint, props: b.props, name: b.name, up: b.up });
-    n.plot.put(p); B.touch(n, p); B.loose(n, p); const c = g.build.count; c.pocket = (c.pocket || 0) + 1; g.acts.act('reach', 0.8); g.bus.emit('piece', { kind: 'pocket', matter: b.kind, pos: n.o, on: true }); g.face.tell(`Collects ${it.name}`); g.goals.t = 0; g.save(); return true;
+    const it = g.build.bare(g.work.matter(s, 1)), n = B.open(q.map((c) => c * (T.R + alt)), 0), p = { t: 'pocket', x: 0, y: 0, z: 0, r: 0, m: 0, s: { it, every: +((9 + 3 * bandOf(s)) / g.work.C.stat('pocket', 'quick', 1)).toFixed(2), t: 0, n: 0 } }, G = g.work.C.gear.pocket; n.d.pocket = Date.now() / 1000; n.d.mats.push({ kind: 'stone', seed: 1, species: 1, tint: G.tints?.[0] || [0.3, 0.3, 0.3], props: { hard: 3 } });
+    n.plot.put(p); B.touch(n, p); B.loose(n, p); const c = g.build.count; c.pocket = (c.pocket || 0) + 1; g.acts.act('reach', 0.8); g.bus.emit('piece', { kind: 'pocket', matter: 'stone', pos: n.o, on: true }); g.face.tell(`Collects ${it.name}`); g.goals.t = 0; g.save(); return true;
   }
   // one of them back into the satchel, wherever it was, with what it has gathered
   home({ d, w, here }, said) {

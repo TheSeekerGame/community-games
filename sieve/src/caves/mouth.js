@@ -8,12 +8,13 @@ import { mix, shift, scale, luma, INK } from '../core/color.js';
 import { Rng } from '../core/hash.js';
 import { clamp, lerp } from '../core/math.js';
 import { U, LAYER } from '../gfx/materials.js';
+import { FACE } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { frameOf } from './plan.js';
 import { lamp, shard } from './shapes.js';
 
 export function standOf(world, site, plan, T, hues) {
-  const r = new Rng(site.seed, 'mouth'), k = new Kit({ id: site.id, seed: site.seed, size: 8, h: null }, world, 1), fr = frameOf(site, T.R), d = [0, 0, 0], H = (x, z) => T.alt(fr.dir(x, z, d)) - site.alt + plan.raise * plan.lift(x, z), { lip, w0, h0, mood } = plan, p = world.pal, solids = [], buds = [];
+  const r = new Rng(site.seed, 'mouth'), k = new Kit({ id: site.id, seed: site.seed, size: 8, h: null }, world, 1), fr = frameOf(site, T.R), d = [0, 0, 0], H = (x, z) => T.alt(fr.dir(x, z, d)) - site.alt + plan.raise * plan.lift(x, z), { lip, w0, mood } = plan, p = world.pal, solids = [], buds = [];
   // darker than a pale slope, paler than a dark one
   const land = snowy(world) ? 0.6 : (luma(p.g0) + luma(p.g1) + luma(p.rock)) / 3, dark = land > 0.16, base = dark ? mix(scale(p.rock, clamp(0.35 * land / Math.max(0.02, luma(p.rock)), 0.2, 1)), INK.shadow, 0.25) : mix(p.rock, INK.bone, 0.68), side = r.sign(), lean = r.range(0.13, 0.24), b = k.b;
   const slab = (x, z, w, h, t) => {
@@ -39,7 +40,7 @@ void main(){
     a = mix(0.32, 0.58, day) * smoothstep(0.0, mix(0.08, 0.22, day), s) * pow(1.0 - s, 1.15); col = (uSkyCol + uHorCol * 1.1 + uSunCol * 0.2) * mix(1.0, uPale, day) + tint * mix(0.62 * exp(-s * 2.0) + 0.05, 0.3 * exp(-s * 1.2), day);
   } else if (kind < 1.5) { col = tint * ((0.6 + 0.4 * sin(uTime * 1.1 + iB.w)) * mix(1.5, 2.6, day)); size *= 3.2; }      // a small light; they brighten one after another toward the mouth
   else col = tint * mix(0.55, 0.42, day) * (0.92 + 0.08 * sin(uTime * 0.5 + h * 6.0));                  // the glow in the mouth
-  float d = length(p), s = max(size, kind > 0.5 && kind < 1.5 ? d * uTan.y / uRes.y * 2.8 : 0.0), fog = exp(-d * (uSig + uMist.x * 0.25) * 0.25) * uFadeIn; vec3 F = p / d, R = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)), W = cross(F, R);
+  float d = length(p), s = max(size, kind > 0.5 && kind < 1.5 ? d * uTan.y / uRes.y * 2.8 : 0.0), fog = exp(-d * (uSig + uMist.x * 0.25) * 0.25) * uFadeIn; ${FACE}
   if (kind < 0.5 || kind > 1.5) fog *= smoothstep(4.0, 18.0, d); else col *= min(1.0, size / s * 1.6);
   c = vec4(col * fog, a * fog); if (kind < 0.5) c.rgb *= a; k = vec4(d, max(0.3, size * 0.6), kind, h); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.3, s * 0.3), 1.0);
 }`, FS = `precision highp float; precision highp sampler3D; uniform highp sampler2D tScene; uniform sampler3D tNoise; uniform float uTime; varying vec2 q; varying vec4 c; varying vec4 k;

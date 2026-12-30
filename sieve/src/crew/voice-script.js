@@ -9,7 +9,6 @@
 import { hashStr } from '../core/hash.js';
 
 export const TEMPERS = ['clerk', 'poet', 'worrier', 'mechanic', 'mystic', 'skeptic', 'child', 'soldier'];
-export const MOODS = ['dry', 'quiet', 'tender', 'uneasy', 'wonder', 'amused', 'proud'];
 
 export function script(...texts) {
   const pools = {}; let P = null;

@@ -1,7 +1,7 @@
 // What grows on the bed of the sea beside the kelp: six ways, two to a world (essence/ecology.js, spec.kin). Scenery, like life/under.js, and drawn like it:
 // one unit tall, from the same genes. Everything here stands in water: it is held up by it, so threads rise and large things have thin feet.
 import { lerp, clamp, TAU, norm } from '../core/math.js';
-import { GOLD, UP, mad, mad2, ray, across, facing, mix3, along, leaf, dish, turned, strip } from './plantkit.js';
+import { GOLD, UP, mad, mad2, ray, across, mix3, along, leaf, dish, turned, strip } from './plantkit.js';
 
 const core = (L, c, soft, under = 0.3) => { L.core = c; L.soft = soft; L.under = under; };
 export const sea = {

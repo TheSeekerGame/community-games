@@ -2,19 +2,19 @@
 // the gulp, and the empty bottle: thrown at whoever is near, it breaks, and what was left in it does to them what the potion is of.
 //   belt [{ potion, n } | null x2]      stock: more of them, aboard      on: [{ ...potion, left }] at work, two at most: a third takes the place of the oldest
 //   E: sum() of those at work, for the fight, the body and the tools      big 0..1: how much of a giant one is      gulp 0..1 | 0: how far a gulp is (seeker/poses.js), bottle: whose
-//   sip(i) -> did it      make(items, slot) one brew, LIMIT bottles      put(slot, key) from the stock      kitchen() the page      hud(s)
+//   sip(i) -> did it      make([item x3]) one brew -> { ...potion, fresh } | null      put(slot, key) from the stock      kitchen() opens the page, page() what is on it      hud(s)
 import { clamp, damp, norm } from '../core/math.js';
-import { brew, sum, slotOf, EFFECTS, LIMIT, COFFEE } from '../craft/potion.js';
+import { brew, sum, slotOf, keyOf, secsOf, EFFECTS, LIMIT, COFFEE } from '../craft/potion.js';
 import { bottleMesh } from '../seeker/tools.js';
 import { ELEMENTS } from '../fight/shots.js';
 
 const GULP = 0.55, SWALLOW = 0.5, THROW = 0.66, REACH = 2.8, FALL = 12, THROWN = 9, KEYS = ['sip0', 'flask'], P = [0, 0, 0], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 export class Potions {
   constructor(game, saved) {
-    this.g = game; const ok = (p) => p && EFFECTS[p.id] && p.k >= 1 && p.k <= 3 && p.secs > 0, S = saved || {}; this.belt = [0, 1].map((i) => (ok(S.belt?.[i]?.potion) ? S.belt[i] : null)); this.stock = (S.stock || []).filter((x) => ok(x?.potion) && x.n > 0); this.on = (S.on || []).filter((p) => ok(p) && p.left > 0).slice(-2); this.E = sum(this.on); this.big = 0; this.gulp = 0; this.bottle = null; this.now = null; this.out = null; this.crush = 0; this.wait = 0;
+    this.g = game; const ok = (p) => p && EFFECTS[p.id] && p.k >= 1 && p.k <= 3 && p.secs > 0, S = saved || {}; this.belt = [0, 1].map((i) => (ok(S.belt?.[i]?.potion) ? S.belt[i] : null)); this.stock = (S.stock || []).filter((x) => ok(x?.potion) && x.n > 0); this.on = (S.on || []).filter((p) => ok(p) && p.left > 0).slice(-2); this.E = sum(this.on); this.big = 0; this.gulp = 0; this.bottle = null; this.now = null; this.out = null; this.crush = 0; this.wait = 0; game.bus?.on?.('trip-home', () => this._fill());
   }
   save() { return { belt: this.belt, stock: this.stock, on: this.on }; }
-  _changed() { const g = this.g; this.E = sum(this.on); g.work?.apply(); if (g.fight) g.fight.kitted = g.fight.bl = null; }
+  _changed() { const g = this.g; this.E = sum(this.on); g.work?.apply();  }
   // ---- having them
   count(key) { return this.belt.reduce((n, b) => n + (b?.potion.key === key ? b.n : 0), 0) + (this.stock.find((x) => x.potion.key === key)?.n || 0); }
   _store(p, n) { if (n < 1) return; const x = this.stock.find((q) => q.potion.key === p.key); if (x) x.n += n; else this.stock.push({ potion: p, n }); }
@@ -22,16 +22,17 @@ export class Potions {
   _fill() { for (const b of this.belt) { if (!b) continue; const x = this.stock.find((q) => q.potion.key === b.potion.key); if (!x) continue; const n = Math.min(LIMIT - b.n, x.n); b.n += n; x.n -= n; if (x.n <= 0) this.stock.splice(this.stock.indexOf(x), 1); } }
   // the other place holds the same already: they change places
   _lay(slot, p, n) { const was = this.belt[slot], o = this.belt[1 - slot]; if (was?.potion.key === p.key) { this._store(p, n); return this._fill(); } if (o?.potion.key === p.key) { this.belt[1 - slot] = was; this.belt[slot] = o; this._store(p, n); return this._fill(); } if (was) this._store(was.potion, was.n); this.belt[slot] = { potion: p, n: Math.min(LIMIT, n) }; this._store(p, n - LIMIT); this._fill(); }
-  mix(items) { const C = this.g.work.C; return brew(items, { long: this.g.work.perk.meal * C.stat('cooker', 'long', 1), rich: C.stat('cooker', 'rich', 1) }); }
-  make(items, slot) {
-    const g = this.g, p = this.mix(items); if (!p) return null; for (const it of [items.plant, items.beast, items.stone]) if (it) it.count = (it.count || 1) - 1; g.work._spent(); this._lay(slot, p, LIMIT); const first = !g.known[`p_${p.id}`]; g.known[`p_${p.id}`] = 1; g.work.changed = true; g.bus.emit('potion-made', { potion: p, kind: p.id, slot, first }); g.save(); return p;
+  get long() { return this.g.work.perk.meal * this.g.work.C.stat('cooker', 'long', 1); }
+  // three pieces, some of them perhaps of one heap: all three have to be there. It goes to the belt if its like or an empty place is there, else into the stock
+  make(items) {
+    const g = this.g, C = g.work.C, need = new Map(), p = brew(items, { long: this.long }); if (!p) return null; for (const it of items) need.set(it, (need.get(it) || 0) + 1); for (const [it, n] of need) if ((it.count ?? 1) < n) return null; for (const [it, n] of need) it.count = (it.count ?? 1) - n; g.work._spent();
+    const B = this.belt, at = (f) => B.findIndex(f), like = at((b) => b?.potion.key === p.key), free = at((b) => !b?.n), slot = like >= 0 ? like : free, n = C.stat('cooker', 'bottles', 3); if (slot < 0) this._store(p, n); else this._lay(slot, p, n); const mix = keyOf(items.map(slotOf)), fresh = !C.mixes[mix], first = !g.known[`p_${p.id}`]; C.mixes[mix] = 1; g.known[`p_${p.id}`] = 1; g.work.changed = true; g.bus.emit('potion-made', { potion: p, kind: p.id, slot, first }); g.save(); return { ...p, fresh };
   }
   put(slot, key) { const x = this.stock.find((q) => q.potion.key === key); if (!x) return false; this.stock.splice(this.stock.indexOf(x), 1); this._lay(slot, x.potion, x.n); this.g.save(); return true; }
-  kitchen() {
-    const g = this.g; if (!g.ui) return g.acts.coffee(null); this._fill();
-    g.ui.open('cook', { items: this.things(), belt: this.belt, stock: this.stock, brew: (o) => this.mix(o), onBrew: (o, slot) => { const p = this.make(o, slot); g.ui.refresh({ items: this.things(), belt: this.belt, stock: this.stock }); return p; }, onPut: (slot, key) => { this.put(slot, key); g.ui.refresh({ items: this.things(), belt: this.belt, stock: this.stock }); }, onCoffee: () => { g.ui.close(); g.acts.coffee(null, () => this.take(COFFEE)); } });
+  kitchen() { if (this.g.ui) this.g.ui.open('pot'); else this.g.acts.coffee(null); }
+  page() {
+    const g = this.g; this._fill(); return { ...g.work.page('pot'), belt: this.belt, stock: this.stock, bottles: g.work.C.stat('cooker', 'bottles', 3), secs: (id) => secsOf(id, this.long), brew: (L) => brew(L, { long: this.long }), onBrew: (L) => this.make(L), onPut: (slot, key) => this.put(slot, key), onCoffee: () => { g.ui.close(); g.acts.coffee(null, () => this.take(COFFEE)); } };
   }
-  things() { const R = { plant: 0, beast: 1, stone: 2 }; return this.g.work.pool().filter(slotOf).sort((a, b) => R[slotOf(a)] - R[slotOf(b)]); }
   // ---- drinking
   get can() { const g = this.g, w = g.walker; return g.mode === 'foot' && !w.inside && !w.sitting && !g.scene && !g.ride?.on && !g.gate?.in && !g.fight?.lostT && !g.build?.on && !this.now; }
   sip(i) {

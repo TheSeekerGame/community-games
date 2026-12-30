@@ -37,14 +37,14 @@ except the SEEKER NET atlas. Read DESIGN.md first.
 | `essence/ledger.js` | `Ledger`: events, their types are listed at its top |
 | `universe/world.js system.js` | `makeWorld(n, sun)`, `makeSystem(p)`: genome (`pal land air chord heat wet life kind radius ...`) |
 | `gfx/kit.js` | `Mesher`: tube lathe grid box ball blade disc; per-vertex `glow sway gloss ao`; `build({crease})`; `bezier spline ico` |
-| `gfx/materials.js` | `lit({instanced, interior, doubleSide, wrap, extra...})`, `glowMat`, `halo`, `glassMat`, `cast(mesh)`, `fx(obj)`, shared uniforms `U`, `LAYER` |
+| `gfx/materials.js` | `lit({instanced, interior, doubleSide, wrap, extra...})`, `glowMat`, `halo`, `cast(mesh)`, `fx(obj)`, shared uniforms `U`, `LAYER` |
 | `gfx/composite.js` | the air pass; its uniforms `A` (`A.tStars` is a cube texture of the sky, `A.uStarRot`, `A.uStarPow`) |
 | `gfx/pipeline.js` | `Pipeline`: `render(scene)`, `camera`, `look` (uExp uFade uWarp uVig uSat uBloom...) |
 | `gfx/air.js` | `airOf(world)`, `light(air, {...})` sets all light from the sun's height and weather |
 | `dev/viewer.html` | see its header for the URL options |
 
 Materials: opaque things use `lit()`. Anything that glows additively, is transparent or is a sprite is an FX
-object: `glowMat/halo/glassMat` + `fx(obj)`, drawn after the fog. Emissive surfaces: `glow` 1..3.
+object: `glowMat/halo` + `fx(obj)`, drawn after the fog. Emissive surfaces: `glow` 1..3.
 Extra shader code goes in `lit({ extra: { parsV, vert, vertEnd, parsF, frag, out }, uniforms })`.
 
 ## Frames of reference
@@ -99,14 +99,14 @@ Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt
 
 The rules behind the late game (doors, lamps, the other side):
 
-- **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, making. `early` (scanner below level 4) hides doors, ringing
-  and echoes. Rules without a screen in `craft/matter.js` (properties, hardness), `plans.js` (tools), `bench.js` (what one has and could make), `potion.js`
-  (potions, in play `game/potions.js`); levels 5 to 12 `craft/grades.js` with the page `ui/level.js`; the base in a fight `game/ward.js`, small collectors `game/pocket.js`, the animal at the base `game/pet.js`; large and rare things from close up, along lines, `craft/cut.js` (which, and the rules; test `dev/cut.test.mjs`) `game/cutting.js` `ui/cutting.js`, the way in and out `seeker/camera.js` (`o.near`), all else, or everything with the setting `mining`, the simple way in `game/work.js`; looks in `craft/view.js` (beam, cut, falling trees) and `craft/tool-model.js`; pages `ui/bench.js`, `ui/cook.js`; machine `ship/analyser.js`; what each thing is for, in words, `craft/uses.js`; vehicles `game/ride.js`; storage `ui/storage.js`. See CRAFT.md.
+- **game/work.js** `Work`: what hands do on a world: cutting, picking, scanning, and what one orders. `early` (scanner below level 4) hides doors, ringing and echoes.
+  Rules without a screen: `craft/heaps.js` (what a thing counts as, and pays for), `goods.js` (what can be ordered), `gear.js` (what one owns), `weapon.js` (how a weapon grows), `potion.js`, `matter.js` (how hard a thing is), `grades.js` (rare ore), `convert.js` (older saves).
+  Pages: `ui/shop.js`, `forge.js` with `preview.js`, `pot.js`, `bag.js`; what they share `ui/panes.js`. What was ordered comes down: `game/parcel.js`. In play: potions `game/potions.js`, the base in a fight `ward.js`, small collectors `pocket.js`, the animal at the base `pet.js`, vehicles `ride.js`.
+  Large and rare things from close up, along lines: `craft/cut.js` (which, and the rules; test `dev/cut.test.mjs`) `game/cutting.js` `ui/cutting.js`, the way in and out `seeker/camera.js` (`o.near`); all else, or everything with the setting `mining`, the simple way in `game/work.js`. Looks: `craft/view.js` (beam, cut, falling trees), `tool-model.js`, `gear-model.js`, `big-model.js`. See CRAFT.md.
 - About the ship on foot: the eye asks how much of the way back from the head is free of the hull (`controller.js meet()`, never from where it is now), the doorposts are rounded (`slide()`), and on the ground the belly itself stops one (`duck()`), not what stands in the cabin. Tests: `dev/eye.test.mjs`, `dev/door.test.mjs`.
-- Old machines (`ruins/remainders.js`, about one small place in five): each wants so many pieces of one property, once, and gives a matter with two properties at 5. Rules `craft/asks.js`; `work.ask()`, `offer()`, `feed()`; kept in `memory.asks`; the sign over it `ui/asked.js`. Answered, it wakes, points at the next one (`Remainders.next`) and puts that on the map. Test: `dev/asks.test.mjs`.
+- Old machines (`ruins/remainders.js`, about one small place in five): each wants so many of one heap, once, and gives rich ore. Rules `craft/asks.js`; in play `game/requests.js` (`offer`, `give`, `now`); kept in `memory.asks`; the sign over it `ui/asked.js`. Answered, it wakes, points at the next one (`Remainders.next`) and puts that on the map. Test: `dev/asks.test.mjs`.
 - Great things far apart (`ruins/works.js`: old works that move, ids `W..`; `ruins/wrecks.js`: hulls half in the ground, one of which one walks into, ids `X..`; `ruins/greats.js`: on one world in five something far larger, ids `G..`; `ruins/settlers.js`: what lives on them and answers a lamp): placed after everything older and clear of it, raised by one class. Where they stand is found in the ruins worker, since asking caves and hard places takes long.
-- Materials: rules of refining `craft/refine.js`, scrap `craft/scrap.js` (drawn by `ruins/scrap.js`), the book's page `ui/materials.js`, the workshop's page `ui/refine.js`, a material in words `ui/matter.js`. A material chosen in the book
-  (`craft.track`) wears a sign after a scan, `work._look()`. Hard, live and clear 5 do not exist by the first sun: only at others, or as scrap. Test: `dev/refine.test.mjs`.
+- Scrap: `craft/scrap.js`, drawn by `ruins/scrap.js`.
 - Where things lie: `rocky()` in `planet/terrain.js` says how much bare rock there is (ranges, high ground, steep sides); minerals with `niche.geo: [plains, mountains]`
   (`essence/ecology.js`) are sown by it in `planet/build.js`, on land worlds only. The map (M) is `ui/map.js`, its picture `planet/mapper.js` in a worker of its own. It shows
   only what one has found: `memory(world).found`, filled in `game/face.js`. A course set on it is flown along the ground, `acts.over()`. Test: `dev/map.test.mjs`.
@@ -118,7 +118,7 @@ The rules behind the late game (doors, lamps, the other side):
   opens on, which star it points to. Kept as `memory(world).gate`. `gate.quiet` is true until the first door is open: nothing else asks
   for attention then. `game.path` lists the doors gone through, `game.letter` the pages found, `count.doors` how many were opened.
 - **game/ready.js** `Ready`: the flask, the buttons, hard places, and how far a ring can close (`cap(need)`).
-- **game/opening.js** `Opening`: the first thirteen seconds, and the one place (`SITE`) where every journey starts. `STONES`: twelve loose stones laid there by hand (`planet.sow(id, dirs)`), so that the first cutter head is at hand.
+- **game/opening.js** `Opening`: the first thirteen seconds, and the one place (`SITE`) where every journey starts. `STONES`: twelve loose stones and twelve ore rocks laid there by hand (`planet.sow(id, dirs)`), so that the first cutter head is at hand.
 - **essence/pairs.js** the twenty-eight pair gifts; `acts.mods` holds what the held ones change, read where it happens.
 - How it looks: `ruins/gate.js`, `ruins/otherside.js`, `ruins/holds.js`, `ship/string.js`, `planet.ghosts/find/grow`. The letter: `story/letter.js`.
 
@@ -155,35 +155,31 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `picked` | `{ pos, item }` taken by hand |
 | `scan-out` | `{ pos, far }` a wave from the scanner |
 | `scan-hold` | `{ being, k }` a creature held in its light |
-| `scanned` | `{ being, spec, ideas }` it is known now |
-| `idea` | `{ plan }` a new shape in the analyser |
+| `scanned` | `{ being, spec }` it is known now |
 | `built` | `{ gear, was }` something was made |
 | `machine-fed` | `{ kind, left, pos }` an old machine was given something; left 0: all it wants |
-| `leveled` | `{ kind, level }` a tool or weapon went up a level (5 to 12) |
-| `core` | `{ kind, on }` a rare core went into a machine or a weapon, or came out |
+| `core` | `{ kind, on, pos }` a rare core went into a machine, or came out |
+| `parcel` `parcel-land` `parcel-pop` `built` `card` `rank` `look` `pot-in` `pot-boil` `machine-fed` | what is ordered, what grows, what is brewed: the table in `CRAFT.md` |
 | `gun-load` | a potion went into the gun on a roof |
 | `raid` | creatures of the night are on their way to the base |
 | `lure` `lure-won` | a wave comes to the lure post; the wave is beaten |
 | `pet` | `{ fed, pos, spec, stays }` an animal by the base was given a plant |
-| `refined` | `{ item, prop }` three pieces and one became two better ones |
 | `guild` | `{ kind }` join, give or news of one's own guild (game/guild.js). Its notices carry `guild: 1`, so the playtest leaves their names out |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |
 | `gained` `tally` `trip-home` `home-go` `home-cut` `home-gone` `fight-shatter` | the list of what one gathers, the summary of a trip, the way back, a beast that comes apart: `COMBAT.md`, Death |
-| `fight-armed` `fight-eased` | `{ pos }` something hostile is near, so the hands fight; nothing is any more. Fighting: `COMBAT.md`; all of these come from `game/fight.js` `said()`; what is shown of it `ui/fight.js`, placed by `face.js _fight()`; the page `ui/arsenal.js`, its signs `ui/arms-signs.js` |
+| `fight-armed` `fight-eased` | `{ pos }` something hostile is near, so the hands fight; nothing is any more. Fighting: `COMBAT.md`; all of these come from `game/fight.js` `said()`; what is shown of it `ui/fight.js`, placed by `face.js _fight()`; the page of the weapons `ui/forge.js` |
 | `fight-rouse` `fight-wind` | `{ by, pos }` a beast has seen one; `{ by, move }` it is about to do that |
 | `fight-swing` `fight-fire` | `{ by, pos, size }` it struck; `{ by, S, pos }` a shot of anybody's sets off |
-| `fight-strike` `fight-shoot` `fight-no-shot` | `{ id, n 0..2, pos }` one's own blow, id: the weapon; `{ shot, S, pos }` one's own shot; the slot is empty |
+| `fight-strike` `fight-move` | `{ id, n 0..2, pos }` one's own blow, id: the weapon; `{ id, name, pos }` the special attack |
 | `fight-hit` | `{ on, pos, k, dmg, hide, element }` one hit a beast; k: how well it suited its body, over 1.3 weak, under 0.72 tough |
 | `fight-drawn` `fight-away` | `{ id, pos }` the weapon is taken out by will, with no one near; it is put away |
 | `fight-hurt` `fight-down` | `{ dmg, pos, element }` one was hit; `{ pos }` one is beaten and wakes aboard |
-| `fight-dash` `fight-turned` `fight-ring-out` | `{ pos }`; `{ pos, n }` shots sent back; `{ pos }` everybody thrown back |
+| `fight-dash` `fight-turned` | `{ pos }`; `{ pos, n }` shots sent back |
 | `fight-stun` `fight-fell` | `{ on, pos }`; `{ by, beast, pos, size }` a beast is dead |
 | `fight-mote` `fight-matter` | `{ pos }` a little health came to one; `{ name, n, spec, item }` a material, already in the satchel |
-| `fight-shot` `fight-shot-again` `fight-shot-level` | `{ shot }` won for the first time; one more of the same; that was enough for a level |
-| `fight-kit` | `{ kind, shot }` in the arsenal: set (into a slot), lay (a form onto a key), mod (a material into it), join (two into one), scrap |
 | `fight-form` `fight-wear` | `{ form }` learnt; `{ form, pos }` taken, null: oneself again |
-| `potion-made` `potion-gulp` | `{ potion, slot, first }` three bottles brewed; `{ potion, slot, fight }` one is being drunk |
+| `potion-made` `potion-gulp` | `{ potion, kind, slot, first }` three bottles brewed; `{ potion, slot, fight }` one is being drunk |
 | `potion` `potion-broke` | `{ potion, on }` it works, or has worn off (coffee too); `{ potion, pos, n, element }` the bottle on the ground, and how many it hit |
 | `mix` | `{ kind, tone, step }` something goes into the still |
 | `other-tick` | `{ pos }` on the other side all the clocks tick once, because you stopped |
@@ -221,8 +217,8 @@ One interface, two ways of drawing it. In the pixel look (`Settings, Picture, St
 ## The ship on the ground, its engines, the music
 
 - `ship/ramp.js`: `wayDown(ground)` finds where the ramp meets the ground (at most 43 degrees, five sliding parts); `ship.standOn(ground|null)` sets ramp and legs once per landing. `floorAt` walks on the same line. Test: `dev/ramp.test.mjs`.
-- `game/flight.js` `HAND`, `SPOOL` and `game/deep.js` `LOW`, `HAND`, `BEND`, `SPOOL`: how fast it goes by hand and how long it takes to get there. The drive built in the Workshop multiplies the limit (`craft/plans.js`).
-- `game/sword.js` (`game.sword`): what a fight looks like on oneself: the tool in the hand and its light (`seeker/blade.js`), the ready stance and the flinch (`seeker/poses.js`), the arms from inside the hood, the push of the camera (none with `game.calm`). Test: `dev/seeker.test.mjs`; `S.blow()` in `dev/scenes/seeker.js` lays a blow out in moments.
+- `game/flight.js` `HAND`, `SPOOL` and `game/deep.js` `LOW`, `HAND`, `BEND`, `SPOOL`: how fast it goes by hand and how long it takes to get there. The engine ordered in the shop multiplies the limit (`craft/goods.js`).
+- `game/sword.js` (`game.sword`): what a fight looks like on oneself: the ready stance and the flinch (`seeker/poses.js`), the arms from inside the hood, the push of the camera (none with `game.calm`). Test: `dev/seeker.test.mjs`; `S.blow()` in `dev/scenes/seeker.js` lays a blow out in moments.
 - `audio/fray.js`: every `fight-` event as sound, how many of a sort at once (`ROOM`), a voice for each beast (`voiceOf`), the pulse while armed. Test: `dev/fight-sound.test.mjs`; to measure: `node dev/audio-render.mjs blows:world fight --out dir`.
 - `audio/sound.js` `_tide`: the music plays for two or three minutes, fades out over 30 s, is silent for one or two, and comes back over 35 s.
 
@@ -239,4 +235,9 @@ sends again what a relay lacks. `src/game/guild.js` is the player's part, `src/u
 - A course may be a sun's number or -1, -2, -3: the artefacts (deep.js `spotAt`). Anything that takes `toCourse` for a prime must ask whether it is above 0.
 - `space/artefact-shapes.js` (pure) grows a body, `artefact-worker.js` runs it off the main thread, `artefacts.js` draws it; `sky.things` paints them into the night of a system. Look: `dev/viewer.html?scene=artefact&ground=0&air=0&kind=hopf&seed=1&view=3,0.4,0.3&color=1,0.4,0.2`.
 - To try it alone: `node dev/relay.mjs` and `index.html?relays=ws://127.0.0.1:8161` (only on localhost). Never test on the public relays.
+
+## The first half hour, played by a program
+
+`node dev/half-hour.mjs <folder> [minute] [go]`: a new player in the real game, through real keys, walking everywhere, about four times as fast as the clock. It writes the minute of each step, refused presses, texts that stand long, time spent without a way, deaths, and takes a picture at each step.
+Without `go` it begins a new journey, with `go` it goes on from `<folder>/state.json`; a few minutes of play at a time. `CUTS=1` also writes every cut, fight and where it was. The player itself is `dev/half-hour-bot.js`: it follows the goal on the screen, and fights worse than a person. No two runs are quite the same.
 

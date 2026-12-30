@@ -50,7 +50,7 @@ export class Builder {
     T.wash = T.slow = null;
     const mid = (W >> 1) * W + (W >> 1), C = [P[mid * 3], P[mid * 3 + 1], P[mid * 3 + 2]];
     const pos = new Float32Array(VERTS * 4), nor = new Int8Array(VERTS * 4), col = new Uint8Array(VERTS * 4), more = new Uint8Array(VERTS * 4), K = this.steep; let lo = 1e9, hi = -1e9, rad = 0;
-    const len = (k) => Math.hypot(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]), midLen = (a, b) => Math.hypot(P[a * 3] + P[b * 3], P[a * 3 + 1] + P[b * 3 + 1], P[a * 3 + 2] + P[b * 3 + 2]) / 2;
+    const midLen = (a, b) => Math.hypot(P[a * 3] + P[b * 3], P[a * 3 + 1] + P[b * 3 + 1], P[a * 3 + 2] + P[b * 3 + 2]) / 2;
     // how steep, not at the point but about it, the steepest counting most: so the border of rock and snow (ground.js) runs over the even ground beside a
     // cliff, and not across the long squares of the cliff itself, where it had one tooth for each of them. And whether it lies higher or lower than what is about it
     for (let j = 1; j < W - 1; j++) for (let i = 1; i < W - 1; i++) { const k = j * W + i, a = (k - 1) * 3, b = (k + 1) * 3, c = (k - W) * 3, e = (k + W) * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[e] - P[c], vy = P[e + 1] - P[c + 1], vz = P[e + 2] - P[c + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2]; K[k] = 1 - (nx * x + ny * y + nz * z) / Math.sqrt((nx * nx + ny * ny + nz * nz) * (x * x + y * y + z * z)); K[k] *= K[k]; K[k] *= K[k]; }

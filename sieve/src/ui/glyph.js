@@ -11,6 +11,7 @@ import { hash2, hash3, unit } from '../core/hash.js';
 import { shift } from '../core/color.js';
 import { shape, glowOn } from './strokes.js';
 import { Pix, ramp, pick, bayer, sift, css, finer, FINE, size as sized, srgb } from './pix.js';
+import { mix3, times } from '../core/math.js';
 
 const TAU = Math.PI * 2, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const RAMP = TINT.map((c) => ramp(c)), PALE = [240, 242, 232], RING = [150, 160, 172];
@@ -50,7 +51,7 @@ export function drawGlyph(cv, chord, { size = 65, depth = 0, seed = 1, blur = 0,
     }
   }
   if (core && !blur) { if (FINE.on) { const r = tiny ? 0.8 : Math.max(1, x0 * 0.55); P.vec((g) => { for (const [q, col] of [[r + (tiny ? 0 : 1.2), [11, 13, 20]], [r, PALE]]) { g.fillStyle = css(col, dim); g.beginPath(); g.arc(c, c, q, 0, TAU); g.fill(); } }); } else if (tiny) { P.set(c, c, PALE, dim); } else { const r = Math.max(1, x0 * 0.55); P.oval(c, c, r + 1.2, r + 1.2, () => [11, 13, 20]); P.oval(c, c, r, r, () => PALE); } }
-  const list = rings || Array.from({ length: Math.max(0, depth) }, () => null), step = list.length ? Math.min(tiny ? 1.5 : 3, (m - 0.5) / list.length) : 0;
+  const list = rings || times(Math.max(0, depth), () => null), step = list.length ? Math.min(tiny ? 1.5 : 3, (m - 0.5) / list.length) : 0;
   let last = -9; list.forEach((g, i) => {
     const r = R + (tiny ? 1 : 1.6) + i * step; if (step < 1 && r - last < 1 && i !== sel) return; last = r;
     const h = hash2(seed, 40 + i), gap = unit(h) * TAU, w = tiny ? 0.35 : 0.1 + unit(hash2(h, 2)) * 0.12, a = blur ? 0.25 : g ? g.a ?? 0.8 : tiny ? 0.62 : 0.34 + 0.4 * (i + 1) / list.length;
@@ -91,7 +92,6 @@ export function natureMark(tone, h = 9, { hollow = false, halo = false } = {}) {
   const k = h >= 36 ? 4 : h >= 18 ? 2 : 1, e = halo ? 1 : 0, key = `${tone}|${k}|${hollow}|${halo}`; if (!marks.has(key)) marks.set(key, drawMark(new Pix(9 * k + 2 * e), tone, e, e, { k, hollow, halo }));
   const c = marks.get(key).canvas(); c.classList.add('mark'); c.setAttribute('aria-hidden', 'true'); return c;
 }
-export const tintCss = (t) => { const c = srgb(TINT[t]); return `rgb(${c})`; };
 
 // ---- the figure: eight points on a circle and the twenty-eight lines between them. The lines you have been are
 // drawn, those you hold now are alight, and the rest are barely there. How much of a nature you hold is how full its mark is,
@@ -103,9 +103,9 @@ const LIT = TINT.map((c) => srgb(shift(c, { l: 0.05, c: 1.15 })));
 export function drawFigure(P, { now, been, held, sel = -1, lent = null, born = 1, t = 0, calm = false }) {
   const n = P.clear().w, at = figureAt(n), gap = n < 150 ? 11 : 15, c = n / 2; for (let i = 0; i < 180; i += 2) { const a = (i + 0.5) / 180 * TAU; P.set(c + Math.cos(a) * (c - 13), c + Math.sin(a) * (c - 13), RING, 0.16); }
   const line = (k, way) => {
-    const a = k >> 3, b = k & 7, [ax, ay] = at[a], [bx, by] = at[b], L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, A = LIT[a], B = LIT[b], m = Math.floor(L - gap * 2), end = way === 3 ? m * born : m, fine = FINE.on && P.vec((g) => { if (end <= 0) return; const at = (i) => [ax + ux * (gap + i), ay + uy * (gap + i)], [x0, y0] = at(0), [x1, y1] = at(end), [xe, ye] = at(m), q = g.createLinearGradient(x0, y0, xe, ye), pale = (C, k) => C.map((v) => v + (255 - v) * k), go = (w, s) => { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }; g.lineCap = 'round'; if (way === 0) { g.setLineDash([0.01, 3]); go(0.8, css([74, 84, 102], 0.6)); return; } for (let i = 0; i <= 12; i++) { const t0 = i / 12, C = [0, 1, 2].map((j) => A[j] + (B[j] - A[j]) * t0), run = calm ? 0 : Math.max(0, 1 - Math.abs(((t0 * 1.3 - t * 0.16 - k * 0.13) % 1 + 1) % 1 - 0.5) * 9); q.addColorStop(t0, way === 1 ? css(C, 0.42) : css(pale(C, way === 3 ? 0.45 : 0.12 + run * 0.7), way === 4 ? 0.8 : 1)); } if (way > 1 && way !== 4) { g.globalAlpha = 0.28; go(3, q); g.globalAlpha = 1; } go(way === 1 ? 0.7 : 1.1, q); }), side = Math.abs(ux) > Math.abs(uy) ? 1 : 0;
+    const a = k >> 3, b = k & 7, [ax, ay] = at[a], [bx, by] = at[b], L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, A = LIT[a], B = LIT[b], m = Math.floor(L - gap * 2), end = way === 3 ? m * born : m, fine = FINE.on && P.vec((g) => { if (end <= 0) return; const at = (i) => [ax + ux * (gap + i), ay + uy * (gap + i)], [x0, y0] = at(0), [x1, y1] = at(end), [xe, ye] = at(m), q = g.createLinearGradient(x0, y0, xe, ye), pale = (C, k) => C.map((v) => v + (255 - v) * k), go = (w, s) => { g.lineWidth = w; g.strokeStyle = s; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }; g.lineCap = 'round'; if (way === 0) { g.setLineDash([0.01, 3]); go(0.8, css([74, 84, 102], 0.6)); return; } for (let i = 0; i <= 12; i++) { const t0 = i / 12, C = mix3(A, B, t0), run = calm ? 0 : Math.max(0, 1 - Math.abs(((t0 * 1.3 - t * 0.16 - k * 0.13) % 1 + 1) % 1 - 0.5) * 9); q.addColorStop(t0, way === 1 ? css(C, 0.42) : css(pale(C, way === 3 ? 0.45 : 0.12 + run * 0.7), way === 4 ? 0.8 : 1)); } if (way > 1 && way !== 4) { g.globalAlpha = 0.28; go(3, q); g.globalAlpha = 1; } go(way === 1 ? 0.7 : 1.1, q); }), side = Math.abs(ux) > Math.abs(uy) ? 1 : 0;
     if (!fine) for (let i = 0; i < end; i++) {
-      const x = ax + ux * (gap + i), y = ay + uy * (gap + i), q = i / m, C = [A[0] + (B[0] - A[0]) * q, A[1] + (B[1] - A[1]) * q, A[2] + (B[2] - A[2]) * q]; if (way === 0) { if (i % 3 === 0) P.set(x, y, [74, 84, 102], 0.42); continue; } if (way === 1) { P.set(x, y, C, 0.42); continue; }
+      const x = ax + ux * (gap + i), y = ay + uy * (gap + i), q = i / m, C = mix3(A, B, q); if (way === 0) { if (i % 3 === 0) P.set(x, y, [74, 84, 102], 0.42); continue; } if (way === 1) { P.set(x, y, C, 0.42); continue; }
       const run = calm ? 0 : Math.max(0, 1 - Math.abs(((q * 1.3 - t * 0.16 - k * 0.13) % 1 + 1) % 1 - 0.5) * 9); P.set(x, y, C.map((v) => v + (255 - v) * (way === 3 ? 0.45 : 0.12 + run * 0.7)), way === 4 ? 0.8 : 1); if (way !== 4 && (way === 3 || bayer(Math.floor(x), Math.floor(y)) < 0.45 + run * 0.5)) for (const s of [-1, 1]) P.set(x + (side ? 0 : s), y + (side ? s : 0), C, 0.34 + run * 0.3);
     }
   };

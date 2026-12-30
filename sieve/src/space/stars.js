@@ -23,8 +23,7 @@ import { seedOf } from '../core/hash.js';
 import { clamp } from '../core/math.js';
 import { U, LAYER } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
-import { mix } from '../core/color.js';
-import { L2S, STAR_TONE, STAR_WHITE, LATTICE_GLSL, LATTICE_UNIFORMS, setCam, sunAt } from './lattice.js';
+import { L2S, LATTICE_GLSL, LATTICE_UNIFORMS, setCam, sunAt } from './lattice.js';
 import { Far, past, FAR_SLOTS } from './far.js';
 
 const W_REF = 9e-6, SPOT = 0.442, f1 = (v) => v.toFixed(4);      // the solid angle LIGHT is reckoned for (one pixel); what one drawn sun holds of it

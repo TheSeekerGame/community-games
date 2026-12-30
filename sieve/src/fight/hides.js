@@ -18,6 +18,5 @@ export function blendOf(L) { const o = { hard: 0, light: 0, springy: 0, live: 0,
 export function against(mix, hide, element = '', own = '') { const H = HIDES[hide]; let k = 1; if (H && mix) k = 1 + (WEAK - 1) * mix[H.weak] - (1 - TOUGH) * mix[H.tough]; if (element && own) k *= element === own ? 0.4 : OPPOSITE[element] === own ? 1.5 : 1; return k; }
 export const best = (mix) => PROPS.reduce((a, p) => (mix[p] > mix[a] ? p : a), 'hard');
 export const goodOn = (prop) => Object.values(HIDES).find((h) => h.weak === prop)?.name || '';
-export const poorOn = (prop) => Object.values(HIDES).find((h) => h.tough === prop)?.name || '';
 // what sets a strong one apart (beasts/beast.js ELITES), said before its name
 export const ELITE_WORD = { armoured: 'Tough', quick: 'Fast', shielded: 'Shielded', mending: 'Healing', twin: 'Double', burning: 'Burning' };

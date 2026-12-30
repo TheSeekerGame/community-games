@@ -8,12 +8,12 @@
 //   Loam   moss, caps on the pack, a sprout                    Spark  lit threads, whiskers with light at the tips
 import { Mesher, bezier } from '../gfx/kit.js';
 import { INK, mix, scale, shift } from '../core/color.js';
-import { clamp, lerp, smooth, TAU } from '../core/math.js';
+import { clamp, smooth, TAU } from '../core/math.js';
 import { Rng, hash2 } from '../core/hash.js';
 import { TINT, TOUCHED, GIVEN, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { B } from './rig.js';
-import { mantle, mantleW, skinIt, GOLD1, GOLD2, PZ } from './model.js';
+import { mantle, mantleW, skinIt, GOLD2, PZ } from './model.js';
 
 const STONE = mix(INK.bone, [0.34, 0.33, 0.30], 0.45), SHELL = mix(INK.bone, TINT[TIDE], 0.22), PETAL = mix(TINT[EMBER], [0.75, 0.30, 0.24], 0.4), FEATHER = mix(TINT[GALE], INK.bone, 0.45), ICE = mix(TINT[GLASS], [0.9, 0.97, 1], 0.35), CAP = mix([0.42, 0.20, 0.12], TINT[LOAM], 0.18), WIRE = INK.hull1;
 

@@ -1,13 +1,13 @@
 // The book's page of the guild. Before the player has said yes it says what will be sent and asks; then who one is and which guild; then the season: three artefacts,
 // who holds them, today's load. ui.open('guild', game.guild.page()), the source asks for it again.
-import { el, clear, button, holdButton, key } from './dom.js';
+import { el, clear, button, holdButton } from './dom.js';
 import { heading, footing, pages } from './frame.js';
 import { Pix, FINE, css, srgb } from './pix.js';
 import { cap, nameOfItem, span } from './text.js';
 import { WHO, GUILD, TINTS, SIGNS, LOAD, MOST, guildName, whoName, tint } from '../guild/rules.js';
 import { signRows } from '../guild/sign.js';
-import { word } from '../craft/matter.js';
 
+const BEST = { hard: 'metal', light: 'plants', springy: 'wood', live: 'metal or crystal', clear: 'crystal' };      // what has most of what an artefact counts (guild/rules.js); the word for it is never said
 const any = (n) => Math.floor(Math.random() * n);
 export function signIcon(n, lin, k = 2) {
   const P = new Pix(7), q = srgb(lin || [0.4, 0.42, 0.46]), R = signRows(n || 0); if (!FINE.on) { R.forEach((r, y) => r.forEach((v, x) => { if (v) P.set(x, y, q); })); return P.big(k).canvas(); }
@@ -40,7 +40,7 @@ export class GuildPage {
     else el('p', 'soft', p, 'You play for yourself. You can join a guild later.');
   }
   _first() {
-    const { L, R, v } = this; el('h3', '', L, 'Guilds'); for (const t of ['There are three artifacts between the stars. Guilds play against each other to hold them.', `Fly to one and give it materials, once a day. The guild that gave the most holds it.`, 'Holding one gives a bonus. After 14 days a new season begins.']) el('p', 'gsay', L, t); this.table(L, true);
+    const { L, R } = this; el('h3', '', L, 'Guilds'); for (const t of ['There are three artifacts between the stars. Guilds play against each other to hold them.', `Fly to one and give it materials, once a day. The guild that gave the most holds it.`, 'Holding one gives a bonus. After 14 days a new season begins.']) el('p', 'gsay', L, t); this.table(L, true);
     this.who(R); el('h3', 'gap', R, 'Your guild'); this.which(R); el('p', 'gnote', R, 'Other players will see your name, your guild and what you give. It is sent over the public Nostr network, whose servers see your IP address, like any website.'); this.sure(R, 'agree and join');
   }
   _join() { const { L, R, d } = this; this.who(L); el('h3', '', R, d.guild ? 'Change guild' : 'Join a guild'); this.which(R); if (!d.joined) this.table(L); this.sure(R, 'join'); }
@@ -52,7 +52,7 @@ export class GuildPage {
   table(p, small = false) {
     const d = this.d, T = el('div', 'garts', p); for (const a of d.list) {
       if (a.here && !small) continue;      const r = el('div', `gart ${a.ours ? 'ours' : ''} ${a.danger ? 'danger' : ''}`, T); if (a.sign !== null && a.sign !== undefined) r.append(signIcon(a.sign, a.tint, 2)); else el('i', 'gfree', r).setAttribute('aria-hidden', 'true'); const t = el('div', '', r), h = el('p', 'gtop', t); el('b', '', h, a.name); if (a.holder) el('span', '', h, a.holder);
-      el('p', 'soft', t, `Takes ${word(a.prop)} materials`); el('p', 'soft', t, `Bonus: ${a.says}`); if (small) continue; if (a.points) el('p', '', t, a.ours ? `Your guild ${a.points} points` : `${a.points} points${a.own ? `, your guild ${a.own}` : ''}`); if (a.state) el('p', 'state', t, a.state); if (d.canFly) { const b = button(el('div', 'acts', t), 'act', `fly there, ${span(a.far)}`, () => { this.ui.pick(); d.onFly(a.i); }); if (a.i === 0 && d.near === null) b.setAttribute('data-first', ''); }
+      el('p', 'soft', t, `Bonus: ${a.says}`); if (small) continue; el('p', 'soft', t, `Most points for ${BEST[a.prop]}`); if (a.points) el('p', '', t, a.ours ? `Your guild ${a.points} points` : `${a.points} points${a.own ? `, your guild ${a.own}` : ''}`); if (a.state) el('p', 'state', t, a.state); if (d.canFly) { const b = button(el('div', 'acts', t), 'act', `fly there, ${span(a.far)}`, () => { this.ui.pick(); d.onFly(a.i); }); if (a.i === 0 && d.near === null) b.setAttribute('data-first', ''); }
     } return T;
   }
   _season() {
@@ -65,8 +65,8 @@ export class GuildPage {
   }
   // beside an artefact: what it takes of what one has, and how much each would be worth
   load(p) {
-    const d = this.d, v = this.v, a = d.list[d.near], X = d.loads, b = el('div', 'gload', p), h = el('div', 'gname', b); if (a.sign !== null && a.sign !== undefined) h.append(signIcon(a.sign, a.tint, 2)); else el('i', 'gfree', h); const n = el('div', 'gtop', h); el('b', '', n, a.name); el('span', '', n, a.holder); el('p', 'soft', b, `Bonus: ${a.says}`); if (a.points) el('p', '', b, a.ours ? `Your guild ${a.points} points` : `${a.points} points${a.own ? `, your guild ${a.own}` : ''}`); if (a.state) el('p', 'warm', b, a.state); if (d.given) { el('p', 'soft', b, 'You gave your materials for today. Come back tomorrow'); return; } if (!X.length) { el('p', 'soft', b, `Nothing in the ship is ${word(a.prop)}. It takes only ${word(a.prop)} materials`); return; }
-    el('p', 'soft', b, `Up to ${LOAD} pieces of one ${word(a.prop)} material, once a day. Each level of ${word(a.prop)} doubles the points.`); const row = el('div', 'gmats', b); v.sel = Math.min(v.sel, X.length - 1); X.slice(0, 8).forEach((x, i) => { const c = button(row, `cell ${i === v.sel ? 'sel' : ''}`, null, () => { v.sel = i; this.ui.pick(); this.draw(); }); c.append(this.ui.icon(x.it)); el('span', 'n', c, String(x.it.count || 1)); c.setAttribute('aria-label', nameOfItem(x.it)); });
-    const x = X[v.sel]; el('p', '', b, `${cap(nameOfItem(x.it))}, ${word(a.prop)} ${x.level}${x.where === 'ship' ? ', from the ship' : ''}`); const A = el('div', 'acts', b), g = this.held = holdButton(A, 'act main', `hold to give ${x.count}, ${x.points} points`, 0.9, async () => { v.busy = true; const ok = await d.onGive(a.i, x); v.busy = false; v.say = ok ? '' : 'It did not work. Try again'; if (this.ui.win === this) this.ui.refresh(); }, this.ui.bus); g.setAttribute('data-first', ''); if (v.say) el('p', 'lack', A, v.say);
+    const d = this.d, v = this.v, a = d.list[d.near], X = d.loads, b = el('div', 'gload', p), h = el('div', 'gname', b); if (a.sign !== null && a.sign !== undefined) h.append(signIcon(a.sign, a.tint, 2)); else el('i', 'gfree', h); const n = el('div', 'gtop', h); el('b', '', n, a.name); el('span', '', n, a.holder); el('p', 'soft', b, `Bonus: ${a.says}`); if (a.points) el('p', '', b, a.ours ? `Your guild ${a.points} points` : `${a.points} points${a.own ? `, your guild ${a.own}` : ''}`); if (a.state) el('p', 'warm', b, a.state); if (d.given) { el('p', 'soft', b, 'You gave your materials for today. Come back tomorrow'); return; } if (!X.length) { el('p', 'soft', b, `Nothing you have gets points here. Bring ${BEST[a.prop]}`); return; }
+    el('p', 'soft', b, `Give up to ${LOAD} of one material, once a day. The best ones come first.`); const row = el('div', 'gmats', b); v.sel = Math.min(v.sel, X.length - 1); X.slice(0, 8).forEach((x, i) => { const c = button(row, `cell ${i === v.sel ? 'sel' : ''}`, null, () => { v.sel = i; this.ui.pick(); this.draw(); }); c.append(this.ui.icon(x.it)); el('span', 'n', c, String(x.it.count || 1)); c.setAttribute('aria-label', nameOfItem(x.it)); });
+    const x = X[v.sel]; el('p', '', b, `${cap(nameOfItem(x.it))}, ${x.points} points${x.where === 'ship' ? ', from the ship' : ''}`); const A = el('div', 'acts', b), g = this.held = holdButton(A, 'act main', `hold to give ${x.count}, ${x.points} points`, 0.9, async () => { v.busy = true; const ok = await d.onGive(a.i, x); v.busy = false; v.say = ok ? '' : 'It did not work. Try again'; if (this.ui.win === this) this.ui.refresh(); }, this.ui.bus); g.setAttribute('data-first', ''); if (v.say) el('p', 'lack', A, v.say);
   }
 }

@@ -3,6 +3,7 @@
 //   wallMat(hues, world)   starMat(hues)   moteMat(spec)
 import * as THREE from '../three.js';
 import { U, NOISE_GLSL, SUN_GLSL, LIGHT_GLSL } from '../gfx/materials.js';
+import { FACE } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 
 const V = (c = [0, 0, 0]) => ({ value: new THREE.Vector3(...c) });
@@ -53,7 +54,7 @@ export function wallMat(hues, world, rock = 'worn') {
 
 // a point of light that is never thinner than a pixel. iA: place, size    iB: colour 0 or 1, its own time
 const POINT = `attribute vec4 iA; attribute vec2 iB; uniform float uTime, uWake; uniform vec2 uTan, uRes; uniform vec4 uLamp; varying vec2 q; varying vec3 c; uniform vec3 uA, uB; uniform float uSee;`;
-const DRAW = `float d = length(p); vec3 F = p / d, R = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)), W = cross(F, R); float s = max(size * 3.2, d * uTan.y / uRes.y * 2.6); q = position.xy; c *= min(1.0, size * 3.2 / s * 1.5) * exp(-d * uSee); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.2, s), 1.0);`;
+const DRAW = `float d = length(p); ${FACE} float s = max(size * 3.2, d * uTan.y / uRes.y * 2.6); q = position.xy; c *= min(1.0, size * 3.2 / s * 1.5) * exp(-d * uSee); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.2, s), 1.0);`;
 const GLOW_F = 'precision highp float; varying vec2 q; varying vec3 c; void main(){ float r = dot(q, q); if (r > 1.0) discard; gl_FragColor = vec4(c * ((exp(-r * 5.0) * 0.2 + exp(-r * 42.0)) * (1.0 - r)), 0.0); }';
 const points = (name, vert, uniforms) => new THREE.ShaderMaterial({ name, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uTime: U.uTime, uWake: WAKE, uTan: A.uTan, uRes: A.uRes, uLamp: LAMP, uSee: { value: 0.022 }, ...uniforms }, vertexShader: vert, fragmentShader: GLOW_F });
 // the ceiling's own stars: they go out where a lamp comes near, and come back behind it

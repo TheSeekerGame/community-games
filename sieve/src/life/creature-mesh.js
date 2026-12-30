@@ -11,7 +11,7 @@
 // A node of a skin is a flat array [x, y, z, w, up, down, s]: a place on the axis, the half
 // width, the reach above and below the axis there, and s, the place in the control list.
 import * as THREE from '../three.js';
-import { clamp, cross, norm, lerp, TAU } from '../core/math.js';
+import { clamp, cross, norm, TAU } from '../core/math.js';
 
 const ZERO = [0, 0, 0];
 export const smoothstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

@@ -2,9 +2,9 @@
 // the screen, and the cabin's own air (dust, and the sun's shafts through the windows).
 import * as THREE from '../three.js';
 import { Mesher } from '../gfx/kit.js';
-import { U, SUN_GLSL, NOISE_GLSL, glowMat, halo, fx, lit } from '../gfx/materials.js';
+import { U, SUN_GLSL, NOISE_GLSL, glowMat, halo, fx } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
-import { INK, mix } from '../core/color.js';
+import { INK } from '../core/color.js';
 import { OPEN, rim, holeAt, point, normal } from './hull.js';
 import { LAMPS, paneMaterial } from './skin.js';
 import { SCREEN, WATER, HEART } from './interior.js';

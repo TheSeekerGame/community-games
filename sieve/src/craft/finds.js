@@ -2,6 +2,7 @@
 // here. Pure, and the same for everybody; ruins/finds.js draws them, game/hunt.js lets one take them.
 //   keyOfFind(id) nameOfFind(id)      back from the id of a thing: its key, and what it is called
 //   matterOf(key) -> spec      a matter as the cutter knows it (role, band, loot, props, name): VEINS, 'star', 'pearl', 'black'
+//   findItem(key, n) -> n of it, as one carries it
 //   KEEPSAKES                  [{ id, name, set, rows (a 9x9 picture), form }]      SETS [{ id, name, perk, says }]      four of each set
 //   setOf(world)               which set is found on it      nextOf(world, have) -> keepsake | null      always one that is still missing
 //   perks(have) -> { meal, cut, pace, scan, swim, far }      multipliers, 1 without the set
@@ -25,6 +26,7 @@ const M = {
 export const GRADES = { 5: 'blue garnet', 6: 'black opal', 7: 'brine crystal', 8: 'abyss iron', 9: 'red iridium', 10: 'star opal', 11: 'dark iridium', 12: 'violet diamond' };
 [['blue garnet', 'Blue Diamond', 'crystal', P(5, 1, 0, 2, 3), [0.12, 0.3, 1], 0], ['black opal', 'Green Diamond', 'crystal', P(3, 3, 1, 5, 5), [0.42, 0.95, 0.72], 5], ['brine crystal', 'Sea Diamond', 'crystal', P(4, 4, 1, 4, 5), [0.6, 1, 0.92], 1], ['abyss iron', 'Sea Iron', 'stone', P(5, 1, 4, 3, 0), [0.1, 0.55, 0.62], 1, true], ['red iridium', 'Red Iron', 'stone', P(5, 2, 5, 3, 0), [1, 0.12, 0.1], 2, true], ['star opal', 'Yellow Diamond', 'crystal', P(4, 5, 2, 5, 5), [1, 0.86, 0.5], 7], ['dark iridium', 'Purple Iron', 'stone', P(5, 3, 3, 5, 1), [0.5, 0.2, 1], 6, true], ['violet diamond', 'Purple Diamond', 'crystal', P(5, 5, 3, 5, 5), [0.85, 0.3, 1], 5]].forEach(([key, name, role, props, glow, tone, ore], i) => { M[key] = Object.assign(make(key, name, role, props, glow, { tone, ore, band: 5 + i, loot: 4, size: 2.4 }), { grade: 5 + i }); });
 export const matterOf = (k) => M[k];
+export const findItem = (k, n = 1) => { const m = M[k]; return { uid: m.id, kind: m.role === 'crystal' ? 'crystal' : 'metal', seed: m.id, species: m.id, chord: m.chord, depth: 1, tone: m.tone, veil: -1, from: null, count: n, tint: m.colors.glow, colors: m.colors, props: { ...m.props }, find: true, ...(m.grade ? { grade: m.grade } : {}), name: m.name }; };      // some of it, as one carries it
 const KEY = new Map(Object.entries(M).map(([k, m]) => [m.id, k])), MADE = new Map(Object.values(M).map((m) => [m.id, m.name]));
 export const keyOfFind = (id) => KEY.get(id) || '', nameOfFind = (id) => MADE.get(id) || '';
 const BY_ID = new Map(Object.values(M).filter((m) => m.grade).map((m) => [m.id, m.grade])); for (const k of VEINS) BY_ID.set(M[k].id, 4);

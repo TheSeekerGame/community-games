@@ -1,0 +1,7 @@
+// node dev/pot.test.mjs: the pot in play: three pieces are taken, bottles come to the belt or the stock, what was mixed once is remembered
+import assert from 'node:assert/strict';
+import { Potions } from '../src/game/potions.js';
+import { Craft } from '../src/craft/gear.js';
+const C = new Craft(), it = (kind, count) => ({ kind, species: kind.length, count, props: {} }), g = { bus: { on() {}, emit() {} }, known: {}, satchel: [], work: { C, perk: { meal: 1 }, apply() {}, _spent: () => { g.satchel = g.satchel.filter((x) => x.count > 0); } }, save() {} }, P = new Potions(g, null), [w, s, f] = g.satchel = [it('wood', 6), it('stone', 4), it('flower', 1)], bottles = () => [...P.belt, ...P.stock].reduce((n, b) => n + (b?.n || 0), 0);
+const a = P.make([w, w, w]); assert(a.fresh && a.id); assert.equal(w.count, 3, 'three of one heap'); assert.equal(P.belt[0].potion.key, a.key); assert.equal(P.make([w, w, w]).fresh, false); assert.equal(g.satchel.length, 2, 'an empty heap is gone'); assert.equal(bottles(), 6);
+assert.equal(P.make([f, f, s]), null, 'there is only one'); assert.equal(f.count, 1); assert.equal(P.make([s, s]), null); const b = P.make([s, s, s]); assert.equal(P.belt[1].potion.key, b.key); g.satchel.push(it('wood', 9)); const n = bottles(), c = P.make([s, f, g.satchel[2]]); assert(c && c.key !== a.key); assert.equal(bottles(), n + 3); assert.equal(P.belt[0].potion.key, a.key, 'a full belt stays as it is'); assert.equal(Object.keys(C.mixes).length, 3); console.log('ok');

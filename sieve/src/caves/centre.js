@@ -10,6 +10,7 @@ import { Rng, hash2 } from '../core/hash.js';
 import { mix, shift } from '../core/color.js';
 import { lerp, TAU } from '../core/math.js';
 import { LAYER, U } from '../gfx/materials.js';
+import { SHOW } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { WAKE } from './look.js';
 import { drip, shard } from './shapes.js';
@@ -46,7 +47,7 @@ export function raise(b, r, C, { H, R, stone, hues, rock, c, c2, face = 0 }) {
 }
 
 // quads that turn about the upright to face the eye. iA: place, half its width    iB: from, to (heights), kind 0 beam 1 thread 2 spark, its own number
-const VS = `attribute vec4 iA, iB; uniform vec3 uUp; uniform vec2 uTan, uRes; varying vec2 q; varying vec4 k; varying float vD, vY; void main(){ vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float y = position.y * 0.5 + 0.5; p += uUp * mix(iB.x, iB.y, y); float d = length(p), w = max(iA.w, d * uTan.y / uRes.y * 1.3 * step(0.5, iB.z)); vec3 s = normalize(cross(uUp, p)); if (iB.z > 1.5) { vec3 F = p / d; s = normalize(cross(F, uUp)); } p += s * position.x * w; q = vec2(position.x, y); k = vec4(iB.z, iB.w, iB.y - iB.x, min(1.0, iA.w / w)); vD = d; vY = y * (iB.y - iB.x); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+const VS = `attribute vec4 iA, iB; uniform vec3 uUp; uniform vec2 uTan, uRes; varying vec2 q; varying vec4 k; varying float vD, vY; void main(){ vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float y = position.y * 0.5 + 0.5; p += uUp * mix(iB.x, iB.y, y); float d = length(p), w = max(iA.w, d * uTan.y / uRes.y * 1.3 * step(0.5, iB.z)); vec3 s = normalize(cross(uUp, p)); if (iB.z > 1.5) { vec3 F = p / d; s = normalize(cross(F, uUp)); } p += s * position.x * w; q = vec2(position.x, y); k = vec4(iB.z, iB.w, iB.y - iB.x, min(1.0, iA.w / w)); vD = d; vY = y * (iB.y - iB.x); ${SHOW} }`;
 const FS = `precision highp float; precision highp sampler3D; uniform highp sampler2D tScene; uniform sampler3D tNoise; uniform vec3 uA, uB; uniform float uTime, uWake, uSee; varying vec2 q; varying vec4 k; varying float vD, vY; void main(){ float x = q.x, y = q.y, D = abs(texelFetch(tScene, ivec2(gl_FragCoord.xy), 0).a) * 100.0; vec3 c;
   if (k.x < 0.5) { float n = texture(tNoise, vec3(x * 0.09 + 0.3, vY * 0.011 - uTime * 0.006, uTime * 0.004 + k.y)).r, soft = clamp((D - vD) * 0.4 + 0.6, 0.0, 1.0), e = max(0.0, 1.0 - x * x); c = uA * (e * e * smoothstep(0.0, 0.12, y) * smoothstep(1.0, 0.55, y) * (0.35 + 0.65 * smoothstep(0.0, 0.8, y)) * (0.4 + 1.2 * smoothstep(0.35, 0.7, n)) * 0.15 * soft); }
   else if (k.x < 1.5) { float fall = (1.0 - y) * k.z, t = fract(sqrt(fall + 0.05) * (0.55 + 0.2 * k.y) - uTime * (0.8 + 0.25 * k.y) + k.y * 7.0), t2 = fract(sqrt(fall + 0.05) * 1.9 - uTime * 1.7 + k.y * 3.0); float a = (0.22 + pow(t, 5.0) + 0.5 * pow(t2, 9.0)) * exp(-x * x * 3.0) * (1.0 - x * x); c = mix(uA, uB, step(0.8, k.y)) * a * 0.75 * k.w; }

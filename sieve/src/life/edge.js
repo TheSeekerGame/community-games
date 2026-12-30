@@ -2,7 +2,7 @@
 // Scenery like the grass, nobody picks it. essence/ecology.js says which and where (niche.at), planet/build.js finds the place and turns
 // each one: +z looks out of the wood, or away from the wall. flora.js grows it. One unit is the height.
 import { lerp, clamp, TAU, norm } from '../core/math.js';
-import { GOLD, UP, mad, mad2, ray, across, facing, along, leaf, dish, turned, strip } from './plantkit.js';
+import { GOLD, UP, mad, mad2, ray, facing, along, leaf, dish, turned } from './plantkit.js';
 
 const OUT = [0, 0, 1], SIDE = [1, 0, 0], core = (L, c, soft, under = 0.3) => { L.core = c; L.soft = soft; L.under = under; };
 export const edge = {

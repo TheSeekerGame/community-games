@@ -9,7 +9,7 @@ import { Rng } from '../core/hash.js';
 
 export const KINDS = ['hopf', 'calabi', 'strange', 'milnor', 'breather'];
 export const PARTS = 40, BOX = 1.12, SPREAD = 1.5;               // pieces at most (0 is the body); half the grid's width; positions are kept as shares of SPREAD
-const TAU = Math.PI * 2, { sin, cos, abs, sqrt, floor, ceil, min, max, hypot, exp, log, pow, PI } = Math;
+const TAU = Math.PI * 2, { sin, cos, abs, sqrt, floor, ceil, min, max, hypot, log, pow, PI } = Math;
 const sat = (v) => (v < 0 ? 0 : v > 1 ? 1 : v), smooth = (a, b, v) => { const t = sat((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // ---- noise that repeats every 32, from the seed
@@ -84,7 +84,7 @@ const fit = (list) => { let lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; for (
 const MAKE = {
   // Every point of a sphere is a circle in space, each linked with each other one. The circles over a few of its parallels: shells within shells, seen from the fourth dimension
   hopf(B, R, N, h) {
-    const til = R.range(0.12, 0.3), ct = cos(til), st = sin(til), T = tear(N, R), n = 4, ph = R.next() * TAU, raw = (e, p, x) => { const a = cos(e), b = sin(e), X0 = a * cos(x + p), Y = a * sin(x + p), Z = b * cos(x), W0 = b * sin(x), X = X0 * ct - W0 * st, w = X0 * st + W0 * ct, d = 1 / (1 - w * 0.96), l = hypot(X, Y, Z) * d, s = d / (1 + 0.13 * l); return [X * s, Y * s, Z * s]; };
+    const til = R.range(0.12, 0.3), ct = cos(til), st = sin(til), T = tear(N, R), ph = R.next() * TAU, raw = (e, p, x) => { const a = cos(e), b = sin(e), X0 = a * cos(x + p), Y = a * sin(x + p), Z = b * cos(x), W0 = b * sin(x), X = X0 * ct - W0 * st, w = X0 * st + W0 * ct, d = 1 / (1 - w * 0.96), l = hypot(X, Y, Z) * d, s = d / (1 + 0.13 * l); return [X * s, Y * s, Z * s]; };
     const rings = Array.from({ length: 3 }, (_, i) => ({ i, e: [0.24, 0.5, 0.78][i] + R.range(-0.03, 0.03), from: ph + i * 1.9 + R.range(-0.3, 0.3), arc: TAU * [1, 0.6, 0.36][i] * R.range(0.92, 1), ribs: [14, 22, 24][i] })), free = Array.from({ length: 9 }, (_, i) => [0.86 + 0.05 * (i % 3) + R.range(-0.04, 0.04), ph + rings[2].from + rings[2].arc + 0.25 + i * 0.3 + R.range(-0.1, 0.1), R.next(), i % 3 ? R.range(0.014, 0.022) : 0.034]), ring = ([e, p]) => Array.from({ length: 161 }, (_, j) => raw(e, p, j / 160 * TAU)), L = []; for (const r of rings) for (let i = 0; i <= 30; i++) for (let j = 0; j < 40; j++) L.push(raw(r.e, r.from + r.arc * i / 30, j / 40 * TAU)); for (const f of free) L.push(...ring(f)); const F = fit(L);
     for (const r of rings) sheet(B, (u, v) => F(raw(r.e, r.from + r.arc * u, v * TAU)), r.ribs * 6, 140, h, { R, n1: r.ribs, n2: 14, t: (x, y, z, u, v, rib, own) => T(x, y, z, rib, own, [0.42, 0.47, 0.54][r.i], [0.2, 0.26, 0.28][r.i]) });
     for (const f of free) { const g = R.range(0, 0.12); cord(B, ring(f).map(F), h, { strands: f[3] > 0.03 ? 3 : 0, twist: 0.6, rings: 3, t: (s) => ((s + f[2]) % 1 < g ? 0 : f[3]) }); }
@@ -152,7 +152,7 @@ export function grow(kind, seed, o = {}) {
     F[k] = d + g * 0.007 * (1 - rough) + ((N.at(x * 13, y * 13, z * 13) - 0.5) * 0.010 + (N.at(x * 29, y * 29, z * 29) - 0.5) * 0.008) * (0.12 + rough);
   }
   // pieces: a crooked stone's shape cut out of the body; most stay close by, some are gone
-  const parts = new Float32Array(PARTS * 8), P = [], X = [], bits = []; let count = 1;
+  const parts = new Float32Array(PARTS * 8), X = [], bits = []; let count = 1;
   const pick = () => { let best = null, far = -1; for (let i = 0; i < 6; i++) { const s = floor(R.next() * B.n) * W, l = hypot(A[s], A[s + 1], A[s + 2]) + R.next() * 0.5; if (A[s + 6] > 0 && l > far) { far = l; best = [A[s], A[s + 1], A[s + 2]]; } } return best || [0.5, 0, 0]; }, way = () => { const z = R.range(-1, 1), a = R.next() * TAU, r = sqrt(1 - z * z); return [r * cos(a), r * sin(a), z]; };
   for (let i = 0; i < 20; i++) {
     const c = pick(), r = i < 4 ? R.range(0.15, 0.24) : R.range(0.06, 0.14), planes = Array.from({ length: 9 }, () => [...way(), r * R.range(0.6, 1)]), G = (x, y, z) => { let m = -9; for (const p of planes) m = max(m, p[0] * (x - c[0]) + p[1] * (y - c[1]) + p[2] * (z - c[2]) - p[3]); return m + (N.at(x * 16, y * 16, z * 16 + i) - 0.5) * 0.05; };

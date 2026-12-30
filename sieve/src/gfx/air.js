@@ -30,7 +30,7 @@ function scatter(air, alt, up, d, sun, sunI) {
   return S.map((v, i) => v * sunI[i]);
 }
 
-const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), mul3 = (a, b) => a.map((v, i) => v * b[i]), set = (u, c) => u.value.set(c[0], c[1], c[2]);
+const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), set = (u, c) => u.value.set(c[0], c[1], c[2]);
 const warm = (u, c, k, q) => { const l = (0.2126 * u.x + 0.7152 * u.y + 0.0722 * u.z) * k; u.set(lerp(u.x, c[0] * l, q), lerp(u.y, c[1] * l, q), lerp(u.z, c[2] * l, q)); };
 // air: airOf(world) or null in open space. o: { alt, up, sun (unit), sunColor, sunPower, sunAngle (radians, radius), weather: {cloud, fog, storm, wet}, aurora, ground (altitude of low ground) }
 // Returns { exposure, day 0..1, night 0..1 }.

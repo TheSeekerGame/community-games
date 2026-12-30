@@ -13,13 +13,15 @@
 //   WET (from ruins/parts.js) follows the rain: 0 dry .. 1 soaked. Any material may read it.
 // Five draw calls at most: fall, splash, drift, veils of mist, bolt.
 import * as THREE from '../three.js';
-import { U, fx, MAX_LIGHTS } from './materials.js';
+import { U, MAX_LIGHTS } from './materials.js';
+import { ADD, shape, many, film } from './sprites.js';
+import { V3, F1, GONE, SHOW } from './glsl.js';
 import { A } from './composite.js';
 import { WET, SNOW, v3 } from '../ruins/parts.js';
 import { Terra } from '../planet/terrain.js';
 import { Rng, hash2 } from '../core/hash.js';
 import { skyOf } from './skies.js';
-import { mix, luma } from '../core/color.js';
+import { mix } from '../core/color.js';
 import { clamp, damp, lerp, smooth, norm, cross, TAU } from '../core/math.js';
 
 const KIND = { rain: 0, snow: 1, ash: 2, spores: 3, dust: 4, glass: 5, embers: 6, seeds: 7, threads: 8, motes: 9, up: 10, lit: 0 };      // the first five are what the world says falls, the others the forms it has there (skies.js)
@@ -41,7 +43,7 @@ vec3 lampsAt(vec3 p){ vec3 s = vec3(0.0); for (int i = 0; i < ${MAX_LIGHTS}; i++
 float seen(vec3 p, float d){ vec3 h = pow(abs((uShip * vec4(p, 1.0)).xyz - vec3(0.0, 2.8, 0.1)) / vec3(3.7, 2.4, 8.7), vec3(2.6)); return exp(-d * (uSigma + uMist.x * 0.5)) * step(1.0, h.x + h.y + h.z) * (uHole > 0.0 ? smoothstep(uHole - 2.0, uHole + 1.0, d) : 1.0); }      // it stays dry inside the hull
 // how far the picture is along the ray to p (meters), or -1 off the screen
 float sceneAt(vec3 p){ float z = dot(p, uFwd); if (z < 0.05) return -1.0; vec2 uv = vec2(dot(p, uRight), dot(p, uUpv)) / z / uTan * 0.5 + 0.5; if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return -1.0; return abs(textureLod(tScene, uv, 0.0).a) * 100.0; }
-#define NOWHERE { gl_Position = vec4(0.0, 0.0, 3.0, 1.0); return; }
+#define NOWHERE { ${GONE} return; }
 `;
 const FALL_V = COMMON + /* glsl */`
 attribute vec4 iS; attribute vec2 iT; uniform vec3 uOff, uVel, uCam, uTint, uGlowC; uniform float uKind, uAmt, uFlut, uExpo; varying vec2 q; varying vec4 c; varying vec3 hard;      // hard: the shape (0 soft, 1 a streak, 2 a splinter, 3 a seed under its hoop, 4 a thread), its own number, how much of the width a line takes
@@ -134,11 +136,9 @@ void main(){
   else { n = texture(tNoise, vec3(q.x * 0.5 + z.y, q.y * 0.2 + z.y, 0.3)).r; m = e.x * e.x * e.y * smoothstep(0.3, 0.7, n); soft = 10.0; }
   float D = abs(texelFetch(tScene, ivec2(gl_FragCoord.xy), 0).a) * 100.0; float a = c.a * m * smoothstep(0.0, soft, D - z.w); if (a < 0.003) discard; gl_FragColor = vec4(c.rgb * a, a); }`;
 
-const BOLT_V = 'attribute vec4 aB; uniform float uPick, uTall, uSide; uniform vec2 uTan, uRes; varying float v; varying float s; void main(){ if (abs(aB.w - uPick) > 0.1) { gl_Position = vec4(0.0, 0.0, 3.0, 1.0); return; } vec3 o = modelMatrix[3].xyz, up = normalize(modelMatrix[1].xyz), S = normalize(cross(up, o)) * uSide; vec3 p = o + up * position.y * uTall + S * position.x * uTall; float px = length(p) * uTan.y / uRes.y; p += (S * aB.x + up * aB.y) * max(uTall * 0.0014, px * 2.0) * max(aB.z, 0.55); v = position.y; s = position.z; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }';
+const BOLT_V = `attribute vec4 aB; uniform float uPick, uTall, uSide; uniform vec2 uTan, uRes; varying float v; varying float s; void main(){ if (abs(aB.w - uPick) > 0.1) { ${GONE} return; } vec3 o = modelMatrix[3].xyz, up = normalize(modelMatrix[1].xyz), S = normalize(cross(up, o)) * uSide; vec3 p = o + up * position.y * uTall + S * position.x * uTall; float px = length(p) * uTan.y / uRes.y; p += (S * aB.x + up * aB.y) * max(uTall * 0.0014, px * 2.0) * max(aB.z, 0.55); v = position.y; s = position.z; ${SHOW} }`;
 const BOLT_F = 'precision highp float; uniform float uPow, uGrow; uniform vec3 uCol; varying float v; varying float s; void main(){ if (1.0 - v > uGrow) discard; gl_FragColor = vec4(uCol * uPow * s, 0.0); }';
 
-const OVER = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
-const V3 = (a = [0, 0, 0]) => ({ value: new THREE.Vector3(...a) }), F1 = (v = 0) => ({ value: v });
 const seeds = (n, tag, kinds) => { const r = new Rng(0x5a1d, tag), s = new Float32Array(n * 4), k = new Float32Array(n * 2); let i = 0; for (const [kind, m] of kinds) for (let j = 0; j < m; j++, i++) { for (let e = 0; e < 4; e++) s[i * 4 + e] = r.next(); k[i * 2] = kind; k[i * 2 + 1] = (j + 0.5) / m; } return [s, k]; };
 
 const _sq = new THREE.Quaternion(), _sp = new THREE.Vector3();
@@ -146,7 +146,7 @@ export class Weather {
   constructor({ stage, world, terra = null, bus = null }) {
     this.stage = stage; this.world = world; this.sky = skyOf(world); this.glim = -1; this.gNext = 4; this.gAt = [0, 0, 0]; this.gd = [0, 0, 0]; this.gp = [0.4, 1]; this.gPow = 0; this.r2 = new Rng(world.seed, 'glim'); this.r3 = new Rng(world.seed, 'shoot'); this.met = -1; this.mNext = this.sky.starEach * this.r3.range(0.2, 1); this.mRun = this.sky.starRun; this.mA = [0, 1, 0]; this.mT = [1, 0, 0]; A.uMetC.value.set(...mix(world.pal.accent, [1, 0.9, 0.8], 0.25)); this.terra = terra || new Terra(world); this.bus = bus; this.hole = 0; this.up = [0, 1, 0]; this.wd = [0, 0, 0]; this.amt = 0; this.falls = 'none'; this.vel = [0, 0, 0]; this.was = null; this.next = 6; this.bolt = -1; this.r = new Rng(hash2(world.seed, 0x57), 'sky'); this.off = [0, 0, 0]; this.wOff = [0, 0, 0]; this.root = new THREE.Group(); this.meshes = []; this.at = [0, 0, 0];
     const p = world.pal, S = this.S = { uTile: A.uTile, uPlanet: U.uPlanet, uUpv3: V3([0, 1, 0]), uSunDir: U.uSunDir, uSunCol: U.uSunCol, uSkyCol: U.uSkyCol, uHorCol: U.uHorCol, uLocalOrg: U.uLocalOrg, uLocalE: U.uLocalE, uLocalN: U.uLocalN, uTan: A.uTan, uRes: A.uRes, tLocal: U.tLocal, tScene: A.tScene, uTime: U.uTime, uR: U.uR, uLocalInv: U.uLocalInv, uLocalOn: U.uLocalOn, uGround: F1(0), uSeaAlt: F1(-1e5), uHole: F1(0), uShip: { value: new THREE.Matrix4().makeTranslation(0, -1e4, 0) }, uSigma: A.uSigma, uMist: A.uMist, uLightPos: U.uLightPos, uLightCol: U.uLightCol, uRight: A.uRight, uUpv: A.uUpv, uFwd: A.uFwd, uCam: V3(), uGlowC: V3(p.accent), tNoise: U.tNoise };
-    const quad = new THREE.PlaneGeometry(2, 2), make = (name, n, kinds, vert, frag, uniforms, order) => { const g = new THREE.InstancedBufferGeometry(), [s, k] = seeds(n, name, kinds); g.index = quad.index; g.setAttribute('position', quad.attributes.position); g.setAttribute('iS', new THREE.InstancedBufferAttribute(s, 4)); g.setAttribute('iT', new THREE.InstancedBufferAttribute(k, 2)); g.instanceCount = n; const m = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name, ...OVER, uniforms: { ...S, ...uniforms }, vertexShader: vert, fragmentShader: frag })), order); m.frustumCulled = false; m.visible = false; m.userData.at = null; stage.scene.add(m); this.meshes.push(m); return m; };
+    const quad = new THREE.PlaneGeometry(2, 2), make = (name, n, kinds, vert, frag, uniforms, order) => { const [iS, iT] = seeds(n, name, kinds), m = film(name, many(quad, n, { iS, iT }), vert, frag, { ...S, ...uniforms }, order); m.userData.at = null; stage.scene.add(m); this.meshes.push(m); return m; };
     this.fall = make('fall', 12000, [[0, 3600], [1, 4200], [2, 4200]], FALL_V, FALL_F, this.fu = { uOff: V3(), uVel: V3(), uTint: V3(), uKind: F1(0), uAmt: F1(0), uFlut: F1(0), uExpo: F1(0) }, 9);
     this.splash = make('splash', 1000, [[0, 380], [1, 620]], SPLASH_V, SPLASH_F, this.su = { uAmt: F1(0), uLit: F1(0) }, 3);
     this.drift = make('drift', 1420, [[0, 240], [1, 420], [2, 130], [3, 520], [4, 110]], DRIFT_V, DRIFT_F, this.du = { uOff: V3(), uLeafA: V3(mix(p.f0, p.f1, 0.5)), uLeafB: V3(p.f2), uFire: F1(0), uPollen: F1(0), uLeaf: F1(0), uDeep: F1(0) }, 8);
@@ -156,7 +156,7 @@ export class Weather {
   _bolts() {
     const r = new Rng(99, 'bolt'), P = [], B = [], I = []; let n = 0; const line = (pts, w, b, v) => { for (let i = 0; i < pts.length; i++) { const a = pts[Math.max(0, i - 1)], c = pts[Math.min(pts.length - 1, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1, t = i / (pts.length - 1); for (const s of [-1, 1]) { P.push(pts[i][0], pts[i][1], b * (1 - t * 0.55)); B.push(-dy / l * s, dx / l * s, w * (1 - t * 0.6), v); } if (i) { I.push(n - 2, n - 1, n, n - 1, n + 1, n); } n += 2; } };
     for (let v = 0; v < 4; v++) { let x = 0; const main = [[0, 1]], m = 22; for (let i = 1; i <= m; i++) { x += r.gauss() * 0.045 + (v - 1.5) * 0.006; main.push([x, 1 - i / m]); } line(main, 1, 1, v); for (let b = 0; b < 6; b++) { const i = r.int(3, m - 6), s = r.sign(), k = r.int(4, 9); let [bx, by] = main[i]; const pts = [[bx, by]]; for (let j = 0; j < k; j++) { bx += s * r.range(0.008, 0.045); by -= r.range(0.012, 0.045); if (by < 0.02) break; pts.push([bx, by]); } if (pts.length > 2) line(pts, 0.55, 0.42, v); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(B), 4)); g.setIndex(I); this.bu = { uPick: F1(0), uTall: F1(1200), uSide: F1(1), uPow: F1(0), uGrow: F1(1), uCol: V3([0.8, 0.88, 1]), uTan: A.uTan, uRes: A.uRes }; const m = this.boltMesh = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'bolt', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.bu, vertexShader: BOLT_V, fragmentShader: BOLT_F })), 1); m.frustumCulled = false; m.visible = false; this.boltAt = [0, 0, 0]; this.stage.add(m, this.boltAt);
+    const g = shape({ position: [P, 3], aB: [B, 4] }, I); this.bu = { uPick: F1(0), uTall: F1(1200), uSide: F1(1), uPow: F1(0), uGrow: F1(1), uCol: V3([0.8, 0.88, 1]), uTan: A.uTan, uRes: A.uRes }; const m = this.boltMesh = film('bolt', g, BOLT_V, BOLT_F, this.bu, 1, ADD); this.boltAt = [0, 0, 0]; this.stage.add(m, this.boltAt);
   }
   strike(dist = null) {
     const e = this.stage.eye, l = Math.hypot(...e), up = [e[0] / l, e[1] / l, e[2] / l], R = this.world.radius, r = this.r, D = dist ?? lerp(500, 3600, r.next() ** 0.8), f = A.uFwd.value, a = r.chance(0.62) ? r.gauss() * 0.55 : r.next() * TAU; let z = [f.x, f.y, f.z]; const k = z[0] * up[0] + z[1] * up[1] + z[2] * up[2]; z = norm([z[0] - up[0] * k, z[1] - up[1] * k, z[2] - up[2] * k]); const x = cross(up, z), c = Math.cos(a), s = Math.sin(a), p = norm([0, 1, 2].map((i) => e[i] + (z[i] * c + x[i] * s) * D)), g = Math.max(this.terra.alt(p), this.world.land.sea ?? -1e9);

@@ -58,6 +58,7 @@ export class Nav {
   hushPad() { const g = globalThis.navigator?.getGamepads?.()?.find?.((x) => x && x.connected), b = !!g?.buttons[1]?.pressed; if (b && !this.wasB && !this.ui.hud.asking) this.ui.hud.hush(); this.wasB = b; }
   // a gamepad, while a window is open; outside windows the game reads it itself
   poll(now) {
+    if (this.ui.win?.playing) return;                             // the page reads it itself then
     const g = globalThis.navigator?.getGamepads?.()?.find?.((x) => x && x.connected); if (!g) return; const P = this.pad, b = g.buttons.map((x) => x.pressed), hit = (i) => b[i] && !P.b[i];
     const x = g.axes[0] || 0, y = g.axes[1] || 0, d = b[12] || y < -0.6 ? 'up' : b[13] || y > 0.6 ? 'down' : b[14] || x < -0.6 ? 'left' : b[15] || x > 0.6 ? 'right' : null;
     if (P.b.length) { if (d && (d !== P.dir || now > P.next)) { P.next = now + (d !== P.dir ? 0.34 : 0.11); this.move(d); } if (hit(0)) this.choose('pad'); if (P.b[0] && !b[0]) this.up({ code: 'pad' }); if (hit(1)) this.ui.back(); if (hit(9)) { this.ui.back(); if (this.ui.name === 'pause' && this.ui.win) this.ui.back(); } if (hit(2)) this.choose('Space'); if (hit(4)) this.ui.win?.page?.(-1); if (hit(5)) this.ui.win?.page?.(1); }

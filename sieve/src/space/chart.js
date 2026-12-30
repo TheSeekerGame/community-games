@@ -60,7 +60,7 @@ export class Chart {
     // marks: where you have been, what is in reach
     const M = this.marks; let c = 0; const put = (q, f) => { if (c >= 2046) return; this._mark(c++, q, f); }; put(p, 4); for (const q of this.seen) if (q !== p) put(q, 2 | (this.can.has(q) ? 1 : 0)); for (const q of this.can) if (!this.seen.has(q)) put(q, 1); this.markN = c; this._mark(c, 0, 0); M.send(h, c + 1); this.markAt = h.slice();
     const k = Math.max(0, path.length - MAXP), P = path.slice(k); this.pathN = P.length; P.forEach((q, i) => { sunAt(q, this.pathPos, i * 3); this.pathGeo.attributes.aAge.array[i] = P.length > 1 ? i / (P.length - 1) : 1; }); this.pathGeo.attributes.aAge.needsUpdate = true; this.pathGeo.setDrawRange(0, P.length > 1 ? P.length : 0);
-    for (let i = 0; i < 3; i++) this.F[i] = h[i]; this._wall(); this.base.copy(this.baseT); this.Z = 1.1; this.Zt = 24; this.yaw = this.yawT = 0; this.pitch = 1.40; this.pitchT = AHEAD; this.age = 0; this._fine(true); this.goal = null; this.field.near.at[0] = 1e9; this.fade0 = 1; return this;
+    for (let i = 0; i < 3; i++) this.F[i] = h[i]; this._wall(); this.base.copy(this.baseT); this.Z = 1.1; this.Zt = 24; this.yaw = this.yawT = 0; this.pitch = 1.40; this.pitchT = AHEAD; this.age = 0; this._fine(true); this.goal = null; this.field.near.at[0] = 1e9; return this;
   }
   _mark(i, q, f) { const L = this.marks.list; L.n[i] = q; L.t[i] = q ? Math.min(15, tierOf(q)) : 0; this.marks.flag.array[i] = f; if (q) sunAt(q, L.at, i * 3); }
   close() { this.active = false; this.pipe.look.uFade.value = 0; this._fine(false); }

@@ -1,7 +1,6 @@
 // A quiet grid of small pictures: a faint point where nothing is, four corners round what is
 // chosen. Focus chooses; Enter, or a second tap, acts. More than fit are turned like pages.
 import { el, clear, button } from './dom.js';
-import { canvas } from './pix.js';
 
 export class Grid {
   // o: { cols, rows, cell (interface pixels), items, draw(item) -> node, label(item), onSelect(item, i), onChoose(item, i), count(item), dim(item), sel, empties }
@@ -22,4 +21,3 @@ export class Grid {
   move(d) { const a = document.activeElement, k = this.cells.indexOf(a); if (k < 0 || this.pages < 2) return false; const c = this.o.cols, row = Math.floor(k / c), rows = Math.ceil(this.cells.length / c); if (d === 'down' && row === rows - 1) return this.turn(this.page + 1, k % c); if (d === 'up' && row === 0) return this.turn(this.page - 1, (this.o.rows - 1) * c + k % c); return false; }
   update(items, sel = this.sel) { this.o.items = items; this.sel = Math.max(0, Math.min(items.length - 1, sel)); this.page = Math.min(this.pages - 1, Math.floor(this.sel / this.per)); this.told = false; const had = this.root.contains(document.activeElement); this.fill(); if (had) this.cells.find((c) => c._i === this.sel)?.focus({ preventScroll: true }); if (items.length) this.pick(this.sel); }
 }
-export const blank = (w, h = w) => canvas(w, h);

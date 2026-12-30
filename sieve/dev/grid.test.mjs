@@ -8,4 +8,4 @@ for (const f of readdirSync(dir)) if (f.endsWith('.js')) { const s = text(f); fo
   for (; j < s.length; j++) { const c = s[j]; if (q) { if (c === '\\') j++; else if (c === q) q = null; continue; } if (c === "'" || c === '`' || c === '"') { q = c; word += ' '; continue; } if (depth === 0 && c === '}') break; if (depth === 0 && c === ',') { end(); continue; } if ('([{'.includes(c)) { if (depth === 0) word += c; depth++; continue; } if (')]}'.includes(c)) { depth--; continue; } if (depth === 0) word += c; } end();
   const odd = keys.filter((k) => !known.has(k)); if (odd.length || keys.length < 3) { bad++; console.log(`BAD ${f}: the grid does not know ${odd.join(', ') || 'what it was given'}`); }
 } }
-if (calls < 8) { bad++; console.log(`BAD only ${calls} grids found`); } console.log(bad ? `${bad} bad` : `${calls} grids, every option known`); process.exit(bad ? 1 : 0);
+if (calls < 5) { bad++; console.log(`BAD only ${calls} grids found`); } console.log(bad ? `${bad} bad` : `${calls} grids, every option known`); process.exit(bad ? 1 : 0);

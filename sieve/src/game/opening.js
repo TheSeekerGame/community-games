@@ -7,8 +7,10 @@ import { toBody, fromBody, turnOf } from '../universe/system.js';
 
 export const SITE = { dir: [-0.19243, 0.25886, 0.94655], head: 2.356, hour: 0.075 };       // where on Favek Dam; which way she faces there; where the sun is (share of a day after sunrise)
 const T = 13, HIGH = 38000, FAR = 0.95, v = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
-// Loose stones round that place, laid by hand: the first thing one can make asks for four pieces, and the hillside itself has one within 40 m
-export const STONES = { seed: 2907729923, kind: 'land', at: [[-0.192273, 0.259216, 0.946487], [-0.192291, 0.259265, 0.94647], [-0.192038, 0.258963, 0.946604], [-0.191977, 0.258939, 0.946623], [-0.192145, 0.259222, 0.946512], [-0.192634, 0.259399, 0.946364], [-0.192707, 0.259429, 0.946341], [-0.191805, 0.258716, 0.946719], [-0.193002, 0.258992, 0.9464], [-0.192402, 0.259665, 0.946338], [-0.192324, 0.258272, 0.946735], [-0.192245, 0.259548, 0.946402]] };
+// Loose stones round that place, laid by hand: the first thing one can make asks for four pieces, and the hillside itself has one within 40 m.
+// And ore, four groups of three from 70 to 200 m: cutter 3, the hoverbike and the first special attack ask for 40 metal, and the place itself has 36 within 250 m
+export const STONES = { seed: 2907729923, kind: 'land', at: [[-0.192273, 0.259216, 0.946487], [-0.192291, 0.259265, 0.94647], [-0.192038, 0.258963, 0.946604], [-0.191977, 0.258939, 0.946623], [-0.192145, 0.259222, 0.946512], [-0.192634, 0.259399, 0.946364], [-0.192707, 0.259429, 0.946341], [-0.191805, 0.258716, 0.946719], [-0.193002, 0.258992, 0.9464], [-0.192402, 0.259665, 0.946338], [-0.192324, 0.258272, 0.946735], [-0.192245, 0.259548, 0.946402]],
+  ore: [[-0.190917, 0.261025, 0.946265], [-0.19095, 0.261276, 0.946189], [-0.191022, 0.260859, 0.946289], [-0.194314, 0.262411, 0.945189], [-0.194196, 0.262254, 0.945257], [-0.193628, 0.262619, 0.945272], [-0.197926, 0.256606, 0.946033], [-0.19775, 0.256526, 0.946092], [-0.197777, 0.256155, 0.946187], [-0.199119, 0.261719, 0.94438], [-0.198487, 0.261646, 0.944534], [-0.198932, 0.262069, 0.944323]] };
 export class Opening {
   constructor(game) { this.g = game; this.on = false; this.t = 0; this.stage = 0; this.ready = false; }
   // before the first picture: the hour of the day over there, and the ship where the fall begins

@@ -6,7 +6,7 @@ import * as THREE from '../three.js';
 import { Kit, Glows, stoneMat, frame, setFrame, toWorld } from './parts.js';
 import { Cells } from './landmarks.js';
 import { cast } from '../gfx/materials.js';
-import { norm, clamp, smooth, lerp, TAU } from '../core/math.js';
+import { norm, smooth, lerp, TAU } from '../core/math.js';
 import { Rng, hash3 } from '../core/hash.js';
 import { rocky } from '../planet/terrain.js';
 import { mix } from '../core/color.js';

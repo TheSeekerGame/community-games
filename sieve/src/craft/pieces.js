@@ -1,11 +1,12 @@
 // One piece of a thing, as a small body: what falls out of a beast and flies to one, what turns beside its name in the list of what was gathered, and what stands in the summary of a trip.
 // Its shape by kind, its colours the thing's own, no two seeds quite the same. About two across, its middle at 0.
-//   pieceOf(item) -> geometry (position normal color mat), shared and kept      item: of the satchel, or { kind: 'shot', shot }, { kind: 'form', tint }
+//   pieceOf(item) -> geometry (position normal color mat), shared and kept      item: of the satchel, or { kind: 'form', tint }, { kind: 'look', id }
 import { Mesher, bezier } from '../gfx/kit.js';
 import { Rng, hashStr } from '../core/hash.js';
 import { hex, mix, scale } from '../core/color.js';
 import { coloursOf, petals, lighter } from '../ui/icons.js';
 import { hideOf } from '../beasts/matter.js';
+import { makeWeapon } from '../fight/looks.js';
 
 const TAU = Math.PI * 2, { sin, cos, abs, max } = Math, WHITE = [0.9, 0.92, 0.9], IRON = hex('#3E4650'), DARK = hex('#23272E');
 // a stub of something round, from a to b: closed, its ends in a colour of their own
@@ -24,29 +25,6 @@ const BEAST = {
   crystal(b, r, c) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + r.next(), t = i ? 0.55 : 0.05; prism(b, [sin(a) * 0.12 * (i > 0), -0.85, cos(a) * 0.12 * (i > 0)], [sin(a) * t, 1, cos(a) * t], i ? 0.16 : 0.24, i ? r.range(0.9, 1.35) : 1.85, c, { sides: 4, glow: 0.3 }); } },
   jelly(b, r, c) { b.lathe([[0.86, -0.5], [0.95, -0.2], [0.82, 0.25], [0.45, 0.6], [0, 0.72]], { sides: 18, warp: (a, q, y) => [q * (1 + 0.12 * sin(a * 6)), y + 0.1 * sin(a * 6) * (0.4 - y)], color: (u, v) => mix(c, WHITE, 0.1 + 0.4 * v), mat: { gloss: 0.95, glow: 0.35 } }); b.lathe([[0.84, -0.48], [0.6, 0.1], [0, 0.4]], { sides: 18, flip: true, warp: (a, q, y) => [q * (1 + 0.12 * sin(a * 6)), y + 0.1 * sin(a * 6) * (0.4 - y)], color: scale(c, 0.45) }); },
   dark(b, r, c) { b.push().scale(1, 0.8, 0.9).ball(0.66, { detail: 2, warp: lump(r, 0.14, 5), color: scale(c, 0.8), mat: { gloss: 0.7 } }).pop(); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 1 - (i + 0.5) / 7 * 1.7, k = Math.sqrt(max(0, 1 - y * y)), d = [sin(a) * k, y, cos(a) * k]; prism(b, d.map((v) => v * 0.4), d, 0.13, r.range(0.5, 0.72), mix(c, [0.4, 0.24, 0.9], 0.5), { sides: 5, glow: 0.55 }); } },
-};
-const HOT = { glow: 1.2, gloss: 0.6 }, dart = (b, p, d, w, l, c, w0 = c) => { b.push().aim(p, d).lathe([[0, 0], [w, l * 0.3], [w * 0.55, l * 0.6], [0, l]], { sides: 5, color: (u, v) => mix(c, w0, v), mat: HOT }).pop(); }, bead = (b, p, q, c) => { b.push().translate(...p).ball(q, { detail: 1, color: c, mat: HOT }).pop(); };
-// a weapon that came out of a beast: how it flies, held still
-const SHOT = {
-  quill(b, r, c, w) { dart(b, [-0.7, -0.75, 0], [0.7, 0.75, 0], 0.13, 2.1, c, w); b.push().translate(-0.32, -0.34, 0).rotateZ(-0.75), ringOf(b, 0.32, 0.04, c), b.pop(); },
-  lance(b, r, c, w) { dart(b, [-0.72, -0.8, 0], [0.7, 0.75, 0], 0.24, 2.2, c, w); for (const k of [-0.45, -0.12]) b.push().translate(k, k * 1.08, 0).rotateZ(-0.75), ringOf(b, 0.42 + k * 0.2, 0.05, w), b.pop(); },
-  shard(b, r, c, w) { for (const x of [-0.5, 0, 0.5]) dart(b, [x * 0.5, -0.85, 0], [x, 1, 0], 0.17, 1.75, c, w); },
-  rain(b, r, c, w) { for (let i = 0; i < 6; i++) dart(b, [Math.sin(i * 2.4) * 0.6, 0.35 + 0.5 * r.next(), Math.cos(i * 2.4) * 0.6], [0.12, -1, 0], 0.09, 1, c, w); },
-  orb(b, r, c, w) { b.ball(0.5, { detail: 2, color: w, mat: HOT }); for (let i = 0; i < 2; i++) b.push().rotateX(0.5 + i * 1.3).rotateZ(i * 0.8), ringOf(b, 0.88 - i * 0.12, 0.045, c), b.pop(); },
-  moons(b, r, c, w) { b.push().rotateX(0.4), ringOf(b, 0.8, 0.025, c); for (let i = 0; i < 3; i++) bead(b, [Math.sin(i * TAU / 3) * 0.8, 0, Math.cos(i * TAU / 3) * 0.8], 0.24, w); b.pop(); },
-  swarm(b, r, c, w) { for (let i = 0; i < 10; i++) { const y = 1 - (i + 0.5) / 5, k = Math.sqrt(1 - y * y) * 0.75; bead(b, [Math.sin(i * 2.4) * k, y * 0.8, Math.cos(i * 2.4) * k], r.range(0.09, 0.17), i & 1 ? c : w); } },
-  brood(b, r, c, w) { for (let i = 0; i < 4; i++) { const a = i * TAU / 4; dart(b, [Math.sin(a) * 0.25, -0.6 + i * 0.12, Math.cos(a) * 0.25], [Math.sin(a + 0.8), 0.9, Math.cos(a + 0.8)], 0.2, 1.05, c, w); } },
-  spit(b, r, c, w) { b.ball(0.6, { detail: 2, warp: lump(r, 0.16, 4), color: (u, v) => mix(c, w, v), mat: { glow: 0.7, gloss: 1 } }); bead(b, [0.75, 0.42, 0.1], 0.16, w); bead(b, [-0.65, -0.62, 0.2], 0.2, c); bead(b, [-0.5, 0.72, -0.2], 0.11, w); },
-  burr(b, r, c, w) { b.ball(0.42, { detail: 1, color: c, mat: HOT }); for (let i = 0; i < 14; i++) { const y = 1 - (i + 0.5) / 7, k = Math.sqrt(1 - y * y), d = [Math.sin(i * 2.4) * k, y, Math.cos(i * 2.4) * k]; dart(b, d.map((v) => v * 0.34), d, 0.09, 0.66, c, w); } },
-  scythe(b, r, c, w) { const P = [], W = []; for (let i = 0; i <= 16; i++) { const a = -1.9 + i / 16 * 3.8; P.push([Math.sin(a) * 0.85, Math.cos(a) * 0.85 - 0.2, 0]); W.push(0.02 + 0.2 * Math.sin(i / 16 * Math.PI)); } b.tube(P, W, { sides: 4, color: (u, v) => mix(c, w, u), mat: HOT }); },
-  wave(b, r, c, w) { for (let k = 0; k < 3; k++) { const P = []; for (let i = 0; i <= 14; i++) { const a = -1.2 + i / 14 * 2.4; P.push([Math.sin(a) * (0.9 - k * 0.2), -0.5 + Math.cos(a) * (0.9 - k * 0.24), k * 0.3 - 0.3]); } b.tube(P, P.map((_, i) => 0.02 + (0.1 - k * 0.02) * Math.sin(i / 14 * Math.PI)), { sides: 5, color: k ? c : w, mat: HOT }); } },
-  nova(b, r, c, w) { b.push().rotateX(0.3), ringOf(b, 0.9, 0.09, c), ringOf(b, 0.55, 0.045, w), b.pop(); b.ball(0.2, { detail: 1, color: w, mat: HOT }); },
-  mine(b, r, c, w) { b.push().scale(1, 0.62, 1).ball(0.62, { detail: 1, color: DARK, mat: { gloss: 0.8 } }).pop(); ringOf(b, 0.66, 0.07, c); for (let i = 0; i < 6; i++) dart(b, [Math.sin(i * TAU / 6) * 0.6, 0, Math.cos(i * TAU / 6) * 0.6], [Math.sin(i * TAU / 6), 0.25, Math.cos(i * TAU / 6)], 0.09, 0.42, c, w); bead(b, [0, 0.38, 0], 0.15, w); },
-  boulder(b, r, c, w) { b.ball(0.78, { detail: 2, warp: lump(r, 0.13, 3.4), color: (u, v, p) => (Math.abs(Math.sin(p[0] * 4 + p[1] * 3) * Math.cos(p[2] * 4 - p[1] * 2)) < 0.13 ? w : IRON), mat: (u, v, p) => (Math.abs(Math.sin(p[0] * 4 + p[1] * 3) * Math.cos(p[2] * 4 - p[1] * 2)) < 0.13 ? HOT : { gloss: 0.3 }) }); },
-  disc(b, r, c, w) { b.push().rotateX(0.5).lathe([[0, -0.1], [0.5, -0.08], [0.92, 0], [0.5, 0.08], [0, 0.1]], { sides: 20, color: (u, v) => (Math.abs(v - 0.5) < 0.2 ? w : c), mat: HOT }), ringOf(b, 0.55, 0.05, w), b.pop(); },
-  beam(b, r, c, w) { b.tube([[-0.7, -0.75, 0], [0.7, 0.75, 0]], 0.08, { sides: 6, color: w, mat: HOT }); for (let i = 0; i < 4; i++) { const k = -0.52 + i * 0.35; b.push().translate(k, k * 1.07, 0).rotateZ(-0.75), ringOf(b, 0.32 - i * 0.05, 0.035, c), b.pop(); } },
-  bolt(b, r, c, w) { const P = [[-0.35, 0.95, 0], [0.12, 0.38, 0.08], [-0.24, 0.2, -0.06], [0.22, -0.38, 0.06], [-0.12, -0.5, 0], [0.3, -1, 0]]; b.tube(P, [0.13, 0.12, 0.1, 0.09, 0.07, 0.01], { sides: 4, color: (u, v) => mix(w, c, v), mat: HOT }); },
-  gust(b, r, c, w) { for (let k = 0; k < 3; k++) b.push().rotateY(k * 2.1), coil(b, 0.75 - k * 0.18, 0.04, 1.5 - k * 0.4, 1.4, k ? c : w, { glow: 0.9, taper: 0.5 }), b.pop(); },
 };
 const MAKE = {
   wood(b, r, C, it, hot = 0) { const c = lighter(it.tint || C.bark), e = hot ? mix(C.glow, WHITE, 0.2) : mix(c, [0.75, 0.6, 0.4], 0.6), bark = (u) => scale(c, 0.8 + 0.3 * abs(sin(u * 19))); stub(b, [-0.92, -0.34, 0.3], [1, 0.05, 0.05], 0.32, 1.85, bark, e, { glow: hot }); stub(b, [-0.86, -0.36, -0.38], [1, -0.03, 0.08], 0.29, 1.75, bark, e, { glow: hot }); stub(b, [-0.8, 0.18, -0.12], [1, 0.02, 0.12], 0.3, 1.65, bark, e, { glow: hot }); },
@@ -69,7 +47,6 @@ const MAKE = {
   bottle(b, r, C, it) { const c = it.tint; b.lathe([[0, -0.95], [0.62, -0.95], [0.8, -0.78], [0.8, -0.1], [0.62, 0.16], [0.3, 0.34], [0.27, 0.66], [0.36, 0.68], [0.36, 0.78], [0, 0.78]], { sides: 18, color: (u, v) => (v > 0.62 ? hex('#A9BAC4') : mix(c, WHITE, 0.06 + 0.12 * v)), mat: (u, v) => ({ gloss: 1, glow: v > 0.1 && v < 0.5 ? 0.4 : 0.05 }) }); b.push().translate(0, 0.76, 0).lathe([[0, 0], [0.24, 0], [0.26, 0.2], [0, 0.22]], { sides: 12, color: hex('#7A5C42') }).pop(); },
   keepsake(b, r, C, it) { const c = it.tint; b.paint(c, { gloss: 0.75, glow: 0.04 }); if (Array.isArray(it.form)) b.lathe(it.form, { sides: 20 }); else for (const [x, y, z, w, h, d] of it.form.b) b.push().translate(x, y, z).box(w, h, d, { bevel: Math.min(w, h, d) * 0.22 }).pop(); },
   vessel(b, r, C, it) { VESSEL[it.name]?.(b); },
-  shot(b, r, C, it) { const c = it.tint; (SHOT[it.shot?.base] || SHOT.orb)(b, r, c, mix(c, WHITE, 0.45)); },
   form(b, r, C, it) { const c = it.tint; for (let i = 0; i < 5; i++) b.push().translate(0, -0.8 + i * 0.4, 0), ringOf(b, [0.35, 0.68, 0.82, 0.62, 0.3][i], 0.04, c, 1), b.pop(); b.push().scale(0.5, 0.8, 0.5).ball(0.7, { detail: 1, color: mix(c, DARK, 0.5), mat: { glow: 0.4, gloss: 0.9 } }).pop(); },
 };
 const STEEL = hex('#8C9BA5'), WARM = hex('#FFB266'), VESSEL = {
@@ -83,8 +60,8 @@ const STEEL = hex('#8C9BA5'), WARM = hex('#FFB266'), VESSEL = {
 MAKE.answer = MAKE.graft = MAKE.flower; MAKE.tree = MAKE.wood; MAKE.giant = MAKE.heart; MAKE.tuft = MAKE.reed;
 const kept = new Map();
 export function pieceOf(it) {
-  const shot = it.shot, key = it.kind === 'shot' ? `shot${shot.name}` : it.kind === 'form' ? `form${it.name}` : it.kind === 'bottle' || it.kind === 'keepsake' || it.kind === 'vessel' ? `${it.kind}${it.name}${it.tint || ''}` : `${it.kind}|${it.root ?? it.seed}|${it.tint || ''}`; let g = kept.get(key); if (g) { kept.delete(key); kept.set(key, g); return g; }
-  const b = new Mesher(), r = new Rng((it.root ?? it.seed ?? hashStr(key)) >>> 0, 'piece'), hide = it.beast ? hideOf(it) : null, t = shot?.tint || it.tint || WHITE; b.paint([0.5, 0.5, 0.5]);
-  try { if (hide) BEAST[hide](b, r, lighter(it.tint)); else if (it.kind === 'shot' || it.kind === 'form') MAKE[it.kind](b, r, null, { ...it, tint: t }); else (it.find && /pearl$/i.test(it.name || '') ? MAKE.pearl : MAKE[it.kind] || MAKE.flower)(b, r, coloursOf(it), it); } catch (e) { console.error('piece:', it.kind, e); b.ball(0.7, { detail: 1 }); }
-  g = b.build({ crease: 42 }); g.computeBoundingSphere(); const s = g.boundingSphere; g.translate(-s.center.x, -s.center.y, -s.center.z); g.scale(1 / s.radius, 1 / s.radius, 1 / s.radius); g.boundingSphere = null; kept.set(key, g); if (kept.size > 90) { const [k, o] = kept.entries().next().value; kept.delete(k); o.dispose(); } return g;
+  const key = it.kind === 'look' ? `look${it.id}` : it.kind === 'form' ? `form${it.name}` : it.kind === 'bottle' || it.kind === 'keepsake' || it.kind === 'vessel' ? `${it.kind}${it.name}${it.tint || ''}` : `${it.kind}|${it.root ?? it.seed}|${it.tint || ''}`; let g = kept.get(key); if (g) { kept.delete(key); kept.set(key, g); return g; }
+  const b = new Mesher(), r = new Rng((it.root ?? it.seed ?? hashStr(key)) >>> 0, 'piece'), hide = it.beast ? hideOf(it) : null, t = it.tint || WHITE; b.paint([0.5, 0.5, 0.5]);
+  try { if (it.kind === 'look') { const w = makeWeapon('blade', it.id); g = w.object.children[0].geometry.clone().rotateZ(-0.7); w.dispose(); } else if (hide) BEAST[hide](b, r, lighter(it.tint)); else if (it.kind === 'form') MAKE.form(b, r, null, { ...it, tint: t }); else (it.find && /pearl$/i.test(it.name || '') ? MAKE.pearl : MAKE[it.kind] || MAKE.flower)(b, r, coloursOf(it), it); } catch (e) { console.error('piece:', it.kind, e); b.ball(0.7, { detail: 1 }); }
+  g ||= b.build({ crease: 42 }); g.computeBoundingSphere(); const s = g.boundingSphere; g.translate(-s.center.x, -s.center.y, -s.center.z); g.scale(1 / s.radius, 1 / s.radius, 1 / s.radius); g.boundingSphere = null; kept.set(key, g); if (kept.size > 90) { const [k, o] = kept.entries().next().value; kept.delete(k); o.dispose(); } return g;
 }

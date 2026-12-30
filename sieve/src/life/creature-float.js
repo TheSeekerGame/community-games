@@ -77,7 +77,7 @@ const HANG = {
     });
   },
   kite(X) {
-    const { C, R } = X, W = X.spec.size * lerp(.42, .6, X.r[0]), D = W * lerp(.7, 1.15, X.r[1]), cup = lerp(.12, .4, X.r[2]), notch = lerp(0, .35, X.r[3]); X.R = W * .6;
+    const { C } = X, W = X.spec.size * lerp(.42, .6, X.r[0]), D = W * lerp(.7, 1.15, X.r[1]), cup = lerp(.12, .4, X.r[2]), notch = lerp(0, .35, X.r[3]); X.R = W * .6;
     X.lights.push({ p: [0, W * .02, D * .3], bone: X.body, size: W * .4, power: .25 });
     X.parts.push((S) => {
       const n = S.k(15, 7), m = S.k(6, 3), rows = []; for (let r = 0; r < m; r++) { const v = r / (m - 1), row = []; for (let c = 0; c < n; c++) { const u = c / (n - 1) * 2 - 1, au = Math.abs(u), front = D * (.5 - .55 * Math.pow(au, 1.7)), back = -D * (.42 - notch * swell(1 - au) - .2 * au), scal = c % 2 ? .06 : 0; row.push([u * W, W * cup * (.55 * au * au * au - .18 + .2 * swell(v) * (1 - au)), lerp(front, back + scal * D * v, v)]); } rows.push(row); }
@@ -140,7 +140,7 @@ export function fishPlan(spec, world) {
   const lev = spec.role === 'leviathan', [X, q] = start(spec, world, 'swim'), { C, ax, rig } = X, L = X.L = spec.size, form = X.form = lev ? ['whale', 'serpent', 'skate'][q.weighted([spec.chord[0] * 2 + spec.chord[6] * 2 + .4, spec.chord[1] + spec.chord[7] * 2 + spec.chord[5] + .3, spec.chord[4] * 2 + spec.chord[3] * 2 + .3])] : SWIMS[q.weighted(likes(spec.chord, FINS))], H = HULL[form], fat = q.range(.85, 1.2), deep = q.range(.85, 1.2); X.kind = lev ? 'leviathan' : 'fish';
   for (const [z, y, w, u, d] of H) ax.add(0, y * L, z * L, w * L * fat, u * L * deep, d * L * deep); const last = H.length - 1; X.BR = Math.max(...H.map((h) => h[2])) * L * fat; X.torso = []; X.tail = [];
   if (lev) { const m = 4, b = rig.add(-1, ax.at(m), [0, 0, 1]); X.torso.push(b); ax.hold(b, m - .5, m + 1); const nk = rig.add(b, ax.at(m + 1), [0, 0, 1]); X.neck = [nk]; ax.hold(nk, m + 1, m + 2); X.head = rig.add(nk, ax.at(m + 2), [0, 0, 1]); ax.hold(X.head, m + 2, last); let p = b; for (let i = 0; i < 5; i++) { p = rig.add(p, ax.at(m - .5 - i * .7), [0, 0, -1]); ax.hold(p, m - .5 - i * .7, m - 1.2 - i * .7); X.tail.push(p); } } else { const b = rig.add(-1, [0, 0, 0], [0, 0, 1]); X.torso.push(b); ax.hold(b, 0, last); }
-  ax.seal(); const at = (s) => ax.bone(s), mid = last * .6, lengthy = form === 'eel', veil = form === 'veiled', dorsal = q.range(.5, 1.3) * (veil ? 2 : 1), tail = q.range(.7, 1.25) * (veil ? 2.1 : 1), forks = q.chance(.5), pect = q.range(.7, 1.3), stripe = !lev && q.chance(.5), serp = form === 'serpent', skate = form === 'skate', old = lev && q.chance(.55); if (lev) X.mark.k *= .45; X.grows = old ? ['garden'] : [];
+  ax.seal(); const at = (s) => ax.bone(s), lengthy = form === 'eel', veil = form === 'veiled', dorsal = q.range(.5, 1.3) * (veil ? 2 : 1), tail = q.range(.7, 1.25) * (veil ? 2.1 : 1), forks = q.chance(.5), pect = q.range(.7, 1.3), stripe = !lev && q.chance(.5), serp = form === 'serpent', skate = form === 'skate', old = lev && q.chance(.55); if (lev) X.mark.k *= .45; X.grows = old ? ['garden'] : [];
   if (form === 'angler') X.lights.push({ p: [0, L * .3, L * .62], bone: 0, size: L * .3, power: .5 });
   if (lev) for (let i = 0; i < 4; i++) for (const s of [-1, 1]) X.lights.push({ p: ax.surf(last - 1.6 - i * .9, s * 1.4, 1).p, bone: ax.near(last - 1.6 - i * .9), size: L * .035, power: .35 });
   X.parts.push((S) => {

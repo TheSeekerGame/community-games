@@ -7,7 +7,7 @@
 //   splitBy(poly, windowPoly) -> { inside, rest }
 import { radiusAt, turnTo } from '../craft/dome.js';
 import { planAt, STEPS } from '../craft/design.js';
-import { TAU } from '../core/math.js';
+import { TAU, cross, sub, polar, times } from '../core/math.js';
 
 export const THICK = 0.1; const E = 1e-6, ease = (a, b, v) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
 const side = (p, q, x) => (q[0] - p[0]) * (x[1] - p[1]) - (q[1] - p[1]) * (x[0] - p[0]), area = (P) => { let s = 0; for (let i = 1; i < P.length - 1; i++) s += side(P[0], P[i], P[i + 1]); return s / 2; };
@@ -21,13 +21,13 @@ export class Skin {
     this.D = D; this.open = open; const w = Math.asin(r / radiusAt(D, cy)); this.w = w;
     // rows where the outline bends, and never far apart
     const V = [...Array(STEPS + 1)].map((_, i) => [i / STEPS * D.H, D.prof[i]]), keep = new Set([0, STEPS]), bend = (i, j) => { let m = 0, k = -1; const l = Math.hypot(V[j][0] - V[i][0], V[j][1] - V[i][1]); for (let q = i + 1; q < j; q++) { const d = Math.abs(side(V[i], V[j], V[q])) / l; if (d > m) { m = d; k = q; } } if (k > 0 && m > D.R * (coarse ? 0.03 : 0.012)) { keep.add(k); bend(i, k); bend(k, j); } }; bend(0, STEPS); if (D.plan.kind === 'rings') for (let y = D.plan.wave; y < D.H * 0.95; y += D.plan.wave) { keep.add(Math.round(y / D.H * STEPS)); keep.add(Math.max(1, Math.round(y / D.H * STEPS) - 1)); } if (D.plan.kind === 'eaves') for (const y of [2.1, 2.4, 2.72, 3.05, 3.4]) if (y < D.H * 0.9) keep.add(Math.round(y / D.H * STEPS));
-    let Y = [...keep].sort((a, b) => a - b).map((i) => V[i][0]); const most = coarse ? 2 : D.plan.kind === 'twist' ? 0.7 : 1.15; Y = Y.flatMap((y, i) => { if (i + 1 >= Y.length) return [y]; const n = Math.ceil((Y[i + 1] - y) / most); return Array.from({ length: n }, (_, k) => y + (Y[i + 1] - y) * k / n); });
+    let Y = [...keep].sort((a, b) => a - b).map((i) => V[i][0]); const most = coarse ? 2 : D.plan.kind === 'twist' ? 0.7 : 1.15; Y = Y.flatMap((y, i) => { if (i + 1 >= Y.length) return [y]; const n = Math.ceil((Y[i + 1] - y) / most); return times(n, (k) => y + (Y[i + 1] - y) * k / n); });
     const n = D.plan.n, least = coarse ? 20 : D.gores * 3, N = n ? n * Math.max(D.plan.kind === 'flats' ? 3 : D.plan.kind === 'pleats' ? 2 : 4, Math.ceil(least / n)) : least; this.N = N; this.da = TAU / N; this.Y = Y; const M = Y.length - 1; this.M = M;
-    const soft = Array.from({ length: N }, (_, i) => { let k = 1; for (const o of open) k = Math.min(k, ease(w + 0.06, w + 0.42, Math.abs(turnTo(i * this.da, o)))); return k; });
-    this.P = Y.map((y) => Array.from({ length: N }, (_, i) => { const a = i * this.da, r = Math.max(D.R * 0.08, y >= D.H ? D.prof[STEPS] : radiusAt(D, y)) * (1 + (planAt(D, a, y) - 1) * soft[i]); return [Math.sin(a) * r, y, Math.cos(a) * r]; }));
-    this.Q = this.P.map((row, j) => row.map((p, i) => { const l = row[(i + N - 1) % N], r = row[(i + 1) % N], d = this.P[Math.max(0, j - 1)][i], u = this.P[Math.min(M, j + 1)][i], A = [r[0] - l[0], r[1] - l[1], r[2] - l[2]], B = [u[0] - d[0], u[1] - d[1], u[2] - d[2]], c = [A[1] * B[2] - A[2] * B[1], A[2] * B[0] - A[0] * B[2], A[0] * B[1] - A[1] * B[0]], q = Math.hypot(...c) || 1; return [c[0] / q, c[1] / q, c[2] / q]; }));
+    const soft = times(N, (i) => { let k = 1; for (const o of open) k = Math.min(k, ease(w + 0.06, w + 0.42, Math.abs(turnTo(i * this.da, o)))); return k; });
+    this.P = Y.map((y) => times(N, (i) => { const a = i * this.da, r = Math.max(D.R * 0.08, y >= D.H ? D.prof[STEPS] : radiusAt(D, y)) * (1 + (planAt(D, a, y) - 1) * soft[i]); return polar(a, r, y); }));
+    this.Q = this.P.map((row, j) => row.map((p, i) => { const l = row[(i + N - 1) % N], r = row[(i + 1) % N], d = this.P[Math.max(0, j - 1)][i], u = this.P[Math.min(M, j + 1)][i], A = sub(r, l), B = sub(u, d), c = cross(A, B), q = Math.hypot(...c) || 1; return [c[0] / q, c[1] / q, c[2] / q]; }));
     // the holes of doors and tubes, laid out flat
-    this.holes = open.map((o) => boxOf(hull(Array.from({ length: 25 }, (_, i) => { const f = i / 24 * TAU, y = Math.max(0, cy + Math.cos(f) * r), x = Math.sin(f) * r; return [o + Math.asin(Math.max(-1, Math.min(1, x / radiusAt(D, Math.max(0.02, y))))), y]; }))));
+    this.holes = open.map((o) => boxOf(hull(times(25, (i) => { const f = i / 24 * TAU, y = Math.max(0, cy + Math.cos(f) * r), x = Math.sin(f) * r; return [o + Math.asin(Math.max(-1, Math.min(1, x / radiusAt(D, Math.max(0.02, y))))), y]; }))));
   }
   _row(y) { const Y = this.Y; let j = 0; while (j < this.M - 1 && y > Y[j + 1]) j++; return j; }
   at(a, y, off = 0) {
@@ -60,7 +60,7 @@ export class Skin {
   }
   strip(b, line, { w = 0.035, out = 0.02, col, mat, side: s = 0, deep = false }) {
     b.paint(col, mat); for (let i = 0; i < line.length - 1; i++) for (const [p, q] of this._parts(line[i], line[i + 1])) {
-      const lay = (off, back, low) => { const A = this.at(p[0], p[1], off), B = this.at(q[0], q[1], off), Z = this.at(p[0], p[1], off + 0.1), t = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], n = [Z[0] - A[0], Z[1] - A[1], Z[2] - A[2]], c = [t[1] * n[2] - t[2] * n[1], t[2] * n[0] - t[0] * n[2], t[0] * n[1] - t[1] * n[0]], l = Math.hypot(...c) || 1, k = w / l, f = (P, m) => [P[0] + c[0] * k * m, P[1] + c[1] * k * m, P[2] + c[2] * k * m], Q = [f(A, -1), f(A, 1), f(B, 1), f(B, -1)]; back ? b.quad(Q[3], Q[2], Q[1], Q[0]) : b.quad(...Q); if (low === null) return; const A2 = this.at(p[0], p[1], low), B2 = this.at(q[0], q[1], low); b.quad(f(A2, 1), f(B2, 1), Q[2], Q[1]).quad(f(B2, -1), f(A2, -1), Q[0], Q[3]); };
+      const lay = (off, back, low) => { const A = this.at(p[0], p[1], off), B = this.at(q[0], q[1], off), Z = this.at(p[0], p[1], off + 0.1), t = sub(B, A), n = sub(Z, A), c = cross(t, n), l = Math.hypot(...c) || 1, k = w / l, f = (P, m) => [P[0] + c[0] * k * m, P[1] + c[1] * k * m, P[2] + c[2] * k * m], Q = [f(A, -1), f(A, 1), f(B, 1), f(B, -1)]; back ? b.quad(Q[3], Q[2], Q[1], Q[0]) : b.quad(...Q); if (low === null) return; const A2 = this.at(p[0], p[1], low), B2 = this.at(q[0], q[1], low); b.quad(f(A2, 1), f(B2, 1), Q[2], Q[1]).quad(f(B2, -1), f(A2, -1), Q[0], Q[3]); };
       if (s >= 0) lay(out, false, deep ? -THICK - 0.03 : out > 0.03 ? -0.01 : null); if (s <= 0) lay(-THICK - 0.03, true, null);
     }
   }

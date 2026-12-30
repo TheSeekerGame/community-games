@@ -5,11 +5,10 @@
 //   texel 8  (there 0..1, phase, size, ripple speed)     9  (glow, pulse, bristle, drained 0..1)
 //   texel 10 (marking colour, kind)                     11  (marking scale, strength, tint -1..1, noise offset)
 import * as THREE from '../three.js';
-import { lit, glowMat, U, LAYER } from '../gfx/materials.js';
+import { lit, glowMat } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
 import { DRAWN } from '../gfx/drawn.js';
 
-export const MARK = { none: 0, bands: 1, spots: 2, clouds: 3, lines: 4, cracks: 5, rings: 6 };
 
 const VARY = 'varying vec4 vSkin, vI1, vI2, vI3; varying vec3 vB;';
 const RIPPLE = (ph, rate, size) => `{ float fl = aSkin.w; if (fl > 0.004) { float k = uTime * ${rate} + ${ph}; transformed += objectNormal * ((sin(k * 1.9 - aSkin.z * 13.0 + position.x / ${size} * 2.0) + 0.45 * sin(k * 3.1 + aSkin.z * 7.0 + position.y / ${size} * 5.0)) * fl * ${size} * 0.055); } }`;
@@ -47,7 +46,7 @@ const FRAG = `
   { float rim = pow(1.0 - abs(dot(normalize(vN), normalize(vP))), 3.0); alb += (alb * 0.9 + 0.10) * rim * (1.0 - min(1.0, thin * 1.5)); }      // a pale edge, so that a body stands out from the grass
   float gr = dot(alb, vec3(0.3, 0.59, 0.11)); alb = mix(alb, vec3(gr * 0.75 + 0.02), vI1.w); glow *= 1.0 - vI1.w;`;
 
-let skin = null, shoal = null, flock = null, lights = null;
+let skin = null, lights = null;
 export const skinMat = () => skin || (skin = lit({
   name: 'creature', wrap: 0.2, uniforms: FINE_U,
   extra: { parsV: `attribute vec4 aSkin; ${FINE} ${VARY}`, parsF: VARY, frag: FRAG, vertEnd: `
@@ -63,7 +62,7 @@ export const skinMat = () => skin || (skin = lit({
 
 // things that come in dozens. uSize: length or span of the grown body; uMark, uPat: markings; uGlowing: how lit
 // aMove: (phase, beat, bank or bend, pitch). Fish wave along z; birds beat by |x|.
-const many = (name, move) => ({ spec, plan, size }) => {
+const many = (name, move) => ({ plan, size }) => {
   const c = plan.mark || [0.5, 0.5, 0.5], p = plan.pat || [0, 1, 0, 0];
   return lit({ name, instanced: true, wrap: 0.3, uniforms: { ...FINE_U, uSize: { value: size }, uMark: { value: new THREE.Vector4(c[0], c[1], c[2], p[0]) }, uPat: { value: new THREE.Vector4(p[1], p[2], 0, p[3]) }, uGlowing: { value: new THREE.Vector4(1, 0, 0, 0) } },
     extra: { vertEnd: LINE('X * aLine.x + up * aLine.y + Z * aLine.z', 'iPos.w'), parsV: `${FINE} attribute vec4 aSkin, aMove; uniform float uSize; uniform vec4 uMark, uPat, uGlowing; ${VARY}`, parsF: VARY, frag: FRAG, vert: `vI1 = uGlowing; vI2 = uMark; vI3 = vec4(uPat.xy, iVar.y * 2.0 - 1.0, uPat.w); vSkin = aSkin; ${WHOLE} vB = position / uSize; ${move}` } });

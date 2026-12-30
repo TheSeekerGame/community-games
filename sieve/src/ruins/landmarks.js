@@ -8,9 +8,9 @@
 //     .near(pos, r) -> [{ seat: true, pos, facing, up, what, id }]  things to sit on    .places(pos, r) -> what stands there
 //     .floor(pos, step) -> height over the sphere of the solid top under foot, or null    .push(pos, r) moves pos out of walls
 import * as THREE from '../three.js';
-import { Rng, hash2, hash3, hash4 } from '../core/hash.js';
+import { Rng, hash2, hash3 } from '../core/hash.js';
 import { mix, shift, scale as dim, INK } from '../core/color.js';
-import { bezier, spline } from '../gfx/kit.js';
+import { bezier } from '../gfx/kit.js';
 import { cast } from '../gfx/materials.js';
 import { TINT, MUL, HARMONIC, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { clamp, lerp, smooth, norm, dot, TAU } from '../core/math.js';
@@ -236,7 +236,7 @@ const BUILD = {
   },
   hanging(k, S) {
     let r = k.on('hang'); const g = k.G(0, 0), R = S * r.range(0.42, 0.62), up = S * r.range(0.62, 1.1) + R * 0.8, n = r.int(5, 9), moss = k.world.life > 0.3 && k.world.kind === 'land', phase = r.next() * 0.9, b = k.b;
-    const drop = (x, y, z, q, i, tall = 1.5) => { k.on('drop', i); const s = k.r.next() * 90, c = k.tint(k.pal.stone), ph = (phase + i * 0.13) % 0.95; b.push().translate(x, y, z).rotateY(k.r.next() * TAU).paint(c, { sway: 0.9 + ph * 0.1 }); b.ball(q, { detail: k.q ? (i ? 2 : 3) : i ? 0 : 1, warp: (p) => { const e = p[1] > 0 ? 0.34 : 1; let w = 1 + 0.36 * k.n(p[0] * 1.6 + s, p[1] * 1.6, p[2] * 1.6) + 0.14 * k.n(p[0] * 4 + s, p[1] * 4, p[2] * 4); const taper = p[1] < 0 ? 1 - 0.5 * smooth(0, 1, -p[1]) : 1; return [p[0] * q * w * taper, (p[1] > 0.18 ? 0.18 * 0.34 + (p[1] - 0.18) * 0.12 : p[1] * (p[1] < 0 ? tall * w : 0.34)) * q, p[2] * q * w * taper]; }, color: (u, v, p) => (p[1] > q * 0.02 && moss ? mix(c, k.pal.leaf, 0.75) : mix(c, k.pal.dark, clamp(-p[1] / q * 0.5, 0, 0.5))) }); b.pop(); return ph; };
+    const drop = (x, y, z, q, i, tall = 1.5) => { k.on('drop', i); const s = k.r.next() * 90, c = k.tint(k.pal.stone), ph = (phase + i * 0.13) % 0.95; b.push().translate(x, y, z).rotateY(k.r.next() * TAU).paint(c, { sway: 0.9 + ph * 0.1 }); b.ball(q, { detail: k.q ? (i ? 2 : 3) : i ? 0 : 1, warp: (p) => { let w = 1 + 0.36 * k.n(p[0] * 1.6 + s, p[1] * 1.6, p[2] * 1.6) + 0.14 * k.n(p[0] * 4 + s, p[1] * 4, p[2] * 4); const taper = p[1] < 0 ? 1 - 0.5 * smooth(0, 1, -p[1]) : 1; return [p[0] * q * w * taper, (p[1] > 0.18 ? 0.18 * 0.34 + (p[1] - 0.18) * 0.12 : p[1] * (p[1] < 0 ? tall * w : 0.34)) * q, p[2] * q * w * taper]; }, color: (u, v, p) => (p[1] > q * 0.02 && moss ? mix(c, k.pal.leaf, 0.75) : mix(c, k.pal.dark, clamp(-p[1] / q * 0.5, 0, 0.5))) }); b.pop(); return ph; };
     const ph = drop(0, g + up, 0, R, 0, r.range(1.2, 1.9)); for (let i = 1; i <= n; i++) { r = k.on('sat', i); const a = i * 2.399963 + phase * 6, d = R * (1.15 + 0.2 * i * r.range(0.8, 1.2)), y = g + up * (0.45 + 0.75 * i / n) + r.gauss() * R * 0.2; drop(Math.sin(a) * d, y, Math.cos(a) * d, R * r.range(0.09, 0.26), i, r.range(1, 1.8)); }
     // what hangs from it, moving with it
     if (k.q) for (let i = 0; i < 9; i++) { r = k.on('hair', i); const a = r.next() * TAU, d = R * r.range(0.2, 0.75), h = R * r.range(0.5, 1.5), x = Math.sin(a) * d, z = Math.cos(a) * d, y = g + up - R * (0.9 - d / R * 0.8); b.paint(moss ? k.pal.bark : k.pal.dark, { sway: 0.9 + ph * 0.1 }).tube([[x, y, z], [x * 1.05, y - h * 0.5, z * 1.05], [x * 1.02, y - h, z * 1.02]], [R * 0.012 + 0.05, R * 0.009 + 0.04, 0.02], { sides: 3, cap: false }); }
@@ -247,7 +247,7 @@ const BUILD = {
     k.at.push({ t: 'foot', p: [R * 1.4, k.G(R * 1.4, 0), 0], s: R * 0.3 }); k.seats.push({ p: [0, k.G(0, -R * 1.7) + 0.4, -R * 1.7], yaw: 0, what: 'in front of the hanging stone' }); k.rock(0, k.G(0, -R * 1.7), -R * 1.7, 0.55, { sy: 0.7, sx: 1.6, detail: 1 });
   },
   stairs(k, S) {
-    let r = k.on('st'); const down = k.site.wet, W = S * r.range(0.18, 0.3) + 2, c = mix(k.pal.stone, k.pal.pale, 0.2), b = k.b, fr = mix(k.pal.metal, INK.hull1, 0.35), light = mix(k.pal.warm, k.pal.accent, 0.3);
+    let r = k.on('st'); const down = k.site.wet, W = S * r.range(0.18, 0.3) + 2, c = mix(k.pal.stone, k.pal.pale, 0.2), b = k.b, light = mix(k.pal.warm, k.pal.accent, 0.3);
     if (down) {                                                 // from a small landing on the hill down under the water, toward +z, between blades that bend over it
       const top = Math.min(S * 0.3, 11), low = -Math.min(S * 0.4, 14), run = (top - low) * 2.3, y0 = k.G(0, 0), zl = -run / 2 - W * 0.5; k.on('flight'); k.stairs(0, 0, Math.PI, W * 1.5, run, y0 + low, y0 + top, Math.round((top - low) / 0.32), { color: c, under: 60, broken: 0.04 });
       b.paint(k.tint(c, 0.03)).push().translate(0, y0, zl).rotateY(Math.PI / 8).lathe([[W * 1.16, -24], [W * 1.1, top - 0.5], [W * 1.02, top], [0, top]], { sides: 8 }).pop(); k.solids.push({ x: 0, z: zl, r: W * 1.04, y0: y0 - 24, y1: y0 + top });

@@ -10,13 +10,15 @@
 //   { x, z, w, d, yaw, y0, y1, y2? }        a box w by d turned by yaw; with y2 its top slopes from y1 (at -d/2) to y2 (at +d/2)
 import * as THREE from '../three.js';
 import { Mesher } from '../gfx/kit.js';
-import { lit, U, LAYER, fx, NOISE_GLSL } from '../gfx/materials.js';
+import { lit, U, fx } from '../gfx/materials.js';
+import { FACE } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { Noise } from '../core/noise.js';
 import { Rng, hash3 } from '../core/hash.js';
-import { mix, shift, scale, INK, luma } from '../core/color.js';
-import { TINT, LOAM, GLASS, STILL } from '../essence/tones.js';
+import { mix, shift, scale, INK } from '../core/color.js';
+import { TINT, LOAM, STILL } from '../essence/tones.js';
 import { clamp, lerp, smooth, norm, cross, dot, tangent, TAU } from '../core/math.js';
+import { Jobs } from '../core/jobs.js';
 import { heightAt } from '../craft/dome.js';
 
 // ---------------------------------------------------------------- weathered stone
@@ -188,7 +190,6 @@ export function shadeIn(b, G, fine = 1) {
 }
 
 // what the player can bump into and stand on. pos in the place's frame.
-const _l = [0, 0, 0];
 export function solidTop(solids, p, step = 0.7) {                  // highest top not above p.y + step, or -Infinity
   let best = -Infinity; for (const s of solids) { const t = topAt(s, p[0], p[2], 0); if (t !== null && t <= p[1] + (s.dome ? Math.min(step, 0.4) : step) && t > best) best = t; } return best;
 }
@@ -214,7 +215,7 @@ export class Glows {
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); g.setAttribute('iA', this.a); g.setAttribute('iC', this.c); g.instanceCount = 0;
     this.u = { uTime: U.uTime, uFar: { value: mist }, uNight: { value: 1 }, uSig: A.uSigma, uMist: A.uMist, uTanY: A.uTan, uRes: A.uRes, tScene: A.tScene };
     this.mesh = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'glows', transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.u,
-      vertexShader: `attribute vec4 iA, iC; uniform float uTime, uNight, uSig, uFar; uniform vec4 uMist; uniform vec2 uTanY, uRes; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ q = position.xy; vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float d = length(p), h = fract(iA.x * 1.37 + iA.z * 2.11); vec3 F = p / d, R = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)), W = cross(F, R);
+      vertexShader: `attribute vec4 iA, iC; uniform float uTime, uNight, uSig, uFar; uniform vec4 uMist; uniform vec2 uTanY, uRes; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ q = position.xy; vec3 p = (modelMatrix * vec4(iA.xyz, 1.0)).xyz; float d = length(p), h = fract(iA.x * 1.37 + iA.z * 2.11); ${FACE}
         float px = d * uTanY.y / uRes.y * 2.0, s = max(iA.w, px * 1.6), fl = 0.86 + 0.1 * sin(uTime * (1.7 + h) + h * 40.0) + 0.05 * sin(uTime * 7.3 + h * 90.0); c = iC.rgb * (iC.w * fl * ${night ? 'uNight' : '1.0'} * min(1.0, iA.w / s * 1.4) * (0.35 + 0.65 * smoothstep(0.8, 6.0, d)) * exp(-d * uFar * (uSig + uMist.x * 0.25))); k = vec2(d, max(0.25, iA.w * 0.6)); gl_Position = projectionMatrix * viewMatrix * vec4(p + (R * q.x + W * q.y) * s - F * min(0.35, s * 0.4), 1.0); }`,
       fragmentShader: `precision highp float; uniform highp sampler2D tScene; varying vec2 q; varying vec3 c; varying vec2 k; void main(){ float r = dot(q, q); if (r > 1.0) discard; float D = texelFetch(tScene, ivec2(gl_FragCoord.xy), 0).a * 100.0, soft = clamp((D - k.x) / k.y + 0.75, 0.0, 1.0); if (soft <= 0.0) discard; gl_FragColor = vec4(c * ((exp(-r * 5.0) * 0.22 + exp(-r * 60.0) * 0.8) * (1.0 - r) * soft), 0.0); }` })), 6);
     this.mesh.frustumCulled = false; this.stage = stage; stage.add(this.mesh, this.org);
@@ -230,11 +231,10 @@ export class Glows {
 const pack = (v, t) => { if (!v || typeof v !== 'object') return v; if (v.isBufferGeometry) { const o = { __geo: 1, attrs: {}, index: v.index.array, sphere: [...v.boundingSphere.center.toArray(), v.boundingSphere.radius] }; t.add(v.index.array.buffer); for (const k in v.attributes) { const a = v.attributes[k]; o.attrs[k] = [a.array, a.itemSize, a.normalized]; t.add(a.array.buffer); } return o; } if (Array.isArray(v)) return v.map((x) => pack(x, t)); if (ArrayBuffer.isView(v)) return v; const o = {}; for (const k in v) o[k] = pack(v[k], t); return o; };
 const unpack = (v) => { if (!v || typeof v !== 'object' || ArrayBuffer.isView(v)) return v; if (v.__geo) { const g = new THREE.BufferGeometry(); for (const k in v.attrs) g.setAttribute(k, new THREE.BufferAttribute(...v.attrs[k])); g.setIndex(new THREE.BufferAttribute(v.index, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(v.sphere[0], v.sphere[1], v.sphere[2]), v.sphere[3]); return g; } if (Array.isArray(v)) return v.map(unpack); for (const k in v) v[k] = unpack(v[k]); return v; };
 const inWorker = typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope && globalThis.name === 'sieve-ruins';
-if (inWorker) globalThis.onmessage = async (e) => { const { id, mod, fn, args } = e.data; try { const m = await import(mod), t = new Set(), r = pack(m[fn](...args), t); postMessage({ id, r }, [...t]); } catch (err) { postMessage({ id, err: String(err?.stack || err) }); } };
-let W = null, jobs = new Map(), jobId = 0;
+if (inWorker) globalThis.onmessage = async (e) => { const { job, mod, fn, args } = e.data; try { const m = await import(mod), t = new Set(), r = pack(m[fn](...args), t); postMessage({ job, r }, [...t]); } catch (err) { postMessage({ job, err: String(err?.stack || err) }); } };
+let J = null;
 export function build(mod, fn, args) {
-  if (W === null) try { W = new Worker(new URL('./parts.js', import.meta.url), { type: 'module', name: 'sieve-ruins' }); W.onmessage = (e) => { const j = jobs.get(e.data.id); jobs.delete(e.data.id); if (!j) return; e.data.err ? j[1](new Error(e.data.err)) : j[0](unpack(e.data.r)); }; W.onerror = () => { const all = [...jobs.values()]; jobs.clear(); W = false; for (const j of all) j[2](); }; } catch { W = false; }
-  const here = () => import(mod).then((m) => m[fn](...args));
-  if (!W) return here();
-  return new Promise((ok, no) => { const id = ++jobId; jobs.set(id, [ok, no, () => here().then(ok, no)]); W.postMessage({ id, mod, fn, args }); });
+  J ||= new Jobs('ruins', () => new Worker(new URL('./parts.js', import.meta.url), { type: 'module', name: 'sieve-ruins' }), { lost: (all) => { J.off = true; for (const f of all) f(null); } });
+  const here = () => import(mod).then((m) => m[fn](...args)); if (J.off) return here();
+  return new Promise((ok, no) => J.ask({ mod, fn, args }, (d) => (!d ? here().then(ok, no) : d.err ? no(new Error(d.err)) : ok(unpack(d.r)))));
 }

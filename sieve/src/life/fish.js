@@ -53,7 +53,7 @@ export class Shoal {
   // a flat little world of its own: x and z along the water, yaw from the shader's own axes
   _swim(s, dt, t, player, night) {
     const T = this.terra, { I, P, yaw, n, spec } = s, l = Math.hypot(...s.pos), up = s.up || (s.up = [0, 0, 0]); s.fade = clamp(s.fade + (s.gone ? -dt : dt) * .7, 0, 1); s.mat.uniforms.uDissolve.value = s.fade; s.mat.uniforms.uGlowing.value.set(lerp(.4, 1.3, night), spec.glows * .8 * night, 0, 0); for (let i = 0; i < 3; i++) up[i] = s.pos[i] / l;
-    const dist = far(s.pos, player.pos), e = bearing(up, Math.PI / 2, V), f = bearing(up, 0, W); let tx = Math.cos(t * .11 + s.t0) * s.rad * .7, tz = Math.sin(t * .083 + s.t0 * 1.7) * s.rad * .7, fx = 0, fz = 0; const loud = (.4 + (player.speed || 0)) * (1 - (player.hush || 0));
+    const dist = far(s.pos, player.pos), e = bearing(up, Math.PI / 2, V), f = bearing(up, 0, W); let tx = Math.cos(t * .11 + s.t0) * s.rad * .7, tz = Math.sin(t * .083 + s.t0 * 1.7) * s.rad * .7; const loud = (.4 + (player.speed || 0)) * (1 - (player.hush || 0));
     const dx = player.pos[0] - s.pos[0], dy = player.pos[1] - s.pos[1], dz = player.pos[2] - s.pos[2], px = dx * e[0] + dy * e[1] + dz * e[2], pz = dx * f[0] + dy * f[1] + dz * f[2]; let lured = false;
     if (this.lure && !spec.pod && far(this.lure, s.pos) < 26) { const a = this.lure, x = a[0] - s.pos[0], y = a[1] - s.pos[1], z = a[2] - s.pos[2]; tx = x * e[0] + y * e[1] + z * e[2]; tz = x * f[0] + y * f[1] + z * f[2]; lured = true; }
     for (let i = 0; i < n; i++) {

@@ -1,39 +1,31 @@
-// node dev/path.test.mjs: the long way up. Every level can be paid with what the level before can cut, every rare matter lies somewhere that is not far, and a base does in a fight what it says
+// node dev/path.test.mjs [1: every step]: the long way up. Every rare matter lies somewhere that is not far, a cutter can take what the next one asks for, and prices come one after another
 import assert from 'node:assert/strict';
 import * as N from '../src/core/numbers.js';
 import { makeSystem } from '../src/universe/system.js';
 import { START } from '../src/game/home-sun.js';
 import { Terrain } from '../src/planet/terrain.js';
-import { gradesOf, holds, whereIs, priceOf, fill, levelOf, FROM, MOST, plantOf } from '../src/craft/grades.js';
-import { GRADES, matterOf, gradeOf, VEINS } from '../src/craft/finds.js';
-import { propsOf, bandOf, kindOf } from '../src/craft/matter.js';
-import { PLANS } from '../src/craft/plans.js';
-import { Craft } from '../src/craft/bench.js';
-import { beastItem, hideOf, BEASTLY } from '../src/beasts/matter.js';
+import { gradesOf, holds, whereIs, plantOf } from '../src/craft/grades.js';
 import { sunkOf, deepOf, heldOf, spotOf, fruitOf, groveOf } from '../src/ruins/finds.js';
-import { brew, richOf } from '../src/craft/potion.js';
-import { Plot, rate, hold, traits } from '../src/craft/build.js';
-import * as W from '../src/craft/works.js';
-N.build(); const S = makeSystem(START), home = S.bodies.find((b) => b.world.seed === 2907729923).world, item = (s, n) => ({ kind: kindOf(s), species: s.id, seed: s.id, props: propsOf(s), count: n, name: s.name, find: s.find, grade: s.grade }), metal = (n) => ({ kind: 'metal', species: 5, seed: 5, props: { hard: 4, light: 0, springy: 0, live: 1, clear: 0 }, count: n, name: 'iron' });
-{ // what lies where: five, seven and nine at home, everything else within reach, and never two that follow each other in the same place at home
-  assert.deepEqual([gradesOf(home).cave, gradesOf(home).sea, gradesOf(home).guard], [5, 7, 9]); const at = []; for (let n = 5; n <= 12; n++) { const w = whereIs(n, S, home); assert(w, `level ${n} lies nowhere near`); at.push([n, w.place, w.world.name, w.sun || 'here']); assert.equal(holds(w.world, n), w.place); assert.equal(w.world === home, [5, 7, 9].includes(n)); } console.log(at.map((x) => x.join(' ')).join('; '));
+import { slotOf } from '../src/craft/potion.js';
+import { Craft } from '../src/craft/gear.js';
+import { bill, enough } from '../src/craft/heaps.js';
+import { markName } from '../src/craft/goods.js';
+import { lit, offer, price, grow, card, total, LAST } from '../src/craft/weapon.js';
+N.build(); const S = makeSystem(START), home = S.bodies.find((b) => b.world.seed === 2907729923).world;
+{ // what lies where: five, seven and nine at home, everything else within reach
+  assert.deepEqual([gradesOf(home).cave, gradesOf(home).sea, gradesOf(home).guard], [5, 7, 9]); const at = []; for (let n = 5; n <= 12; n++) { const w = whereIs(n, S, home); assert(w, `grade ${n} lies nowhere near`); at.push([n, w.place, w.world.name, w.sun || 'here']); assert.equal(holds(w.world, n), w.place); assert.equal(w.world === home, [5, 7, 9].includes(n)); } console.log(at.map((x) => x.join(' ')).join('; '));
   const find = (w, cells, spot) => { const t = new Terrain(w); t.R = w.radius; let k = 0; for (const d of [[0, 0, 1], [1, 0, 0], [0, 1, 0], [0.6, 0, 0.8], [-0.6, 0.8, 0]]) for (const v of cells(w).near(d, 9000, []).slice(0, 40)) if (spot(t, v)) k++; return k; };
   for (let n = 7; n <= 12; n++) { const w = whereIs(n, S, home), k = w.place === 'sea' ? find(w.world, deepOf, sunkOf) : find(w.world, heldOf, spotOf); assert(k >= 3, `${n} on ${w.world.name}: ${k}`); } assert(find(home, fruitOf, groveOf) > 5);
+  const w = S.bodies.map((b) => b.world).find((x) => gradesOf(x).plant), p = plantOf(w); assert.equal(slotOf({ kind: 'fungus', species: p.id, find: true, grade: p.grade }), 'plant', 'a strange fruit is for the pot, not ore'); assert.equal(plantOf(w), p); assert.equal(plantOf(S.bodies.find((x) => x.world.kind === 'moon').world), null);
 }
-{ // each level is paid from three places, and never with anything the cutter of the level before could not cut
-  for (const id of ['cutter', 'blade', 'boots']) for (let n = FROM; n <= MOST; n++) { const p = priceOf(id, n); assert.deepEqual(p.map((q) => q.what), ['plain', 'rare', 'part']); assert.equal(p[1].grade, n - 1); const m = n === 5 ? matterOf(VEINS[0]) : matterOf(GRADES[n - 1]); assert(bandOf(m) <= n - 1 && gradeOf(m) === n - 1); assert(p[1].n <= 12, 'one or two finds are enough'); assert(p[0].n <= 200, 'a box holds it'); } assert.equal(priceOf('cutter', 13), null); assert.equal(priceOf('cutter', 4), null);
-  const c = new Craft(), items = Object.fromEntries(PLANS.cutter.slots.map((s) => [s.id, { kind: 'metal', species: 9, seed: 9, count: 9, props: { hard: 5, light: 0, springy: 2, live: 0, clear: 0 } }])); assert(c.make('cutter', items, [])); assert.equal(c.level('cutter'), 4); assert.equal(c.stat('cutter', 'band'), 4); const edge = c.stat('cutter', 'speed');
-  for (let n = 5; n <= 12; n++) { const L = [metal(300), item(n === 5 ? matterOf(VEINS[1]) : matterOf(GRADES[n - 1]), 12), beastItem('plated', true, 9), beastItem('flesh', false, 9)]; assert.equal(c.raise('cutter', L.filter((x) => !x.beast)), null, 'not without all three'); const r = c.raise('cutter', L); assert.equal(r.level, n); assert.equal(c.stat('cutter', 'band'), n); assert(L[0].count < 300 && L[1].count < 12); } assert(c.stat('cutter', 'speed') > edge * 1.5); assert.equal(c.raise('cutter', [metal(999)]), null);
-  const d = new Craft(JSON.parse(JSON.stringify(c.save()))); assert.equal(d.level('cutter'), 12, 'kept'); assert(d.make('cutter', { head: { kind: 'stone', species: 3, seed: 3, count: 9, props: { hard: 3, light: 0, springy: 0, live: 0, clear: 0 } }, grip: { kind: 'wood', species: 4, seed: 4, count: 9, props: { hard: 1, light: 1, springy: 3, live: 0, clear: 0 } } }, [])); assert.equal(d.level('cutter'), 12, 'made anew of anything, a level is never lost');
+{ // a journey in minutes. A MODEL: what one gathers in a minute is guessed, nobody was watched. It says in which order things come and how many wait at once, not how long it takes a player
+  const C = new Craft(), bag = {}, has = (k) => bag[k] || 0, get = (k, n) => { bag[k] = has(k) + n; if (['plate', 'sinew', 'membrane', 'splinter', 'tissue', 'fire', 'ice', 'shock', 'acid'].includes(k)) bag.enemy = has('enemy') + n; }, take = (B) => { for (const q of B) { get(q.k, -q.n); if (q.k === 'enemy') { let n = q.n; for (const k of ['plate', 'tissue', 'sinew', 'membrane', 'splinter', 'acid', 'fire', 'ice', 'shock']) { const m = Math.min(n, has(k)); bag[k] = has(k) - m; n -= m; } } } }, KILL = ['plate', 'tissue', 'splinter', 'membrane', 'tissue', 'acid', 'plate', 'sinew', 'fire', 'tissue', 'plate', 'ice', 'membrane', 'sinew', 'splinter', 'shock'];
+  const said = [], when = {}, say = (t, s) => { said.push(`${t} min ${s}`); }; let most = 0, crowd = 0, k = 0, rare = 0; for (let t = 1; t < 60 * 60 && C.arms.weapons.blade.steps < LAST; t++) {
+    const c = C.level('cutter'); get('wood', c > 1 ? 5 : 3); get('stone', c > 1 ? 4 : 3); get('plant', 2); if (c >= 2) get('metal', 4 + c * 0.5); if (c >= 3) get('crystal', 2); if (t >= 5 && t % (t < 60 ? 3 : 4) === 0) { get(KILL[k % KILL.length], 2); k++; } if (c >= 4 && ++rare % 14 === 0) { const L = []; for (let n = 4; n <= Math.min(11, c); n++) L.push(n); const P = [C.next('cutter')?.price, price('ball', C.arms.weapons.blade, C.arms).map((q) => [q.k, q.n])].flat().filter((q) => q && /^rare/.test(q[0] ?? '') && has(q[0]) < q[1] && L.includes(+q[0].slice(4))); get(P[0]?.[0] || `rare${L.at(-1)}`, 4); }
+    const w = C.arms.weapons.blade, at = lit(w), card3 = offer(w, at).find((x) => enough(price(x, w, C.arms, has))); const L = C.open().filter((id) => enough(bill(C.next(id).price, has))); if (t < 300) { most = Math.max(most, L.length); crowd += L.length > 2; } if (process.argv[2] && L.length > 2) console.log(t, L.join());
+    if (card3) { const r = grow(C.arms, at, card3, has); take(r.pay); C.arms = r.S; when[r.S.weapons.blade.steps] = t; say(t, `card ${r.S.weapons.blade.steps} ${card(card3).name}`); }
+    else if (L.length) { const id = L.sort((a, b) => (b === 'cutter') - (a === 'cutter'))[0], n = C.next(id); take(bill(n.price, has)); C.marks[id] = n.mark; when[`${id}${n.mark}`] = t; say(t, markName(id, n.mark)); }
+  }
+  console.log(said.slice(0, 40).join(', ')); console.log(`payable at once in the first five hours: ${most} at most, more than two in ${crowd} minutes. Cards 1, 2, 5, 10, 15 at ${[1, 2, 5, 10, 15].map((n) => `${(when[n] / 60).toFixed(1)} h`).join(', ')}; strength ${total(C.arms.weapons.blade).toFixed(1)}`); assert(when.cutter2 <= 4, 'the first parcel'); assert(when[1] >= 5 && when[1] <= 10, `the first card in minute ${when[1]}`); assert(when[2] <= 30); assert(when[5] > when[2]); for (let n = 2; n < 12; n++) assert(!(when[`cutter${n + 1}`] <= when[`cutter${n}`])); assert.equal(C.arms.weapons.blade.steps, LAST, 'it can be finished'); assert(most <= 3 && crowd <= 6, `${most} goods payable at once, more than two in ${crowd} minutes`);
 }
-{ // the diamond has the strongest edge there is; a core makes it stronger still
-  const c = new Craft(), of = (m) => { const e = item(m, 99), o = { kind: 'metal', species: 2, seed: 2, count: 99, props: { hard: 5, light: 0, springy: 0, live: 5, clear: 0 } }; c.ideas.push('blade'); c.make('blade', { edge: e, core: o, frame: o }, []); return c.stat('blade', 'edge'); }, all = [...VEINS, 'star', ...Object.values(GRADES)].map((k) => [of(matterOf(k)), k]).sort((a, b) => b[0] - a[0]); assert.equal(all[0][1], 'violet diamond'); const e = of(matterOf('violet diamond')); c.cores.blade = 1; assert(Math.abs(c.stat('blade', 'edge') / e - 1.5) < 1e-6);
-}
-{ // the fruit of strange trees: better than what grows in caves, and the more so the higher its level
-  const w = S.bodies.map((b) => b.world).find((x) => gradesOf(x).plant), p = plantOf(w), it = item(p, 3), b = brew({ plant: it }); assert(b.rich > 1.3 && richOf({ ...it, grade: 12 }) > richOf(it)); assert.equal(plantOf(w), p); assert.equal(plantOf(S.bodies.find((x) => x.world.kind === 'moon').world), null);
-}
-{ // machines: what they are made of tells, a core doubles, and a machine that stands still says why
-  const plot = new Plot({ id: 1, o: [0, 0, 1], yaw: 0, mats: [{ kind: 'metal', props: { hard: 4, light: 0, springy: 0, live: 0, clear: 0 } }, { kind: 'metal', props: { hard: 4, light: 0, springy: 3, live: 5, clear: 0 } }], p: [], next: 0 }), p = { t: 'collector', x: 0, y: 0, z: 0, r: 0, m: 0, s: { it: metal(1), every: 10, t: 0, n: 0 } }; plot.put(p); W.run(plot, 100); const slow = p.s.n; assert(Math.abs(slow - 10) <= 1); p.s.n = 0; p.m = 1; W.run(plot, 100); assert(p.s.n > slow * 1.4); assert.equal(hold(plot, p), 70); assert(rate(plot, p) > 1.5); p.s.n = 0; p.m = 0; p.core = 1; W.run(plot, 100); assert(Math.abs(p.s.n - 2 * slow) <= 2, `${p.s.n} with a core, ${slow} without`); W.run(plot, 4000); assert.equal(W.stuck(plot, p).why, 'full'); assert(traits({ props: { clear: 5 } }).extra > 0.2);
-  const k = { t: 'pocket', x: 0, y: 0, z: 0, r: 0, m: 0, s: { it: metal(1), every: 12, t: 0, n: 0 } }, q = new Plot({ id: 2, o: [0, 0, 1], yaw: 0, mats: [{ kind: 'stone', props: {} }], p: [], next: 0, pocket: 1 }); q.put(k); W.run(q, 3600); assert.equal(W.offered(k).count, 20, 'twenty and no more'); const r = { t: 'refiner', x: 9, y: 0, z: 0, r: 0, m: 0 }; plot.put(r); assert.equal(W.stuck(plot, r).why, 'need');
-}
-for (const h in BEASTLY) for (const f of [false, true]) assert.equal(hideOf(beastItem(h, f)), h); assert.equal(levelOf(new Craft(), 'cutter'), 1); console.log('ok');
+console.log('path ok');

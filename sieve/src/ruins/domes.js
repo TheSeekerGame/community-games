@@ -6,7 +6,7 @@
 import { CY, RO, RI, OUT, DOMES, domeOf, radiusAt, turnTo, spanOf } from '../craft/dome.js';
 import { STEPS, limbsAt } from '../craft/design.js';
 import { Skin, THICK } from './shell.js';
-import { dressDome, matter } from '../craft/marks.js';
+import { matter } from '../craft/tool-model.js';
 import { Rng } from '../core/hash.js';
 import { INK, mix } from '../core/color.js';
 import { TAU } from '../core/math.js';
@@ -50,7 +50,6 @@ function shell(b, g, S, F, C, D, open, plain) {
   const f = D.frame, w = f.w * (f.kind === 'lattice' || f.kind === 'arches' ? 1.5 : 1), J = jointsOf(D); J.forEach((L, i) => { skin.strip(b, L, { w, out: f.out, col: joint, mat: { gloss: 0.45 } }); if (D.lines === 2 && i % 3 === 0) skin.strip(b, L, { w: 0.014, out: f.out + 0.012, col: C.line, mat: { glow: 0.9 }, side: 1 }); });
   for (const P of W) skin.strip(b, [...P, P[0]], { w: 0.04, out: 0.035, col: trim, mat: { gloss: 0.5 }, deep: true });
   if (D.H > top + 0.4) { skin.strip(b, hoop(D, top + 0.04), { w: 0.02, out: 0, col: C.line, mat: { glow: 1 }, side: -1 }); if (D.lines === 1) skin.strip(b, hoop(D, top + 0.04), { w: 0.022, out: f.out + 0.02, col: C.line, mat: { glow: 1.1 }, side: 1 }); } if (D.lines === 3) skin.strip(b, hoop(D, D.H * 0.9), { w: 0.03, out: f.out + 0.02, col: C.line, mat: { glow: 1.1 }, side: 1 });
-  if (S.up) dressDome(b, skin, D, S, 0.35, D.H * 0.94); if (F.up && F !== S) dressDome(b, skin, D, F, 0.15, D.H * 0.32); if (C.up && C !== S) dressDome(b, skin, D, C, D.H * 0.76, D.H * 0.95);
   return skin;
 }
 // ---- what stands round it

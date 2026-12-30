@@ -2,7 +2,6 @@
 // frames, a line of light here and there, all of it long left. remainders.js sets them out; each draws into a Kit (parts.js).
 // y is given, or the ground is taken. Everything is drawn twice: k.q 1 near, 0 far.
 import { mix, shift, INK } from '../core/color.js';
-import { bezier } from '../gfx/kit.js';
 import { clamp, lerp, TAU } from '../core/math.js';
 
 // a moulded sheet: its middle line P from front (+z) to back [[z, y]...], w wide, t thick; cup: how much its sides curl up

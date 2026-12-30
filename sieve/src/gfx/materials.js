@@ -16,7 +16,6 @@
 //      reach: true       (fade[3], where it is less, ends all of them)  iVar.w is how far this one is seen (dithers out before that); iVar.y above 2: it has just arrived, and dithers in
 //      whole: true       never sifted: it is there or it is not. Its shader leaves no point out, so the graphics card need not light what something nearer covers
 //   glowMat({...}) -> additive light: halos, beams, motes. Drawn after the fog, depth-tested.
-//   glassMat({...}) -> see-through panes, drawn after the fog.
 // Skinned meshes work with lit() as they are (THREE.SkinnedMesh).
 // Anything that should throw a shadow: cast(mesh).
 
@@ -382,7 +381,7 @@ export function cast(mesh, on = true) { if (on) { casters.add(mesh); mesh.layers
 
 // ---- light drawn after the fog. fogged = 0..1: how much the fog swallows it with distance.
 export const FOGU = { uFogSigma: { value: 0.0008 }, uFogTint: C(0.6, 0.65, 0.7) };
-export function glowMat({ color = [1, 1, 1], power = 1, map = null, vertexColors = false, kind = 'halo', fogged = 1, side = THREE.DoubleSide, uniforms = {}, vert = '', frag = '', pars = '' } = {}) {
+export function glowMat({ color = [1, 1, 1], power = 1, vertexColors = false, kind = 'halo', fogged = 1, side = THREE.DoubleSide, uniforms = {}, vert = '', frag = '', pars = '' } = {}) {
   return new THREE.ShaderMaterial({
     name: 'glow', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendEquation: THREE.AddEquation, side,
     uniforms: { uTime: U.uTime, uColor: { value: new THREE.Vector3(...color) }, uPower: { value: power }, uFogged: { value: fogged }, ...FOGU, ...uniforms },
@@ -402,16 +401,6 @@ export function halo(color, power, size, opts = {}) {
 }
 let _hg = null; const haloGeo = () => _hg || (_hg = new THREE.PlaneGeometry(2, 2));
 
-export function glassMat({ color = [0.5, 0.6, 0.65], alpha = 0.08, gloss = 1, interior = false } = {}) {
-  return new THREE.ShaderMaterial({
-    name: 'glass', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    uniforms: { ...U, uColor: { value: new THREE.Vector3(...color) }, uAlpha: { value: alpha }, uGloss: { value: gloss } },
-    vertexShader: 'varying vec3 vP, vN; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `precision highp float; uniform vec3 uColor, uSunDir, uSunCol, uSkyCol, uCabAmb; uniform float uAlpha, uGloss; varying vec3 vP, vN;
-      void main(){ vec3 V = -normalize(vP), N = normalize(vN); if (dot(N, V) < 0.0) N = -N; float fr = pow(1.0 - max(0.0, dot(N, V)), 4.0);
-      vec3 H = normalize(V + uSunDir); vec3 c = uColor * ${interior ? 'uCabAmb' : 'uSkyCol'} * (uAlpha + fr * 0.6) + uSunCol * pow(max(0.0, dot(N, H)), 220.0) * uGloss * 0.6; gl_FragColor = vec4(c, clamp(uAlpha + fr * 0.35, 0.0, 1.0)); }`,
-  });
-}
 export const fx = (obj, order = 0) => { obj.traverse((o) => { o.layers.set(LAYER.FX); o.renderOrder = order; }); return obj; };   // draw after the fog
 
 // Extra for lit({ instanced }): a stem that would be thinner than a point and a half of the picture is drawn a point and a half wide, square to the eye. Else it comes

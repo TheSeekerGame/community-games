@@ -21,7 +21,7 @@
 //   outside.js weather and place                calls.js   creatures       guides.js  the Answer, the Singular
 //   fork.js    ringing                          hands.js   feet, ship, coffee, interface
 //   gate.js    the door and its chord           wonders.js what is found, what is made of it, what minds you
-//   craft.js   cutting, gathering, scanning, making                fray.js    a fight
+//   craft.js   cutting, gathering, scanning                        fray.js    a fight
 //   draw.js    sounds drawn into memory         loom.js    the worker that draws them    plate-worklet.js  the hall
 import { clamp, damp } from '../core/math.js';
 import { ecologyOf } from '../essence/ecology.js';
@@ -38,6 +38,7 @@ import { Gate } from './gate.js';
 import { Wonders } from './wonders.js';
 import { Craft } from './craft.js';
 import { Fray } from './fray.js';
+import { ParcelSound } from './parcel.js';
 import { NAMES, VARIANTS } from './draw.js';
 
 const CONTROL = 0.08;                                            // seconds between moves of the slow parts
@@ -62,7 +63,7 @@ export class Sound {
   async start() {
     if (this.ctx) { if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume?.().catch(() => {}); return this.loading; }
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!this.given && !AC) return; const ctx = this.ctx = this.given || new AC({ latencyHint: 'balanced' });
-    const R = this.R = new Rack(ctx, this.seed); this.score = new Score(R, this.seed); this.outside = new Outside(R); this.calls = new Calls(R); this.fork = new Fork(R); this.guides = new Guides(R); this.hands = new Hands(R); this.gate = new Gate(R, this); this.wonders = new Wonders(R, this); this.craft = new Craft(R, this); this.fray = new Fray(R, this); this.setVolume(this.vol);
+    const R = this.R = new Rack(ctx, this.seed); this.score = new Score(R, this.seed); this.parcel = new ParcelSound(R); this.outside = new Outside(R); this.calls = new Calls(R); this.fork = new Fork(R); this.guides = new Guides(R); this.hands = new Hands(R); this.gate = new Gate(R, this); this.wonders = new Wonders(R, this); this.craft = new Craft(R, this); this.fray = new Fray(R, this); this.setVolume(this.vol);
     this.loading = R.load().then(() => { for (const n of FIRST) for (let i = 0; i < VARIANTS[n]; i++) R.loom.ask(`${n}:${i}`); this._rest(); });
     this.last = ctx.currentTime; this._world(this.s.world, true); if (this.s.self) this.score.setYou(this.s.self);
     if (!this.given) {
@@ -151,7 +152,9 @@ export class Sound {
     // the body
     on('step', (d) => H().step(d, this.s)); on('jump', (d) => H().jump(!!d.again)); on('ride', (d) => H().ride(d.on !== false)); on('coil', () => H().coil()); on('soar', (d) => H().soar(d.on !== false)); on('breach', () => H().breach()); on('touch', (d) => H().touch(d.speed)); on('splash', (d) => H().splash(d.size)); on('stroke swim-stroke', () => H().stroke()); on('climb', () => H().climb()); on('glide', (d) => { this.s.gliding = !!d.on; H().glide(d.on); }); on('blink', () => H().blink());
     // cutting, taking, scanning, making
-    on('cut-start', (d) => C().cutStart(d)); on('cut', (d) => C().cut(d)); on('cut-stop', (d) => C().cutStop(d)); on('cut-glance', (d) => C().glance(d)); on('cut-grade', (d) => C().grade(d)); on('felled', (d) => C().felled(d)); on('chunk', (d) => C().chunk(d)); on('picked', (d) => C().picked(d)); on('scan-out', (d) => C().scanOut(d)); on('scan-hold', (d) => C().scanHold(d)); on('scanned', (d) => C().scanned(d)); on('idea', (d) => C().idea(d)); on('built', (d) => C().built(d)); on('goal', () => C().goal()); on('guild', (d) => { if (d.kind === 'news') return; if (d.kind === 'give') this.outside.thunder(2600, 0.5, 0); S().say(this.score.place.chord, { n: 5, lo: 70, hi: 520, a: 1.4, h: 1.6, r: 10, gain: 0.09, gap: 0.35 }); }); on('machine-fed', (d) => (d.left ? C().picked(d) : C().goal())); on('refined', (d) => C().built({ gear: { id: `refine ${d.prop}`, parts: [], stats: {} } }));
+    on('cut-start', (d) => C().cutStart(d)); on('cut', (d) => C().cut(d)); on('cut-stop', (d) => C().cutStop(d)); on('cut-glance', (d) => C().glance(d)); on('cut-grade', (d) => C().grade(d)); on('felled', (d) => C().felled(d)); on('chunk', (d) => C().chunk(d)); on('picked', (d) => C().picked(d)); on('scan-out', (d) => C().scanOut(d)); on('scan-hold', (d) => C().scanHold(d)); on('scanned', (d) => C().scanned(d)); on('goal', () => C().goal()); on('guild', (d) => { if (d.kind === 'news') return; if (d.kind === 'give') this.outside.thunder(2600, 0.5, 0); S().say(this.score.place.chord, { n: 5, lo: 70, hi: 520, a: 1.4, h: 1.6, r: 10, gain: 0.09, gap: 0.35 }); }); on('machine-fed', (d) => (d.left ? C().picked(d) : C().goal()));
+    // what one ordered, what one cooks, what one's weapon got
+    { const P = () => this.parcel; on('parcel', (d) => P().play(d.what, d.i)); on('parcel-land', () => P().play('land')); on('parcel-pop', (d) => P().play('pop', d.i)); on('pot-in', (d) => P().play('in', d.i)); on('pot-boil', () => P().play('boil')); on('card look', () => this.fray.won()); on('rank', () => this.fray.rise()); }
     // taking, planting, fishing
     on('gather', (d) => { if (!C().took(d)) H().gather(d.item); }); on('found', (d) => S().say(chordOf(d) || this.s.self?.chord || [1, 0, 0, 0, 0, 0, 0, 0], { n: 5, lo: 108, hi: 900, a: 1.6, h: 2, r: 11, gain: 0.1, gap: 0.35, bright: 1900 }));
     on('plant', (d) => { this.play('step-soil', { gain: 0.12, lp: 900 }); this.play('cloth', { gain: 0.06 }); if (chordOf(d)) H().chime(chordOf(d), 3, 0.022, 0.4, { r: 1.8, hall: 1 }); }); on('tune-fork tune-heart', (d) => { const c = chordOf(d); if (c) S().say(c, { n: 4, a: 2, h: 1, r: 8, gain: 0.085, gap: 0.6 }); });
@@ -160,7 +163,7 @@ export class Sound {
     on('potion-gulp', () => this.fray.gulp()); on('potion', (d) => { if (d.potion?.key !== 'coffee') this.fray.potion(d); }); on('potion-broke', (d) => this.fray.broke(d));
     on('coffee brew-start', () => H().brewing(true)); on('brew-done', (d) => H().brewing(false, !d.brew)); on('pour', () => H().thermos()); on('sip', () => H().drinkAt(0)); on('drink', (d) => { H().drinkAt(0); S().drink(d.brew, d.change); }); on('letgo', (d) => { H().splash(0.1); this.play('pour', { gain: 0.12, lp: 2200 }); for (const w of d.change?.went || []) S().veil(w.tone, false); }); on('veil', (d) => { S().veil(d.tone, d.open); if (d.open && this.s.world && !this.s.high && !(this.s.other > 0.5)) W().grow(d.tone ?? 0); });
     // a fight
-    { const A = () => this.fray, F = { armed: () => A().arm(true), eased: () => A().arm(false), drawn: () => A().draw(true), away: () => A().draw(false), rouse: (d) => A().rouse(d), wind: (d) => A().wind(d), swing: (d) => A().swing(d), fire: (d) => A().fire(d), strike: (d) => A().strike(d), hit: (d) => A().hit(d), turned: (d) => A().turned(d), hurt: (d) => A().hurt(d), dash: () => A().dash(), 'ring-out': (d) => A().throwBack(d), shoot: () => A().shoot(), 'no-shot': () => A().empty(), fell: (d) => A().fell(d), shatter: (d) => A().shatter(d), stun: (d) => A().stun(d), mote: () => A().mote(), shot: () => A().won(), 'shot-again': () => A().again(), 'shot-level': () => A().rise(), matter: () => A().matter(), form: (d) => A().learnt(d), wear: (d) => A().wear(d), down: () => A().down() }; for (const k in F) on('fight-' + k, F[k]); for (const k of ['go', 'cut', 'gone']) on(`home-${k}`, () => A().homeward(k)); on('tally', (d) => A().tally(d)); on('gained', () => A().gained()); }
+    { const A = () => this.fray, F = { armed: () => A().arm(true), eased: () => A().arm(false), drawn: () => A().draw(true), away: () => A().draw(false), rouse: (d) => A().rouse(d), wind: (d) => A().wind(d), swing: (d) => A().swing(d), fire: (d) => A().fire(d), strike: (d) => A().strike(d), hit: (d) => A().hit(d), turned: (d) => A().turned(d), hurt: (d) => A().hurt(d), dash: () => A().dash(), move: (d) => A().move(d), thump: (d) => A().thump(d), burst: (d) => A().burst(d), guard: () => A().guard(), fell: (d) => A().fell(d), shatter: (d) => A().shatter(d), stun: (d) => A().stun(d), mote: () => A().mote(), form: (d) => A().learnt(d), wear: (d) => A().wear(d), down: () => A().down() }; for (const k in F) on('fight-' + k, F[k]); for (const k of ['go', 'cut', 'gone']) on(`home-${k}`, () => A().homeward(k)); on('tally', (d) => A().tally(d)); on('gained', () => A().gained()); }
     // life
     on('giant-step', (d) => H().tread(d, this._pan(d))); on('knock', (d) => { H().play('land', { gain: 0.2 * (d.strength ?? 1), rate: 1.1 }); H().play('cloth', { gain: 0.12 }); }); on('leviathan', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 90, pan: this._pan(d) }));
     on('creature-near', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 12, pan: this._pan(d), quiet: 0.8 })); on('startle', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 9, pan: this._pan(d), startle: true })); on('call', (d) => d.spec && this.calls.speak(d.spec, { ...d, pan: this._pan(d) })); on('giant-seen', (d) => d.spec && this.calls.speak(d.spec, { dist: d.dist ?? 160, pan: this._pan(d) }));

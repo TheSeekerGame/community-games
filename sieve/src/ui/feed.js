@@ -4,14 +4,13 @@
 import { el } from './dom.js';
 import { cap } from './text.js';
 import { pieceOf } from '../craft/pieces.js';
-import { upOf } from '../craft/refine.js';
 import { coloursOf, lighter } from './icons.js';
 
 const HIGH = 26, STAY = 4.6, GAP = 0.13, ease = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
-const tintOf = (it) => { let c = it?.shot?.tint || it?.tint; if (!c && it) try { c = coloursOf(it).a; } catch { c = null; } c = lighter(c || [0.5, 0.6, 0.6]); const m = Math.max(...c, 1e-3); return c.map((v) => Math.min(1, v / m * 0.62 + 0.14)); };
+const tintOf = (it) => { let c = it?.tint; if (!c && it) try { c = coloursOf(it).a; } catch { c = null; } c = lighter(c || [0.5, 0.6, 0.6]); const m = Math.max(...c, 1e-3); return c.map((v) => Math.min(1, v / m * 0.62 + 0.14)); };
 export class Feed {
   constructor(ui) { this.ui = ui; this.root = el('div', 'feed', ui.root); this.root.setAttribute('role', 'log'); this.L = []; this.q = []; this.t = 0; }
-  put(o) { const k = o.key, r = this.L.find((x) => x.key === k && x.t < STAY) || this.q.find((x) => x.key === k); if (r) { if (o.n) { r.n = (r.n || 0) + o.n; } if (o.sub) { r.sub = o.sub; r.good = o.good; } r.item = o.item || r.item; r.bump = 1; if (r.e) { r.t = Math.min(r.t, 0.4); this._words(r); } return; } this.q.push({ ...o, t: 0, x: 1, y: 0, bump: 0.6, spin: 0 }); if (this.q.length > 24) this.q.shift(); }
+  put(o) { const f = o.item && this.ui.hud.pinned.line({ ...o.item, got: o.n }); if (f) { o.sub = f; o.good = f.includes('enough'); } const k = o.key, r = this.L.find((x) => x.key === k && x.t < STAY) || this.q.find((x) => x.key === k); if (r) { if (o.n) { r.n = (r.n || 0) + o.n; } if (o.sub) { r.sub = o.sub; r.good = o.good; } r.item = o.item || r.item; r.bump = 1; if (r.e) { r.t = Math.min(r.t, 0.4); this._words(r); } return; } this.q.push({ ...o, t: 0, x: 1, y: 0, bump: 0.6, spin: 0 }); if (this.q.length > 24) this.q.shift(); }
   clear() { for (const r of this.L) r.e.remove(); this.L = []; this.q = []; }
   _words(r) { r.nameE.textContent = cap(r.name || ''); r.subE.textContent = cap(r.sub || ''); r.subE.hidden = !r.sub; r.subE.className = r.good ? 'good' : ''; r.numE.textContent = r.n ? `+${r.n}` : ''; r.wide = Math.ceil(r.e.offsetWidth / this.ui.u); }
   update(dt) {
@@ -21,7 +20,7 @@ export class Feed {
     let at = 0; for (let i = this.L.length - 1; i >= 0; i--) {
       const r = this.L[i]; if (!away) r.t += dt; const out = r.t > STAY; r.x = ease(r.x, out ? 1.1 : 0, out ? 7 : 12, dt); r.y = r.placed ? ease(r.y, at, 14, dt) : at; r.placed = true; r.bump = Math.max(0, r.bump - dt * 2.6); r.spin += dt * (0.9 + r.bump * 5); if (!out) at += HIGH + 3; if (out && r.x > 1.02) { r.e.remove(); this.L.splice(i, 1); continue; }
       const u = ui.u, end = ui.W - right + r.x * 30, y = ui.H - foot - HIGH - r.y, see = Math.max(0, 1 - r.x), wide = r.wide + 30; r.e.style.transform = `translate(calc(var(--u) * ${(end - r.wide).toFixed(2)}), calc(var(--u) * ${y.toFixed(2)}))`; r.e.style.opacity = see.toFixed(2); r.numE.style.transform = r.bump > 0 ? `scale(${(1 + r.bump * r.bump * 0.3).toFixed(3)})` : ''; if (away) continue;
-      ui.show?.plate(ui.left + (end - wide) * u, y * u, wide * u, HIGH * u, see, r.tint, r.bump); if (r.item) ui.show?.put(pieceOf(r.item), { up: upOf(r.item), x: ui.left + (end - HIGH / 2) * u, y: (y + HIGH / 2) * u, size: (25 + r.bump * 7) * u, spin: r.spin, hot: r.bump * 0.6, a: see });
+      ui.show?.plate(ui.left + (end - wide) * u, y * u, wide * u, HIGH * u, see, r.tint, r.bump); if (r.item) ui.show?.put(pieceOf(r.item), { x: ui.left + (end - HIGH / 2) * u, y: (y + HIGH / 2) * u, size: (25 + r.bump * 7) * u, spin: r.spin, hot: r.bump * 0.6, a: see });
     }
   }
 }

@@ -15,6 +15,7 @@ import * as THREE from '../three.js';
 import { Rng, hash2, hash3, hashStr } from '../core/hash.js';
 import { mix, shift, INK } from '../core/color.js';
 import { lit, cast, fx, U, NOISE_GLSL } from '../gfx/materials.js';
+import { SHOW } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { Mesher } from '../gfx/kit.js';
 import { TINT } from '../essence/tones.js';
@@ -70,7 +71,7 @@ export function treasureOf(seed) {
 // ---------------------------------------------------------------- how they look
 const COMMON = 'uniform mat4 uTurn; uniform float uOn, uTime, uSeed, uShow; uniform vec2 uTan, uRes; varying float vT, vH; vec3 flat4(vec4 p){ vec4 q = uTurn * p; float k = ' + FAR4.toFixed(2) + ' / (' + FAR4.toFixed(2) + ' - q.w); vT = clamp(q.w * 1.6 + 0.5, 0.0, 1.0); vec3 o = q.xyz * k; vH = o.y; float slip = 1.0 - uOn; o.x += sin(floor(o.y * 21.0) * 12.9 + floor(uTime * 11.0) * 4.1 + uSeed) * slip * slip * 0.35; return o; }';
 const LINE_V = `attribute vec4 aA, aB, aE; ${COMMON} varying float vS, vG, vD; void main(){ vec3 a = (modelMatrix * vec4(flat4(aA), 1.0)).xyz; float ta = vT, ha = vH; vec3 b = (modelMatrix * vec4(flat4(aB), 1.0)).xyz; vT = mix(ta, vT, aE.x); vH = mix(ha, vH, aE.x);
-  vec3 p = mix(a, b, aE.x), d = b - a; float l = length(d), D = length(p); d = l > 1e-5 ? d / l : vec3(0.0, 1.0, 0.0); vec3 S = cross(d, p / max(D, 1e-3)); S /= max(length(S), 1e-3); float px = D * uTan.y / uRes.y, w = max(aE.z, px * 0.95); p += S * aE.y * w * 1.9 + d * (aE.x * 2.0 - 1.0) * w * 0.5; vS = aE.y; vG = aE.w * clamp(aE.z / w * 1.5, 0.4, 1.0); vD = D; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+  vec3 p = mix(a, b, aE.x), d = b - a; float l = length(d), D = length(p); d = l > 1e-5 ? d / l : vec3(0.0, 1.0, 0.0); vec3 S = cross(d, p / max(D, 1e-3)); S /= max(length(S), 1e-3); float px = D * uTan.y / uRes.y, w = max(aE.z, px * 0.95); p += S * aE.y * w * 1.9 + d * (aE.x * 2.0 - 1.0) * w * 0.5; vS = aE.y; vG = aE.w * clamp(aE.z / w * 1.5, 0.4, 1.0); vD = D; ${SHOW} }`;
 const SEEN = `${NOISE_GLSL} uniform vec3 uC1, uC2, uInk; uniform float uGain, uSigma; uniform vec4 uMist; float through(vec2 f, float h){ float n = hash12(floor(f * 0.5) + floor(uTime * 9.0) * 0.37); return smoothstep(n * 0.85, n * 0.85 + 0.15, uOn * 1.02) * (0.82 + 0.18 * sin(h * 46.0 - uTime * 3.1)); }`;
 const LINE_F = `precision highp float; uniform float uOn, uTime, uShow; varying float vT, vH, vS, vG, vD; ${SEEN} void main(){ float a = (exp(-vS * vS * 7.0) + 0.16 * (1.0 - vS * vS)) * vG * through(gl_FragCoord.xy, vH) * uShow * exp(-vD * (uSigma + uMist.x * 0.2) * 0.6); if (a < 0.004) discard; gl_FragColor = vec4(mix(uC1, uC2, vT) * a * uGain, min(0.75, a * 0.4)); }`;
 const FACE_V = `attribute vec4 aA; ${COMMON} varying vec3 vP; void main(){ vP = (modelMatrix * vec4(flat4(aA), 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`;

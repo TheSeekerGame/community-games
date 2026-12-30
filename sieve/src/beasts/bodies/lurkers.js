@@ -1,6 +1,6 @@
 // Those that wait (kit.js): at rest each is shut and still, a stone, a stake, a lid in the ground; roused it opens, rises and lights up. The skin is laid open, X.move shuts it.
 // open(m): 0 at rest .. 1 as laid .. 1.25 with a swell. Legs here are their own (strut, gait, stand), so that feet can be drawn in under what lies on the ground. Lamps are out while it is shut.
-import { BODY, bone, hull, flat, base, skin, paint, lit, l3, lerp, clamp, norm, cross, mad, swell, sm, TAU } from './kit.js';
+import { BODY, bone, hull, flat, base, skin, lit, l3, lerp, clamp, norm, cross, mad, swell, sm, TAU } from './kit.js';
 import { Walk, solveLeg } from '../../life/gait.js';
 
 const PI = Math.PI, at = (p, n, bone, k) => ({ p, n, bone, k }), sum = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

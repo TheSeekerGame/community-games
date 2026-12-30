@@ -12,11 +12,11 @@
 //   a note       is added on top. Nothing else moves, and whoever drinks it keeps what they were
 //   alone, or first: a crystal is its own colour, made strong; a fish is its own colour, turned over. Water, if there is any, is
 //   the ground instead, and they work on that
-import { N, TOUCHED, GIVEN, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK, NAME, TINT } from './tones.js';
+import { N, TOUCHED, GIVEN, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK, TINT } from './tones.js';
 import { shift } from '../core/color.js';
 import { lerp } from '../core/math.js';
 import { cross, pure, ranked, kinship, normalize } from './essence.js';
-import { hash2, hash3, hashStr } from '../core/hash.js';
+import { hash2, hash3 } from '../core/hash.js';
 
 // the hour and the weather get into whatever is picked in them
 export const HOUR = { dawn: [EMBER, 0.08], day: [STILL, 0], dusk: [HAZE, 0.1], night: [HAZE, 0.05] };

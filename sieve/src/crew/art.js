@@ -13,7 +13,6 @@
 
 const BASE = 'assets/seekernet/';
 export const CELL = 54, SUPPLY = 2222, THRESHOLD = 9000;
-export const PART = { OBJECT: 0, BACK: 1, BASE: 2, FLANK: 3, HEAD: 4, EYES: 5 };
 export const KINDS = ['Base', 'Colorway', 'Eyes', 'Floating Object', 'Head', 'Flank', 'Back', 'Background', 'Loadout'];
 
 // each colorway's own six colours: lid, body, body shadow, screen inset, second plate, small light
@@ -49,7 +48,6 @@ export function loadMeta() {
   return (metaP ||= reader('seekers.json').then((m) => { colors = m.colors.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))); return (meta = m); }).catch((e) => { metaP = null; throw e; }));
 }
 export const ready = () => !!meta;
-export const metaData = () => meta;
 export const traits = () => meta.traits;                       // { Base: [names], ... }: what can be searched for
 export const stageOf = (charge) => Math.min(Math.floor(charge * 6 / THRESHOLD), 5) + 1;
 
@@ -83,7 +81,7 @@ export async function cell(token) {                            // a seeker's 54x
   return out;
 }
 
-// bytes -> per pixel null or { color: [r,g,b] 0..255, part: PART, screen, battery }
+// bytes -> per pixel null or { color: [r,g,b] 0..255, part: 0 object 1 back 2 base 3 flank 4 head 5 eyes, screen, battery }
 export function decode(token, bytes, look = {}) {
   const { pairs, eyeBase: eb, eyeUnder: under } = meta, px = new Array(CELL * CELL).fill(null);
   for (let i = 0; i < px.length; i++) {
@@ -126,9 +124,3 @@ export async function portrait(token, look = {}, { bare = false } = {}) {
   return c;                                                     // shared and cached: draw from it, do not draw on it
 }
 
-// the box around a seeker's own pixels, for cropping a portrait to it
-export async function bounds(token) {
-  const b = await cell(token); let x0 = CELL, y0 = CELL, x1 = -1, y1 = -1;
-  for (let i = 0; i < b.length; i++) if (b[i]) { const x = i % CELL, y = (i / CELL) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
-}

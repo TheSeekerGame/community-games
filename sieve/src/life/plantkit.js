@@ -168,7 +168,7 @@ export function frond(L, p, d, u, len, wid, n, st, dc = 0, ao = 1) {
   L.t(a, L.v(at(1), C(st.c1 + dc), ao, fx, g), b);
   const start = st.bare ?? 0.12, step = (1 - start) / m;
   for (let i = 0; i < m; i++) {
-    const v = start + step * i, v2 = Math.min(1, v + step * lerp(1, 0.55, cut)), t = (v - start) / (1 - start), w = wid * (t < pk ? lerp(0.35, 1, Math.sin(t / pk * 1.5708)) : Math.pow(Math.cos((t - pk) / (1 - pk) * 1.5), 0.75)), q = at(v), q2 = at(v2), h = hd(v), f = fx * v, c = lerp(st.c0, st.c1, t) + dc, N = cross(h, S);
+    const v = start + step * i, v2 = Math.min(1, v + step * lerp(1, 0.55, cut)), t = (v - start) / (1 - start), w = wid * (t < pk ? lerp(0.35, 1, Math.sin(t / pk * 1.5708)) : Math.pow(Math.cos((t - pk) / (1 - pk) * 1.5), 0.75)), q = at(v), q2 = at(v2), h = hd(v), f = fx * v, c = lerp(st.c0, st.c1, t) + dc;
     for (const s of [-1, 1]) {
       const e = mad2(mad(q, S, s * w), h, w * rake, UP, -w * sag * (0.6 + t)), i0 = L.v(q, C(c - 0.12), ao * lerp(st.a0, 0.9, 0.4), f, g), i1 = L.v(q2, C(c - 0.06), ao * lerp(st.a0, 1, 0.5), f, g), i2 = L.v(e, tg && i % 3 === 0 ? mix3(C(c + 0.2), st.glow, 0.8) : C(c + 0.2 + (st.rim || 0)), ao, f + fx * 0.4, g, i % 3 === 0 ? tg : 0);
       s < 0 ? L.t(i0, i2, i1) : L.t(i0, i1, i2);

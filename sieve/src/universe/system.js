@@ -2,9 +2,9 @@
 // x z the plane of the orbits and y up. Bodies keep still in this frame (nothing here
 // needs years); they only turn, which is what makes days.
 
-import { chain, factor, place, tierOf, nameOf } from '../core/numbers.js';
+import { chain, factor, place, nameOf } from '../core/numbers.js';
 import { Rng, seedOf } from '../core/hash.js';
-import { mix, hex, scale } from '../core/color.js';
+import { mix, hex } from '../core/color.js';
 import { toneOf, TINT, STILL } from '../essence/tones.js';
 import { makeWorld } from './world.js';
 import { rotateAbout, TAU } from '../core/math.js';

@@ -1,9 +1,8 @@
 // One key for going faster: Space held runs and hurries the ship, tapped it jumps; the ship slows by herself when it is let go.
-// And the sign of what can be made says only what one can make now, or what one chose.
 import assert from 'node:assert/strict';
 const on = {}; let now = 0; globalThis.addEventListener = (t, f) => { (on[t] ||= []).push(f); }; globalThis.document = { addEventListener() {}, pointerLockElement: null, hasFocus: () => true };
 Object.defineProperty(globalThis, 'performance', { value: { now: () => now }, configurable: true }); Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
-const { Input } = await import('../src/core/input.js'), { Flight } = await import('../src/game/flight.js'), { Craft } = await import('../src/craft/bench.js');
+const { Input } = await import('../src/core/input.js'), { Flight } = await import('../src/game/flight.js');
 const I = new Input({ addEventListener() {} }), ev = (t, code) => on[t].forEach((f) => f({ code, preventDefault() {} })), down = (c) => ev('keydown', c), up = (c) => ev('keyup', c); I.wantLock = false;
 const frames = (ms, f) => { for (let t = 0; t < ms; t += 16) { I.begin(0.016); f?.(); I.end(); now += 16; } }, seen = (ms) => { let jump = 0, run = 0; frames(ms, () => { jump += I.hit('jump'); run += I.held('run'); }); return { jump, run }; };
 I.space = 'walk'; seen(50); down('Space'); let r = seen(100); assert.equal(r.jump, 1, 'standing: a jump at once'); up('Space'); seen(500);
@@ -19,6 +18,4 @@ for (const near of [1e7, 300]) {
 }
 // the sign
 const mat = (seed, kind, props, count) => ({ kind, seed, species: seed, count, props: { hard: 0, light: 0, springy: 0, live: 0, clear: 0, ...props }, tint: [0.5, 0.5, 0.5] });
-const C = new Craft(), bag = [mat(1, 'wood', { springy: 3 }, 2)]; C.meet(bag[0]); assert.ok(C.ideas.includes('rod')); assert.equal(C.sign(bag), null, 'nothing to make yet, nothing chosen: no sign');
-C.left(bag, 'cutter'); assert.equal(C.sign(bag).plan, 'cutter', 'the one chosen'); bag[0].count = 9; assert.equal(new Craft(C.save()).sign([]).plan, 'cutter', 'kept'); bag.push(mat(2, 'stone', { hard: 3 }, 9)); const s = C.sign(bag); assert.ok(s.plan === 'cutter' && s.ready, 'and it says when it is ready');
-C.make('cutter', Object.fromEntries(s.slots.map((q) => [q.slot, q.best])), bag); assert.equal(C.goal, null, 'made: done with'); console.log('ok');
+console.log('ok');

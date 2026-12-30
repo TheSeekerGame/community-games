@@ -14,6 +14,7 @@ import * as THREE from '../three.js';
 import { U, LAYER, NOISE_GLSL } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
 import { smooth, clamp } from '../core/math.js';
+import { Jobs } from '../core/jobs.js';
 import { mix, scale, hex, shift } from '../core/color.js';
 import { frameOf } from './sky.js';
 import { CLOUD_FN } from './sky.js';
@@ -117,16 +118,16 @@ let ringGeo = null; function annulus() { if (ringGeo) return ringGeo; const N = 
 const LOOP = 240, circle = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: (LOOP + 1) * 3 }, (_, i) => (i % 3 ? 0 : i / 3 / LOOP * Math.PI * 2)), 3));
 const ORBIT_VERT = /* glsl */`uniform vec3 uC, uE, uF; uniform float uFarZ; varying float vA; varying vec3 vP; void main(){ vA = position.x; vP = uC + uE * cos(position.x) + uF * sin(position.x); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); if (uFarZ > 0.5) gl_Position.z = gl_Position.w - 0.1; }`;
 const ORBIT_FRAG = /* glsl */`precision highp float; uniform vec3 uCol; uniform float uShow, uLen; varying float vA; varying vec3 vP; void main(){ float k = 0.5 + 0.5 * cos(vA), near = smoothstep(0.02, 0.35, length(vP) / uLen); gl_FragColor = vec4(uCol * uShow * near * (0.10 + 0.34 * pow(k, 5.0)), 0.0); }`;
-let worker = null, jobs = new Map(), jobId = 0;
+let maps = null;
 function askMap(world, done) {
-  if (!worker) { worker = new Worker(new URL('./bodymap.js', import.meta.url), { type: 'module' }); worker.onmessage = (e) => { const f = jobs.get(e.data.job); if (e.data.last) jobs.delete(e.data.job); f && f(e.data); }; worker.onerror = (e) => console.error('body map:', e.message, e.filename, e.lineno); }
-  const moon = world.kind === 'moon'; jobs.set(++jobId, done); worker.postMessage({ job: jobId, world, w: moon ? 320 : 448 });
+  maps ||= new Jobs('body map', () => new Worker(new URL('./bodymap.js', import.meta.url), { type: 'module' }), { many: true });
+  maps.ask({ world, w: world.kind === 'moon' ? 320 : 448 }, done);
 }
 
 export class SystemView {
   constructor({ stage, pipe }) {
     this.stage = stage; this.pipe = pipe; this.root = new THREE.Group(); this.root.userData.at = [0, 0, 0]; stage.scene.add(this.root); this.items = []; this.system = null;
-    this.F = new THREE.Matrix3(); this.G = new THREE.Matrix3(); this.uPV = { value: new THREE.Matrix4() }; this.farZ = { value: pipe.reversed ? 0 : 1 }; this.sunDir = [0, 1, 0]; this.sunAngle = 0.04; this.sunDist = 1e6; this.t = 0;
+    this.F = new THREE.Matrix3(); this.G = new THREE.Matrix3(); this.uPV = { value: new THREE.Matrix4() }; this.farZ = { value: pipe.reversed ? 0 : 1 }; this.sunDir = [0, 1, 0]; this.sunAngle = 0.04; this.t = 0;
     const shared = { tNoise: U.tNoise, uTime: U.uTime, uPV: this.uPV, uFarZ: this.farZ }; this.shared = shared;
     const s = this.sunU = { ...shared, uC: V3(), uRd: { value: 1 }, uGrow: { value: 1.02 }, uCol: V3(), uHot: V3(), uClose: { value: 0 }, uTier: { value: 1 }, uShow: { value: 1 }, uRot: M3() };
     const mk = (geo, m, layer, order) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.layers.set(layer); o.renderOrder = order; this.root.add(o); return o; }; this.mk = mk;
@@ -170,7 +171,7 @@ export class SystemView {
     if (cur) frameOf(cur, t, F); else F.identity(); cam.updateMatrixWorld(); this.uPV.value.copy(cam.projectionMatrix).multiply(cam.matrixWorldInverse);
     const px = 2 * Math.tan(cam.fov * Math.PI / 360) / cam.zoom / A.uRes.value.y, put = (p, v) => { const x = p[0] - o[0], y = p[1] - o[1], z = p[2] - o[2]; v[0] = e[0] * x + e[3] * y + e[6] * z; v[1] = e[1] * x + e[4] * y + e[7] * z; v[2] = e[2] * x + e[5] * y + e[8] * z; };
     // the sun
-    put(ZERO, SUN); const sx = SUN[0] - eye[0], sy = SUN[1] - eye[1], sz = SUN[2] - eye[2], sd = this.sunDist = Math.hypot(sx, sy, sz), sr = S.sun.radius, su = this.sunU; this.sunDir[0] = sx / sd; this.sunDir[1] = sy / sd; this.sunDir[2] = sz / sd; this.sunAngle = Math.asin(Math.min(1, sr / sd));
+    put(ZERO, SUN); const sx = SUN[0] - eye[0], sy = SUN[1] - eye[1], sz = SUN[2] - eye[2], sd = Math.hypot(sx, sy, sz), sr = S.sun.radius, su = this.sunU; this.sunDir[0] = sx / sd; this.sunDir[1] = sy / sd; this.sunDir[2] = sz / sd; this.sunAngle = Math.asin(Math.min(1, sr / sd));
     su.uC.value.set(sx, sy, sz); su.uRd.value = sr; su.uClose.value = smooth(14, 90, sr / sd / px); su.uShow.value = 1 - smooth(0.05, 0.4, inAir); su.uRot.value.copy(F).transpose(); A.uSunDisc.value.multiplyScalar(1 - 0.985 * su.uClose.value * su.uShow.value); this.sun.visible = this.corona.visible = su.uShow.value > 0.01;
     // the worlds
     this.loops = clamp((this.loops || 0) + (cur || frame.at ? -dt : dt) * 0.7, 0, 1); for (const it of this.items) if (it.loop) { const l = it.loop, u = l.material.uniforms; l.visible = !cur && !frame.at && this.loops > 0.01; u.uC.value.set(sx, sy, sz); u.uShow.value = this.loops; }

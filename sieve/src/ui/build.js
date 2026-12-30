@@ -3,7 +3,7 @@
 import { el, clear, key } from './dom.js';
 import { finer, FINE, canvas, bayer } from './pix.js';
 import { fade } from './signs.js';
-import { cap, nameOfItem } from './text.js';
+import { cap } from './text.js';
 import { chunk } from '../ruins/built.js';
 import { PIECES } from '../craft/build.js';
 
@@ -24,7 +24,8 @@ export class BuildBar {
     fade(this.root, !!s); if (!s) return; const ui = this.hud.ui, pad = ui.input?.last === 'pad', touch = ui.touchscreen, mk = s.mat ? `${s.mat.it.kind}${s.mat.it.species ?? s.mat.it.seed}` : '', k = `${s.group}|${s.groups.length}|${s.list.length}|${s.sel}|${mk}|${s.mat?.count}|${s.why}|${s.does}|${s.turns}|${s.core}|${s.more}|${pad}|${touch}|${s.parts ? s.part + s.parts.map((p) => `${p.it?.kind}${p.it?.species ?? p.it?.seed}${p.n}${p.few}`).join() : ''}`; if (k === this.k) return; this.k = k;
     clear(this.tabs); for (const [id, name] of s.groups) { const e = el('span', id === s.group ? 'here' : '', this.tabs, name); if (touch) e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); s.go(id); }); } if (s.groups.length > 1 && !touch) key(this.tabs, pad ? 'right' : 'Tab');
     clear(this.row); s.list.forEach((p, i) => { const b = el('div', `bpiece ${p.id === s.sel ? 'here' : ''}`, this.row), cv = canvas(SIDE); pieceIcon(p.id, s.mat?.it, true, s.parts?.map((q) => q.it)).into(cv); b.append(cv); if (touch) b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); ui.input?.touch?.({ press: `n${i}` }); setTimeout(() => ui.input?.touch?.({ release: `n${i}` }), 60); }); if (!pad && !touch) el('i', '', b, String((i + 1) % 10)); });
-    clear(this.line); el('b', '', this.line, cap(s.name)); if (s.parts) { const P = el('span', 'bldparts', this.line); for (const p of s.parts) { const e = el('span', `bldpart ${p.id === s.part ? 'here' : ''} ${p.few ? 'few' : ''}`, P); if (p.it) e.append(ui.icon(p.it)); el('span', '', e, `${p.name} ${p.n}`); if (touch) e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); s.pick(p.id); }); } } if (s.mat) { const m = el('span', `bldmat ${s.mat.count < s.n ? 'few' : ''}`, this.line); if (!s.parts) m.append(ui.icon(s.mat.it)); el('span', '', m, `${s.n} ${nameOfItem(s.mat.it)}, you have ${s.mat.count}`); } if (s.why) el('span', 'few', this.line, s.why); else if (s.does) el('span', 'soft', this.line, s.does);
+    clear(this.line); el('b', '', this.line, cap(s.name)); if (s.parts) { const P = el('span', 'bldparts', this.line); for (const p of s.parts) { const e = el('span', `bldpart ${p.id === s.part ? 'here' : ''} ${p.few ? 'few' : ''}`, P); if (p.it) e.append(ui.icon(p.it)); el('span', '', e, `${p.name} ${p.n}`); if (touch) e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); s.pick(p.id); }); } } if (s.mat) { const m = el('span', `bldmat ${s.mat.count < s.n ? 'few' : ''}`, this.line); if (!s.parts) m.append(ui.icon(s.mat.it)); el('span', '', m, `${s.n} ${s.mat.name}, you have ${s.mat.count}`); } if (s.why) el('span', 'few', this.line, s.why); else if (s.does) el('span', 'soft', this.line, s.does);
+    if (!ui.tall) [...this.line.children].slice(0, -1).forEach((e) => { e.style.cssText = 'flex:none;white-space:nowrap'; });
     clear(this.keys); if (touch) return; for (const [q, w] of [[pad ? 'X' : 'E', 'build'], ...(s.turns ? [[pad ? 'left' : 'R', s.turn]] : []), ...(s.parts ? [[pad ? 'down' : 'C', 'next part']] : s.core ? [[pad ? 'down' : 'C', s.core]] : []), ...(s.more ? [[pad ? 'LT' : 'X', 'material']] : []), [pad ? 'Y' : 'F', 'take down'], [pad ? 'B' : 'Q', 'done']]) { const e = el('span', '', this.keys); key(e, q); el('span', '', e, w); }
   }
 }

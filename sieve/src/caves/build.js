@@ -89,7 +89,7 @@ export function sampler(g, k = 1, far = null) {                // a value anywhe
 // the skin: one corner in every cell the rock goes through, joined to its neighbours. Colour, shade and what light there is are put into the corners
 function skin(world, plan, F, way, fr, glows, hues) {
   const { G, grid, near, N } = F, { x0, y0, z0, nx, ny, nz } = grid, W = sampler(way, 1, 0), D = sampler({ ...grid, d: G }, 1, -8), P = [], NN = [], C = [], L = [], BN = [], cell = new Map(), cells = [], u = [0, 0, 0], V8 = new Float32Array(8), mouthOnly = (x, y, z) => Math.hypot(x, z - ZONE_Z);
-  const Bd = new Builder(world, { flora: [] }), tc = new Uint8Array(4), tn = new Int8Array(4), sea = world.land.sea, out3 = [0, 0, 0], { X, U, Z } = fr, stone = world.pal.rock;
+  const Bd = new Builder(world, { flora: [] }), tc = new Uint8Array(4), tn = new Int8Array(4), out3 = [0, 0, 0], { X, U, Z } = fr, stone = world.pal.rock;
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
     const n = (k * ny + j) * nx + i, m = n + nx * ny; const a0 = G[n], a7 = G[m + nx + 1]; if (a0 <= -7.9 && a7 <= -7.9) continue; V8[0] = a0; V8[1] = G[n + 1]; V8[2] = G[n + nx]; V8[3] = G[n + nx + 1]; V8[4] = G[m]; V8[5] = G[m + 1]; V8[6] = G[m + nx]; V8[7] = a7; let q = 0; for (let e = 0; e < 8; e++) if (V8[e] > 0) q |= 1 << e; if (q === 0 || q === 255) continue;
     let sx = 0, sy = 0, sz = 0, t = 0; for (let e = 0; e < 12; e++) { const a = EDGE[e * 2], b = EDGE[e * 2 + 1]; if ((V8[a] > 0) === (V8[b] > 0)) continue; const f = V8[a] / (V8[a] - V8[b]); sx += (a & 1) + ((b & 1) - (a & 1)) * f; sy += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * f; sz += (a >> 2) + ((b >> 2) - (a >> 2)) * f; t++; }

@@ -4,9 +4,9 @@
 import { Pix, canvas, FINE } from './pix.js';
 import { shape, shapeOn } from './strokes.js';
 import { piecePix } from './art.js';
-import { drawElement, ELEMENT_INK } from './arms-signs.js';
+import { drawElement, ELEMENT_INK } from './signs.js';
 import { fade } from './signs.js';
-import { EFFECTS, gives } from '../craft/potion.js';
+import { EFFECTS } from '../craft/potion.js';
 import { srgb } from './pix.js';
 import { shift, toLab } from '../core/color.js';
 import { clamp } from '../core/math.js';
@@ -41,6 +41,6 @@ export class Drunk {
   update(t, L, calm) {
     const n = L?.length || 0; fade(this.root, n > 0); if (!n) return;
     for (let i = 0; i < 2; i++) { const o = this.rows[i], p = L[i]; o.e.hidden = !p; if (!p) { o.k = ''; continue; } const left = clamp(p.left / p.secs, 0, 1), low = p.left < 4 && !calm && Math.floor(t * 3) % 2 === 1, s = Math.ceil(p.left), told = p.secs - p.left < 5, k = `${p.id}${p.k}|${Math.round(left * 9)}|${low}|${s < 100 ? s : Math.ceil(s / 60) * 60}|${told}`; if (k === o.k) continue; o.k = k;
-      const P = o.P.clear(), c = inkOf(p.id), Q = drawEffect(o.Q.clear(), p.id, 1, 1, c, false), cut = 1 + Math.round(9 * (1 - left)); if (FINE.on) { shape(P, p.id, 1, 1, 9, [104, 114, 130], { halo: true }); P.vec((g) => { g.beginPath(); g.rect(0, 1 + 9 * (1 - left), 11, 11); g.clip(); shapeOn(g, p.id, 1, 1, 9, low ? [250, 250, 244] : c); }); P.into(o.cv); o.w.textContent = told ? gives(p.id, p.k, p.rich) : s < 100 ? `${s} s` : `${Math.ceil(s / 60)} min`; continue; } drawEffect(P, p.id, 1, 1, [82, 90, 104]); for (let y = cut; y < 10; y++) for (let x = 1; x < 10; x++) if (Q.has(x, y)) P.set(x, y, low ? [250, 250, 244] : c); P.into(o.cv); o.w.textContent = told ? gives(p.id, p.k, p.rich) : s < 100 ? `${s} s` : `${Math.ceil(s / 60)} min`; }
+      const P = o.P.clear(), c = inkOf(p.id), Q = drawEffect(o.Q.clear(), p.id, 1, 1, c, false), cut = 1 + Math.round(9 * (1 - left)); if (FINE.on) { shape(P, p.id, 1, 1, 9, [104, 114, 130], { halo: true }); P.vec((g) => { g.beginPath(); g.rect(0, 1 + 9 * (1 - left), 11, 11); g.clip(); shapeOn(g, p.id, 1, 1, 9, low ? [250, 250, 244] : c); }); P.into(o.cv); o.w.textContent = told ? EFFECTS[p.id].says : s < 100 ? `${s} s` : `${Math.ceil(s / 60)} min`; continue; } drawEffect(P, p.id, 1, 1, [82, 90, 104]); for (let y = cut; y < 10; y++) for (let x = 1; x < 10; x++) if (Q.has(x, y)) P.set(x, y, low ? [250, 250, 244] : c); P.into(o.cv); o.w.textContent = told ? EFFECTS[p.id].says : s < 100 ? `${s} s` : `${Math.ceil(s / 60)} min`; }
   }
 }

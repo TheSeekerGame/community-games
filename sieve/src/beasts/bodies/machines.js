@@ -1,7 +1,6 @@
 // Bodies that are geometry, frames, machines and weapons (kit.js): flat faces, hard edges, weight. Most of them are at their best large and mighty: something low that can be struck from the ground, one lit soft place high up.
 // The first part is what they are made of (blocks, bars, drums, hoops, crusts) and how a thing without legs stays on the ground; then one body after the other.
 import { BODY, bone, leg, base, skin, paint, lit, l3, lerp, clamp, norm, cross, mad, sm, swell, TAU } from './kit.js';
-import { solveLeg } from '../../life/gait.js';
 
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, len = (a) => Math.hypot(a[0], a[1], a[2]), of = (f, u, ca) => (typeof f === 'function' ? f(u, 0, null, ca) : f);
 // everything closed that f lays, turned to face outward, with hard edges
@@ -39,7 +38,6 @@ const slide = (P, b, x, y, z) => { const C = P.cur, o = b * 12; for (let r = 0; 
 const rod = (X, parent, p, d) => { const y = norm(d), z = norm([-y[0] * y[2], -y[1] * y[2], 1.0001 - y[2] * y[2]]); return X.rig.add(parent, p, z, y); };
 const aim = (P, b, x, y, z) => { P.turn(b, 0, 0, 0); const C = P.cur, o = b * 12, i = P.rig.parent[b] * 12, l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l; let a = -x * z, c = -y * z, e = 1.0001 - z * z; const k = Math.hypot(a, c, e); a /= k; c /= k; e /= k; const u = y * e - z * c, v = z * a - x * e, w = x * c - y * a; for (let r = 0; r < 3; r++) { const X_ = C[i + r], Y = C[i + 3 + r], Z = C[i + 6 + r]; C[o + r] = X_ * u + Y * v + Z * w; C[o + 3 + r] = X_ * x + Y * y + Z * z; C[o + 6 + r] = X_ * a + Y * c + Z * e; } };
 // a leg longer than it needs to be, so that its knee stands higher
-const long = (X, l, k) => { l.l1 *= k; l.l2 *= k; const B = X.rig.bind, o = l.bone * 12; solveLeg(B, l.bone, ...l.H, ...l.F, l); l.knee = [B[o + 21], B[o + 22], B[o + 23]]; l.ankle = [B[o + 33], B[o + 34], B[o + 35]]; l.hinge = [B[o], B[o + 1], B[o + 2]]; return l; };
 // how what hangs swings, how far it has turned, whether it goes at all. s.q fore and back, s.r to the sides
 const sway = (m, X, L = X.size * .35) => { const s = m.s, dt = Math.min(m.dt, .05), w = Math.sqrt(9 / Math.max(.2, L)), h = Math.max(dt, .01), f = m.act.fwd * X.size * .25; if (s.th === undefined) { s.th = s.q = s.qv = s.r = s.rv = s.go = 0; s.v0 = m.speed; s.f0 = f; } const acc = clamp((m.speed - s.v0) / h, -14, 14) + clamp((f - s.f0) / h, -20, 20) * w * .4; s.v0 = m.speed; s.f0 = f; s.qv += (-acc / L * .5 - w * w * s.q - w * .5 * s.qv) * dt; s.q = clamp(s.q + s.qv * dt, -1, 1); s.rv += (-m.turn * Math.max(1.2, m.v) / L * .8 - w * w * s.r - w * .5 * s.rv) * dt; s.r = clamp(s.r + s.rv * dt, -.8, .8); s.th += m.turn * m.dt; s.go += (clamp(Math.abs(m.speed) / (.2 * Math.sqrt(X.size)) + Math.abs(m.turn) * 3, 0, 1) - s.go) * (1 - Math.exp(-5 * dt)); return s; };
 // the root of a thing without legs lies on the ground as it slopes

@@ -4,7 +4,8 @@
 // While one fights, neither shows itself: both wait until it is over.
 import { store } from './watch.js';
 const ASKED = 'playtest.asked', FIRST = 60, GAP = 300, MOST = 5, SHOWN = 14, STILL = 420;
-const AFTER = { cutter: 'How was the Workshop?', fish: 'How was fishing?', potion: 'How was making potions?', ride: 'How is the hoverbike?', moon: 'How was the flight?', star: 'How was the star map?' };
+const AFTER = { cutter: 'How was the shop?', fish: 'How was fishing?', potion: 'How was making potions?', ride: 'How is the hoverbike?', moon: 'How was the flight?', star: 'How was the star map?' };
+const MAKES = new Set(['shop', 'forge', 'pot']);      // the pages where one may get stuck
 export const MAX = 600;
 export const plain = (s) => String(s ?? '').replace(/\S+@\S+\.\S+/g, '@').replace(/0x[0-9a-f]{6,}/gi, '0x').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, MAX);
 
@@ -15,7 +16,7 @@ export const fighting = (F) => !!F?.place && (F.armed || F.lostT > 0 || (!F.you?
 export class Asks {
   constructor() { this.no = []; this.goal = null; this.since = 0; this.last = 0; this.n = 0; this.wait = null; this.on = null; this.told = false; }
   event(type, d, t, win) {
-    if (type === 'ui-no' && win === 'bench') { this.no = this.no.filter((x) => t - x < 40); this.no.push(t); if (this.no.length >= 3) { this.no = []; this._ask('Stuck here?', t, true); } }
+    if (type === 'ui-no' && MAKES.has(win)) { this.no = this.no.filter((x) => t - x < 40); this.no.push(t); if (this.no.length >= 3) { this.no = []; this._ask('Stuck here?', t, true); } }
     if (type === 'goal' && AFTER[d?.kind]) this.wait = { text: AFTER[d.kind], at: t + 12 };
   }
   _ask(text, t, now = false) { if (this.on || this.n >= MOST || (t - this.last < (now ? 90 : GAP) * (this.told ? 2 : 1) && this.n)) return false; this.on = { text, end: t + SHOWN }; this.last = t; this.n++; return true; }
@@ -66,8 +67,8 @@ export async function notes(g, watch) {
   const free = () => !ui.name && !g.work?.on && !g.acts?.fish && !g.ring?.on && !g.ride?.on && !g.walker?.sitting && !g.acts?.gesture && (g.mode === 'foot' ? g.walker.ground : g.mode === 'cabin' || g.flight.landed) && !(g.input?.down?.size > 0);
   const ready = () => g.started && !g.first?.on && !g.scene && !g.charting && !g.gate?.in && !['note', 'invite', 'boot'].includes(ui.name);
   const open = () => {
-    if (!ready()) return; const name = ui.name, data = ui.data, plan = ui.win?.plan, at = watch.place(), ask = asks.on?.text || (name === 'bench' ? 'What is unclear here?' : ''); asks.on = null;
-    ui.open('note', { at, ask, onClose: () => { if (name === 'pause') ui.open('pause'); else if (name) ui.open(name, plan ? { ...data, plan } : data); } });
+    if (!ready()) return; const name = ui.name, data = ui.data, at = watch.place(), ask = asks.on?.text || (MAKES.has(name) ? 'What is unclear here?' : ''); asks.on = null;
+    ui.open('note', { at, ask, onClose: () => { if (name === 'pause') ui.open('pause'); else if (name) ui.open(name, data); } });
   };
   const down = (e) => { const t = e.target; if (e.code !== 'KeyN' || e.repeat || e.metaKey || e.ctrlKey || e.altKey || t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || !ready()) return; e.preventDefault(); e.stopImmediatePropagation(); open(); };
   keyed = down; const b = el('button', 'tellus', ui.root); b.type = 'button'; b.tabIndex = -1; b.hidden = true; b.onclick = open; let was = null; const paint = (line) => { const k = `${line}|${ui.touchscreen}`; if (k === was) return; was = k; clear(b); if (line) el('span', 'tellq', b, line); if (!ui.touchscreen) key(b, 'N'); el('span', '', b, 'Tell us'); b.classList.toggle('asks', !!line); }; const off = g.bus.on('*', (type, d) => asks.event(type, d, watch.t, ui.name));

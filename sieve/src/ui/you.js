@@ -6,7 +6,8 @@
 //   pairInfo(a, b) -> { name, line } | null     null: a dark line, nothing is said
 //   buttons: [tone, ...], dose: { chord }|null })
 import { el, clear, holdButton, button } from './dom.js';
-import { heading, footing, pages } from './frame.js';
+import { footing } from './frame.js';
+import { Page } from './page.js';
 import { chordGlyph, natureMark, drawMark, drawFigure, drawButtons, figureAt, pairKey } from './glyph.js';
 import { Pix, FINE, css, srgb, size as sized } from './pix.js';
 import { pairsOf, PAIRS } from '../essence/pairs.js';
@@ -16,12 +17,12 @@ import { mix } from '../core/color.js';
 import { gift, levelOf, cap } from './text.js';
 
 const first = (c) => ranked(c)[0] ?? 0;
-export class You {
+export class You extends Page {
   constructor(ui, d, keep) {
-    this.ui = ui; this.d = d; const r = this.root = el('section', ''); r.setAttribute('aria-label', 'You'); heading(ui, r, 'you'); this.page = pages(ui, 'you'); const body = el('div', 'body two you', r), left = el('div', 'left', body); this.right = el('div', 'right', body);
+    super(ui, d, 'you', 'You', 'two you'); const left = this.left;
     this.S = ui.tall ? Math.min(ui.W - 54, 231) | 1 : Math.min(271, ui.H - 100) | 1; const fig = el('div', 'figure', left); this.cv = el('canvas', 'px lines', fig); this.cv.tabIndex = 0; this.cv.setAttribute('data-first', ''); this.cv.setAttribute('role', 'slider'); this.cv.setAttribute('aria-label', 'What you are now, and what you were before'); this.cv._slide = (k) => this.along(k); this.coat = new Pix(13, this.S); this.cc = el('canvas', 'px coat', fig); this.P = new Pix(this.S); this.sel = -1; this.pin = false; this.born = 1; this.at8 = figureAt(this.S); this.path = el('div', 'path', left); this.path.tabIndex = 0; this.path.setAttribute('role', 'slider'); this.path.setAttribute('aria-label', 'Your drinks, from the first to now'); this.path._slide = (k) => this.go(this.at + k); left.style.width = `${(this.S + 20) / 10}rem`; this.path.style.width = `${this.S / 10}rem`; this.figure();
     this.set(keep); if (d.figure?.new && !keep) { const [a, b] = d.figure.new; this.born = 0; this.choose(pairKey(a, b)); }
-    this.cv.addEventListener('pointermove', (e) => { if (!this.pin) this.choose(this.under(e)); }); this.cv.addEventListener('pointerleave', () => { if (!this.pin) this.choose(-1); }); this.cv.addEventListener('pointerdown', (e) => { const k = this.under(e); this.pin = k >= 0 && !(this.pin && k === this.sel); this.choose(k); }); footing(ui, r, this.been.size ? [['A D', 'choose a line']] : []); this.path.addEventListener('pointerdown', (e) => { const f = (q) => { const b = this.path.getBoundingClientRect(); this.go(Math.round((q.clientX - b.left - 6 * ui.u) / Math.max(1, b.width - 12 * ui.u) * this.n)); }; f(e); this.path.setPointerCapture(e.pointerId); this.path.onpointermove = f; }); this.path.addEventListener('pointerup', () => { this.path.onpointermove = null; });
+    this.cv.addEventListener('pointermove', (e) => { if (!this.pin) this.choose(this.under(e)); }); this.cv.addEventListener('pointerleave', () => { if (!this.pin) this.choose(-1); }); this.cv.addEventListener('pointerdown', (e) => { const k = this.under(e); this.pin = k >= 0 && !(this.pin && k === this.sel); this.choose(k); }); footing(ui, this.root, this.been.size ? [['A D', 'choose a line']] : []); this.path.addEventListener('pointerdown', (e) => { const f = (q) => { const b = this.path.getBoundingClientRect(); this.go(Math.round((q.clientX - b.left - 6 * ui.u) / Math.max(1, b.width - 12 * ui.u) * this.n)); }; f(e); this.path.setPointerCapture(e.pointerId); this.path.onpointermove = f; }); this.path.addEventListener('pointerup', () => { this.path.onpointermove = null; });
   }
   dark = (x, y) => 0.9 - 0.2 * Math.max(0, 1 - Math.hypot((x - 0.27) * 1.7, y - 0.5) * 2.6) + 0.05 * Math.abs(y - 0.5);
   set(at) { const s = this.d.self; this.rings = s.rings || []; this.n = this.rings.length; this.at = Math.min(at ?? this.n, this.n); this.cur = this.chordAt(this.at).slice(); this.held = this.heldAt(this.at); this.draw(); this.dots(); this.tell(); }

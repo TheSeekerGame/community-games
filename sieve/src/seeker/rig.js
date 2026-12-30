@@ -40,10 +40,6 @@ export function qrot(o, i, q, j, x, y, z) {
   const a = q[j], b = q[j + 1], c = q[j + 2], w = q[j + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x);
   o[i] = x + w * tx + b * tz - c * ty; o[i + 1] = y + w * ty + c * tx - a * tz; o[i + 2] = z + w * tz + a * ty - b * tx;
 }
-export function qinv(o, i, q, j, x, y, z) {                     // the same, backwards
-  const a = -q[j], b = -q[j + 1], c = -q[j + 2], w = q[j + 3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x);
-  o[i] = x + w * tx + b * tz - c * ty; o[i + 1] = y + w * ty + c * tx - a * tz; o[i + 2] = z + w * tz + a * ty - b * tx;
-}
 const M = new Float64Array(9);
 // the rotation whose axes are: y' along d, z' as near p as it can be. Written to o at i.
 function frame(o, i, dx, dy, dz, px, py, pz) {

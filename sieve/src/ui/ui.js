@@ -2,7 +2,7 @@
 //
 //   const ui = new UI({ root: document.getElementById('ui'), bus, words, art, chain, iconOf });
 //   ui.set({ ... })            every frame or when something changes: what the HUD may show (see hud.js)
-//   ui.open(name, data)        boot still terminal pause, and the book: satchel arsenal you worlds life words ('codex' = worlds)
+//   ui.open(name, data)        boot still terminal pause, and the book: shop forge bag you worlds life words ('codex' = worlds)
 //   ui.source(name, () => data)  lets the book turn its own pages (Tab), and lets open(name) go without data
 //   ui.refresh(data)           the open window's data changed          ui.close()        close it
 //   ui.busy                    a window has the input: the game should hold still and not read keys
@@ -21,24 +21,21 @@ import { Pix, FINE, css } from './pix.js';
 import { itemIcon } from './icons.js';
 import { artIcon } from './art.js';
 import { Boot } from './boot.js';
-import { Satchel } from './satchel.js';
+import { Shop } from './shop.js';
+import { Forge } from './forge.js';
+import { Bag } from './bag.js';
+import { Pot } from './pot.js';
 import { You } from './you.js';
 import { Worlds, Life, Words, Elsewhere } from './codex.js';
 import { Still } from './still.js';
-import { Bench } from './bench.js';
-import { Cook } from './cook.js';
 import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { PlanetMap } from './map.js';
-import { Materials } from './materials.js';
-import { Arsenal } from './arsenal.js';
 import { Keeps } from './keeps.js';
 import { GuildPage } from './guild.js';
-import { Refine } from './refine.js';
-import { Level } from './level.js';
 import { Pause } from './pause.js';
 
-export const SCREENS = { boot: Boot, satchel: Satchel, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, bench: Bench, level: Level, cook: Cook, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, materials: Materials, arsenal: Arsenal, keeps: Keeps, refine: Refine, guild: GuildPage };
+export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, bag: Bag, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, keeps: Keeps, guild: GuildPage };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {

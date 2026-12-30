@@ -3,9 +3,8 @@
 import { Planet } from '../planet/planet.js';
 import { airOf } from '../gfx/air.js';
 import { ecologyOf } from '../essence/ecology.js';
-import { graft, gather, water as waterOf, nearness } from '../essence/self.js';
-import { hash2 } from '../core/hash.js';
-import { len, clamp } from '../core/math.js';
+import { nearness } from '../essence/self.js';
+import { clamp } from '../core/math.js';
 import { foresee } from '../life/fauna.js';
 import { STONES } from './opening.js';
 import { Scrap } from '../ruins/scrap.js';
@@ -14,13 +13,12 @@ import { Caves } from '../caves/caves.js';
 import { Finds } from '../ruins/finds.js';
 import { Works } from '../ruins/works.js';
 import { Built } from './build.js';
-import * as THREE from '../three.js';
 
 const TAKE = { flower: 'ring', fungus: 'ring', shrub: 'ring', crystal: 'ring', kelp: 'ring', reed: 'ring' };
 export class Place {
   constructor(game, body) {
     const { stage, bus } = game; this.game = game; this.body = body; this.world = body.world; this.eco = ecologyOf(this.world); this.air = airOf(this.world); this.planet = new Planet({ stage, world: this.world, eco: this.eco, quality: game.quality.ground }); this.terra = this.planet.terra; this.planet.sees = (v) => game.self.sees(v);
-    this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; if (this.world.seed === STONES.seed && this.world.kind === STONES.kind) { const s = this.eco.minerals.find((m) => m.loose); if (s) this.planet.sow(s.id, STONES.at); } this.hits = []; this.seen = new Set(); this.alive = true; void bus;
+    this.memory = game.memory(this.world); for (const id of this.memory.taken) this.planet.taken.add(id); this.parts = {}; this.living = false; if (this.world.seed === STONES.seed && this.world.kind === STONES.kind) for (const [k, at] of [['loose', STONES.at], ['ore', STONES.ore]]) { const s = this.eco.minerals.find((m) => m[k]); if (s) this.planet.sow(s.id, at); } this.hits = []; this.seen = new Set(); this.alive = true; void bus;
   }
   // the parts that only matter near the ground are made when you get there
   wake(from) {
@@ -46,7 +44,7 @@ export class Place {
   targets(pos, reach, out) {
     out.length = 0; const G = this.game, S = G.self, w = this.world, p = this.parts; const add = (o) => { o.d = Math.hypot(o.pos[0] - pos[0], o.pos[1] - pos[1], o.pos[2] - pos[2]); if (o.d <= (o.reach || reach)) out.push(o); };
     for (const h of p.scrap?.near(pos, reach + 0.4) || []) add({ type: 'scrap', pos: h.pos, reach: reach + 0.4, heap: h, name: SCRAP[h.prop].name, bias: 0.6 });
-    if (G.work) for (const m of p.ruins?.machines?.(pos, 4) || []) { const o = G.work.offer(m); if (o) add(o); }
+    for (const m of p.ruins?.machines?.(pos, 4) || []) { const o = G.requests?.offer(m); if (o) add(o); }
     G.hunt?.targets(pos, add); p.build?.targets(pos, reach, add); if (G.work) G.work.targets(pos, reach, add, G.early); if (G.early) { for (const r of p.ruins?.near?.(pos, reach + 0.6) || []) if (r.seat || r.read || r.lines) add({ type: r.seat ? 'seat' : 'read', pos: r.pos, reach: reach + 0.6, ruin: r }); for (const src of [p.marks, p.works]) for (const r of src?.near?.(pos, reach + 0.6) || []) if (r.seat) add({ type: 'seat', pos: r.pos, reach: reach + 0.6, ruin: r }); return out; }
     G.gate.targets(add); if (G.gate.in || G.gate.hush) return out; for (const h of p.holds?.near?.(pos, 60) || []) { const b = p.holds.button(h); if (b && !b.taken) add({ type: 'button', pos: b.pos, reach: 3.2, kin: 0.9, weight: 1.5, bias: 1, hold: h, spec: { id: h.tone, seed: 5 + h.tone, chord: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => (i === h.tone ? 1 : 0)), veil: -1, size: 0.3 } }); }
     if (p.answer && !p.answer.taken) add({ type: 'answer', pos: p.answer.pos, reach: 3.4, kin: 0.95, weight: 1.6, spec: { id: S.signature(w.seed), seed: S.signature(w.seed), chord: p.answer.chord || S.chord, veil: -1, answer: true, role: 'answer' } });

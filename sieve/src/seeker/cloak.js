@@ -7,7 +7,7 @@
 import * as THREE from '../three.js';
 import { clamp, lerp, smooth, TAU } from '../core/math.js';
 import { mix } from '../core/color.js';
-import { B, BIND } from './rig.js';
+import { B } from './rig.js';
 import { mantle, mantleW, GOLD, GOLD1, GOLD2, GOLD3, GOLD4 } from './model.js';
 
 const NU = 13, NV = 11, N = NU * NV, SU = 5, SV = 2, CU = (NU - 1) * SU + 1, J0 = 1, CV = (NV - 1 - J0) * SV + 1, ROWS = CV + 1;
@@ -28,7 +28,7 @@ export class Cloak {
   constructor(rig) {
     this.rig = rig; const F = Float32Array;
     this.x = new F(N * 3); this.q = new F(N * 3); this.nrm = new F(N * 3); this.amp = new F(N); this.tgt = new F(N * 3); this.bellA = new F(N * 3); this.bellB = new F(N * 3); this.bell = new F(N * 3); this.lv = new F(N); this.lu = new F(NV);
-    this.pin = new F(N); this.free = new Uint8Array(N); this.acc = 0; this.openL = 0; this.openR = 0; this.left = 0; this.pulse = 0; this.cap = new F(13 * 9); this.nc = 0; this.first = true; this.grab = 0; this.vz = 0; this.vx = 0; this.vy = 0; this.pulseT = 9; this.W = new F(3); this.wavy = 1; this.t = 0;
+    this.pin = new F(N); this.free = new Uint8Array(N); this.acc = 0; this.openL = 0; this.openR = 0; this.left = 0; this.pulse = 0; this.cap = new F(13 * 9); this.nc = 0; this.first = true; this.grab = 0; this.vz = 0; this.vx = 0; this.vy = 0; this.pulseT = 9; this.W = new F(3); this.t = 0;
     // the rest shape, closed and thrown open, and how the top is carried by the shoulders
     const th = (i, l, r) => lerp(TH0 + l * OPEN, TAU - TH0 - r * OPEN, i / (NU - 1)), VT = [0.24, 0.55, 0.88];
     this.top = []; const put = (list) => (b, w) => { if (w > 0.01) list.push([b, w]); };

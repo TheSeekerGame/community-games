@@ -7,21 +7,21 @@
 //     { seat: true, id, pos (where you sit), facing, up, what, place }
 //     { id, kind: 'tablet'|'voice', pos, title, lines, text, read(), place }      read() -> { title, lines, text, ... } from inscriptions.js
 //   R.places(pos, r) -> [{ id, kind, pos, up, dist, reads, seats, machine }]
-//   R.readable(pos, 2.6), R.seat(pos, 2.2) -> the nearest one in reach, or null
 //   R.lights -> [{ pos, radius, color }] lamps lit now, nearest first (for the shared light slots)
 //   R.pointTo = (pos) => [x, y, z] | null   what a woken machine points at (else the nearest landmark)
 //   R.fed = (id) => bool   machines that were given what they want (game/work.js): these wake for anybody
 //   R.machines(pos, r) -> [{ id, pos, site }]     R.next(pos, not) -> { id, pos } of the nearest other machine that `not(id)` lets through, or null
 //   R.pointer -> { from, to, on 0..1 } while a machine is awake
-//   R.clearings -> [{ pos, r }] ground that plants should leave alone; if the planet has keepClear(pos, r) it is told
 //   says on the bus: 'remainder-near' { place }, 'machine-wake' { pos, place }, 'machine-sleep'
 import * as THREE from '../three.js';
 import { Rng, hash3 } from '../core/hash.js';
 import { mix, shift, scale as dim, INK } from '../core/color.js';
 import { bezier } from '../gfx/kit.js';
-import { cast, fx, U } from '../gfx/materials.js';
+import { cast, U } from '../gfx/materials.js';
+import { ADD, many, film } from '../gfx/sprites.js';
+import { V3, F1 } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
-import { HARMONIC, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
+import { HARMONIC, SPARK } from '../essence/tones.js';
 import { clamp, lerp, smooth, norm, TAU } from '../core/math.js';
 import { Kit, stoneMat, frame, setFrame, toWorld, toLocal, turn, patchOf, bestView, Glows, build, WIRE } from './parts.js';
 import { T } from './things.js';
@@ -207,8 +207,8 @@ export class Remainders {
 
   // ---- what a woken machine means
   _target(pos) { const v = this.pointTo?.(pos); if (v) return v; const u = norm(pos); let best = null, bd = 1e18; for (const m of this.marks.near(u, 3800, [])) { const d = (m.dir[0] - u[0]) ** 2 + (m.dir[1] - u[1]) ** 2 + (m.dir[2] - u[2]) ** 2; if (d < bd && d > (120 / this.terra.R) ** 2) { const q = settle(m, this.terra); if (q) { bd = d; best = q.pos; } } } return best; }
-  _beam() { const n = 40, g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1); g.index = q.index; g.setAttribute('position', q.attributes.position); const id = new Float32Array(n); for (let i = 0; i < n; i++) id[i] = i / n; g.setAttribute('iT', new THREE.InstancedBufferAttribute(id, 1)); g.instanceCount = n; this.bu = { uTime: U.uTime, uDir: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uOn: { value: 0 }, uCol: { value: new THREE.Vector3(...this.pal.accent) }, uTan: A.uTan, uRes: A.uRes };
-    this.beam = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'pointer', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: this.bu, vertexShader: 'attribute float iT; uniform float uTime, uOn; uniform vec3 uDir, uUp; uniform vec2 uTan, uRes; varying vec2 q; varying float a; void main(){ float t = fract(iT + uTime * 0.045), L = 150.0 * uOn; vec3 o = modelMatrix[3].xyz, p = o + uDir * (0.4 + t * t * L) + uUp * (sin(t * 3.14159) * 3.0 * uOn); float d = length(p), len = 0.2 + t * 2.0, px = d * uTan.y / uRes.y; vec3 F = p / d, T = normalize(uDir * (2.0 * t * L + 0.5) + uUp * (cos(t * 3.14159) * 9.42 * uOn)), S = normalize(cross(T, F)); q = position.xy * 2.0; a = uOn * smoothstep(0.0, 0.05, t) * (1.0 - t) * (0.6 + 0.4 * sin(uTime * 1.4 - t * 20.0)); gl_Position = projectionMatrix * viewMatrix * vec4(p + T * position.x * len + S * position.y * max(0.05, px * 2.6), 1.0); }', fragmentShader: 'precision highp float; uniform vec3 uCol; varying vec2 q; varying float a; void main(){ float r = exp(-q.y * q.y * 4.0) * (1.0 - q.x * q.x); gl_FragColor = vec4(uCol * (r * a * 0.7), 0.0); }' })), 5); this.beam.frustumCulled = false; this.beam.visible = false; this.beamAt = [0, 0, 0]; this.stage.add(this.beam, this.beamAt); }
+  _beam() { const g = many(new THREE.PlaneGeometry(1, 1), 40, { iT: new Float32Array(40).map((_, i) => i / 40) }); this.bu = { uTime: U.uTime, uDir: V3(), uUp: V3(), uOn: F1(), uCol: V3(this.pal.accent), uTan: A.uTan, uRes: A.uRes };
+    this.beam = film('pointer', g, 'attribute float iT; uniform float uTime, uOn; uniform vec3 uDir, uUp; uniform vec2 uTan, uRes; varying vec2 q; varying float a; void main(){ float t = fract(iT + uTime * 0.045), L = 150.0 * uOn; vec3 o = modelMatrix[3].xyz, p = o + uDir * (0.4 + t * t * L) + uUp * (sin(t * 3.14159) * 3.0 * uOn); float d = length(p), len = 0.2 + t * 2.0, px = d * uTan.y / uRes.y; vec3 F = p / d, T = normalize(uDir * (2.0 * t * L + 0.5) + uUp * (cos(t * 3.14159) * 9.42 * uOn)), S = normalize(cross(T, F)); q = position.xy * 2.0; a = uOn * smoothstep(0.0, 0.05, t) * (1.0 - t) * (0.6 + 0.4 * sin(uTime * 1.4 - t * 20.0)); gl_Position = projectionMatrix * viewMatrix * vec4(p + T * position.x * len + S * position.y * max(0.05, px * 2.6), 1.0); }', 'precision highp float; uniform vec3 uCol; varying vec2 q; varying float a; void main(){ float r = exp(-q.y * q.y * 4.0) * (1.0 - q.x * q.x); gl_FragColor = vec4(uCol * (r * a * 0.7), 0.0); }', this.bu, 5, ADD); this.beamAt = [0, 0, 0]; this.stage.add(this.beam, this.beamAt); }
   _point(dt, t, m) {
     const P = this.pointer; if (!m || !m.target) { P.on = 0; this.beam.visible = false; return; } const F = m.F, l = toLocal(F, m.pos, m.target), want = Math.atan2(l[0], l[2]); let d = want - m.yaw; d -= Math.round(d / TAU) * TAU; const turned = Math.abs(d); m.yaw += clamp(d, -dt * 0.6 * m.on, dt * 0.6 * m.on);
     const c = Math.cos(m.yaw), s = Math.sin(m.yaw), G = this._F || (this._F = { x: [0, 0, 0], y: null, z: [0, 0, 0] }); G.y = F.y; for (let i = 0; i < 3; i++) { G.z[i] = F.z[i] * c + F.x[i] * s; G.x[i] = F.x[i] * c - F.z[i] * s; } setFrame(m.mesh, G);
@@ -218,11 +218,7 @@ export class Remainders {
   machines(pos, r, out = []) { out.length = 0; for (const m of this.live.values()) if (m.engine && Math.hypot(pos[0] - m.engine.pos[0], pos[1] - m.engine.pos[1], pos[2] - m.engine.pos[2]) < r) out.push({ id: m.id, pos: m.engine.pos, up: m.engine.F.y, site: m.site }); return out; }
   next(pos, not) { const u = norm(pos), d = (s) => (s.dir[0] - u[0]) ** 2 + (s.dir[1] - u[1]) ** 2 + (s.dir[2] - u[2]) ** 2; for (const s of this.cells.near(u, 6000, []).filter((s) => s.machine && !not(s.id)).sort((a, b) => d(a) - d(b)).slice(0, 8)) if (this._settle(s)) return { id: s.id, pos: s.pos }; return null; }
   places(pos, r) { const o = []; for (const m of this.live.values()) if (m.meshes && Math.hypot(pos[0] - m.pos[0], pos[1] - m.pos[1], pos[2] - m.pos[2]) < r) o.push(m); return o; }
-  _best(key, pos, r) { let best = null, bd = r; for (const m of this.live.values()) for (const s of m[key]) { const d = Math.hypot(pos[0] - s.pos[0], pos[1] - s.pos[1], pos[2] - s.pos[2]); if (d < bd) { bd = d; best = s; } } return best; }
-  readable(pos, r = 2.6) { return this._best('reads', pos, r); }
-  seat(pos, r = 2.2) { return this._best('seats', pos, r); }
   get seats() { const o = []; for (const m of this.live.values()) for (const s of m.seats) o.push(s); return o; }
-  get clearings() { const o = []; for (const m of this.live.values()) if (m.meshes) o.push({ pos: m.pos, r: Math.min(9, m.radius * 0.8) }); return o; }
   floor(pos, step = 0.7) { return floorOn(this.live.values(), pos, step); }
   push(pos, r = 0.35) { return pushOut(this.live.values(), pos, r); }
   dispose() { for (const [id, o] of [...this.live]) this._drop(id, o); this.glows.dispose(); this.stage.remove(this.beam); this.beam.geometry.dispose(); this.beam.material.dispose(); }

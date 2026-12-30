@@ -13,7 +13,8 @@
 import * as THREE from '../three.js';
 import { lit, cast, LAYER, U } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
-import { clamp, damp, lerp, smooth, norm, len, dot } from '../core/math.js';
+import { clamp, damp, lerp, smooth, norm, len, dot, copyTo, madTo, times, dist2 as far2 } from '../core/math.js';
+import { Jobs } from '../core/jobs.js';
 import { hash3, unit } from '../core/hash.js';
 import { setFrame, stoneMat } from '../ruins/parts.js';
 import { cavesNear, frameOf, realOf, told } from './plan.js';
@@ -27,13 +28,12 @@ import { centreFx } from './centre.js';
 import { lashesMesh } from './lashes.js';
 import { IN, MINE, WAKE, LAMP, relight, wallMat, starMat, pointsMesh } from './look.js';
 
-const NEAR = 460, FAR = 640, NEAR_J = 340, FAR_J = 450, MOST = 4, SEEN = 175, KINDS = ['caps', 'reeds', 'glass', 'ore', 'eggs', 'bloom', 'amber', 'heart'], TALL = { caps: 0.55, reeds: 1.2, glass: 1.5, ore: 1.5, eggs: 0.35, bloom: 0.8, amber: 0.6, heart: 1.8 }, WIDE = { caps: 0.16, reeds: 0.1, glass: 0.42, ore: 0.5, eggs: 0.42, bloom: 0.2, amber: 0.35, heart: 0.7 }, far2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2;
-let W = null, job = 0; const open = new Map();
-function ask(world, site, done) {                              // one worker for all of them; without one (tests) it is made here
-  if (W === null) try { W = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); W.onmessage = (e) => { const f = open.get(e.data.job); open.delete(e.data.job); if (e.data.err) console.error('cave:', e.data.err); f?.(e.data.list || e.data.cave); }; W.onerror = (e) => { console.error('cave worker:', e.message); for (const f of open.values()) f(null); open.clear(); }; } catch { W = false; }
-  if (!done) return; if (W) { open.set(++job, done); W.postMessage({ job, world, site }); } else import('./build.js').then((m) => done(m.buildCave(world, site)));
-}
-function look(world, dir, done) { if (W === null) ask(world, null, null); if (!W) return; open.set(++job, done); W.postMessage({ job, world, dir }); }      // where they are about here (plan.js survey). Without a worker each is looked for when it is asked for
+const NEAR = 460, FAR = 640, NEAR_J = 340, FAR_J = 450, MOST = 4, SEEN = 175, KINDS = ['caps', 'reeds', 'glass', 'ore', 'eggs', 'bloom', 'amber', 'heart'], TALL = { caps: 0.55, reeds: 1.2, glass: 1.5, ore: 1.5, eggs: 0.35, bloom: 0.8, amber: 0.6, heart: 1.8 }, WIDE = { caps: 0.16, reeds: 0.1, glass: 0.42, ore: 0.5, eggs: 0.42, bloom: 0.2, amber: 0.35, heart: 0.7 };
+let J = null;                                                 // one worker for all of them; without one (tests) a cave is made here, and each is looked for when it is asked for
+const jobs = () => (J ||= new Jobs('cave worker', () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), { lost: (all) => { for (const f of all) f(null); } }));
+const answer = (done) => (d) => { if (d?.err) console.error('cave:', d.err); done((d && (d.list || d.cave)) ?? null); };
+function ask(world, site, done) { if (!jobs().off) J.ask({ world, site }, answer(done)); else import('./build.js').then((m) => done(m.buildCave(world, site))); }
+function look(world, dir, done) { if (!jobs().off) J.ask({ world, dir }, answer(done)); }      // where they are about here (plan.js survey)
 // the air of a large space is clear: one sees across it
 const hazeOf = (p) => (p.haze ??= lerp(0.024, 0.0095, smooth(12, 34, Math.max(p.hall.r, p.hall.h * 0.9))));
 export class Caves {
@@ -42,7 +42,7 @@ export class Caves {
     // the ground, for everybody who asks: in a cave it is the floor of the cave
     const ground = terra.ground, height = terra.height, me = this, G = { alt: 0, normal: [0, 1, 0], cave: true }, O = { alt: 0, normal: [0, 1, 0] }; this._undo = () => { terra.ground = ground; terra.height = height; };
     terra.ground = function (p, eps) {
-      if (me.held && far2(p, me.held) < 9) { G.alt = len(me.held) - terra.R; const u = norm(p); for (let i = 0; i < 3; i++) G.normal[i] = u[i]; return G; } const H = me.of(p); if (!H) return ground.call(this, p, eps); H.ground(p, G); const z = H.zone(p); if (z < EDGE - 2.5) return G;      // near the rim of it the two are led into each other
+      if (me.held && far2(p, me.held) < 9) { G.alt = len(me.held) - terra.R; const u = norm(p); copyTo(G.normal, u); return G; } const H = me.of(p); if (!H) return ground.call(this, p, eps); H.ground(p, G); const z = H.zone(p); if (z < EDGE - 2.5) return G;      // near the rim of it the two are led into each other
       if (G.alt + terra.R < len(p) - 6) return G; const g = ground.call(this, p, eps); if (Math.abs(g.alt - G.alt) > 1.2) return G; const k = smooth(EDGE - 2.5, EDGE - 0.2, z); O.alt = lerp(G.alt, g.alt, k); for (let i = 0; i < 3; i++) O.normal[i] = lerp(G.normal[i], g.normal[i], k); O.cave = undefined; return O;
     };
     terra.height = function (p) { const H = me.held ? null : me.of(p); if (!H) return height.call(this, p); return len(p) - terra.R - this.ground(p).alt; };
@@ -112,7 +112,7 @@ export class Caves {
     let c = null; for (const x of this.live.values()) { if (x.late.length) { const t0 = performance.now(); for (let i = 0; i < 3 && x.late.length && (!i || performance.now() - t0 < 2); i++) x.late.shift()(); if (this.deep && x.H !== this.here) this._others(true); } /* the ground opens when the shaders of what is behind it are there */ if (!x.warm && x.H) { x.warm = x.tried && x.meshes.every((m) => m.material.visible); x.tried = true; } if (x.fade < 1 && x.warm) x.mat.uniforms.uFadeIn.value = x.fade = Math.min(1, x.fade + dt / 0.8); else if (x.mat && x.fade >= 1) x.mat.uniforms.uFadeIn.value = 1; if (x.mat) { const m = x.H.mid; x.mat.uniforms.uMid.value.set(m[0] - E[0], m[1] - E[1], m[2] - E[2]); } if (x.breath) { x.stand.material.uniforms.uDissolve.value = x.breath.material.uniforms.uFadeIn.value = x.fade; x.breath.visible = !this.deep; } if (on && x.H && x.H.holds(P)) c = x; }
     { const L = this.live.values(); for (const x of L) if (x.H && !this.deep) { const own = x.H.holds(E), k = own && x.H.way(E) > 2 ? 0 : far2(x.H.mouth, E) < 70 * 70 ? 1 : 2; this._part(x, k); } }
     this._holes(); const H = c?.H || null; if (H !== this.here) { this.here = H; this.c = c; if (!H) this.was = 0; } const T = this._T || (this._T = [0, 0, 0]), u = who.up; let w = 0, e = 0;
-    if (H) { const k = u ? [u.x ?? u[0], u.y ?? u[1], u.z ?? u[2]] : norm(P); for (let i = 0; i < 3; i++) T[i] = P[i] + k[i] * 1.1; w = H.way(T); } const EH = c && H.holds(E) ? H : null; if (EH) e = EH.way(E); else if (H && w > 6) e = w;
+    if (H) { const k = u ? [u.x ?? u[0], u.y ?? u[1], u.z ?? u[2]] : norm(P); madTo(T, P, k, 1.1); w = H.way(T); } const EH = c && H.holds(E) ? H : null; if (EH) e = EH.way(E); else if (H && w > 6) e = w;
     this.depth = this.held ? 99 : w; this.day = damp(this.day, Math.exp(-this.depth / 6.5), 9, dt); this.eyeDay = damp(this.eyeDay, Math.exp(-(this.held ? 99 : e) / 6.5), 9, dt); this.k = 1 - this.day; this.inside = this.depth > 1.2;
     if (c && on && !this.held) { if (g?.ride?.on && this.depth > 0.8) g.ride.stow(); if (!this.said && this.depth > 5) { this.said = true; this._been(c.site.id); this.bus?.emit('cave', { in: true, id: c.site.id }); } else if (this.said && this.depth < 2) { this.said = false; this.bus?.emit('cave', { in: false, id: c.site.id }); } } else if (!c && this.said) { this.said = false; this.bus?.emit('cave', { in: false }); }
     if (on) for (const x of this.live.values()) if (x.H && !x.seen && far2(x.pos, P) < 30 * 30) { x.seen = true; this.bus?.emit('cave-seen', { id: x.site.id, pos: x.pos }); g?.face?.found?.('cave', x.site.id, x.pos); }
@@ -127,7 +127,7 @@ export class Caves {
   _tick(d) { const R = this.g?.sound?.R; R?.shot?.('tap', { gain: 0.05 * clamp(1.3 - d / 18, 0.1, 1), rate: 1.6 + Math.random() * 0.3, lp: 2400, dest: R.here, room: 0.5, hall: 0.25 }, 4); }
   // the pieces of ground at a mouth are drawn by a material with a hole in it
   _holes() {
-    const pl = this.planet, M = this.uM || (this.uM = { value: Array.from({ length: MOST }, () => new THREE.Vector4()) }), E = this.stage.eye;
+    const pl = this.planet, M = this.uM || (this.uM = { value: times(MOST, () => new THREE.Vector4()) }), E = this.stage.eye;
     if (!this.early && pl?.drawn) for (const q of pl.drawn) if (q.mesh) { this.early = true; this.stage.fresh.push(new THREE.Mesh(q.mesh.geometry, this._holed(pl, q.level, M))); break; }      // its program is long to make: asked for now, not when a mouth comes into sight
     let n = 0; const L = this._hl || (this._hl = []); L.length = 0; for (const x of this.live.values()) if (x.shown && n < MOST) { const m = x.H.mouth; M.value[n++].set(m[0] - E[0], m[1] - E[1], m[2] - E[2], (EDGE - 0.9) * Math.min(1, x.fade * 3)); L.push(m); } for (; n < MOST; n++) M.value[n].w = 0; if (!pl?.drawn || (!L.length && !this.hadHoles)) return; this.hadHoles = L.length > 0;
     for (const q of pl.drawn) { if (!q.mesh) continue; let hit = false; for (const m of L) { const r = q.rad + EDGE; if (far2(q.c, m) < r * r) hit = true; } const want = hit ? this._holed(pl, q.level, M) : pl._mat(q.level); if (q.mesh.material !== want) q.mesh.material = want; }
@@ -136,12 +136,12 @@ export class Caves {
   _light(dt, H, EH, E, P, who) {
     const h = (this.c || this.last)?.cave?.hues; if (this.c) this.last = this.c; const d = this.day, S = U.uSkyCol.value, amb = this._a || (this._a = [0.02, 0.024, 0.032]); if (h) for (let i = 0; i < 3; i++) amb[i] = [0.030, 0.034, 0.043][i] + h.glow[i] * 0.022; IN.uSkyCol.value.set(amb[0], amb[1], amb[2]); IN.uHorCol.value.set(amb[0], amb[1], amb[2]).multiplyScalar(0.8); IN.uGndCol.value.set(amb[0], amb[1], amb[2]).multiplyScalar(0.55); IN.uSunCol.value.set(0, 0, 0); void S;
     // whoever walks here stands in what light there is: the sky's, less and less of it, and what glows near by
-    const add = this._g || (this._g = [0, 0, 0]); add[0] = add[1] = add[2] = 0; if (H && d < 0.9) { const a = H.F.in(P, this._q || (this._q = [0, 0, 0])); for (const o of this.c.cave.glows) { const r2 = (o.x - a[0]) ** 2 + (o.y - a[1] - 1) ** 2 + (o.z - a[2]) ** 2; if (r2 > o.r * o.r) continue; const v = (1 - r2 / (o.r * o.r)) ** 2 / (1 + r2 * 0.12) * o.k * 0.4 * WAKE.value; for (let i = 0; i < 3; i++) add[i] += o.c[i] * v; } }
+    const add = this._g || (this._g = [0, 0, 0]); add[0] = add[1] = add[2] = 0; if (H && d < 0.9) { const a = H.F.in(P, this._q || (this._q = [0, 0, 0])); for (const o of this.c.cave.glows) { const r2 = (o.x - a[0]) ** 2 + (o.y - a[1] - 1) ** 2 + (o.z - a[2]) ** 2; if (r2 > o.r * o.r) continue; const v = (1 - r2 / (o.r * o.r)) ** 2 / (1 + r2 * 0.12) * o.k * 0.4 * WAKE.value; madTo(add, add, o.c, v); } }
     for (const k of ['uSkyCol', 'uHorCol', 'uGndCol']) { const f = k === 'uGndCol' ? 0.6 : 1, m = MINE[k].value.copy(U[k].value).multiplyScalar(d).addScaledVector(IN[k].value, 1 - d); m.x += add[0] * (1 - d) * f; m.y += add[1] * (1 - d) * f; m.z += add[2] * (1 - d) * f; } MINE.uSunCol.value.copy(U.uSunCol.value).multiplyScalar(smooth(0.45, 0.95, d));
     if ((this.rl = (this.rl || 0) - dt) <= 0) { this.rl = 0.5; const g = this.g; if (g?.body3) relight(g.body3.root); const m = g?.crew?.companion?.bot?.root; if (m) relight(m); }
     const lamp = clamp((who.lamp || 0) * (1 - d) * 1.4, 0, 1); WAKE.value = damp(WAKE.value, H && d < 0.8 ? lerp(1.5, 0.95, lamp) : 1, 1.1, dt); LAMP.value.set(P[0] - E[0], P[1] - E[1], P[2] - E[2], lamp);
     // the air in here, for the last pass: what is not seen through the mouth is seen through the cave's own dark
-    const C = A.uCaveAt.value, x = this.c, ed = this.eyeDay; let on = false; if (this.held) { C.set(0, 0, 0, 0.01); on = true; } else if (EH) { const q = EH.F.in(E, this._q || (this._q = [0, 0, 0])); if (q[2] > x.lipZ + 0.15 || EH.way(E) > 7) { C.set(x.lip[0] - E[0], x.lip[1] - E[1], x.lip[2] - E[2], this.deep ? 0.01 : 8); on = true; } } let X = x; if (!on) { C.w = 0; let best = 150 * 150; for (const o of this.live.values()) if (o.shown) { const m = far2(o.lip, E); if (m < best) { best = m; X = o; C.set(o.lip[0] - E[0], o.lip[1] - E[1], o.lip[2] - E[2], -3.6); } } } A.uCaveN.value.set(...(X?.out || [0, 1, 0]));      // above 0 inside, below 0 outside, looking in
+    const C = A.uCaveAt.value, x = this.c; let on = false; if (this.held) { C.set(0, 0, 0, 0.01); on = true; } else if (EH) { const q = EH.F.in(E, this._q || (this._q = [0, 0, 0])); if (q[2] > x.lipZ + 0.15 || EH.way(E) > 7) { C.set(x.lip[0] - E[0], x.lip[1] - E[1], x.lip[2] - E[2], this.deep ? 0.01 : 8); on = true; } } let X = x; if (!on) { C.w = 0; let best = 150 * 150; for (const o of this.live.values()) if (o.shown) { const m = far2(o.lip, E); if (m < best) { best = m; X = o; C.set(o.lip[0] - E[0], o.lip[1] - E[1], o.lip[2] - E[2], -3.6); } } } A.uCaveN.value.set(...(X?.out || [0, 1, 0]));      // above 0 inside, below 0 outside, looking in
     const f = X?.cave?.hues.haze || h?.haze || [0.01, 0.012, 0.016], k = A.uCaveFog.value; k.set(f[0], f[1], f[2], X?.cave ? hazeOf(X.cave.plan) : 0.024);
   }
   // far enough in, nothing out there can be seen: then it is not drawn, and does not cost anything
@@ -164,11 +164,11 @@ export class Caves {
   signs(L) {
     const g = this.g, P = g.walker.pos, t = g.t, S = this.shows; for (let i = S.length - 1; i >= 0; i--) if (t - S[i].t > 40 || t < S[i].t || far2(this._top(S[i].s), P) < 144) S.splice(i, 1); if (this.here || this.held) return; const goal = g.goals?.at?.id === 'cave' && this.known(P, 1100)[0]; for (const o of S) if (t - o.t > o.wait) this._sign(L, o.s, P); if (goal && !S.some((o) => o.s === goal)) this._sign(L, goal, P);
   }
-  _sign(L, s, P) { const p0 = this._top(s), d = Math.sqrt(far2(p0, P)); if (d < 12) return; const q = s.q || (s.q = { a: 1, kind: 'cave', band: 0, tint: [0.42, 0.78, 0.74], up: norm(p0), at: [0, 0, 0] }), h = 2 + d * 0.03; for (let i = 0; i < 3; i++) q.at[i] = p0[i] + q.up[i] * h; const p = this.g.face.screen(q.at); if (!p) return; const n = d > 300 ? Math.round(d / 50) * 50 : Math.round(d / 10) * 10; if (n !== q.n) { q.n = n; q.sign = `cave, ${n} m`; } q.x = p.x; q.y = p.y; L.push(q); }
+  _sign(L, s, P) { const p0 = this._top(s), d = Math.sqrt(far2(p0, P)); if (d < 12) return; const q = s.q || (s.q = { a: 1, kind: 'cave', band: 0, tint: [0.42, 0.78, 0.74], up: norm(p0), at: [0, 0, 0] }), h = 2 + d * 0.03; madTo(q.at, p0, q.up, h); const p = this.g.face.screen(q.at); if (!p) return; const n = d > 300 ? Math.round(d / 50) * 50 : Math.round(d / 10) * 10; if (n !== q.n) { q.n = n; q.sign = `cave, ${n} m`; } q.x = p.x; q.y = p.y; L.push(q); }
   // seen with one's own eyes: looked at for a moment with nothing in between. Then it is on the map
   _see(P, E, look) {
     if (!look) return; const T = this.terra, lx = look.x ?? look[0], ly = look.y ?? look[1], lz = look.z ?? look[2], u = this._u || (this._u = [0, 0, 0]); for (const c of this.live.values()) {
-      if (!c.H || !c.shown || c.seen || c.met) continue; const m = this._top(c.site), dx = m[0] - E[0], dy = m[1] - E[1], dz = m[2] - E[2], d = Math.hypot(dx, dy, dz); let ok = d < SEEN && (dx * lx + dy * ly + dz * lz) / d > 0.8 && dx * c.out[0] + dy * c.out[1] + dz * c.out[2] < 0; for (let k = 1; ok && k < 8; k++) { const f = k / 8; u[0] = E[0] + dx * f; u[1] = E[1] + dy * f; u[2] = E[2] + dz * f; const l = Math.hypot(u[0], u[1], u[2]); u[0] /= l; u[1] /= l; u[2] /= l; if (T.R + T.alt(u) > l) ok = false; }
+      if (!c.H || !c.shown || c.seen || c.met) continue; const m = this._top(c.site), dx = m[0] - E[0], dy = m[1] - E[1], dz = m[2] - E[2], d = Math.hypot(dx, dy, dz); let ok = d < SEEN && (dx * lx + dy * ly + dz * lz) / d > 0.8 && dx * c.out[0] + dy * c.out[1] + dz * c.out[2] < 0; for (let k = 1; ok && k < 8; k++) { const f = k / 8; u[0] = E[0] + dx * f; u[1] = E[1] + dy * f; u[2] = E[2] + dz * f; const l = len(u); u[0] /= l; u[1] /= l; u[2] /= l; if (T.R + T.alt(u) > l) ok = false; }
       if (!ok) { c.eye = 0; continue; } if ((c.eye = (c.eye || 0) + 1) > 4) { c.met = true; this.any = true; this.g?.face?.found?.('cave', c.site.id, m); }
     }
   }

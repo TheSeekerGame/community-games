@@ -2,7 +2,7 @@
 // picks it. essence/ecology.js says which (spec.kin) and lets it stand in the same woods as the trees it belongs to; flora.js grows it.
 // One unit is the height, so what lies flat reaches several units to the side.
 import { lerp, clamp, TAU, norm } from '../core/math.js';
-import { GOLD, UP, mad, mad2, ray, across, facing, mix3, curve, along, leaf, frond, dish, turned } from './plantkit.js';
+import { GOLD, UP, mad, mad2, ray, across, facing, along, leaf, frond, dish, turned } from './plantkit.js';
 
 const SIDE = [0.71, 0, 0.71], core = (L, c, soft, under = 0.3) => { L.core = c; L.soft = soft; L.under = under; };
 export const under = {
@@ -41,12 +41,12 @@ export const under = {
       core(L, mad(e, UP, -0.4), 0.45, 0);
       if (left < 5) { dish(L, e, u, s * f, Math.max(left, 3), hd, { rag: 0.1, dome: cup, az: a, dc, glow: lit * 0.7 }); continue; }
       if (form === 1) turned(L, mad(e, u, -s * 0.2), u, s * 1.7, (v) => [0.42 * Math.pow(v, 0.6), v], left, { C: st.bloom, c0: 0.2, c1: 0.95, a0: 0.6, flex: 0.06, mouth: true, sides: 4, glow: lit ? (v) => lit * (1 - v) : null });
-      else { const k = Math.min(pet, left), S = across(u); for (let j = 0; j < k; j++) { const b = j / k * TAU + a, o = norm([Math.sin(b), 0, Math.cos(b)]), d = norm(mad(o, u, 0.35 + cup)); leaf(L, e, d, norm(mad(u, d, -(u[0] * d[0] + u[1] * d[1] + u[2] * d[2]))), s * f, s * f * (form ? 0.3 : 0.44), left >= k * 2 ? 2 : 1, { ...hd, pk: 0.62, curl: 0 }, dc, 1); } }
+      else { const k = Math.min(pet, left); for (let j = 0; j < k; j++) { const b = j / k * TAU + a, o = norm([Math.sin(b), 0, Math.cos(b)]), d = norm(mad(o, u, 0.35 + cup)); leaf(L, e, d, norm(mad(u, d, -(u[0] * d[0] + u[1] * d[1] + u[2] * d[2]))), s * f, s * f * (form ? 0.3 : 0.44), left >= k * 2 ? 2 : 1, { ...hd, pk: 0.62, curl: 0 }, dc, 1); } }
     } });
   },
   // a stem that fell long ago, and what has settled on it
   log(x) {
-    const { g, r, st } = x, l = r.range(3.2, 5.5), rr = r.range(0.3, 0.42), a = r.next() * 6, o = ray(a, 0), sd = across(o), n = 8, P = [], bend = r.gauss() * 0.4; x.r0 = rr; x.sink = 0.08; x.wood = 0.5; x.bend = 0.02;
+    const { r, st } = x, l = r.range(3.2, 5.5), rr = r.range(0.3, 0.42), a = r.next() * 6, o = ray(a, 0), sd = across(o), n = 8, P = [], bend = r.gauss() * 0.4; x.r0 = rr; x.sink = 0.08; x.wood = 0.5; x.bend = 0.02;
     for (let j = 0; j <= n; j++) { const t = j / n; P.push(mad2([0, rr * 0.55 - 0.12 * t + 0.1 * Math.sin(t * 5), 0], o, (t - 0.45) * l, sd, bend * Math.sin(t * 3))); } const ax = x.axis(P, P.map((_, j) => rr * (1.12 - 0.42 * j / n) * (1 + 0.08 * Math.sin(j * 2.3))), { lvl: 0, w: 2, trunk: true, tone: 0.3, moss: 0.6, rough: 0.09, ao: 0.9 });
     for (let i = 0; i < 2; i++) { const p = along(P, r.range(0.25, 0.8)), d = norm(mad2(mad([0, 0, 0], sd, r.sign() * 0.7), UP, 0.7, o, 0.4)); x.axis([p, mad(p, d, rr * 1.7), mad2(p, d, rr * 2.2, UP, 0.1)], [rr * 0.34, rr * 0.24, rr * 0.16], { lvl: 1, w: 0.3, tone: 0.35 }); }
     const m = r.int(4, 7); for (let i = 0; i < m; i++) { const p = along(P, r.range(0.08, 0.95)), q = r.range(0.3, 1.1) * r.sign(), w = r.range(0.22, 0.42), f = norm(mad(mad([0, 0, 0], sd, Math.sin(q)), UP, 0.25)), c = mad2(p, sd, Math.sin(q) * rr * 0.92, UP, Math.cos(q) * rr * 0.8); x.part(w, 3, (L, k) => { core(L, mad(c, UP, -1), 0.6, 0.1); leaf(L, c, f, facing(f), w * 1.3, w * 1.1, Math.min(k, 8), { ...st, pk: 0.55, w0: 0.4, sharp: 0.35, curl: 0.5, fold: 0.1, rim: 0.2 }, 0.1, 1); }, { max: 8 }); }

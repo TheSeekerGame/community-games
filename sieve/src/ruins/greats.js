@@ -5,7 +5,7 @@
 //   thread   a weight as tall as a tower hangs out of the sky, its point over a dark bowl; small cars climb the line it hangs on, and at the end of that something turns
 //   halo     a ring of great blocks hangs over the land and turns; a stone below is lit while a block is over it
 import { Rng } from '../core/hash.js';
-import { mix, INK } from '../core/color.js';
+import { mix } from '../core/color.js';
 import { lerp, smooth, TAU } from '../core/math.js';
 import * as THREE from '../three.js';
 import { WIRE } from './parts.js';

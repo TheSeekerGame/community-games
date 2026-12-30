@@ -8,8 +8,7 @@ import { shadeIn } from './parts.js';
 import { HOME } from './home.js';
 import { WORKS, turning, carrying } from './machines.js';
 import { drawDome, drawTube, drawLock, drawMast } from './domes.js';
-import { stuff } from '../craft/tool-model.js';
-import { Marked, dress, mark, matter } from '../craft/marks.js';
+import { stuff, matter, Grained } from '../craft/tool-model.js';
 import { TILE, STOREY, WALL, SLAB, THICK, RISE } from '../craft/build.js';
 import { isDome } from '../craft/dome.js';
 import { Rng, hash3 } from '../core/hash.js';
@@ -18,7 +17,7 @@ import { TAU } from '../core/math.js';
 
 const Q = Math.PI / 2;
 // Plain and large: one smooth sheet to a tile, vaulted roofs, dark thin joints, cut corners, a fine line of light. The matter shows in the colour and in the grain of a sheet.
-const skin = (m) => { const S = stuff(m || { kind: 'stone', tint: [0.3, 0.3, 0.3] }, INK.hull3), Q = { ...S, main: mix(S.c, INK.bone, S.up ? 0.08 : S.kind === 'crystal' ? 0.12 : 0.34), edge: mix(INK.hull1, S.dark, 0.22), line: mix(S.glow, [0.75, 0.9, 1], 0.45), sheen: { wood: 0.35, heart: 0.4, stone: 0.12, metal: 0.75, crystal: 0.95, fibre: 0.1, scrap: 0.55 }[S.kind] ?? 0.4 }; if (Q.up) { Q.sheen = Math.max(Q.sheen, Q.gloss * 0.8); mark(Q, [Q.main, Q.c, Q.dark, Q.pale, Q.edge]); } matter(S.kind, Q.main, Q.c, Q.dark, Q.pale); return Q; };
+const skin = (m) => { const S = stuff(m || { kind: 'stone', tint: [0.3, 0.3, 0.3] }, INK.hull3), Q = { ...S, main: mix(S.c, INK.bone, S.kind === 'crystal' ? 0.12 : 0.34), edge: mix(INK.hull1, S.dark, 0.22), line: mix(S.glow, [0.75, 0.9, 1], 0.45), sheen: { wood: 0.35, heart: 0.4, stone: 0.12, metal: 0.75, crystal: 0.95, fibre: 0.1, scrap: 0.55 }[S.kind] ?? 0.4 }; matter(S.kind, Q.main, Q.c, Q.dark, Q.pale); return Q; };
 // the strips a sheet of w by h is made of, side by side without a gap: fine for wood and fibre, a few wide ones for the rest
 function grain(S, w, h) { const n = { wood: 0.25, heart: 0.25, fibre: 0.125 }[S.kind], c = n ? Math.max(1, Math.round(w / n)) : Math.max(1, Math.round(w / 2)); return Array.from({ length: c }, (_, i) => [i * w / c, 0, (i + 1) * w / c, h]); }
 const tone = (S, r, k = 1) => { const q = { wood: 0.16, heart: 0.16, fibre: 0.2, stone: 0.05, metal: 0.05, crystal: 0.12, scrap: 0.1 }[S.kind] ?? 0.08; return matter(S.kind, mix(S.main, S.dark, r.next() * q * k)); };
@@ -63,10 +62,10 @@ const SHAPE = {
 };
 
 export function draw(b, p, mats, seed = 1, g = b) {
-  const S = skin(mats[p.m]), from = b.seg.length, r = new Rng(hash3(seed, (p.i ?? p.n ?? 0) * 7 + (p.k ?? 0) * 31, (p.j ?? 0) * 13 + (p.r & 1)), p.t); b.push(); if (p.t === 'belt') { SHAPE.belt(b, S, r, p); b.pop(); if (S.up) dress(b, from, 500); return; } const round = p.t === 'tube' ? drawTube : p.t === 'lock' ? drawLock : isDome(p) ? drawDome : null; if (round) { round(b, g, S, p, { mats, skin: (i) => skin(mats[i]) }); b.pop(); return; }
+  const S = skin(mats[p.m]), r = new Rng(hash3(seed, (p.i ?? p.n ?? 0) * 7 + (p.k ?? 0) * 31, (p.j ?? 0) * 13 + (p.r & 1)), p.t); b.push(); if (p.t === 'belt') { SHAPE.belt(b, S, r, p); b.pop(); return; } const round = p.t === 'tube' ? drawTube : p.t === 'lock' ? drawLock : isDome(p) ? drawDome : null; if (round) { round(b, g, S, p, { mats, skin: (i) => skin(mats[i]) }); b.pop(); return; }
   if (p.x !== undefined) b.translate(p.x, p.y, p.z).rotateY(p.r * Math.PI / 180); else { const y = p.k * STOREY; if (p.t === 'pillar') b.translate(p.i * TILE - 2, y, p.j * TILE - 2); else if (p.t === 'floor') b.translate(p.i * TILE, y, p.j * TILE); else if (p.t === 'stairs' || p.t === 'roof' || p.t === 'corner') b.translate(p.i * TILE, y, p.j * TILE).rotateY(p.r * Q); else if (p.r & 1) b.translate(p.i * TILE - 2, y, p.j * TILE).rotateY(-Q); else b.translate(p.i * TILE, y, p.j * TILE - 2); }
-  SHAPE[p.t](b, S, r, p); b.pop(); if (S.up) dress(b, from, 1400);
+  SHAPE[p.t](b, S, r, p); b.pop();
 }
-export function chunk({ pieces, mats, seed = 1, bake = true, flat = false }) { const b = new Marked(), g = flat ? b : new Mesher(); for (const p of pieces) draw(b, p, mats, seed, g); if (bake && b.count) shadeIn(b, null, 1); return { geo: b.build({ crease: 30 }), glass: !flat && g.count ? g.build({ crease: 30 }) : null }; }
-export function rotor(t, mat) { const b = new Marked(); turning(t, b, skin(mat)); return dress(b, 0, 450).build({ crease: 30 }); }
-export function itemShape(it) { const b = new Marked(), S = stuff(it, INK.hull3), r = new Rng((it.root ?? it.seed ?? it.species ?? 5) >>> 0, 'lump'); if (S.kind === 'wood' || S.kind === 'heart') b.push().rotateX(Q).paint(S.c, { gloss: 0.1 }).lathe([[0, -0.17], [0.09, -0.17], [0.09, 0.17], [0, 0.17]], { sides: 8 }).pop(); else b.paint(S.c, { gloss: S.gloss, glow: S.lit ? 0.3 : 0 }).ball(0.13, { detail: 1, warp: (p) => 0.8 + 0.35 * Math.abs(Math.sin(p[0] * 3 + r.a) * Math.cos(p[2] * 4 + p[1] * 3)) }); return dress(b).build({ crease: 20 }); }
+export function chunk({ pieces, mats, seed = 1, bake = true, flat = false }) { const b = new Grained(), g = flat ? b : new Mesher(); for (const p of pieces) draw(b, p, mats, seed, g); if (bake && b.count) shadeIn(b, null, 1); return { geo: b.build({ crease: 30 }), glass: !flat && g.count ? g.build({ crease: 30 }) : null }; }
+export function rotor(t, mat) { const b = new Grained(); turning(t, b, skin(mat)); return b.build({ crease: 30 }); }
+export function itemShape(it) { const b = new Grained(), S = stuff(it, INK.hull3), r = new Rng((it.root ?? it.seed ?? it.species ?? 5) >>> 0, 'lump'); if (S.kind === 'wood' || S.kind === 'heart') b.push().rotateX(Q).paint(S.c, { gloss: 0.1 }).lathe([[0, -0.17], [0.09, -0.17], [0.09, 0.17], [0, 0.17]], { sides: 8 }).pop(); else b.paint(S.c, { gloss: S.gloss, glow: S.lit ? 0.3 : 0 }).ball(0.13, { detail: 1, warp: (p) => 0.8 + 0.35 * Math.abs(Math.sin(p[0] * 3 + r.a) * Math.cos(p[2] * 4 + p[1] * 3)) }); return b.build({ crease: 20 }); }

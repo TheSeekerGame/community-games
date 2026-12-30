@@ -16,6 +16,7 @@ export const PARTS = {
   tables: { file: 'tables', page: true, secs: 5, about: 'every list, word, colour and piece of shader that a module gives away' },
   sounds: { file: 'sounds', page: true, secs: 12, about: 'every drawn sound as numbers; songs, voices, what is asked of the sound card' },
   signs: { file: 'signs', page: true, secs: 8, about: 'signs, icons, glyphs, discs in both looks' },
+  windows: { file: 'windows', page: true, secs: 8, about: 'the pages of the book, storage, terminal and pause by themselves: full and empty, wide and high, some keys pressed' },
   first: { file: 'play', run: 'first', page: true, secs: 30, about: 'the whole game played by somebody new: start, landing, walk, scan, windows, in the drawn look' },
   full: { file: 'play', run: 'full', page: true, secs: 35, about: 'the whole game with everything in hand: building, a fight, a ride, windows, in the pixel look' },
   away: { file: 'play', run: 'away', page: true, secs: 35, about: 'the whole game from sun to sun: flight, chart, fold, another world, a cave, aboard' },

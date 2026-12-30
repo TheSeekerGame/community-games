@@ -5,9 +5,8 @@
 import { TINT, STILL } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { Rng, hash3, unit } from '../core/hash.js';
-import { hex, mix, shift, scale, toLab } from '../core/color.js';
+import { hex, mix, shift, toLab } from '../core/color.js';
 import { markRows } from './glyph.js';
-import { upOf } from '../craft/refine.js';
 import { shape, hasShape } from './strokes.js';
 import { Pix, ramp, pick, bayer, sift, srgb, finer, FINE, size as sized } from './pix.js';
 
@@ -102,24 +101,10 @@ export function bigCup(P, x0, y0, liquid, t = 0, wob = 0) {
   dish(cx, top, 21.5, 6.6, (u, v, x, y) => pick(c, 0.95 - v * 0.22 - u * 0.12, x, y)); dish(cx, top + 0.6, 18.8, 5, (u, v, x, y) => (v + u * wob * 0.12 < -0.62 ? c[1] : pick(liquid, 0.5 + v * 0.34 + 0.12 * Math.sin(u * 7 + t * 1.3 + v * 3), x, y)));
   for (let i = 0; i < 3; i++) for (let j = 0; j < 15 * z; j++) { const y = j / z, q = y / 15, x = cx - 9 + i * 9 + Math.sin(q * 5 + t * 1.5 + i * 2) * 2.2, a = (1 - q) * 0.5 * (0.6 + 0.4 * Math.sin(t * 0.9 + i)); if (z > 1) for (let k = 0; k < z; k++) P.set(x * z + k, (top - 5 - y) * z, [214, 220, 222], a * 0.8); else if (FINE.on || a > bayer(i * 3, y + Math.floor(t * 6)) * 0.4) P.set(x, top - 5 - y, [214, 220, 222], a); }
 }
-// what was done to it, drawn over it, more of it each time: hard is plates, light is holes, springy a coil, electric glowing veins, clear lets the light through
-const DONE = { hard: [200, 212, 232], light: [245, 238, 216], springy: [140, 220, 170], live: [255, 236, 170], clear: [150, 226, 240] }, WAVE = [0, 1, 2, 1, 0, -1, -2, -1], ORDER = ['clear', 'light', 'hard', 'springy', 'live'];
-function upgraded(P, up) {
-  const D = P.d, was = D.slice(), W = (x, y) => (x < 0 || y < 0 || x > 23 || y > 23 ? 0 : was[(y * S + x) * 4 + 3]), top = ORDER.reduce((a, k) => ((up[k] || 0) >= (up[a] || 0) ? k : a)); let x0 = S, x1 = 0, y0 = S, y1 = 0; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (W(x, y) > 60) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, w = y1 - y0, set = (o, r, g, b, a = 255) => { D[o] = r; D[o + 1] = g; D[o + 2] = b; D[o + 3] = a; }, ink = (o, k) => set(o, ...DONE[k]);
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    if (W(x, y) < 60) continue; const o = (y * S + x) * 4, r = was[o], g = was[o + 1], b = was[o + 2], edge = W(x - 1, y) < 60 || W(x + 1, y) < 60 || W(x, y - 1) < 60 || W(x, y + 1) < 60;
-    if (top === 'hard') { const q = Math.round((r + g + b) / 180) * 37; edge ? ink(o, 'hard') : set(o, q * 0.8 + 14, q * 0.88 + 18, q + 26); } else if (top === 'live') edge && up.live > 1 ? set(o, 190, 128, 40) : set(o, r * 0.5 + 24, g * 0.5 + 14, b * 0.5); else if (top === 'light') set(o, r * 0.55 + 110, g * 0.55 + 106, b * 0.55 + 92); else if (top === 'clear') edge ? set(o, 214, 246, 252) : set(o, r * 0.4 + 70, g * 0.4 + 120, b * 0.4 + 135);
-    if (up.clear && !edge) { D[o + 3] = 255 * [0.62, 0.42, 0.24][up.clear - 1]; if (x + y === Math.round(cx + cy) - 3) set(o, 255, 255, 255); }
-    if (up.light && !edge) { const n = 6 - up.light; if ((x + Math.floor(y / n) * 2) % n < 2 && y % n < 2) D[o + 3] = 0; }
-    if (up.hard && !edge) for (let k = 1; k <= up.hard; k++) if (y === Math.round(y0 + w * k / (up.hard + 1))) ink(o, 'hard');
-    if (up.springy) { const n = 7 - up.springy, q = ((Math.round((x - cx) * 0.5 + (y - cy)) % n) + n) % n; if (q === 0) ink(o, 'springy'); else if (q === 1) set(o, 24, 60, 42); }
-    if (up.live) for (let k = 0; k < up.live; k++) { const f = (q) => Math.round(y0 + w * (k + 1) / (up.live + 1) + WAVE[(q + k * 3) % 8]), a = f(x), c = f(x + 1); if (y === a || (x % 2 && y >= Math.min(a, c) && y <= Math.max(a, c))) ink(o, 'live'); }
-  }
-}
 const cache = new Map(); FINE.look(() => { cache.clear(); discs.clear(); });
 export function itemPix(it) {
-  const up = upOf(it), seed = it.root ?? it.seed, key = `${it.kind}|${seed}|${up ? `${it.tint}|${ORDER.map((k) => up[k] || 0)}` : ''}`; let P = cache.get(key);
-  if (!P) { P = new Pix(S); (it.find && /pearl$/i.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (up) upgraded(P, up); if (cache.size > 600) cache.clear(); cache.set(key, P); }
+  const seed = it.root ?? it.seed, key = `${it.kind}|${seed}`; let P = cache.get(key);
+  if (!P) { P = new Pix(S); (it.find && /pearl$/i.test(it.name || '') ? KIND.pearl : KIND[it.kind] || KIND.flower)(P, new Rng(seed >>> 0, 'icon'), coloursOf(it)); if (it.kind !== 'note' && it.kind !== 'water') P.rim(0.3, 0.3); if (cache.size > 600) cache.clear(); cache.set(key, P); }
   return P;
 }
 export const itemIcon = (it) => itemPix(it).canvas();

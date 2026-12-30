@@ -14,7 +14,7 @@ import { Rig } from './gait.js';
 import { Axis, coat, mean } from './creature-plan.js';
 import { at } from './creature-mesh.js';
 import { l3, sm, quill } from './creature-parts.js';
-import { bone, hull, leg, base, swell } from '../beasts/bodies/kit.js';
+import { bone, leg, base, swell } from '../beasts/bodies/kit.js';
 
 export const MEEK = {};
 const GLOSS = [.12, .55, .22, .3, .14, .7, .12, .4], MARKS = [[5, 4], [1, 2], [6, 1], [3, 3], [4, 1], [5, 0], [3, 2], [1, 5]];
@@ -47,7 +47,7 @@ const on = (L, t) => { const s = clamp(t * N - .5, 0, N - 1.001), i = Math.floor
 
 // ================================================================ a bridge that walks
 MEEK.arch = { build(X, q) {
-  const H = X.size, C = X.C, two = X.r[0] < (X.giant ? .5 : .38), wide = lerp(.34, .62, X.r[1]) * H, h = H / .75, inn = lerp(-.12, .3, X.r[2]), R = H * lerp(.05, .1, X.r[3]) * (X.crit ? 1.3 : X.giant ? .8 : 1), fl = lerp(1, 2.1, X.r[4]), peak = lerp(.35, .65, X.r[5]), n = two ? 2 : 1;
+  const H = X.size, C = X.C, two = X.r[0] < (X.giant ? .5 : .38), wide = lerp(.34, .62, X.r[1]) * H, h = H / .75, inn = lerp(-.12, .3, X.r[2]), R = H * lerp(.05, .1, X.r[3]) * (X.crit ? 1.3 : X.giant ? .8 : 1), fl = lerp(1, 2.1, X.r[4]), peak = lerp(.35, .65, X.r[5]);
   X.BR = R; X.length = wide * 2; X.radius = wide * 1.05; X.hip = H * .5; X.stride = wide * .42; X.step = .34; X.feet = []; const F = two ? [[-wide * .8, -wide * .8, wide * .8, wide * .8], [wide * .8, -wide * .8, -wide * .8, wide * .8]] : [[0, -wide, 0, wide]], arcs = F.map(([x0, z0, x1, z1], k) => {
     X.feet.push({ foot: [x0, z0], off: k * .25 + .5, trot: k * .5 }, { foot: [x1, z1], off: k * .25, trot: (k * .5 + .5) % 1 });
     const at = (t) => { const c = 1 - t, a = c * c * c, b = 3 * c * c * t, e = 3 * c * t * t, d = t * t * t; return [(a + b) * x0 + (e + d) * x1 + (b - e) * inn * (x1 - x0), (b + e) * h, (a + b) * z0 + (e + d) * z1 + (b - e) * inn * (z1 - z0)]; }, L = chain(X, at); return { at, L, f: norm([x1 - x0, 0, z1 - z0]) };

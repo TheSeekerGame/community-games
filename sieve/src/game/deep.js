@@ -27,7 +27,7 @@ const artOf = (p) => artefacts(season(Date.now() / 1000).n)[-1 - p], spotAt = (p
 
 export class Deep {
   constructor(game) {
-    const g = this.g = game; this.on = false; this.pos = [0, 0, 100]; this.speed = 0; this.aim = 0; this.aimD = 0; this.from = 0; this.gear = 0; this.env = 0; this.tick = 0; this.near = 0; this.nearD = 1e9; this.baked = 0; this.pull = 1;
+    const g = this.g = game; this.on = false; this.pos = [0, 0, 100]; this.speed = 0; this.aim = 0; this.from = 0; this.gear = 0; this.env = 0; this.tick = 0; this.near = 0; this.nearD = 1e9; this.baked = 0; this.pull = 1;
     const f = this.field = g.stars.field({ near: 90 }); this.root = f.root; this.root.userData.at = [0, 0, 0]; this.root.visible = false; g.stage.scene.add(this.root); f.power = 2.2;
     this.lit = { dir: [0, 1, 0], color: [0, 0, 0] }; this.list = new SunList(4096); this.far = new SunList(1024); this.n = 0; this.lp = [1e9, 0, 0]; this.dir = [0, 0, 1]; this.q = [0, 0, 0]; this.sun = [0, 0, 0]; this.w = [0, 0, 0];
     const big = []; for (let i = 0; i < COUNT; i++) if (D[PR[i]] >= 5) big.push(PR[i]); const B = this.big = new SunList(big.length); B.c = big.length; big.forEach((p, i) => { B.n[i] = p; B.t[i] = D[p]; sunAt(p, B.at, i * 3); });     // the great ones can be picked out from anywhere
@@ -47,12 +47,12 @@ export class Deep {
   look(dt) {
     void dt; const g = this.g, w = this.where(); this.tick++; if (this.tick % 3) return; const slow = !this.on || this.speed < 90;
     if (!slow) { this.n = 0; this.lp[0] = 1e9; } else if (Math.hypot(w[0] - this.lp[0], w[1] - this.lp[1], w[2] - this.lp[2]) > 4 || g.stars.stale(this.list)) { this.lp = w.slice(); this.n = g.stars.gather(w, 46, this.list); }
-    const d = this.nose(), here = g.sys?.p || 0; let best = 0, bs = 1, near = 0, nd = 1e9, bd = 0;
-    const scan = (L, n) => { const P = L.at; for (let i = 0; i < n; i++) { const p = L.n[i]; if (p === here) continue; const x = P[i * 3] - w[0], y = P[i * 3 + 1] - w[1], z = P[i * 3 + 2] - w[2], l = Math.sqrt(x * x + y * y + z * z); if (l < nd) { nd = l; near = p; } const c = (x * d[0] + y * d[1] + z * d[2]) / l; if (c < 0.996) continue; const s = Math.acos(Math.min(1, c)) / 0.07 + Math.log(1 + l) * 0.10 - L.t[i] * 0.05 - (p === this.aim ? 0.18 : 0) - (p === g.toCourse ? 0.4 : 0); if (s < bs) { bs = s; best = p; bd = l; } } };
+    const d = this.nose(), here = g.sys?.p || 0; let best = 0, bs = 1, near = 0, nd = 1e9;
+    const scan = (L, n) => { const P = L.at; for (let i = 0; i < n; i++) { const p = L.n[i]; if (p === here) continue; const x = P[i * 3] - w[0], y = P[i * 3 + 1] - w[1], z = P[i * 3 + 2] - w[2], l = Math.sqrt(x * x + y * y + z * z); if (l < nd) { nd = l; near = p; } const c = (x * d[0] + y * d[1] + z * d[2]) / l; if (c < 0.996) continue; const s = Math.acos(Math.min(1, c)) / 0.07 + Math.log(1 + l) * 0.10 - L.t[i] * 0.05 - (p === this.aim ? 0.18 : 0) - (p === g.toCourse ? 0.4 : 0); if (s < bs) { bs = s; best = p; } } };
     scan(this.list, this.n); if (w[2] < 12000) scan(this.big, this.big.c); else if (!near) { near = this.near; nd = this.tick % 30 && near ? this.nearD : this._shore(w); near = this.near || near; }
     const t = this._wall(w, d); if (t > 40) { const q = this.q; for (let i = 0; i < 3; i++) q[i] = w[i] + d[i] * t; const F = this.far, r = clamp(t * 0.035, 5, 34); g.stars.gather(q, r, F); if (F.wants) g.stars.far.wish(q, r); scan(F, F.c); }
-    for (const a of artefacts(season(Date.now() / 1000).n)) { const x = a.at[0] - w[0], y = a.at[1] - w[1], z = a.at[2] - w[2], l = Math.hypot(x, y, z); if (l > a.r * 1.9 && Math.acos(clamp((x * d[0] + y * d[1] + z * d[2]) / l, -1, 1)) < Math.max(0.035, Math.atan(a.r * 0.8 / l))) { best = -1 - a.i; bd = l; } }      // nothing out here is as large
-    this.aim = best; this.aimD = bd; this.near = near; this.nearD = nd; if (this.on && near) g.toSun = near;      // where a new visit would begin
+    for (const a of artefacts(season(Date.now() / 1000).n)) { const x = a.at[0] - w[0], y = a.at[1] - w[1], z = a.at[2] - w[2], l = Math.hypot(x, y, z); if (l > a.r * 1.9 && Math.acos(clamp((x * d[0] + y * d[1] + z * d[2]) / l, -1, 1)) < Math.max(0.035, Math.atan(a.r * 0.8 / l))) best = -1 - a.i; }      // nothing out here is as large
+    this.aim = best; this.near = near; this.nearD = nd; if (this.on && near) g.toSun = near;      // where a new visit would begin
   }
 
   // a sun of the wall abreast of the ship, when there is none close by: where the way would begin again. Its distance

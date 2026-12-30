@@ -13,9 +13,10 @@
 //   a.light  { pos, radius, color } for the shared light slots
 //   bus: 'answer-grown' { pos }, 'answer-near' { pos, dist }, 'answer-open' { pos }, 'answer-shut' { pos }
 import * as THREE from '../three.js';
-import { Rng, hash2, hash3 } from '../core/hash.js';
-import { mix, shift, blend, scale as dim, INK } from '../core/color.js';
-import { cast, fx, U, NOISE_GLSL } from '../gfx/materials.js';
+import { Rng, hash2 } from '../core/hash.js';
+import { mix, shift, blend, INK } from '../core/color.js';
+import { cast, fx, U } from '../gfx/materials.js';
+import { SHOW } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { TINT, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { cross as essenceCross, ranked } from '../essence/essence.js';
@@ -51,7 +52,7 @@ const PETAL = {
   [SPARK]: { rod: true, len: 1.3, bow: 0.4, open: 1.1 },
 };
 export function buildAnswer(site, world) {
-  const { chord, rings, seed, size } = site, k = new Kit({ ...site, size: 2.4 }, world, 1), b = k.b, E = [], tones = ranked(chord).slice(0, 4), wt = tones.map((t) => chord[t]), pal = world.pal; let id = 0;
+  const { chord, rings, size } = site, k = new Kit({ ...site, size: 2.4 }, world, 1), b = k.b, E = [], tones = ranked(chord).slice(0, 4), wt = tones.map((t) => chord[t]), pal = world.pal; let id = 0;
   const el = (hinge, axis, angle, len, delay) => { E.push([hinge, axis, angle, len, delay]); b.setBone(id++); }, fixed = () => el([0, 0, 0], [1, 0, 0], 0, 1, 0);
   const hue = (t, l = 0, c = 1) => shift(mix(TINT[t], mix(pal.accent, pal.f1, 0.5), 0.28), { l, c }), lit = (t) => shift(mix(TINT[t], pal.accent, 0.35), { l: 0.1, c: 1.25 }), layers = clamp(2 + rings, 2, 8), R = k.on('form');
   // natures share the layers in proportion; the strongest holds the outermost
@@ -89,7 +90,7 @@ const BLOOM = { parsV: 'attribute vec4 aHinge, aAxis; attribute float aLay; unif
   float up = max(0.0, transformed.y); transformed.xz += uLean.xz * up * up * 0.09;`, parsF: 'uniform float uDark; uniform vec2 uHeart; uniform vec3 uHue;', out: 'vec3 hc = vO - vec3(0.0, uHeart.x, 0.0); float hd = dot(hc, hc); col += (alb * 1.6 + 0.03) * uHue * (uHeart.y * (1.0 - uDark) / (0.35 + hd * 7.0)) * (0.35 + 0.65 * max(0.0, dot(N, normalize((vX * -hc.x + vY * -hc.y + cross(vX, vY) * -hc.z) + 1e-4))));', frag: 'alb = mix(alb, vec3(0.010, 0.010, 0.016) + alb * 0.05, uDark); glow *= 1.0 - uDark; gloss = mix(gloss, 0.45, uDark);' };
 
 // motes, and the light that climbs out of it
-const RISE_V = 'uniform float uH; varying vec2 q; varying float d; void main(){ vec3 o = modelMatrix[3].xyz, up = normalize(modelMatrix[1].xyz), F = normalize(o), S = normalize(cross(up, F)); q = position.xy; vec3 p = o + up * (position.y * 0.5 + 0.42) * uH + S * position.x * uH * 0.55; d = length(p); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }';
+const RISE_V = `uniform float uH; varying vec2 q; varying float d; void main(){ vec3 o = modelMatrix[3].xyz, up = normalize(modelMatrix[1].xyz), F = normalize(o), S = normalize(cross(up, F)); q = position.xy; vec3 p = o + up * (position.y * 0.5 + 0.42) * uH + S * position.x * uH * 0.55; d = length(p); ${SHOW} }`;
 const RISE_F = `precision highp float; precision highp sampler3D; uniform sampler3D tNoise; uniform vec3 uCol; uniform float uPow, uTime, uSig; varying vec2 q; varying float d; void main(){ float y = q.y * 0.5 + 0.5, sway = (texture(tNoise, vec3(0.1, y * 0.35 - uTime * 0.013, 0.7)).r - 0.5) * 0.9 * y, x = (q.x - sway) / mix(0.16, 0.9, smoothstep(0.0, 1.0, y));
   float n = texture(tNoise, vec3(q.x * 0.34 + sway, y * 0.42 - uTime * 0.02, 0.3 + uTime * 0.005)).r * 0.65 + texture(tNoise, vec3(q.x * 0.9, y * 1.1 - uTime * 0.045, 0.8)).r * 0.35; float a = exp(-x * x * 3.2) * smoothstep(0.02, 0.2, y) * pow(1.0 - y, 2.0) * smoothstep(0.38, 0.8, n) * (1.0 - q.x * q.x), glow = exp(-(q.x * q.x * 7.0 + (y - 0.08) * (y - 0.08) * 34.0)) * 0.3; gl_FragColor = vec4(uCol * ((a + glow) * uPow * exp(-d * uSig * 0.8)), 0.0); }`;
 const MOTE_V = 'attribute vec4 iS; uniform float uTime, uOn, uPull; uniform vec3 uTo; uniform vec2 uTan, uRes; varying vec2 q; varying float a; void main(){ vec3 o = modelMatrix[3].xyz, X = normalize(modelMatrix[0].xyz), Y = normalize(modelMatrix[1].xyz), Z = normalize(modelMatrix[2].xyz); float life = 7.0 + iS.w * 7.0, t = fract(uTime / life + iS.x), g = iS.y * 6.2832 + uTime * (0.12 + 0.2 * iS.z), rad = 0.25 + 1.9 * iS.z * sqrt(t); vec3 p = (X * sin(g) + Z * cos(g)) * rad + Y * (0.2 + t * (1.0 + 2.6 * iS.w) + 0.14 * sin(uTime * 0.9 + iS.x * 30.0)); float pull = uPull * smoothstep(0.1, 0.9, t) * (0.35 + 0.65 * iS.w); p = mix(p, uTo * (0.72 + 0.2 * sin(g * 2.0)) + (X * sin(g * 1.7) + Y * cos(g * 1.3)) * 0.28, pull * 0.62); vec3 w = o + p; float d = length(w), px = d * uTan.y / uRes.y, s = max(0.011 + 0.012 * iS.z, px * 1.3); a = uOn * smoothstep(0.0, 0.12, t) * smoothstep(1.0, 0.75, t) * (0.6 + 0.4 * sin(uTime * 2.0 + iS.y * 40.0)) * min(1.0, 14.0 / d); vec3 F = w / d, S = normalize(cross(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]), F)); q = position.xy; gl_Position = projectionMatrix * viewMatrix * vec4(w + (S * q.x + cross(F, S) * q.y) * s * 2.6, 1.0); }';

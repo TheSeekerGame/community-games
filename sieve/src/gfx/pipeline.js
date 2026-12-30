@@ -7,6 +7,7 @@
 //   B+      light and glass drawn over the fog (LAYER.FX), over B or over C
 //   bloom   three small blurs
 //   screen  tone, grade, grain, ordered dither. Or the drawn look (drawn.js): pipe.setDrawn(true), twice as many lines, not in whole steps
+// A guest (pipe.guest = { scene, air, draw(pipe) }) has the picture for itself, with these same buffers: the world is not drawn, draw() is called instead, and calls render(its own scene). air: a pass instead of B (ui/preview.js)
 // Depth is reversed and floating point where the browser can, so 5 cm to 10,000 km fits.
 import * as THREE from '../three.js';
 import { U, LAYER, NOISE_GLSL, casters } from './materials.js';
@@ -104,7 +105,7 @@ export class Pipeline {
     this.canvas = canvas; this.lines = lines;
     const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.autoClear = false; r.info.autoReset = false; r.setPixelRatio(1); r.sortObjects = true; r.debug.checkShaderErrors = !!navigator.webdriver;      // asking after errors makes the browser wait for each shader: only the tests ask
-    canvas.three = r;                                          // for who only knows the canvas (ui/light.js)
+    canvas.three = r; canvas.pipe = this; this.guest = null;    // for who only knows the canvas (ui/light.js, ui/preview.js)
     this.reversed = !/norev/.test(location.search) && reverseDepth(r.getContext());
     U.tNoise.value = noiseTexture();
     this.camera = new THREE.PerspectiveCamera(62, 1.6, 0.05, this.reversed ? 2e7 : 60000);
@@ -179,14 +180,15 @@ export class Pipeline {
   _waits() { const W = this.waits, t = performance.now(); if (t < this._next) return; this._asked = false; for (let i = 0; i < W.length && !this._asked; i++) if (this._made(W[i].m, true) || t - W[i].t > 3000) { W[i].m.visible = true; W.splice(i--, 1); } if (this._asked) this._next = t + 60; }
   // camera: this.camera, rotation set, position always (0,0,0)
   render(scene) {
+    const G = this.guest; if (G && scene !== G.scene) { G.draw(this); return; }
     if (this.waits?.length) this._waits(); const r = this.renderer, cam = this.camera; r.info.reset(); cam.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false; scene.updateMatrixWorld();      // once for the three passes over it
-    const e = cam.matrixWorld.elements; A.uRight.value.set(e[0], e[1], e[2]); A.uUpv.value.set(e[4], e[5], e[6]); A.uFwd.value.set(-e[8], -e[9], -e[10]);
-    const th = Math.tan(cam.fov * Math.PI / 360) / cam.zoom; A.uTan.value.set(th * cam.aspect, th);
+    const e = cam.matrixWorld.elements, q = cam.projectionMatrix.elements, x = q[8] / q[0], y = q[9] / q[5]; A.uRight.value.set(e[0], e[1], e[2]); A.uUpv.value.set(e[4], e[5], e[6]); A.uTan.value.set(1 / q[0], 1 / q[5]);
+    A.uFwd.value.set(e[0] * x + e[4] * y - e[8], e[1] * x + e[5] * y - e[9], e[2] * x + e[6] * y - e[10]);      // to the middle of the picture, one meter deep: not straight ahead if the view is set off to a side (camera.setViewOffset)
     const D = DRAWN.on ? this.drawn : null; D?.before(); this._shadow(scene);
     const st = r.state.buffers; st.depth.setMask(true); st.color.setMask(true);      // clears obey the last material's masks
     r.setRenderTarget(this.rtA); r.setClearColor(0x000000, 1); r.setClearAlpha(60000); r.clear(true, true, false);
     cam.layers.set(LAYER.WORLD); r.render(scene, cam);
-    A.tScene.value = this.rtA.texture; const soft = D && this.mist?.able(); if (soft) this.mist.draw(); this._full(soft ? this.airFine : this.composite, this.rtB);
+    A.tScene.value = this.rtA.texture; const soft = D && !G && this.mist?.able(); if (soft) this.mist.draw(); this._full(G ? G.air : soft ? this.airFine : this.composite, this.rtB);
     OTHER.uInv.value = 1 / Math.max(0.05, this.look.uExp.value); if (OTHER.warm) { this._other(); r.setRenderTarget(this.rtB); }
     const B = this.look.uOther.value > 0 ? this._other() : this.rtB;
     const fa = A.uFogAmb.value, fs = A.uFogSun.value, m0 = B === this.rtC ? Math.max(0, 1 - this.look.uOther.value) : 1; if (m0 < 1) { this._fa = (this._fa || new THREE.Vector3()).copy(fa); this._fs = (this._fs || new THREE.Vector3()).copy(fs); fa.multiplyScalar(m0); fs.multiplyScalar(m0); }      // drifting mist is daylight: there is none there

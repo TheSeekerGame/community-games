@@ -9,8 +9,9 @@ import { A } from '../gfx/composite.js';
 import { Terra } from './terrain.js';
 import { groundMaterial, groundLook } from './ground.js';
 import { dirOf, faceOf, keyOf } from './cube.js';
-import { indices, VERTS } from './build.js';
+import { indices } from './build.js';
 import { clamp, cross, norm } from '../core/math.js';
+import { Jobs } from '../core/jobs.js';
 import { shift } from '../core/color.js';
 import { TINT } from '../essence/tones.js';
 
@@ -26,19 +27,15 @@ const GHOSTS = 48, RING = 24, BIG = (s) => s.role === 'tree' || s.role === 'gian
 const thicker = (s) => (s.veil < 0 || s.niche.under ? s : { ...s, per: s.per * (BIG(s) ? 1.7 : s.role === 'crystal' ? 2 : 3), niche: { ...s.niche, patch: Math.min(s.niche.patch, BIG(s) ? 0.52 : 0.4) } });
 const dense = (s) => (s.role === 'tree' && s.veil < 0 ? s.per * (1 - s.niche.patch) : 0);      // how thick a wood it makes
 const larger = (s) => (s.veil < 0 || BIG(s) || s.niche.under ? 1 : clamp(1 / s.size, 1, 2.2));
-let POOL = null;
-function pool() {                                             // workers outlive worlds
-  if (POOL) return POOL; const n = clamp(Math.floor((navigator.hardwareConcurrency || 4) / 2) - 1, 1, 3); POOL = { w: [], job: 1, open: new Map(), load: [] };
-  for (let i = 0; i < n; i++) { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onmessage = (e) => { POOL.load[i]--; const f = POOL.open.get(e.data.job); POOL.open.delete(e.data.job); if (f) f(e.data.stale ? null : e.data.r); }; w.onerror = (e) => console.error('world worker:', e.message, e.filename, e.lineno); POOL.w.push(w); POOL.load.push(0); }
-  return POOL;
-}
+let POOL = null;                                              // workers outlive worlds
+const pool = () => (POOL ||= new Jobs('world worker', () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }), { n: clamp(Math.floor((navigator.hardwareConcurrency || 4) / 2) - 1, 1, 3) }));
 let WID = 0;
 
 const HOLES = 8;                                               // so many bare places the grass is asked to leave at once
 export class Planet {
   constructor({ stage, world, eco, quality = 1 }) {
     this.stage = stage; this.world = world; this.eco = eco; this.terra = new Terra(world); this.R = world.radius; this.quality = quality; this.id = ++WID; this.alive = true;
-    this.pool = pool(); for (const w of this.pool.w) w.postMessage({ type: 'world', world, eco, id: this.id });
+    this.pool = pool(); this.pool.tell({ type: 'world', world, eco, id: this.id });
     this.group = new THREE.Group(); this.mat = groundMaterial(world); this.nodes = new Map(); this.drawn = new Set(); this.want = []; this.tick = 0; this.keep = 420;      // how many pieces of ground may stay after they are no longer used
 
     const face = Math.PI / 2 * this.R; this.face = face; this.maxLevel = Math.max(4, Math.round(Math.log2(face / 42))); this.index = new THREE.BufferAttribute(indices().index, 1);
@@ -49,9 +46,9 @@ export class Planet {
     for (const s of [...eco.flora, ...eco.minerals]) if (s.role !== 'tuft') this._species(s, eco.minerals.includes(s));
     this.frame0 = null; this.maps = { far: null, near: null, busyFar: false, busyNear: false }; this.cover = null; this._cover(); this.sees = () => true; this.anchor = [0, 0, 0]; this.lastFill = -9; this.now = 0; this.slots = []; this.ghostView = null; this.ghostAt = [0, 0, 0]; this.ghostFill = -9; this.warm = []; this.fillEye = [1e9, 0, 0]; this.fillDir = new THREE.Vector3(); this.clock = { value: 0 }; this.lead = 4; this.coverAt = { F: null, k: 0, half: 0, e: [0, 0, 0], d: new THREE.Vector3(), m: 0 }; this.stats = {};
   }
-  _ask(msg, done, transfer) { const P = this.pool; let b = 0; for (let i = 1; i < P.w.length; i++) if (P.load[i] < P.load[b]) b = i; msg.job = P.job++; msg.id = this.id; P.load[b]++; P.open.set(msg.job, (r) => { if (this.alive && r) done(r); else if (this.alive) done(null); }); P.w[b].postMessage(msg, transfer || []); }
+  _ask(msg, done, transfer) { msg.id = this.id; this.pool.ask(msg, (d) => { if (this.alive) done((!d.stale && d.r) || null); }, transfer); }
   skin(spec, done) { this._ask({ type: 'skin', spec }, done); }      // the skin of a creature (life/fauna.js foresee)
-  get busy() { let n = 0; for (const l of this.pool.load) n += l; return n; }
+  get busy() { return this.pool.busy; }
 
   // ---- ground
   _node(face, level, ix, iy) {
@@ -128,7 +125,7 @@ export class Planet {
   _fill(e, look, cosHalf) {
     this.lastFill = this.now; this.fillEye[0] = e[0]; this.fillEye[1] = e[1]; this.fillEye[2] = e[2]; this.fillDir.copy(look); this.anchor[0] = e[0]; this.anchor[1] = e[1]; this.anchor[2] = e[2]; const lx = look.x, ly = look.y, lz = look.z, sinHalf = Math.sqrt(1 - cosHalf * cosHalf); const lead = this.lead, swept = this.world.air.windDir; let total = 0;
     for (const sp of this.species) { if (!sp.lods) continue; const [L0, L1, L2, L3 = L2] = sp.lods, [d1, d2, d3] = sp.d, g2 = (sp.last + lead) ** 2, b2 = (d1 + lead) ** 2, e2 = (d2 + lead) ** 2, f2 = (d3 + lead) ** 2, tall = sp.height * 1.3 + 3; L0.n = L1.n = L2.n = L3.n = 0; if (sp.k <= 0 || (sp.spec.scenery && this.ease < 1)) { for (const L of sp.lods) { L.G.instanceCount = 0; L.m.visible = false; } continue; }
-      const thin = sp.spec.role === 'tree' ? d3 * 0.5 : 1e9, id = sp.i;
+      const thin = sp.spec.role === 'tree' ? d3 * 0.5 : 1e9;
       for (const c of sp.cls.list) { if (!c.sets) continue; const S = c.sets[sp.slot]; if (!S || !S.length) continue; const cx = c.center[0] - e[0], cy = c.center[1] - e[1], cz = c.center[2] - e[2], cr = c.radius + tall, cd = Math.hypot(cx, cy, cz); if (cd - cr > d3 + lead) continue; if (cd > cr) { const along = cx * lx + cy * ly + cz * lz, across = Math.sqrt(Math.max(0, cd * cd - along * along)); if (across * cosHalf - along * sinHalf > cr) continue; }
         const n = S.length, age = this.now - c.born, young = age < 1.5 && this.now > 1 ? 2 + 2 * Math.floor((c.born * 32) % 4096) : 0;
         for (let i = 0; i < n; i += 8) {

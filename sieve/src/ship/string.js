@@ -5,7 +5,9 @@
 //   const L = new LampString(ship.interior)      L.set([[r,g,b], ...])  up to 40; the first call says what was there already, a longer list later makes the newest twinkle
 //   L.update(dt, t)      L.newest -> [x,y,z] of the last bulb in the ship's frame, or null      L.dispose()
 import * as THREE from '../three.js';
-import { lit, fx, U } from '../gfx/materials.js';
+import { lit, U } from '../gfx/materials.js';
+import { ADD, many, film } from '../gfx/sprites.js';
+import { V3, F1 } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { Mesher } from '../gfx/kit.js';
 import { mix, shift, INK, hex } from '../core/color.js';
@@ -27,10 +29,10 @@ const HALO_F = 'precision highp float; varying vec2 q; varying vec3 c; void main
 
 export class LampString {
   constructor(group) {
-    this.group = group; this.n = -1; this.key = null; this.tw = 0; this.newest = null; this.root = new THREE.Group(); group.add(this.root); this.uNew = { value: -1 }; this.uTw = { value: 0 }; this.uAt = { value: new THREE.Vector3(0, -99, 0) };
+    this.group = group; this.n = -1; this.key = null; this.tw = 0; this.newest = null; this.root = new THREE.Group(); group.add(this.root); this.uNew = F1(-1); this.uTw = F1(); this.uAt = V3(0, -99, 0);
     this.mat = lit({ name: 'string', interior: true, extra: { parsV: 'varying vec3 vO;', vert: 'vO = position;', parsF: 'varying vec3 vO; uniform vec3 uAt; uniform float uTw;', frag: 'if (glow > 0.05 && distance(vO, uAt) < 0.08) glow *= 1.0 + uTw * (0.9 + 0.7 * sin(uTime * 13.0) * sin(uTime * 7.3));' }, uniforms: { uAt: this.uAt, uTw: this.uTw } }); this.wire = null;
-    const q = new THREE.PlaneGeometry(2, 2), g = this.g = new THREE.InstancedBufferGeometry(); g.index = q.index; g.setAttribute('position', q.attributes.position); this.a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); this.c = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); g.setAttribute('iA', this.a); g.setAttribute('iC', this.c); g.instanceCount = 0;
-    this.halo = fx(new THREE.Mesh(g, new THREE.ShaderMaterial({ name: 'string', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uTime: U.uTime, uTan: A.uTan, uRes: A.uRes, uNew: this.uNew, uTw: this.uTw }, vertexShader: HALO_V, fragmentShader: HALO_F })), 6); this.halo.frustumCulled = false; this.root.add(this.halo); this.set([]); this.n = -1;
+    const g = this.g = many(new THREE.PlaneGeometry(2, 2), MAX, { iA: new Float32Array(MAX * 4), iC: new Float32Array(MAX * 4) }); this.a = g.attributes.iA; this.c = g.attributes.iC; g.instanceCount = 0;
+    this.halo = film('string', g, HALO_V, HALO_F, { uTime: U.uTime, uTan: A.uTan, uRes: A.uRes, uNew: this.uNew, uTw: this.uTw }, 6, ADD); this.halo.visible = true; this.root.add(this.halo); this.set([]); this.n = -1;
   }
   set(list) {
     const L = list.slice(-MAX), key = L.map((c) => c.map((v) => v.toFixed(3)).join()).join('|'), more = this.n >= 0 && (list.length > this.n || (list.length >= MAX && key !== this.key)); this.n = list.length; if (key === this.key && !more) return; this.key = key;

@@ -43,7 +43,7 @@ export class Grain {
     c.setTransform(z, 0, 0, z, 0, 0); c.font = FINE.font(30); c.textBaseline = 'alphabetic'; c.shadowColor = `rgba(${this.o.under.join()}, .8)`; c.shadowBlur = 2.5 * z; c.shadowOffsetY = 0.6 * z; c.fillStyle = `rgb(${color.join()})`; let x = 4; list.forEach((ch, i) => { c.fillText(ch, x, up); x += ws[i]; }); this.cv.setAttribute('aria-label', text); return this;
   }
   set(text) {
-    if (text === this.text && this.v === FINE.v) return this; this.text = text; this.k = -1; this.v = FINE.v; this.cv.classList.toggle('smooth', FINE.on); this.cv.style.maskImage = ''; if (FINE.on) return this._fine(text); const { font, up, down, space, color } = this.o, c = this.cv.getContext('2d', { willReadFrequently: true });
+    if (text === this.text && this.v === FINE.v) return this; this.text = text; this.k = -1; this.v = FINE.v; this.cv.classList.toggle('smooth', FINE.on); this.cv.style.maskImage = ''; if (FINE.on) return this._fine(text); const { font, up, down, space } = this.o, c = this.cv.getContext('2d', { willReadFrequently: true });
     c.font = font; const list = [...text], ws = list.map((ch) => Math.round(c.measureText(ch).width) + space), w = Math.max(1, ws.reduce((a, b) => a + b, 0) - space) + 2, h = up + down;
     this.cv.width = w; this.cv.height = h; c.font = font; c.fillStyle = '#fff'; c.textBaseline = 'alphabetic'; let x = 0; list.forEach((ch, i) => { c.fillText(ch, x, up); x += ws[i]; });
     const a = c.getImageData(0, 0, w, h).data; this.on = []; for (let y = 0; y < h; y++) for (let q = 0; q < w; q++) if (a[(y * w + q) * 4 + 3] > 120) this.on.push(q, y);

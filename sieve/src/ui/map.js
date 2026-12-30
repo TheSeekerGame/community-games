@@ -1,7 +1,7 @@
 // The map of the world one is at. ui.open('map', { world, terra, name, you: { dir, heading }, ship: dir, marks: [{ dir, kind: 'ruin'|'mark'|'machine' }], course: dir|null,
 //   go: words for E, onGo(dir), onClear(), onStars() | null,
 //   travel: [{ kind: 'ship'|'build', name, dir, far }], onTravel(one of them): where one can be at once })      the middle of it is what one points at. Only what one has found is on it
-import { el, clear, button, key } from './dom.js';
+import { el, button, key } from './dom.js';
 import { heading, footing } from './frame.js';
 import { Pix, bayer, canvas, css, FINE } from './pix.js';
 import { far } from './text.js';

@@ -15,7 +15,7 @@ import { U, NOISE_GLSL } from '../gfx/materials.js';
 import { A } from '../gfx/composite.js';
 import { hash2, unit } from '../core/hash.js';
 import { clamp } from '../core/math.js';
-import { latticeToScene, L2S } from './lattice.js';
+import { latticeToScene } from './lattice.js';
 import { KINDS, PARTS, SPREAD, BOX, ROOM } from './artefact-shapes.js';
 export { KINDS };
 
@@ -72,7 +72,7 @@ const FLAT_F = `precision highp float; ${NOISE_GLSL} uniform sampler2D tPic; uni
 }`;
 
 const FACES = [[[0, 0, -1], [0, -1, 0], [1, 0, 0]], [[0, 0, 1], [0, -1, 0], [-1, 0, 0]], [[1, 0, 0], [0, 0, 1], [0, 1, 0]], [[1, 0, 0], [0, 0, -1], [0, -1, 0]], [[1, 0, 0], [0, -1, 0], [0, 0, 1]], [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]];      // as in sky.js
-const _m = new THREE.Matrix4(), _r = new THREE.Matrix3(), _e = new THREE.Euler(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _q = new THREE.Vector3(), L2S4 = new THREE.Matrix4().setFromMatrix3(L2S);
+const _m = new THREE.Matrix4(), _e = new THREE.Euler(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _q = new THREE.Vector3();
 let quad = null; const square = () => quad || (quad = new THREE.PlaneGeometry(2, 2));
 
 class One {                                                     // one of them

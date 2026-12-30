@@ -3,11 +3,10 @@
 // lay the skin at any level of detail. Everything is placed with X.ax.surf(s, angle).
 import { rings } from './creature-mesh.js';
 import { bezier } from '../gfx/kit.js';
-import { clamp, lerp, norm, cross, add, mul, mad, sub, TAU } from '../core/math.js';
+import { clamp, lerp, norm, cross, add, mul, mad, sub, TAU, polar, times, mix3 as l3 } from '../core/math.js';
 import { mix } from '../core/color.js';
 import { GLASS, SPARK } from '../essence/tones.js';
 
-const l3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const sm = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const tube = (S, P, r, o) => S.loft(P.map((p, i) => { const k = typeof r === 'function' ? r(i / (P.length - 1)) : r; return [p[0], p[1], p[2], k, k, k, i]; }), { sides: 4, side: Math.abs(P[1][0] - P[0][0]) > 0.8 * Math.hypot(...sub(P[1], P[0])) ? [0, 0, 1] : [1, 0, 0], ...o });
 const quill = (S, p, dir, side, len, w, o) => { const t = norm(dir), P = [0, .36, .76, 1].map((k) => [p[0] + t[0] * len * k, p[1] + t[1] * len * k - len * k * k * (o.droop ?? 0.12), p[2] + t[2] * len * k]); S.blade(S.low || o.few ? [P[0], P[2], P[3]] : P, S.low || o.few ? [w * .6, w * 1.05, 0] : [w * .4, w, w * .85, 0], side, o); };
@@ -17,7 +16,7 @@ const HIDES_ = { plated: [.62, 0, 0], flesh: [.38, .08, 0], crystal: [.92, .28, 
 export function skinGround(X, S) { spine(X, S); for (const l of X.legs) limb(X, l, S); for (const f of X.parts) f(S); return S; }
 
 function spine(X, S) {
-  const { ax, C, g, s0, s1, h0, h1 } = X, mouth = X.headKind === 'calyx' && !X.headless, last = ax.c.length - 1, full = !S.low, big = X.giant ? 1.45 : X.crit ? 0.66 : 1, HK = X.headKind, H0 = h0 ?? 99, headed = !X.headless, HIDE = HIDES_[X.hide], mossy = X.grows?.includes('garden'), pod = !!X.podTop;
+  const { ax, C, g, s0, s1, h0 } = X, mouth = X.headKind === 'calyx' && !X.headless, last = ax.c.length - 1, full = !S.low, big = X.giant ? 1.45 : X.crit ? 0.66 : 1, HK = X.headKind, H0 = h0 ?? 99, headed = !X.headless, HIDE = HIDES_[X.hide], mossy = X.grows?.includes('garden'), pod = !!X.podTop;
   const N = rings(ax.c, (i) => (full ? Math.round((i < s0 ? 1.3 : i < s1 ? 3 : i < H0 ? 1.6 : 1.9) * big) : 1)), face = { skull: C.bone, beak: C.dark, plate: C.body, cluster: C.dark, none: C.belly, frond: C.body, lantern: C.dark, visor: C.dark, maw: C.dark, lens: C.dark, fork: C.body, bud: l3(C.dark, C.body, .4), curl: C.body, stem: C.dark, calyx: C.mark }[HK], tipc = HK === 'beak' ? l3(C.bone, C.deep, 0.35) : HK === 'none' ? C.dark : face;
   S.loft(N, { sides: full ? Math.round(9.5 * big) : X.crit ? 4 : 5, e: ax.e, cap0: 0.5, cap1: mouth ? -1.15 : 0.6, bone: (c) => ax.bone(c[6]),
     ...(mouth ? { warp: (a, u) => 1 + .11 * sm(.88, 1, u) * Math.cos(a * 7 + X.soft[5] * 6) } : {}),
@@ -26,9 +25,9 @@ function spine(X, S) {
 }
 
 export function limb(X, l, S) {
-  const { C, BR } = X, kind = l.kind || X.kind, { H, F, knee: K, ankle: A, r, bone: b } = l, L = (a, c, t) => l3(a, c, t), full = !S.low, many = X.legs.length > 5, reed = !!X.soft;
+  const { C } = X, kind = l.kind || X.kind, { H, F, knee: K, ankle: A, r, bone: b } = l, L = (a, c, t) => l3(a, c, t), full = !S.low, many = X.legs.length > 5, reed = !!X.soft;
   const st = [H, L(H, K, .38), L(H, K, .82), K, L(K, A, .28), L(K, A, .84), A, L(A, F, .55), F], W = [[l.parent, b, .3], [b, b, 0], [b, b + 1, .12], [b, b + 1, .5], [b, b + 1, .92], [b + 1, b + 2, .1], [b + 1, b + 2, .5], [b + 2, b + 2, 0], [b + 2, b + 2, 0]], T = [0, .16, .36, .44, .54, .72, .8, .9, 1];
-  const pick = full ? (X.crit ? [0, 1, 3, 6, 8] : many ? [0, 1, 3, 5, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 8]) : X.crit ? [0, 3, 8] : [0, 3, 6, 8], deepZ = reed ? 1 : kind === 'digit' ? 1.36 : kind === 'stilt' ? 1.12 : 1, lit = X.chord[SPARK] > 0.22 && kind !== 'column', top = Math.max(H[1], K[1]);
+  const pick = full ? (X.crit ? [0, 1, 3, 6, 8] : many ? [0, 1, 3, 5, 6, 8] : [0, 1, 2, 3, 4, 5, 6, 8]) : X.crit ? [0, 3, 8] : [0, 3, 6, 8], deepZ = reed ? 1 : kind === 'digit' ? 1.36 : kind === 'stilt' ? 1.12 : 1, lit = X.chord[SPARK] > 0.22 && kind !== 'column';
   S.loft(pick.map((i) => { const p = st[i], w = r[i] * (S.low && i > 2 && kind !== 'column' ? 1.35 : 1), z = w * (i < 3 ? deepZ : 1); return [p[0], i === 8 ? Math.max(p[1], w * 0.25) : p[1], p[2], w, z, z, i]; }), { sides: full ? (X.crit ? (many ? 3 : 4) : X.giant ? (many ? 6 : 8) : many ? 5 : 6) : 3, side: l.hinge, cap0: null, cap1: kind === 'spider' ? 1 : 0.15, bone: (c) => W[c[6]],
     col: (u, a, c) => { const i = c[6], k = l3(C.body, X.sock, sm(X.sockAt - 0.3, X.sockAt + 0.25, T[i])); return lit && i === 3 ? l3(k, C.lamp, 0.6) : i === 8 && kind !== 'spider' ? C.deep : k; },
     mat: (u, a, c) => { const i = c[6]; return { ao: i === 0 ? 0.45 : i === 1 ? 0.72 : 1, gloss: X.g.gloss * (X.giant ? 0.35 : 0.8) + (i === 8 ? 0.2 : 0), pat: i < 3 ? 0.8 : 0.25, along: 0.4 + T[i] * 0.3, glow: lit && i === 3 ? 0.45 : 0 }; } });
@@ -46,7 +45,7 @@ export function growParts(X) {
 }
 // an eye is small, dark, sunk in a darker lid, a little longer than high. s is a place on the skin.
 const eye = (X, S, s, r, bone, lit = 0) => {
-  if (S.low && !X.giant) return; const n = s.n || [0, 0, 1], t = s.t || [0, 0, 1], p = s.p || s, u = norm(cross(n, t)), first = S.n;
+  if (S.low && !X.giant) return; const n = s.n || [0, 0, 1], t = s.t || [0, 0, 1], p = s.p || s, u = norm(cross(n, t));
   for (const [k, sink, c, m] of [[1.55, -.1, l3(X.C.deep, X.C.dark, .3), { ao: .5 }], [.9, .16, lit ? X.C.lamp : X.C.eye, { gloss: .95, glow: lit }]]) { const o = mad(p, n, r * sink), ring = []; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, x = Math.sin(a) * r * k * 1.25, y = Math.cos(a) * r * k * .8; ring.push(S.v([0, 1, 2].map((d) => o[d] + t[d] * x + u[d] * y - n[d] * r * .3), c, m, bone)); } const mid = S.v(mad(o, n, r * .3), c, m, bone); for (let i = 0; i < 6; i++) S.t(ring[i], ring[(i + 1) % 6], mid); }
 };
 const onHead = (X, s, a, k = 1) => X.ax.surf(X.h0 + s, a, k);
@@ -62,7 +61,7 @@ export const HEAD = {
     X.parts.push((S) => { S.bead([o[0], o[1], o[2]], X.HS * .15, { col: X.C.lamp, mat: { glow: 1.2 }, bone: X.head }, S.k(6, 4), S.k(4, 3)); const m = S.k(n, 3); for (let i = 0; i < m; i++) { const a = i / m * TAU + .4, d = [Math.sin(a), up[1] * Math.cos(a), up[2] * Math.cos(a)], l = L * lerp(.8, 1.1, X.h(i, 60)), P = [0, .3, .65, 1].map((t) => { const r = X.HS * (.22 + .34 * Math.sin(Math.min(1, t * 1.7) * Math.PI) * (1 - t) + out * 3 * t * t); return add(mad(X.headAt, D, X.HS * .3 + l * t), mul(d, r)); });
       S.blade(P, [X.HS * .12, X.HS * .3, X.HS * .2, 0], norm(cross(D, d)), { col: (u) => l3(l3(X.C.dark, X.C.body, .5), X.C.mark, sm(.1, .8, u)), mat: (u) => ({ thin: .22 + .3 * u, ao: .6 + .4 * u, pat: .4, along: 1, glow: X.spec.glows * .4 * u * u }), bone: X.head }); } }); },
   // the end of the line winds up, with lights on the inside of the turn
-  curl(X) { const R = X.HS * lerp(.75, 1.25, X.soft[6]), sg = X.soft[7] < .55 ? 1 : -1, turns = lerp(.8, 1.35, X.soft[8]), D = X.hd, o = X.ax.at(X.h1), up = [0, D[2] * sg, -D[1] * sg], n = 14, P = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = t * turns * TAU, r = R * (1 - .72 * t); return add(add([o[0], o[1], o[2]], mul(up, R - r * Math.cos(a))), mul(D, r * Math.sin(a))); }); X.lights.push({ p: P[n], bone: X.head, size: X.HS * .9, power: .35 });
+  curl(X) { const R = X.HS * lerp(.75, 1.25, X.soft[6]), sg = X.soft[7] < .55 ? 1 : -1, turns = lerp(.8, 1.35, X.soft[8]), D = X.hd, o = X.ax.at(X.h1), up = [0, D[2] * sg, -D[1] * sg], n = 14, P = times(n + 1, (i) => { const t = i / n, a = t * turns * TAU, r = R * (1 - .72 * t); return add(add([o[0], o[1], o[2]], mul(up, R - r * Math.cos(a))), mul(D, r * Math.sin(a))); }); X.lights.push({ p: P[n], bone: X.head, size: X.HS * .9, power: .35 });
     X.parts.push((S) => { const Q = S.low ? P.filter((_, i) => i % 2 === 0) : P; S.loft(Q.map((p, i) => { const r = X.HS * lerp(.125, .03, i / (Q.length - 1)); return [...p, r, r, r, i]; }), { sides: S.low ? 3 : 5, side: [1, 0, 0], cap0: null, cap1: .5, col: (u) => l3(X.C.body, X.C.mark, u), mat: (u) => ({ gloss: X.g.gloss, pat: .5, along: 1, glow: .5 * sm(.8, 1, u) }), bone: X.head }); S.bead(P[n], X.HS * .1, { col: X.C.lamp, mat: { glow: 1.3 }, bone: X.head }, S.k(6, 4), 3); const c = add([o[0], o[1], o[2]], mul(up, R)); glows(X, S, [3, 5, 7, 9].map((i) => l3(P[i], c, .16)), X.HS * .05); }); },
   // it runs out into a long thread with a light at the very end
   stem(X) { const o = X.ax.at(X.h1); X.lights.push({ p: [o[0], o[1], o[2]], bone: X.head, size: X.HS * .9, power: .4 }); X.parts.push((S) => { S.bead([o[0], o[1], o[2]], [X.HS * .11, X.HS * .16, X.HS * .11], { col: X.C.lamp, mat: { glow: 1.3 }, bone: X.head }, S.k(6, 4), 3); glows(X, S, [.8, 1.3, 1.8].map((s) => onHead(X, s, 0, 1).p), X.HS * .04); }); },
@@ -118,7 +117,7 @@ const GROW = {
     if (X.podTop) { const n = 5 + Math.floor(X.r[3] * 4), W = X.PR * lerp(.5, 1.2, X.r[0]); X.parts.push((S) => { const m = S.k(6, 4); for (let i = 0; i < n; i++) { const an = (i + .5) / n * TAU, rows = [[], []]; for (let j = 0; j < m; j++) { const v = j / (m - 1), o = X.ax.surf(lerp(.4, 4.7, v), an, .98); rows[0].push(o.p); rows[1].push(mad(add(o.p, [0, W * .25 * (1 - v), 0]), o.n, W * swell(.12 + v * .8))); } S.sheet(rows, { col: (u, v) => l3(C.dark, C.mark, v), mat: (u, v) => ({ thin: .15 + .4 * v, flut: v * .2, along: u, pat: .5 }), bone: X.torso[0] }); } }); return; }
     const mid = X.ax.surf((a + b) / 2, 0, .8), cr = X.crest = X.rig.add(X.ax.near((a + b) / 2), mid.p, [0, 0, 1]);
     const prof = [(u) => Math.sqrt(Math.max(0, 1 - Math.pow(2 * u - 1, 2))), (u) => Math.pow(swell(Math.pow(u, .6)), .8), (u) => .34 + .14 * Math.sin(u * 9) * swell(u) + .1 * swell(u), (u) => .62 * Math.pow(swell(u), .6)][form];
-    X.parts.push((S) => { const n = S.k(13, 6), R = S.low ? 2 : 4; for (const s of form === 3 ? [-1, 1] : [0]) { const rows = Array.from({ length: R }, () => []); for (let j = 0; j < n; j++) { const u = j / (n - 1), o = X.ax.surf(lerp(a, b, u), s * .35, .9), h = H * prof(u) * (j % 2 ? .87 : 1); for (let r = 0; r < R; r++) { const v = r / (R - 1); rows[r].push([o.p[0] + s * h * v * .55, o.p[1] + h * v, o.p[2] - h * v * v * lean]); } }
+    X.parts.push((S) => { const n = S.k(13, 6), R = S.low ? 2 : 4; for (const s of form === 3 ? [-1, 1] : [0]) { const rows = times(R, () => []); for (let j = 0; j < n; j++) { const u = j / (n - 1), o = X.ax.surf(lerp(a, b, u), s * .35, .9), h = H * prof(u) * (j % 2 ? .87 : 1); for (let r = 0; r < R; r++) { const v = r / (R - 1); rows[r].push([o.p[0] + s * h * v * .55, o.p[1] + h * v, o.p[2] - h * v * v * lean]); } }
       S.sheet(rows, { col: (u, v, p, r, c) => l3(l3(C.body, C.mark, sm(.1, .85, v)), C.dark, c % 2 === 0 ? .55 : .05), mat: (u, v) => ({ thin: .12 + .42 * v, flut: v * v * .22, ao: .6 + .4 * v, along: u, pat: .35 }), bone: cr }); } });
   },
   plates(X) {
@@ -143,7 +142,7 @@ const GROW = {
   mantle(X) {
     const C = X.C, W = X.BR * lerp(.7, 1.7, X.r[10]), f = 3 + Math.floor(X.r[11] * 4);
     if (X.podTop) { X.parts.push((S) => { const k = S.k(20, 10), o = X.ax.at(1.1); S.turn([[o[3] * .9, o[1]], [o[3] + W * .5, o[1] - W * .12], [o[3] + W * .85, o[1] - W * .42]], { sides: k, center: [0, 0, 0], bone: X.torso[0], warp: (a, r, y, u) => [r, y + Math.sin(a * f * 2) * W * .14 * u], col: (u) => l3(C.body, C.mark, u), mat: (u) => ({ thin: .3 + .4 * u, flut: u * .6, along: u }) }); S.turn([[o[3] + W * .85, o[1] - W * .42], [o[3] + W * .5, o[1] - W * .14], [o[3] * .9, o[1] - W * .03]], { sides: k, center: [0, 0, 0], bone: X.torso[0], warp: (a, r, y, u) => [r, y + Math.sin(a * f * 2) * W * .14 * (1 - u)], col: C.dark, mat: (u) => ({ thin: .5, flut: (1 - u) * .6, ao: .5 }) }); }); return; }
-    X.parts.push((S) => { const [a, b] = [Math.max(.6, X.flank[0] - .5), X.flank[1] + .3], n = S.k(17, 7), R = S.low ? 2 : 3; for (const s of [-1, 1]) { const rows = Array.from({ length: R }, () => []); for (let j = 0; j < n; j++) { const u = j / (n - 1), o = X.ax.surf(lerp(a, b, u), s * 1.75, .92), w = W * Math.pow(swell(.04 + u * .92), .6); for (let r = 0; r < R; r++) { const v = r / (R - 1); rows[r].push([o.p[0] + s * w * v, Math.max(.01 * X.BR, o.p[1] - w * v * (.25 + .4 * v) + Math.sin(u * f * TAU) * w * .16 * v), o.p[2] - w * v * .2]); } }
+    X.parts.push((S) => { const [a, b] = [Math.max(.6, X.flank[0] - .5), X.flank[1] + .3], n = S.k(17, 7), R = S.low ? 2 : 3; for (const s of [-1, 1]) { const rows = times(R, () => []); for (let j = 0; j < n; j++) { const u = j / (n - 1), o = X.ax.surf(lerp(a, b, u), s * 1.75, .92), w = W * Math.pow(swell(.04 + u * .92), .6); for (let r = 0; r < R; r++) { const v = r / (R - 1); rows[r].push([o.p[0] + s * w * v, Math.max(.01 * X.BR, o.p[1] - w * v * (.25 + .4 * v) + Math.sin(u * f * TAU) * w * .16 * v), o.p[2] - w * v * .2]); } }
       S.sheet(rows, { col: (u, v) => l3(l3(C.body, C.dark, .3), C.mark, sm(.35, 1, v)), mat: (u, v) => ({ thin: .1 + .45 * v, flut: v * .75, gloss: X.g.gloss, along: u, ao: .7 + .3 * v, glow: X.spec.glows * .5 * sm(.8, 1, v) }), bone: (u) => X.ax.bone(lerp(a, b, u)) }); } });
   },
   veil(X) {
@@ -159,7 +158,7 @@ const GROW = {
   },
   antennae(X) {
     const C = X.C, n = X.headless ? 3 : X.r[16] < .6 ? 2 : 4, L = Math.max(X.HS || 0, X.BR * .4) * lerp(2.4, 5, X.r[17]), up = lerp(.35, 1.3, X.r[18]), hb = X.headless ? X.torso[0] : X.head, c = X.headless ? [0, X.podTop * .985, 0] : onHead(X, .8, 0, .7).p, b = X.ant = X.rig.add(hb, c, [0, 0, 1]);
-    const T = []; for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, r = Math.floor(i / 2), a = X.headless ? i / n * TAU + .5 : 0, d = X.headless ? [Math.sin(a) * .7, 1, Math.cos(a) * .7] : [s * (.5 + r * .3), up, .55 - r * 1.2], e = X.headless ? [Math.sin(a) * 1.0, .75, Math.cos(a) * 1.0] : [s * (.75 + r * .3), up * .62, 1.0 - r * 2.0], o = X.headless ? c : onHead(X, .9, s * .5, .85).p; T.push([o, mad(o, d, L * .4), mad(o, d, L * .75), mad(o, e, L)]); X.lights.push({ p: mad(o, e, L), bone: b, size: L * .16, power: .45 }); }
+    const T = []; for (let i = 0; i < n; i++) { const s = i % 2 ? 1 : -1, r = Math.floor(i / 2), a = X.headless ? i / n * TAU + .5 : 0, d = X.headless ? polar(a, .7, 1) : [s * (.5 + r * .3), up, .55 - r * 1.2], e = X.headless ? polar(a, 1.0, .75) : [s * (.75 + r * .3), up * .62, 1.0 - r * 2.0], o = X.headless ? c : onHead(X, .9, s * .5, .85).p; T.push([o, mad(o, d, L * .4), mad(o, d, L * .75), mad(o, e, L)]); X.lights.push({ p: mad(o, e, L), bone: b, size: L * .16, power: .45 }); }
     X.parts.push((S) => { for (const t of T) { tube(S, bezier(...t, S.low ? 3 : 5), (u) => X.BR * lerp(.045, .012, u), { sides: 3, col: (u) => l3(C.dark, C.body, u), mat: { gloss: .3 }, bone: b }); S.bead(t[3], X.BR * .05, { col: C.glow, mat: { glow: 2 }, bone: b }, 4, 2); } });
   },
   feathers(X) {
@@ -173,7 +172,7 @@ const GROW = {
   },
   ring(X) {
     const C = X.C, R = (X.podTop ? X.PR * 1.35 : X.BR * lerp(1.3, 2.3, X.r[3])), flat = X.r[4] < .45, o = X.podTop ? [0, X.podTop - X.PH * .1, 0] : X.ax.surf(X.back[1] - .3, 0, 1).p, c = X.podTop ? [o[0], o[1] + (flat ? 0 : R * .5), o[2]] : [0, o[1] + R * (flat ? .9 : 1.12), o[2] - R * .2], b = X.halo = X.rig.add(X.torso[X.torso.length - 1], c, flat ? [0, 1, 0] : [0, .25, 1], flat ? [0, 0, 1] : [0, 1, 0]); X.haloR = R;
-    const side = flat ? [0, 0, 1] : norm([0, 1, -.25]), P = Array.from({ length: 21 }, (_, i) => { const a = i / 20 * TAU; return add(c, add([Math.sin(a) * R, 0, 0], mul(side, Math.cos(a) * R))); });
+    const side = flat ? [0, 0, 1] : norm([0, 1, -.25]), P = times(21, (i) => { const a = i / 20 * TAU; return add(c, add([Math.sin(a) * R, 0, 0], mul(side, Math.cos(a) * R))); });
     X.parts.push((S) => { const Q = S.low ? P.filter((_, i) => i % 2 === 0) : P; const rk = S.low ? 1.7 : 1; S.loft(Q.map((p, i) => [...p, X.BR * .026 * rk, X.BR * .06 * rk, X.BR * .06 * rk, i]), { sides: S.low ? 3 : 4, side: flat ? [0, 1, 0] : [0, .25, 1], cap0: null, cap1: null, col: (u, a, c, ca) => l3(C.bone, C.lamp, ca < 0 ? .8 : .1), mat: (u, a, c, ca) => ({ gloss: .6, glow: ca < 0 ? .7 : .05 }), bone: b }); });
   },
   fringe(X) { fringe(X, 1); },

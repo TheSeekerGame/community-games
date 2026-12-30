@@ -18,6 +18,7 @@ import * as THREE from '../three.js';
 import { Rng, hash2 } from '../core/hash.js';
 import { mix, shift, scale, luma, INK } from '../core/color.js';
 import { fx, U, NOISE_GLSL } from '../gfx/materials.js';
+import { SHOW } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { OTHER } from '../gfx/pipeline.js';
 import { TINT, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
@@ -117,7 +118,7 @@ vec3 pose(vec4 p){
   return at + q;
 }`;
 const LINE_V = `attribute vec4 aA, aB, aE; uniform vec2 uTan, uRes; uniform float uW; ${POSE} varying float vS, vG, vD; void main(){ vec3 a = (modelMatrix * vec4(pose(aA), 1.0)).xyz; float ta = vT; vec3 b = (modelMatrix * vec4(pose(aB), 1.0)).xyz; vT = mix(ta, vT, aE.x);
-  vec3 p = mix(a, b, aE.x), d = b - a; float l = length(d), D = length(p); d = l > 1e-5 ? d / l : vec3(0.0, 1.0, 0.0); vec3 S = cross(d, p / max(D, 1e-3)); S /= max(length(S), 1e-3); float px = D * uTan.y / uRes.y, full = uW * aE.z * pow(max(iA.w, 0.01), 0.6), w = max(full, px * 0.95); p += S * aE.y * w * 1.9 + d * (aE.x * 2.0 - 1.0) * w * 0.5; p *= 1.0 - (0.006 + w) / max(D, 0.05); vS = aE.y; vG = aE.w * clamp(full / w * 1.5, 0.3, 1.0); vD = D; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+  vec3 p = mix(a, b, aE.x), d = b - a; float l = length(d), D = length(p); d = l > 1e-5 ? d / l : vec3(0.0, 1.0, 0.0); vec3 S = cross(d, p / max(D, 1e-3)); S /= max(length(S), 1e-3); float px = D * uTan.y / uRes.y, full = uW * aE.z * pow(max(iA.w, 0.01), 0.6), w = max(full, px * 0.95); p += S * aE.y * w * 1.9 + d * (aE.x * 2.0 - 1.0) * w * 0.5; p *= 1.0 - (0.006 + w) / max(D, 0.05); vS = aE.y; vG = aE.w * clamp(full / w * 1.5, 0.3, 1.0); vD = D; ${SHOW} }`;
 const INKS = `${NOISE_GLSL} uniform vec3 uC1, uC2, uBody, uWarm, uFace, uHeartCol; uniform float uGain, uInv; varying float vT, vOn, vGain, vMix; bool gone(){ return vOn < 1.0 && vOn <= hash12(floor(gl_FragCoord.xy * 0.5)) + 0.001; }`;
 const LINE_F = `precision highp float; ${INKS} varying float vS, vG, vD; void main(){ if (gone()) discard; float a = (exp(-vS * vS * 7.0) + 0.16 * (1.0 - vS * vS)) * vG * exp(-vD / 120.0); if (a < 0.004) discard; gl_FragColor = vec4(mix(mix(uC1, uC2, vT), uWarm, vMix) * (a * uGain * vGain * uInv), min(0.8, a * 0.5)); }`;
 const FACE_V = `attribute vec4 aA; attribute float aG; ${POSE} varying vec3 vP, vH; varying float vL; void main(){ vP = (modelMatrix * vec4(pose(aA), 1.0)).xyz; vH = (modelMatrix * vec4(uHeart + vec3(0.0, 1.4, 0.0), 1.0)).xyz; vL = aG; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`;
@@ -132,7 +133,7 @@ const HANG_V = `attribute vec4 iA; uniform vec2 uTan, uRes; uniform vec3 uWho, u
 #ifdef DUST
   vG *= smoothstep(0.5, 0.3, length((c - uWho) / uBox));
 #endif
-  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`;
+  ${SHOW} }`;
 const HANG_F = 'precision highp float; uniform vec3 uC1; uniform float uGain, uInv; varying float vS, vG; void main(){ gl_FragColor = vec4(uC1 * (uGain * uInv * vG * (1.0 - vS * vS)), 0.0); }';
 const OVER = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 const attr = (g, n, a, s) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s));

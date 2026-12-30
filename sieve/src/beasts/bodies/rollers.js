@@ -1,6 +1,6 @@
 // Bodies that get along the ground without walking: they roll, tumble, hop, slide, flow, bore, drag and whip themselves over (kit.js says what a body is).
 // What rolls or is planted follows m.went, and where a body does not move as evenly as the world carries it, its root is moved by the difference: so nothing slips.
-import { BODY, bone, hull, flat, skin, paint, lit, l3, lerp, clamp, sm, norm, cross, tube, swell, TAU } from './kit.js';
+import { BODY, bone, hull, flat, lit, l3, lerp, clamp, sm, norm, cross, tube, swell, TAU } from './kit.js';
 
 const PI = Math.PI, X1 = [1, 0, 0], wrap = (a) => a - TAU * Math.round(a / TAU), fract = (a) => a - Math.floor(a);
 const O = [0, 0, 0], Q = [0, 0, 0], K = [0, 0, 0], W = [0, 0, 0];
@@ -111,7 +111,6 @@ BODY.hopper = { noun: 'Jumper', speed: 8, fits: ['horns', 'jaws', 'guns', 'spike
 } };
 
 // two bones from h (a point of bone q) to W: W is drawn in if it is out of reach
-function reach(P, b1, b2, q, hx, hy, hz, l1, l2, px, py, pz) { at(P, q, hx, hy, hz, Q); const d = Math.hypot(W[0] - Q[0], W[1] - Q[1], W[2] - Q[2]), mx = (l1 + l2) * .995; if (d > mx) for (let j = 0; j < 3; j++) W[j] = Q[j] + (W[j] - Q[j]) * mx / d; knee(Q, W, l1, l2, px, py, pz, K); put(P, b1, -1, Q[0], Q[1], Q[2], K[0] - Q[0], K[1] - Q[1], K[2] - Q[2], 1, 0, 0); put(P, b2, -1, K[0], K[1], K[2], W[0] - K[0], W[1] - K[1], W[2] - K[2], 1, 0, 0); }
 // a limb's length between two joints
 
 // arms and nothing they belong to: a knot, and what comes out of it

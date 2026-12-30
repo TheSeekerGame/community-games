@@ -1,37 +1,36 @@
 // What one has built on a world, and building it. The rules are in craft/build.js and craft/works.js, the shapes in ruins/built.js.
 //   Built      a part of the place: draws the plots, is walked on (floor, push), hides the eye (sight), runs the machines (also for the time one was away)
-//   Builder    the hands: B takes the builder out and puts it away, E builds, held it goes on, R turns, X other material, C the next part of a dome, F takes down, 1-9 or the wheel choose, Tab the next group
+//   Builder    the hands: B takes the builder out and puts it away, E builds, R turns, X other material, C the next part of a dome, F takes down, 1-9 or the wheel choose, Tab the next group
 // Kept with the world: memory.built = [{ id, o, yaw, mats, p, next, at }]. All of what a piece took comes back when it is taken down.
 import * as THREE from '../three.js';
 import { builtMat } from '../ruins/surface.js';
 import { frame, setFrame, toWorld, solidTop, solidPush, build, Glows } from '../ruins/parts.js';
 import { chunk, rotor, itemShape } from '../ruins/built.js';
-import { Plot, PIECES, GROUPS, TILE, STOREY, fitsPiece, middle, keyOf, girth, given, power, rate, hold, traits } from '../craft/build.js';
+import { Plot, PIECES, GROUPS, TILE, STOREY, heapsFor, middle, keyOf, girth, given, rate, hold } from '../craft/build.js';
+import { heapOf, nameOf, pay } from '../craft/heaps.js';
 import { PARTS } from '../craft/design.js';
 import { stuff } from '../craft/tool-model.js';
 import { mix } from '../core/color.js';
 import { DOMES, domeOf, isDome, heightAt, openings, spanOf, headroom, domeAt, tubeAt, lockAt, FAR } from '../craft/dome.js';
-import { state, step, run, give, take, offered, lengthOf, stuck, HEAPS } from '../craft/works.js';
+import { state, step, run, give, take, offered, lengthOf, stuck, loadOf, HEAPS, NEEDS, COOK } from '../craft/works.js';
 import { cast, LAYER } from '../gfx/materials.js';
 import { DRAWN, sheet } from '../gfx/drawn.js';
 import { bandOf, kindOf, lootOf } from '../craft/matter.js';
-import { upOf } from '../craft/refine.js';
 import { matterOf } from '../craft/finds.js';
 import { veinsOf, spotOf } from '../ruins/finds.js';
-import { gunSays, BASE } from './ward.js';
+import { BASE } from './ward.js';
 import { clamp, norm, dot, len } from '../core/math.js';
 import { hash3 } from '../core/hash.js';
 
 const SEE = 900, WARM = [1, 0.62, 0.3], ROOM = [0.95, 0.76, 0.55], COOL = [0.55, 0.85, 1], AWAY = 4 * 3600, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), cellOf = (p) => { const c = p.t === 'belt' ? [0, 0, 0] : middle(p); return p.t === 'belt' ? 'belts' : `${Math.floor(c[0] / 16)},${Math.floor(c[2] / 16)}`; };
 const RED = (it) => ({ ...(it || {}), kind: it?.kind || 'scrap', tint: [0.75, 0.1, 0.06] }), END = (d) => ({ t: d.t, x: d.x, y: d.y, z: d.z, m: d.m, f: d.f, c: d.c });
-export const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.grade ? { grade: it.grade } : {}), ...(it.refined ? { refined: it.refined, plain: it.plain, of: it.of, up: upOf(it), root: it.root } : {}) });
+export const bare = (it) => ({ uid: it.uid, kind: it.kind, seed: it.seed, species: it.species, chord: it.chord, depth: it.depth, tone: it.tone, veil: it.veil, from: it.from || null, tint: it.tint, colors: it.colors, props: it.props, name: it.name, ...(it.find ? { find: true } : {}), ...(it.grade ? { grade: it.grade } : {}) });
 
 export class Built {
   constructor({ stage, terra, world, planet, bus, kept, game }) {
     Object.assign(this, { stage, terra, world, planet, bus, kept, game }); this.L = []; this.lights = []; this.glows = null; this.mat = null; this.tick = 0; this.shapes = new Map(); this.riders = []; for (const d of kept) this._open(d);
   }
-  _open(d) { const o = { d, plot: new Plot(d), F: frame(norm(d.o), d.yaw), o: d.o, cells: new Map(), dirty: new Set(), turn: new Map(), near: false, t: 0 }; this.L.push(o); for (const p of d.p) o.dirty.add(cellOf(p)); if (d.at) { const s = clamp(Date.now() / 1000 - d.at, 0, AWAY); if (s > 5 && d.p.some((p) => PIECES[p.t].group === 'works')) o.made = run(o.plot, s, this.makes); } for (const c of o.dirty) this._clear(o, c); return o; }
-  get makes() { return this.game.work.C.stat('refinery', 'makes', 2); }
+  _open(d) { const o = { d, plot: new Plot(d), F: frame(norm(d.o), d.yaw), o: d.o, cells: new Map(), dirty: new Set(), turn: new Map(), near: false, t: 0 }; this.L.push(o); for (const p of d.p) o.dirty.add(cellOf(p)); if (d.at) { const s = clamp(Date.now() / 1000 - d.at, 0, AWAY); if (s > 5 && d.p.some((p) => PIECES[p.t].group === 'works')) o.made = run(o.plot, s); } for (const c of o.dirty) this._clear(o, c); return o; }
   open(pos, yaw) { const d = { id: hash3(pos[0] | 0, pos[1] | 0, pos[2] | 0), o: pos.map((x) => +x.toFixed(3)), yaw: +yaw.toFixed(4), mats: [], p: [], next: 0 }; this.kept.push(d); return this._open(d); }
   close(o) { const i = this.L.indexOf(o); if (i >= 0) this.L.splice(i, 1); const k = this.kept.indexOf(o.d); if (k >= 0) this.kept.splice(k, 1); this._drop(o); }
   local(o, p) { const v = [p[0] - o.o[0], p[1] - o.o[1], p[2] - o.o[2]]; return [dot(v, o.F.x), dot(v, o.F.y), dot(v, o.F.z)]; }
@@ -86,7 +85,7 @@ export class Built {
   }
   // unseen: only the machines
   work(dt) { for (const o of this.L) this._run(o, dt); }
-  _run(o, dt) { o.t += dt; if (o.t < 0.25) return; step(o.plot, Math.min(o.t, 1), this.makes); o.t = 0; o.d.at = Math.round(Date.now() / 1000); }
+  _run(o, dt) { o.t += dt; if (o.t < 0.25) return; step(o.plot, Math.min(o.t, 1)); o.t = 0; o.d.at = Math.round(Date.now() / 1000); }
   _rider(i, it, pos, o) { const k = it.species ?? it.seed; let g = this.shapes.get(k); if (!g) this.shapes.set(k, g = itemShape(it)); let m = this.riders[i]; if (!m) { m = this.riders[i] = new THREE.Mesh(g, this._material()); m.userData.at = [0, 0, 0]; this.stage.add(m, m.userData.at); } m.geometry = g; m.visible = true; const a = m.userData.at; a[0] = pos[0]; a[1] = pos[1]; a[2] = pos[2]; setFrame(m, o.F); }
 
   // ---- under one's feet, and in one's way
@@ -112,9 +111,9 @@ export class Built {
   targets(pos, reach, add) {
     for (const o of this.L) { if (far(pos, o.o) > 300) continue; const q = this.local(o, pos); for (const x of o.d.p) {
       if (this.game.ward && isDome(x) && Math.hypot(x.x - q[0], x.z - q[2]) < DOMES[x.t].R + 4 && Math.abs(x.y - q[1]) < 4) { this.game.ward.targets(o, x, add, null); continue; } const s = PIECES[x.t]; if (s.slot !== 'x' || Math.abs(x.x - q[0]) > 4 || Math.abs(x.z - q[2]) > 4 || Math.abs(x.y - q[1]) > 3) continue; const at = (h) => this.world3(o, [x.x, x.y + h, x.z]); if (x.t === 'chair' || x.t === 'bench' || x.t === 'bed') { const a = x.r * Math.PI / 180; add({ type: 'seat', pos: at(0.47), reach: reach + 0.6, bias: 0.4, ruin: { pos: at(0.47), seat: true, facing: [0, 1, 2].map((i) => o.F.x[i] * Math.sin(a) + o.F.z[i] * Math.cos(a)) } }); }
-      else if (x.t === 'hearth') add({ type: 'hearth', pos: at(0.7), reach: reach + 0.8, bias: 0.6, name: 'Fireplace', verb: 'make potions' }); else if (x.t === 'lure') this.game.ward?.targets(o, x, add, at); else if (x.t === 'table') add({ type: 'works', pos: at(0.8), reach: reach + 0.9, bias: 0.4, name: 'Workshop', verb: 'open' }); else if (x.t === 'box') add({ type: 'chest', pos: at(0.6), reach: reach + 0.8, bias: 0.6, name: 'Box', verb: 'open', o, x });
+      else if (x.t === 'hearth') add({ type: 'hearth', pos: at(0.7), reach: reach + 0.8, bias: 0.6, name: 'Fireplace', verb: 'make a potion' }); else if (x.t === 'lure') this.game.ward?.targets(o, x, add, at); else if (x.t === 'table') add({ type: 'works', pos: at(0.8), reach: reach + 0.9, bias: 0.4, name: 'Shop', verb: 'order gear' }); else if (x.t === 'box') add({ type: 'chest', pos: at(0.6), reach: reach + 0.8, bias: 0.6, name: 'Box', verb: 'open', o, x });
       else if (x.t === 'pocket') { const it = offered(x); add({ type: 'output', pos: at(0.35), reach: reach + 0.8, bias: 0.5, name: `Small collector: ${state(x).it?.name || ''}`, verb: it ? `take ${it.count} ${it.name}` : 'pick up', o, x }); }
-      else if (x.t === 'collector' || x.t === 'refiner') { const it = offered(x), st = state(x); add({ type: 'output', pos: at(1), reach: reach + 1, bias: 0.6, name: x.t === 'collector' ? `Collector: ${st.it?.name || 'nothing here'}` : `Refiner: ${st.L.length === 2 ? st.L.map((y) => y.name).join(' + ') : 'bring two materials by belt'}`, verb: it ? `take ${it.count} ${it.name}` : '', o, x }); }
+      else if (x.t === 'collector' || x.t === 'refiner') { const it = offered(x), st = state(x); add({ type: 'output', pos: at(1), reach: reach + 1, bias: 0.6, name: x.t === 'collector' ? `Collector: ${st.it?.name || 'nothing here'}` : `Refiner: ${st.L.length ? `${loadOf(x)}/${NEEDS} metal` : 'bring metal by belt'}`, verb: it ? `take ${it.count} ${it.name}` : '', o, x }); }
     } }
   }
   // a light over somebody's head, for this one moment (game/pet.js)
@@ -128,69 +127,68 @@ const SPIN = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 
 export class Builder {
   bare(it) { return bare(it); }
-  constructor(game) { this.g = game; this.on = false; this.group = 'build'; this.sel = { build: 'dome1', home: 'lamp', works: 'collector' }; this.turn = 0; this.mkey = ''; this.part = 'm'; this.mix = {}; this.c = null; this.from = null; this.holo = null; this.wait = 0; this.t = 0; this.cache = new Map(); }
+  constructor(game) { this.g = game; this.on = false; this.group = 'build'; this.sel = { build: 'dome1', home: 'lamp', works: 'collector' }; this.turn = 0; this.part = 'm'; this.mix = {}; this.c = null; this.from = null; this.holo = null; this.wait = 0; this.t = 0; this.cache = new Map(); }
   get can() { return this.g.work.C.has('builder'); }
   get B() { return this.g.place?.parts.build || null; }
   get type() { return this.sel[this.group]; }
-  // the furniture and the machines come with the first room, the refiner with the refinery
-  get groups() { const n = this.count, W = n.collector || n.box || n.floor || this._first1 || this.g.goals?.done?.roof || this.g.work.C.has('refinery'); return GROUPS.filter(([id]) => id === 'build' || W); }
+  // the furniture and the machines come with the first room, the refiner too
+  get groups() { const n = this.count, W = n.collector || n.box || n.floor || this._first1 || this.g.goals?.done?.roof; return GROUPS.filter(([id]) => id === 'build' || W); }
   get count() { return this.g.known.pieces || (this.g.known.pieces = {}); }
   toggle(on = !this.on) { const g = this.g; if (on && (!this.can || g.mode !== 'foot' || g.walker.inside || !this.B || g.ride?.on)) return false; if (on === this.on) return true; this.on = on; this.from = null; g.work.stop(); g.acts.target = null; g.walker.sitting = false; this._show(null); g.bus.emit(on ? 'ui-open' : 'ui-close', { name: 'build' }); if (!on) g.save(); return true; }
 
-  // ---- matter: what one carries, and what lies in the boxes of the plot one is at
-  heaps(part = PIECES[this.type].parts ? this.part : null) { const M = new Map(), at = this.o, L = [...this.g.satchel]; if (at) for (const x of at.d.p) if (x.t === 'box') L.push(...state(x).L); for (const it of L) { if (!fitsPiece(this.type, it, part)) continue; const k = `${it.kind}${it.species ?? it.seed}`, h = M.get(k); if (h) h.count += it.count || 1; else M.set(k, { k, it, count: it.count || 1 }); } return [...M.values()].sort((a, b) => b.count - a.count); }
-  // the three a dome is of: what was chosen, or else what there is most of and is not in it yet. used: how many of a heap the parts before it take
-  trio(extra = 0) {
-    const P = PIECES[this.type].parts, used = new Map(), out = []; for (const [id, name] of PARTS) { const n = P[id] + (id === 'm' ? extra : 0), H = this.heaps(id), left = (h) => h.count - (used.get(h.k) || 0), h = H.find((x) => x.k === this.mix[id]) || H.find((x) => !used.has(x.k) && left(x) >= n) || H.find((x) => left(x) >= n) || H[0] || null, has = h ? left(h) : 0; if (h) used.set(h.k, (used.get(h.k) || 0) + n); out.push({ id, name, n, h, has: Math.max(0, has) }); } return out;
+  // ---- matter: what one carries, and what lies in the boxes of the plot one is at. it: the kind there is most of in a heap, which is what the piece will look like
+  get _lots() { const L = [this.g.satchel]; if (this.o) for (const x of this.o.d.p) if (x.t === 'box') L.push(state(x).L); return L; }
+  get stock() { if (this._st && this._sf === this.t && this._so === this.o) return this._st; const M = {}; for (const L of this._lots) for (const it of L) { const k = heapOf(it), n = it.count || 1, h = k && (M[k] || (M[k] = { k, it, count: 0 })); if (h) { h.count += n; if (n > (h.it.count || 1)) h.it = it; } } this._sf = this.t; this._so = this.o; return (this._st = M); }
+  heaps(part) { return heapsFor(this.type, part).map((k) => this.stock[k]).filter(Boolean).sort((a, b) => b.count - a.count); }
+  // what the piece takes, part by part: the heap one chose, or else one there is enough of and that is not in it yet. has: what the parts before leave of it
+  rows(extra = 0) {
+    const S = PIECES[this.type], P = S.parts || { m: S.n }, used = {}, out = []; for (const [id, name] of PARTS) { if (!P[id]) continue; const n = P[id] + (id === 'm' ? extra : 0), H = this.heaps(id), left = (h) => h.count - (used[h.k] || 0), h = H.find((x) => x.k === this.mix[id]) || H.find((x) => !used[x.k] && left(x) >= n) || H.find((x) => left(x) >= n) || H[0] || null, has = h ? Math.max(0, left(h)) : 0; if (h) used[h.k] = (used[h.k] || 0) + n; out.push({ id, name: S.parts ? name : '', n, h, has }); } return out;
   }
-  _lack(T) { const x = T.find((q) => !q.h || q.has < q.n); if (!x) return ''; const S = PIECES[this.type]; return x.h ? `The ${x.name} needs ${x.n}, you have ${x.has}` : x.id === 'f' && S.needs ? `The frame needs material with ${Object.entries(S.needs).map(([a, b]) => `${a} ${b}`).join(', ')}` : 'Needs wood, stone, metal or crystal'; }
-  get matter() { const D = PIECES[this.type].parts; if (D) return this.trio().find((x) => x.id === this.part).h; const H = this.heaps(), n = PIECES[this.type].n; return H.find((h) => h.k === this.mkey) || H.find((h) => h.count >= n) || H[0] || null; }
-  pay(h, n) { const g = this.g, same = (x) => `${x.kind}${x.species ?? x.seed}` === h.k, L = [g.satchel]; if (this.o) for (const x of this.o.d.p) if (x.t === 'box') L.push(state(x).L); for (const A of L) for (let i = A.length - 1; i >= 0 && n > 0; i--) if (same(A[i])) { const m = Math.min(n, A[i].count || 1); A[i].count = (A[i].count || 1) - m; n -= m; if (A[i].count <= 0) A.splice(i, 1); } g.work.changed = true; g.face.contents(); return n <= 0; }
-  _mat(o, it) { const k = `${it.kind}${it.species ?? it.seed}`; let i = o.d.mats.findIndex((m) => `${m.kind}${m.species ?? m.seed}` === k); if (i < 0) { o.d.mats.push(bare(it)); i = o.d.mats.length - 1; } return i; }
+  row(T) { return T.find((x) => x.id === this.part) || T[0]; }
+  _lack(T) { const x = T.find((q) => q.has < q.n); return x ? `Needs ${x.n} ${x.h ? nameOf(x.h.k).toLowerCase() : heapsFor(this.type, x.id).length > 1 ? 'wood, stone, metal or crystal' : 'metal'}${x.name ? ` for the ${x.name}` : ''}${x.has ? `, you have ${x.has}` : ''}` : ''; }
+  pay(k, n) { const L = this._lots; if (!pay(L.flat(), [{ k, n }])) return false; for (const A of L) for (let i = A.length - 1; i >= 0; i--) if (A[i].count === 0) A.splice(i, 1); this._st = null; this.g.work.changed = true; this.g.face.contents(); return true; }
+  _id(it) { return `${it.kind}${it.species ?? it.seed}`; }
+  _mat(o, it) { const k = this._id(it); let i = o.d.mats.findIndex((m) => this._id(m) === k); if (i < 0) { o.d.mats.push(bare(it)); i = o.d.mats.length - 1; } return i; }
 
   // ---- a frame of it. -> true: the hands are taken
   update(dt) {
     const g = this.g, I = g.input, w = g.walker; if (!this.on) return false; if (g.mode !== 'foot' || w.inside || !this.B || g.ride?.on || g.scene) { this.toggle(false); return false; } this.t += dt; this.wait -= dt; w.sitting = false;
     if (I.hit('back')) { if (this.from) this.from = null; else { this.toggle(false); return true; } } const Gs = this.groups, L = this.list; if (I.hit('sense') || (I.last === 'pad' && I.hit('codex'))) { this.group = Gs[(Gs.findIndex(([id]) => id === this.group) + 1) % Gs.length][0]; this.from = null; g.bus.emit('ui-move', {}); }
     let k = L.indexOf(this.type); const was = k; if (I.wheel) { this.roll = (this.roll || 0) + I.wheel; if (Math.abs(this.roll) >= 1) { k = (k + Math.sign(this.roll) + L.length) % L.length; this.roll = 0; } } for (let i = 0; i < 10; i++) if (I.hit(`n${i}`) && i < L.length) k = i; if (I.last === 'pad' && (I.hit('view') || I.hit('sit'))) k = (k + (I.hit('sit') ? 1 : L.length - 1)) % L.length; if (k !== was) this.choose(L[k]);
-    if (I.hit('alt1')) { this.turn++; g.bus.emit('ui-move', {}); } if (I.hit('down')) { const H = this.heaps(), i = H.findIndex((h) => h.k === (this.matter?.k || '')); if (H.length) { const k = H[(i + 1) % H.length].k; if (PIECES[this.type].parts) { for (const x of this.trio()) if (x.h) this.mix[x.id] = x.h.k; this.mix[this.part] = k; } else this.mkey = k; } g.bus.emit('ui-move', {}); }
-    if (!PIECES[this.type].parts && this.coreable && I.hit(I.last === 'pad' ? 'land' : 'sit')) this.core();
-    if (PIECES[this.type].parts && (I.hit(I.last === 'pad' ? 'land' : 'sit'))) this.pick(PARTS[(PARTS.findIndex(([id]) => id === this.part) + 1) % PARTS.length][0]);
-    this._aim(); const c = this.c; if (I.down.has('ring')) { if ((I.hit('ring') || this.wait <= 0) && this.hitPiece) { this.wait = 0.32; this.remove(this.hitPiece.o, this.hitPiece.p); } else if (I.hit('ring')) g.bus.emit('ui-no', {}); this.lack = ''; }
-    else if (I.hit('use') || (I.down.has('use') && this.wait <= 0 && this.held === this.type && c?.ok && PIECES[this.type].old)) { this.held = this.type; this.wait = I.hit('use') ? 0.34 : 0.1; if (c?.ok) this.place(c); else if (I.hit('use')) { g.bus.emit('ui-no', {}); if (c?.why) g.face.tell(c.why); } } if (!I.down.has('use')) this.held = null; g.acts.lookAt = c?.w || null; return true;
+    if (I.hit('alt1')) { this.turn++; g.bus.emit('ui-move', {}); } if (I.hit('down')) { const T = this.rows(), x = this.row(T), H = this.heaps(x.id), i = H.indexOf(x.h); if (H.length) { for (const y of T) if (y.h) this.mix[y.id] = y.h.k; this.mix[x.id] = H[(i + 1) % H.length].k; } g.bus.emit('ui-move', {}); }
+    if (I.hit(I.last === 'pad' ? 'land' : 'sit')) { if (PIECES[this.type].parts) this.pick(PARTS[(PARTS.findIndex(([id]) => id === this.part) + 1) % PARTS.length][0]); else if (this.coreable) this.core(); }
+    this._aim(); const c = this.c; if (I.down.has('ring')) { if ((I.hit('ring') || this.wait <= 0) && this.hitPiece) { this.wait = 0.32; this.remove(this.hitPiece.o, this.hitPiece.p); } else if (I.hit('ring')) g.bus.emit('ui-no', {}); }
+    else if (I.hit('use')) { if (c?.ok) this.place(c); else { g.bus.emit('ui-no', {}); if (c?.why) g.face.tell(c.why); } } g.acts.lookAt = c?.w || null; return true;
   }
   pick(id) { this.part = id; this.g.bus.emit('ui-move', {}); }
-  get list() { const has = this.g.known.keep?.length; return Object.keys(PIECES).filter((id) => PIECES[id].group === this.group && !PIECES[id].old && !PIECES[id].hid && (id !== 'stand' || has) && (id !== 'refiner' || this.count.refiner || this.g.work.C.has('refinery')) && ((id !== 'tube' && id !== 'lock' && id !== 'mast' && id !== 'gun') || this._first1) && (id !== 'lure' || this.count.gun || this.count.lure)); }
+  get list() { const has = this.g.known.keep?.length; return Object.keys(PIECES).filter((id) => PIECES[id].group === this.group && !PIECES[id].old && !PIECES[id].hid && (id !== 'stand' || has) && ((id !== 'tube' && id !== 'refiner' && id !== 'lock' && id !== 'mast' && id !== 'gun') || this._first1) && (id !== 'lure' || this.count.gun || this.count.lure)); }
   // what goes with a dome is shown when there has been one
   get _first1() { const n = this.count; return n.dome1 || n.dome2 || n.dome3 || this.g.goals?.done?.dome; }
   choose(id) { this.sel[this.group] = id; this.from = null; this.g.bus.emit('ui-move', {}); }
 
   // ---- where it would stand
   _aim() {
-    const g = this.g, B = this.B, w = g.walker, E = g.stage.eye, L = g._look; this.c = null; this.hitPiece = null; let o = null, od = 1e9; for (const q of B.L) { if (q.d.pocket) continue; const d = this._reach(q, w.pos); if (d < od) { od = d; o = q; } } this.o = od < 26 ? o : null; const t = this.type, slot = PIECES[t].slot, h = this.matter, dir = [L.x, L.y, L.z]; let c = null, n = PIECES[t].n;
+    const g = this.g, B = this.B, w = g.walker, E = g.stage.eye, L = g._look; this.c = null; this.hitPiece = null; let o = null, od = 1e9; for (const q of B.L) { if (q.d.pocket) continue; const d = this._reach(q, w.pos); if (d < od) { od = d; o = q; } } this.o = od < 26 ? o : null; const t = this.type, slot = PIECES[t].slot, dir = [L.x, L.y, L.z]; let c = null;
     if (slot === 'o') c = this._dome(this.o, dir); if ('lkg'.includes(slot) && !this.o?.d.p.some(isDome)) c = { o: this.o, p: null, why: 'Build a dome first' };
-    if (this.o) { const e = B.local(o, E), d = B.turned(o, dir), me = B.local(o, w.pos); this.hitPiece = this._pointed(o, e, d, me);
-      const H = this.hitPiece; if (!c && slot === 'x' && PIECES[t].group === 'works' && H?.p.t === t && H.a < 0.1 && h) { const p = H.p, same = p.m === this._peek(o, h); if (!same || this.turn === 0) c = { o, p, swap: p, c: [p.x, p.y, p.z], w: B.world3(o, [p.x, p.y, p.z]), why: same ? 'It is made of this. Choose another material' : '' }; }
-      if (c) { /* where a dome goes is known, and what is made anew stands already */ } else if (slot === 'b') c = this._belt(o, e, d, me); else if (slot === 'l') c = this._tube(o, d, me); else if (slot === 'k') c = this._lock(o, d, me); else if (slot === 'g') c = this._roof(o, me); else if (slot !== 'x' && slot !== 'o') { const face = Math.round(Math.atan2(d[0], d[2]) / (Math.PI / 2)); let best = 0.62; for (const s of o.plot.spots(t, me, g.work.C.stat('builder', 'reach', 11), this.turn, face)) { if (s.same && s.old.m === this._peek(o, h)) continue; const v = [s.c[0] - e[0], s.c[1] - e[1], s.c[2] - e[2]], l = Math.hypot(...v) || 1, a = Math.acos(clamp(dot(v, d) / l, -1, 1)) + l * 0.012 + (s.old ? 0.07 : 0); if (a < best) { best = a; c = { o, p: s }; } } } }
-    if (!c && slot === 'x') c = this._loose(o && od < 26 ? o : null, E, dir); if (!c && t === 'floor' && (!this.o || od > 12)) c = this._first(E, dir);
-    if (c) { const p = c.p; n = c.n || n; if (c.o && p && p.x === undefined && slot !== 'b') { c.c = middle(p); c.w = B.world3(c.o, c.c); if (slot === 'f') { const top = Math.max(...[[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]].map(([a, b]) => B.ground(c.o, c.c[0] + a * 1.7, c.c[2] + b * 1.7))); if (top > c.c[1] - 0.02) c.why = 'The ground is in the way'; } } if (c.w && g.flight.state === 'landed' && far(c.w, g.flight.pos) < (slot === 'x' ? 6 : 9 + (p ? girth(p) : 0))) c.why = 'Too close to the ship'; if (PIECES[t].parts) { c.T = this.trio(c.link ? PIECES.tube.n : 0); const lack = this._lack(c.T); if (lack) c.why = lack; } else if (!h || h.count < n) c.why = h ? `Needs ${n}, you have ${h.count}` : PIECES[t].needs ? `Needs material with ${Object.entries(PIECES[t].needs).map(([a, b]) => `${a} ${b}`).join(', ')}` : 'Needs wood, stone, metal or crystal'; const cw = c.w && g.place.parts.caves?.why?.(c.w, w.pos); if (cw) c.why = cw; c.ok = !c.why; }
+    if (this.o) { const e = B.local(o, E), d = B.turned(o, dir), me = B.local(o, w.pos); this.hitPiece = this._pointed(o, e, d, me); if (!c) { if (slot === 'b') c = this._belt(o, e, d, me); else if (slot === 'l') c = this._tube(o, d, me); else if (slot === 'k') c = this._lock(o, d, me); else if (slot === 'g') c = this._roof(o, me); } }
+    if (!c && slot === 'x') c = this._loose(this.o, E, dir);
+    if (c) { const p = c.p; if (c.w && g.flight.state === 'landed' && far(c.w, g.flight.pos) < (slot === 'x' ? 6 : 9 + (p ? girth(p) : 0))) c.why = 'Too close to the ship'; c.T = this.rows(c.link ? PIECES.tube.n : 0); c.why = this._lack(c.T) || c.why; const cw = c.w && g.place.parts.caves?.why?.(c.w, w.pos); if (cw) c.why = cw; c.ok = !c.why; }
     this.c = c; this._show(c);
   }
-  _peek(o, h) { if (!h) return -1; return o.d.mats.findIndex((m) => `${m.kind}${m.species ?? m.seed}` === h.k); }
   // ---- domes: the new one stands before the one who builds it, and a tube joins it to the nearest when that is near enough
   _plan(v, dir) { const d = this.B.turned(v, dir), l = Math.hypot(d[0], d[2]) || 1; return { x: d[0] / l, z: d[2] / l }; }
   _dome(o, dir) {
     const g = this.g, B = this.B, w = g.walker, T = g.place.terra, t = this.type, v = o || { o: w.pos.map((x) => x / len(w.pos) * (T.R + T.alt(norm(w.pos)))), F: frame(norm(w.pos), 0) }, me = B.local(v, w.pos), at = { x: me[0], z: me[2] }, low = T.sea !== null ? T.sea + T.R - len(v.o) + 0.5 : -1e9, around = (o?.d.p || []).filter((p) => PIECES[p.t].slot !== 'b' && !PIECES[p.t].slot.match(/[olkg]/)).map((p) => { const m = middle(p); return [m[0], m[2], PIECES[p.t].slot === 'x' ? 1 : 3]; });
-    const c = domeAt(o?.plot || null, t, at, this._plan(v, dir), (x, z) => B.ground(v, x, z), low, this.turn, around), p = c.p, w3 = B.world3(v, [p.x, p.y, p.z]); return { o: o || null, ...(o ? {} : { fresh: { pos: v.o.slice(), ang: 0 }, virtual: v }), p, link: c.link, c: [p.x, p.y, p.z], w: w3, why: c.why, n: PIECES[t].n + (c.link ? PIECES.tube.n : 0) };
+    const c = domeAt(o?.plot || null, t, at, this._plan(v, dir), (x, z) => B.ground(v, x, z), low, this.turn, around), p = c.p, w3 = B.world3(v, [p.x, p.y, p.z]); return { o: o || null, ...(o ? {} : { fresh: { pos: v.o.slice(), ang: 0 }, virtual: v }), p, link: c.link, c: [p.x, p.y, p.z], w: w3, why: c.why };
   }
   // the dome one is in or by, and the one looked at
   _near(o, me) { let A = null, b = 1e9; for (const q of o.d.p) if (isDome(q)) { const k = Math.hypot(q.x - me[0], q.z - me[2]) - DOMES[q.t].R; if (k < b) { b = k; A = q; } } return A; }
   _tube(o, d, me) { const A = this._near(o, me); let B = null, best = 0.7; for (const q of o.d.p) if (isDome(q) && q !== A) { const x = q.x - me[0], z = q.z - me[2], l = Math.hypot(x, z), a = Math.acos(clamp((x * d[0] + z * d[2]) / (l * Math.hypot(d[0], d[2]) || 1), -1, 1)); if (a < best && l < FAR + DOMES[A.t].R * 2 + DOMES[q.t].R + 6) { best = a; B = q; } } if (!B) return { o, p: null, why: 'Look at another dome' }; const c = tubeAt(o.plot, A, B, (x, z) => this.B.ground(o, x, z)); return { o, p: c.p, c: [c.p.x, c.p.y, c.p.z], w: this.B.world3(o, [c.p.x, c.p.y, c.p.z]), why: c.why }; }
   // where the look, seen from above, meets the wall of the dome; from outside: the side one stands at
   _lock(o, d, me) { const A = this._near(o, me), R = DOMES[A.t].R, x = me[0] - A.x, z = me[2] - A.z, l = Math.hypot(d[0], d[2]) || 1, u = d[0] / l, v = d[2] / l, k = x * u + z * v, q = k * k - (x * x + z * z - R * R), out = x * x + z * z > R * R; if (Math.hypot(x, z) > R + 8) return { o, p: null, why: 'Go to a dome' }; const s = q < 0 ? null : out ? -k - Math.sqrt(q) : -k + Math.sqrt(q), a = s === null || s < 0 ? Math.atan2(x, z) : Math.atan2(x + u * s, z + v * s), c = lockAt(o.plot, A, a, (i, j) => this.B.ground(o, i, j)); return { o, p: c.p, c: [c.p.x, c.p.y, c.p.z], w: this.B.world3(o, [c.p.x, c.p.y, c.p.z]), why: c.why }; }
-  // the next free place on the roof of the dome one is by; with none left, the oldest gun there is made anew
+  // the next free place on the roof of the dome one is by
   _roof(o, me) {
-    const A = this._near(o, me); if (Math.hypot(me[0] - A.x, me[2] - A.z) > DOMES[A.t].R + 10) return { o, p: null, why: 'Go to a dome' }; const N = BASE[A.t].guns, L = o.d.p.filter((p) => p.t === 'gun' && p.a === A.n), m = this._peek(o, this.matter); if (L.length >= N) { const old = L.find((p) => p.m !== m); return { o, p: old || L[0], swap: old || L[0], c: [L[0].x, L[0].y, L[0].z], w: this.B.world3(o, [(old || L[0]).x, (old || L[0]).y, (old || L[0]).z]), why: old ? '' : N > 1 ? 'The roof is full' : 'A small dome can have only one gun' }; }
+    const A = this._near(o, me); if (Math.hypot(me[0] - A.x, me[2] - A.z) > DOMES[A.t].R + 10) return { o, p: null, why: 'Go to a dome' }; const N = BASE[A.t].guns, L = o.d.p.filter((p) => p.t === 'gun' && p.a === A.n); if (L.length >= N) return { o, p: null, why: N > 1 ? 'The roof is full' : 'A small dome can have only one gun' };
     let i = 0; while (L.some((p) => p.i === i)) i++; const D = domeOf(o.d.mats, A), r = A.r + 180 + i * 360 / N, d = N > 1 ? D.R * 0.42 : 0, a = r * Math.PI / 180, p = { t: 'gun', a: A.n, i, x: +(A.x + Math.sin(a) * d).toFixed(3), y: +(A.y + heightAt(D, d)).toFixed(3), z: +(A.z + Math.cos(a) * d).toFixed(3), r: ((r % 360) + 360) % 360 }; return { o, p, c: [p.x, p.y, p.z], w: this.B.world3(o, [p.x, p.y, p.z]), why: '' };
   }
   _reach(o, p) { const q = this.B.local(o, p); let b = 1e9; for (const x of o.d.p) { if (x.t === 'belt') continue; const c = middle(x), d = Math.max(0, Math.hypot(c[0] - q[0], c[1] - q[1], c[2] - q[2]) - (isDome(x) ? DOMES[x.t].R : 0)); if (d < b) b = d; if (b < 5) return b; } return b; }
@@ -199,10 +197,6 @@ export class Builder {
   // where the look meets the ground, not far
   _soil(E, d, max = 15) { const T = this.g.place.terra; for (let l = 1; l < max; l += 0.35) { const p = E.map((c, i) => c + d[i] * l), r = len(p); if (r < T.R + T.alt(p.map((c) => c / r))) return { p, l }; } return null; }
   _ahead(d, m) { const p = this.g.walker.pos, u = norm(p), k = dot(d, u), f = norm(d.map((c, i) => c - u[i] * k)); return p.map((c, i) => c + f[i] * m); }
-  _first(E, d) {
-    const g = this.g, B = this.B, T = g.place.terra, w = g.walker; let s = this._soil(E, d); if (!s || far(s.p, w.pos) > 9) { s = { p: this._ahead(d, 4.5) }; } const u = norm(s.p), F0 = frame(u, 0), ang = Math.atan2(-dot(d, F0.x), dot(d, F0.z)) + this.turn * Math.PI / 12, F = frame(u, ang);
-    let hi = -1e9, lo = 1e9; for (const [a, b] of [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = norm(u.map((c, i) => c * T.R + (F.x[i] * a + F.z[i] * b) * 2)), h = T.alt(q); hi = Math.max(hi, h); lo = Math.min(lo, h); } if (T.sea !== null) hi = Math.max(hi, T.sea + 0.5); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = norm(u.map((c, k) => c * T.R + (F.x[k] * Math.sin(a) + F.z[k] * Math.cos(a)) * 6)); hi = Math.max(hi, Math.min(T.alt(q), T.alt(u) + 1.4)); } const pos = u.map((c) => c * (T.R + hi + 0.16)), v = { o: pos, F, d: { id: 1, mats: [], p: [] }, plot: null }; return { o: null, fresh: { pos, ang, F }, virtual: v, p: { t: 'floor', i: 0, j: 0, k: 0, r: 0 }, c: [0, 0, 0], w: pos, why: hi - lo > 6 ? 'Too steep' : '' };
-  }
   _loose(o, E, d) {
     const g = this.g, B = this.B, w = g.walker, t = this.type; let soil = this._soil(E, d); if (!soil || far(soil.p, w.pos) > 10) soil = { p: this._ahead(d, 4.5), l: 15 }; let q = null, y = 0; if (o) { const e = B.local(o, E), dl = B.turned(o, d), r = o.plot.ray(e, dl, soil ? soil.l + 0.6 : 15); if (r && r.floor) q = [r.x, r.y, r.z]; else if (soil && !r) { const s = B.local(o, soil.p), m = B.local(o, w.pos); q = [s[0], Math.max(B.ground(o, s[0], s[2]), solidTop(o.plot.solids(s[0], s[2]).filter((x) => !x.soft && !x.dome && !x.roof), [s[0], m[1], s[2]], 0.5)), s[2]]; }      /* looking level: on the floor one stands on */ }
     if (q) { const s = PIECES[t].group === 'works' ? 2 : 4; q[0] = Math.round(q[0] * s) / s; q[2] = Math.round(q[2] * s) / s; const p = { t, x: q[0], y: +q[1].toFixed(3), z: q[2], r: 0 }, at = B.world3(o, q); p.r = this._yaw(o, d, t); return this._works({ o, p, c: q, w: at, why: far(at, w.pos) > 10 ? 'Too far' : '' }, at); }
@@ -220,13 +214,12 @@ export class Builder {
 
   // ---- doing it
   place(c) {
-    const g = this.g, B = this.B, t = this.type, S = PIECES[t], h = this.matter; if (!h) return; if (c.swap) return this._swap(c, h); if (c.first) { this.from = c.first; g.bus.emit('ui-pick', {}); return; } if (!c.p) return; let o = c.o; if (!o) o = this.o = B.open(c.fresh.pos, c.fresh.ang); const p = c.p, slot = PIECES[t].slot, q = 'olkg'.includes(slot) ? { ...p } : p.x !== undefined ? { t, x: p.x, y: p.y, z: p.z, r: p.r } : t === 'belt' ? { t, a: p.a, b: p.b } : { t, i: p.i, j: p.j, k: p.k, r: p.r }; if (c.T) { for (const x of c.T) { q[x.id] = this._mat(o, x.h.it); this.mix[x.id] = x.h.k; } } else q.m = this._mat(o, h.it); if (p.s) q.s = p.s;
-    if (c.T) { for (const x of c.T) { this.pay(x.h, x.n); if (x.has < x.n * 2) delete this.mix[x.id]; } } else if (!this.pay(h, c.n || S.n)) return; if (c.src) { const it = bare(g.work.matter(c.src.spec, 1)); q.s = { it, every: c.src.every, t: 0, n: 0 }; } const old = o.plot.get(keyOf(q)); if (old) this._back(o, old); o.plot.put(q); B.touch(o, q); if (old) B.touch(o, old); B.loose(o, q); if (c.link) { const l = { ...c.link, b: q.n, m: q.m }; o.plot.put(l); B.touch(o, l); B.loose(o, l); this.count.tube = (this.count.tube || 0) + 1; } if (t === 'belt') this.from = null; const n = this.count; n[t] = (n[t] || 0) + 1; n.all = (n.all || 0) + 1; g.acts.act('reach', 0.45); g.bus.emit('piece', { kind: t, matter: h.it.kind, pos: B.world3(o, p.x !== undefined ? [p.x, p.y, p.z] : t === 'belt' ? this._half(o, q) : middle(q)), on: true }); g.goals.t = 0; this.saved = false; g.work.later(4, () => g.save());
+    const g = this.g, B = this.B, t = this.type, slot = PIECES[t].slot, p = c.p; if (c.first) { this.from = c.first; g.bus.emit('ui-pick', {}); return; } if (!p) return; const o = c.o || (this.o = B.open(c.fresh.pos, c.fresh.ang)), q = { ...p };
+    for (const x of c.T) { q[x.id] = this._mat(o, x.h.it); if (x.name) { if (x.has < x.n * 2) delete this.mix[x.id]; else this.mix[x.id] = x.h.k; } } for (const x of c.T) if (!this.pay(x.h.k, x.n)) return;
+    if (c.src) q.s = { it: bare(g.work.matter(c.src.spec, 1)), every: c.src.every, t: 0, n: 0 }; o.plot.put(q); B.touch(o, q); B.loose(o, q); const n = this.count; if (c.link) { const l = { ...c.link, b: q.n, m: q.m }; o.plot.put(l); B.touch(o, l); B.loose(o, l); n.tube = (n.tube || 0) + 1; } if (t === 'belt') this.from = null; n[t] = (n[t] || 0) + 1; n.all = (n.all || 0) + 1;
+    g.acts.act('reach', 0.45); g.bus.emit('piece', { kind: t, matter: this.row(c.T).h.it.kind, pos: B.world3(o, slot === 'b' ? this._half(o, q) : [p.x, p.y, p.z]), on: true }); g.goals.t = 0; g.work.later(4, () => g.save());
   }
-  // a machine made anew where it stands: the old matter comes back, what it holds and what it does stays
-  _swap(c, h) { const g = this.g, B = this.B, o = c.o, p = c.swap, was = { ...o.d.mats[p.m], count: PIECES[p.t].n }; if (!this.pay(h, PIECES[p.t].n)) return; p.m = this._mat(o, h.it); g.work.keep(was); o.plot.v++; B.touch(o, p); const m = o.turn.get(p.n); if (m) { B._rid(m); o.turn.delete(p.n); } g.acts.act('reach', 0.45); g.bus.emit('piece', { kind: p.t, matter: h.it.kind, pos: c.w, on: true }); this.saved = false; g.work.later(4, () => g.save()); }
-  // what such a machine would do, and what the one there does now
-  _works_(c, h) { const t = this.type, o = c?.o, pl = o?.plot, p = c?.p; if (!p || !h || (t !== 'collector' && t !== 'refiner')) return ''; const at = pl || { d: { mats: [], p: [] }, power: () => 1 }, every = t === 'refiner' ? 9 : c.swap ? p.s?.every || 10 : c.src?.every || 10, per = (m) => 60 / every * rate(at, p, m) * (1 + (t === 'collector' ? traits(m).extra : 0)) * (t === 'refiner' ? this.B.makes : 1), say = (m) => [Math.round(per(m) * 10) / 10, hold(at, p, m)], b = say(h.it), a = c.swap && !c.why ? say(o.d.mats[p.m]) : null, two = (i) => (a && a[i] !== b[i] ? `${a[i]} \u2192 ${b[i]}` : `${b[i]}`); return `${two(0)} a minute, holds ${two(1)}`; }
+  _works_(c) { const t = this.type, p = c?.p; if (!p || (t !== 'collector' && t !== 'refiner')) return ''; const k = c.o ? rate(c.o.plot, p) : 1.6; return `${Math.round(600 / (t === 'refiner' ? COOK : c.src?.every || 10) * k) / 10} a minute, holds ${hold(null, p)}`; }
   // a rare core doubles what comes out of a machine; it goes in and out as often as one likes
   get coreable() { const H = this.hitPiece; return !!H && (H.p.t === 'collector' || H.p.t === 'refiner') && (!!H.p.core || this.g.known.cores > 0); }
   core() { const g = this.g, p = this.hitPiece.p, K = g.known; if (p.core) { delete p.core; K.cores = (K.cores || 0) + 1; } else { K.cores--; p.core = 1; } g.acts.act('reach', 0.5); g.face.tell(p.core ? 'Core inside: twice as much' : 'Core taken out'); g.bus.emit('core', { kind: p.t, on: !!p.core, pos: this.hitPiece.c && this.B.world3(this.hitPiece.o, this.hitPiece.c) }); g.save(); }
@@ -244,11 +237,11 @@ export class Builder {
     const one = (p, mat, o) => () => { const a = o.d && o.plot ? B.pieceArgs(o, p) : p, L = o.d?.mats || [], mats = mat ? [...L, mat] : [...L, null].map(RED); return chunk({ pieces: a ? [{ ...a, m: mat || p.m === undefined ? L.length : p.m }] : [], mats, seed: o.d?.id || 1, bake: false }).geo; };
     // a dome is made once and moved about with the look, its door at 0; the tube to it is made anew
     if (c?.p && this.on && !down && isDome(c.p)) {
-      const o = c.o || c.virtual, p = c.p, T = c.T.map((x) => x.h?.it), a = p.r * Math.PI / 180, s = Math.sin(a), k = Math.cos(a), F = { x: o.F.x.map((v, i) => v * k - o.F.z[i] * s), y: o.F.y, z: o.F.x.map((v, i) => v * s + o.F.z[i] * k) }, door = [p.door[0], Math.round(p.door[1] * 4) / 4], M = `${c.T.map((x) => x.h?.k).join()}${c.ok ? '' : ' no'}`, L = o.d?.mats || [], n = L.length, mats = (c.ok ? (x) => x : (x) => x.map(RED))([...L, ...T]), me = { t: p.t, n: 0, x: 0, y: 0, z: 0, r: 0, m: n, f: n + 1, c: n + 2 };
+      const o = c.o || c.virtual, p = c.p, T = c.T.map((x) => x.h?.it), a = p.r * Math.PI / 180, s = Math.sin(a), k = Math.cos(a), F = { x: o.F.x.map((v, i) => v * k - o.F.z[i] * s), y: o.F.y, z: o.F.x.map((v, i) => v * s + o.F.z[i] * k) }, door = [p.door[0], Math.round(p.door[1] * 4) / 4], M = `${c.T.map((x) => x.h && this._id(x.h.it)).join()}${c.ok ? '' : ' no'}`, L = o.d?.mats || [], n = L.length, mats = (c.ok ? (x) => x : (x) => x.map(RED))([...L, ...T]), me = { t: p.t, n: 0, x: 0, y: 0, z: 0, r: 0, m: n, f: n + 1, c: n + 2 };
       put('a', `${p.t}|${M}`, o, () => chunk({ pieces: [{ ...me, door, bare: true, feet: [] }], mats, seed: 1, bake: false }).geo, { F, at: c.w });
       put('d', `${p.t}|${door}|${M}`, o, () => chunk({ pieces: [{ ...me, t: 'lock', A: me, door }], mats, seed: 1, bake: false }).geo, { F, at: c.w });
       const l = c.link, A = l && o.plot?.piece(l.a); put('c', A ? `${l.a}|${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}|${M}` : '', o, () => chunk({ pieces: [{ ...l, n: 0, m: n, A: END(A), B: { ...me, x: p.x, y: p.y, z: p.z }, feet: [] }], mats, seed: 1, bake: false }).geo);
-    } else if (put('c', '', null), put('d', '', null), c?.p && this.on && !down) { const o = c.o || c.virtual, mat = c.ok ? this.matter?.it : null, p = { ...c.p, legs: undefined }; put('a', `${c.p.x ?? ''},${c.p.y ?? ''},${c.p.z ?? ''}|${JSON.stringify([p.t, p.i, p.j, p.k, p.r, p.a, p.b, p.s])}|${c.ok ? this.matter?.k : 'no'}|${c.o ? c.o.d.id : o.o.map((x) => x.toFixed(1))}`, o, one(p, mat, c.o || o)); } else put('a', '', null);
+    } else if (put('c', '', null), put('d', '', null), c?.p && this.on && !down) { const o = c.o || c.virtual, h = this.row(c.T).h, mat = c.ok ? h?.it : null, p = { ...c.p, legs: undefined }; put('a', `${c.p.x ?? ''},${c.p.y ?? ''},${c.p.z ?? ''}|${JSON.stringify([p.t, p.i, p.j, p.k, p.r, p.a, p.b, p.s])}|${c.ok ? mat && this._id(mat) : 'no'}|${c.o ? c.o.d.id : o.o.map((x) => x.toFixed(1))}`, o, one(p, mat, o)); } else put('a', '', null);
     const h = this.on && down ? this.hitPiece : null; if (h) put('b', `x${keyOf(h.p)}${h.o.d.id}`, h.o, one(h.p, null, h.o)); else put('b', '', null);
   }
   leave() { this.on = false; this._show(null); this.o = this.c = this.hitPiece = this.from = null; }
@@ -259,8 +252,9 @@ export class Builder {
   takeOut(T) { const g = this.g, it = offered(T.x); if (!it) { g.bus.emit('ui-no', {}); return; } const out = take(T.x, it.count); g.work.keep(out); g.acts.act('reach', 0.8); g.face.gain(out, out.count); g.bus.emit('picked', { pos: T.pos, item: out }); g.bus.emit('gather', { item: out, spec: null, world: g.body?.world, first: false }); g.save(); }
 
   // ---- for the screen
-  _three(c) { if (!PIECES[this.type].parts) return {}; const T = c?.T || this.trio(), x = T.find((q) => q.id === this.part); return { parts: T.map((q) => ({ id: q.id, name: q.name, n: q.n, it: q.h?.it || null, few: q.has < q.n })), part: this.part, n: x.n, mat: x.h ? { it: x.h.it, count: x.has } : null, pick: (id) => this.pick(id) }; }
   hud() {
-    if (!this.on) return null; const t = this.type, S = PIECES[t], h = this.matter, c = this.c; return { groups: this.groups, group: this.group, go: (id) => { this.group = id; this.from = null; this.g.bus.emit('ui-move', {}); }, list: this.list.map((id) => ({ id, name: PIECES[id].name })), sel: t, name: S.name, n: c?.n || S.n, does: t === 'collector' && c?.src ? `${c.src.spec.find ? c.src.spec.name : this.g.face.nameSpecies(c.src.spec, this.g.body.world)}: ${this._works_(c, h)}` : t === 'gun' && h ? `${c?.swap && !c.why ? 'This replaces the old one. ' : ''}${gunSays(h.it)}` : c?.swap ? this._works_(c, h) : t === 'refiner' ? `${S.does}. ${this._works_(c, h)}` : t === 'belt' && this.from ? 'Now choose the end' : S.does || '', mat: h ? { it: h.it, count: h.count } : null, ...this._three(c), more: this.heaps().length > 1, why: c?.why || '', core: this.coreable ? (this.hitPiece.p.core ? 'take the core out' : 'put a core in, twice as much') : '', turn: t === 'collector' ? 'other material' : t === 'stand' ? 'other treasure' : 'turn', turns: t !== 'belt' && t !== 'tube' && t !== 'lock' && t !== 'gun' && t !== 'pillar' && (t !== 'floor' || !this.o) && !['wall', 'window', 'door', 'rail'].includes(t) };
+    if (!this.on) return null; const t = this.type, S = PIECES[t], c = this.c, T = c?.T || this.rows(), x = this.row(T), h = x.h, says = this._works_(c);
+    return { groups: this.groups, group: this.group, go: (id) => { this.group = id; this.from = null; this.g.bus.emit('ui-move', {}); }, list: this.list.map((id) => ({ id, name: PIECES[id].name })), sel: t, name: S.name, n: x.n, does: t === 'collector' && c?.src ? `${c.src.spec.find ? c.src.spec.name : this.g.face.nameSpecies(c.src.spec, this.g.body.world)}: ${says}` : t === 'belt' && this.from ? 'Now choose the end' : [S.does, t === 'refiner' && says].filter(Boolean).join('. '), mat: h ? { it: h.it, name: nameOf(h.k).toLowerCase(), count: x.has } : null,
+      ...(S.parts ? { parts: T.map((q) => ({ id: q.id, name: q.name, n: q.n, it: q.h?.it || null, few: q.has < q.n })), part: x.id, pick: (id) => this.pick(id) } : {}), more: this.heaps(x.id).length > 1, why: c?.why || '', core: this.coreable ? (this.hitPiece.p.core ? 'take the core out' : 'put a core in, twice as much') : '', turn: t === 'collector' ? 'other material' : t === 'stand' ? 'other treasure' : 'turn', turns: !'blkg'.includes(S.slot) };
   }
 }

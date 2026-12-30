@@ -17,13 +17,15 @@
 // Pooled: nothing is allocated from frame to frame, only when a thing begins to fall. Positions are doubles in the body frame.
 import * as THREE from '../three.js';
 import { lit, fx, cast, casters, U } from '../gfx/materials.js';
+import { GONE } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { Mesher } from '../gfx/kit.js';
 import { Rng } from '../core/hash.js';
 import { INK, hex, mix, shift } from '../core/color.js';
 import { clamp, damp, lerp, smooth, TAU } from '../core/math.js';
 import { Glows } from '../ruins/parts.js';
-import { toolGeometry, beamColor } from './tool-model.js';
+import { gearTool } from './gear-model.js';
+import { beamColor } from './tool-model.js';
 import { kindOf, lootOf } from './matter.js';
 
 const BITS = 1800, TRAIL = 24, PIECES = 48, STRIPS = 4, SEG = 26, CAP = 60, HUSKS = 3, PLUCKS = 4, HEAPS = 3, BREATH = 0.16;
@@ -33,7 +35,7 @@ const WOODY = new Set(['tree', 'giant']), PUFF = 0, SPARK = 1, MOTE = 2, FLAKE =
 
 // ---- bits: born with a place, a push and a life; the rest is worked out here. aM: kind, size, height over the ground, hash
 const BITS_V = /* glsl */`attribute vec4 aP, aV, aC, aM; uniform vec3 uUp3, uSunDir, uSunCol, uSkyCol, uHorCol, uWindV, uRight, uUpv, uHandV; uniform float uNow, uSigma; uniform vec2 uTan, uRes; varying vec2 q; varying vec4 c; varying vec2 k;
-void main(){ q = position.xy; c = vec4(0.0); k = vec2(0.0); float age = uNow - aP.w, f = age / aV.w; if (f < 0.0 || f >= 1.0) { gl_Position = vec4(0.0, 0.0, 3.0, 1.0); return; }
+void main(){ q = position.xy; c = vec4(0.0); k = vec2(0.0); float age = uNow - aP.w, f = age / aV.w; if (f < 0.0 || f >= 1.0) { ${GONE} return; }
   float kind = aM.x, h = aM.w, s = aM.y, drag = kind < 0.5 ? 1.6 : kind < 1.5 ? 1.2 : kind < 2.5 ? 1.1 : kind < 3.5 ? 1.7 : 0.7, g = kind < 0.5 ? -0.06 : kind < 1.5 ? 6.5 : kind < 2.5 ? -0.16 - 0.3 * h : kind < 3.5 ? 0.62 : 9.0;
   vec3 v = aV.xyz, p = v * (1.0 - exp(-drag * age)) / drag, vel = v * exp(-drag * age); float dy = kind > 2.5 && kind < 3.5 ? -g * (age - (1.0 - exp(-2.0 * age)) * 0.5) : -0.5 * g * age * age; p += uUp3 * dy; vel -= uUp3 * g * age;
   if (kind < 0.5) p += uWindV * age * (0.35 + 0.7 * f); else if (kind > 1.5 && kind < 3.5) p += uWindV * age * 0.45 + (uRight * sin(age * 1.9 + h * 40.0) + uUpv * cos(age * 1.5 + h * 31.0) * 0.4) * (kind < 2.5 ? 0.13 : 0.2) * min(age, 1.0);
@@ -151,7 +153,7 @@ export class CutView {
 
   // ---- the tool
   setTool(gear) {
-    if (!gear) return; const key = JSON.stringify([gear.seed || 0, gear.stats?.band, (gear.parts || []).map((p) => [p.kind, p.tint, p.up])]); if (key === this.key) return; this.key = key; this.gear = gear; this.col = beamColor(gear); const T = toolGeometry(gear); this.tipAt = T.tip;
+    if (!gear) return; const key = `${gear.id}|${gear.mark}|${gear.tints}`; if (key === this.key) return; this.key = key; this.gear = gear; this.col = beamColor(gear); const T = gearTool(gear); this.tipAt = T.tip;
     if (this.tool) { this.tool.geometry.dispose(); this.tool.geometry = T.geometry; } else { this.tool = cast(new THREE.Mesh(T.geometry, lit({ name: 'cutter' }))); this.tool.frustumCulled = false; this.tool.visible = false; const s = this.body?.sockets?.handR; if (s) s.add(this.tool); }
   }
   show(on) {

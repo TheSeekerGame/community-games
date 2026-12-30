@@ -8,7 +8,7 @@
 // Units: meters, radians. Arms are given from the shoulder as (out, up, forward).
 import { clamp, lerp, smooth, damp, TAU } from '../core/math.js';
 import { Rng } from '../core/hash.js';
-import { B, NB, UP, FORE, THIGH, SHIN, ANKLE, BALL, BIND, orient } from './rig.js';
+import { B, UP, FORE, THIGH, SHIN, ANKLE, BALL, BIND, orient } from './rig.js';
 
 const SIDE_KEYS = ['x', 'y', 'z', 'px', 'py', 'pz', 'sh', 'rw', 'rx', 'ry', 'rz', 'gw', 'gx', 'gy', 'gz', 'c', 'fx', 'fy', 'fz', 'fp', 'ft', 'tb', 'kx', 'ky', 'kz'];
 const NS = SIDE_KEYS.length, HEAD_KEYS = ['hx', 'hy', 'hz', 'hrx', 'hry', 'hrz', 'srx', 'sry', 'srz', 'nrx', 'nry', 'nrz', 'fw', 'open'];
@@ -38,7 +38,7 @@ export class Animator {
     this.w = 9; this.key = ''; this.mode = ''; this.phase = 0; this.speed = 0; this.vx = 0; this.vz = 0; this.acc = 0; this.turn = 0; this.lean = 0; this.moving = false; this.still = 0; this.tm = 0; this.ta = 0;
     this.feet = [1, -1].map((s) => ({ s, on: true, x: s * 0.09, z: s * 0.02, yaw: s * 0.12, u: 0, w: 1, fx: 0, fz: 0, fyaw: 0, y: 0, pitch: 0, T: 0.32, h: 0, lift: 0 }));
     this.crouch = 0; this.crouchV = 0; this.pulse = 0; this.pulseT = 9; this.rng = new Rng(77, 'idle'); this.gaze = [0, 0]; this.gazeTo = [0, 0]; this.gazeT = 2; this.fidget = null; this.fidgetT = 0; this.nextFidget = 14;
-    this.lookYaw = 0; this.lookPitch = 0; this.pack = [0, 0, 0, 0]; this.tip = [0, 0, 0, 0]; this.charm = [0, 0, 0, 0]; this.slope = [0, 0]; this.wind = [0, 0]; this.lastHy = 0; this.vyPrev = 0; this.groundAt = null; this.steps = [];
+    this.lookYaw = 0; this.lookPitch = 0; this.pack = [0, 0, 0, 0]; this.tip = [0, 0, 0, 0]; this.charm = [0, 0, 0, 0]; this.slope = [0, 0]; this.wind = [0, 0]; this.vyPrev = 0; this.groundAt = null; this.steps = [];
     this.guard = 0; this.fore = 1; this.wince = 0; this.fp = false; this.lastT = 0; this.S1 = new Float32Array(NS * 2); this.first = true; this.cap = 0; this.T6 = new Float64Array(16);
   }
   groundY(x, z) { return this.groundAt ? this.groundAt(x, z) : Math.tan(this.slope[0]) * z + Math.tan(this.slope[1]) * x; }
@@ -147,7 +147,7 @@ export class Animator {
   swim(dt, t, m) {
     const P = this.P, sub = m.sub || m.under ? 1 : 0, v = this.speed, go = smooth(0.15, 1.0, v); this.phase = (this.phase + dt * lerp(0.55, 0.62 + 0.10 * v, go)) % 1; const p = this.phase, y0 = (sub ? 1.0 : WATERLINE - 0.88), fl = wave(t, 0.9, 1.37, 0.51), dive = sub ? clamp(-(m.vy || 0) / Math.max(1, v), -1, 1) * 0.9 : 0;
     // a slow breast stroke: glide with arms ahead, sweep, gather, reach
-    const sweep = seg(0.10, 0.45, p) * (1 - seg(0.55, 0.80, p)), gather = seg(0.36, 0.56, p) * (1 - seg(0.62, 0.86, p)), kick = seg(0.45, 0.66, p) * (1 - seg(0.72, 0.86, p)), whip = seg(0.70, 0.95, p);
+    const sweep = seg(0.10, 0.45, p) * (1 - seg(0.55, 0.80, p)), gather = seg(0.36, 0.56, p) * (1 - seg(0.62, 0.86, p)), kick = seg(0.45, 0.66, p) * (1 - seg(0.72, 0.86, p));
     P[hx] = 0; P[hy] = y0 - 0.12 * go + 0.03 * fl + go * 0.035 * sweep; P[hz] = -0.25 * go; P[hrx] = lerp(0.16, 1.30 + dive - 0.10 * sweep, go); P[hry] = 0; P[hrz] = 0.05 * fl - clamp(this.turn * 0.25, -0.4, 0.4); P[srx] = lerp(0.10, -0.22 - 0.16 * sweep, go); P[sry] = 0.05 * fl; P[srz] = 0; P[nrx] = lerp(-0.08, sub ? -0.45 : -0.72 - 0.15 * sweep, go); P[nry] = 0; P[nrz] = 0; P[fw] = 1; P[open] = 0.25 * go;
     const q = TAU * p;
     for (const [o, s] of [[L, 1], [R, -1]]) {
@@ -209,6 +209,7 @@ export class Animator {
   }
   // something hostile is near: knees bent, side on, the blade out to the right; on the run it trails low behind. W 0..1 of it, laid over what the body does anyway
   ready(W, t) {
+    if (this.arms?.rest(this, W)) return;
     const P = this.P, K = this.S1, run = smooth(2.2, 4.6, this.speed), still = W * (1 - run), br = sin(t * 2.3) * 0.006, sw = 0.05 * cos(TAU * this.phase) * run, air = this.mode === 'fall' ? 1 : 0; for (let i = 0; i < NS * 2; i++) K[i] = P[L + i];
     if (this.fp) { this.place(R, 0.225, 1.125 + br * 0.6, 0.46, 0.8, -0.8, -0.2); this.grip(R, -0.16, 0.60, 0.78, 1.4); } else { this.hand(R, lerp(0.20, 0.25, run), lerp(-0.315, -0.335, run) + br, lerp(0.215, -0.10, run) + sw, 0.9, -0.3, -0.7); this.grip(R, lerp(0.72, 0.34, run), lerp(0.30, 0.05, run), lerp(0.62, -0.94, run), 1.4); } P[R + SH] = 0.03; for (let i = 0; i < NS; i++) if (i < FX || i > TB) P[R + i] = lerp(K[NS + i], P[R + i], W);
     this.hand(L, 0.17, -0.225 - br, 0.265, 0.8, -0.6, -0.4); P[L + GW] = 0; P[L + CURL] = 0.7; for (let i = 0; i < NS; i++) if (i < FX || i > TB) P[L + i] = lerp(K[i], P[L + i], still);
@@ -226,7 +227,7 @@ export class Animator {
     if (!air && run < 0.5) { const o = sg > 0 ? R : L, F = this.feet[sg > 0 ? 1 : 0], q = k * (1 - 0.5 * wrap) * (1 - run * 2); if (F.on && ahead(F, this.fore) < 0) { P[o + FP] += 0.55 * q; P[o + FY] += 0.045 * q; P[o + TB] = -0.55 * q; P[o + KX] -= 0.22 * q; } } P[open] = 0.75;
   }
   act(name, T, t, dt, m) {
-    if (BLOWS[name]) return this.blow(BLOWS[name], T, t);
+    if (this.arms?.pose(this)) return; if (BLOWS[name]) { this.blow(BLOWS[name], T, t); return this.arms?.both(this); }      // arms: fight/hand.js, which has poses of its own
     const P = this.P, low = this.mode === 'sit' || this.mode === 'seat', stand = this.mode === 'foot' && this.speed < 1.2; let k;
     if (name === 'ring') {
       const q = 0.0016 * sin(t * 88) * smooth(0.25, 0.9, this.ta); this.hand(R, -0.075 + q, 0.075 + 0.006 * sin(t * 1.3), 0.365, 0.8, -0.8, 0.1); this.grip(R, 0.02, 1, 0.10, 1.4); P[R + SH] = 0.10; this.hand(L, 0.20, -0.300, 0.215, 0.7, -0.7, -0.4); P[L + GW] = 0; P[L + CURL] = 0.12; P[srx] -= 0.05; P[sry] += 0.16; P[nry] -= 0.20; P[nrx] -= 0.04; P[open] = 0.55; if (!low) P[hy] -= 0.012;
@@ -303,7 +304,7 @@ export class Animator {
   // the pose to bones
   solve(dt, t, m) {
     const O = this.out, r = this.rig, p = r.p, T = this.T6, h = B.hips * 3;
-    p[h] = O[hx]; p[h + 1] = 0.88 + O[hy]; p[h + 2] = O[hz]; r.local(B.hips, O[hrx], O[hry], O[hrz]); r.q.set(r.l.subarray(0, 4), 0);
+    p[h] = O[hx]; p[h + 1] = 0.88 + O[hy] + (this.sole || 0); p[h + 2] = O[hz]; r.local(B.hips, O[hrx], O[hry], O[hrz]); r.q.set(r.l.subarray(0, 4), 0);
     r.local(B.spine, O[srx] * 0.55, O[sry] * 0.45, O[srz] * 0.5); r.follow(B.spine); r.local(B.chest, O[srx] * 0.45, O[sry] * 0.55, O[srz] * 0.5); r.follow(B.chest); r.local(B.neck, O[nrx] * 0.4, O[nry] * 0.4, O[nrz] * 0.5); r.follow(B.neck); r.local(B.head, O[nrx] * 0.6, O[nry] * 0.6, O[nrz] * 0.5); r.follow(B.head);
     this.second(dt, t, m); r.follow(B.tip); r.follow(B.pack); r.follow(B.charm); r.follow(B.flask);
     for (let i = 0; i < 2; i++) {
@@ -316,13 +317,12 @@ export class Animator {
       if (G > 0.01) { // thumb along g; fingers as near the forearm's line as that allows
         const gx = s * O[o + GX], gy = O[o + GY], gz = O[o + GZ], gl = Math.hypot(gx, gy, gz) || 1, ux = gx / gl, uy = gy / gl, uz = gz / gl; let el = Math.hypot(ex, ey, ez) || 1, d = (ex * ux + ey * uy + ez * uz) / el; let dx = ex / el - ux * d, dy = ey / el - uy * d, dz = ez / el - uz * d; orient(T, 8, 3 + i, dx, dy, dz, ux, uy, uz);
         let dt4 = 0; for (let k = 0; k < 4; k++) dt4 += q[H + k] * T[8 + k]; const sg = dt4 < 0 ? -1 : 1; let n = 0; for (let k = 0; k < 4; k++) { q[H + k] = q[H + k] * (1 - G) + T[8 + k] * sg * G; n += q[H + k] ** 2; } n = 1 / Math.sqrt(n); for (let k = 0; k < 4; k++) q[H + k] *= n;
-        // the forearm shares a third of the twist
-        const f = H - 4; let d2 = 0; for (let k = 0; k < 4; k++) d2 += q[f + k] * q[H + k]; }
+      }
       const cu = O[o + CURL]; r.local(ha + 1, 0, 0, -s * cu * 0.62); r.follow(ha + 1); r.local(ha + 2, 0, 0, -s * cu * 0.85); r.follow(ha + 2);
     }
     for (let i = 0; i < 2; i++) {
       const o = i ? R : L, s = i ? -1 : 1, th = i ? B.thighR : B.thighL, ft = th + 2, w = O[fw]; r.l[th * 4] = r.l[th * 4 + 1] = r.l[th * 4 + 2] = 0; r.l[th * 4 + 3] = 1; r.follow(th);
-      let x = s * O[o + FX], y = O[o + FY], z = O[o + FZ]; if (w > 0.001) { r.at(T, 0, B.hips, x, 0.88 + y, z); x = lerp(x, T[0], w); y = lerp(y, T[1], w); z = lerp(z, T[2], w); }
+      let x = s * O[o + FX], y = O[o + FY] + (this.sole || 0), z = O[o + FZ]; if (w > 0.001) { r.at(T, 0, B.hips, x, 0.88 + y, z); x = lerp(x, T[0], w); y = lerp(y, T[1], w); z = lerp(z, T[2], w); }
       r.at(T, 3, B.hips, s * O[o + KX], 0.88 + O[o + KY], O[o + KZ]); const px = lerp(s * O[o + KX], T[3] - p[h], w), py = lerp(O[o + KY], T[4] - p[h + 1], w), pz = lerp(O[o + KZ], T[5] - p[h + 2], w); r.limb(th, THIGH, SHIN, x, y, z, px, py, pz, 2);
       r.local(ft, O[o + FP], s * O[o + FT], 0); const q = r.q, f = ft * 4; if (w > 0.5) { const l = r.l; T[8] = l[f]; T[9] = l[f + 1]; T[10] = l[f + 2]; T[11] = l[f + 3]; mulTo(q, f, q, T, 8); } else for (let k = 0; k < 4; k++) q[f + k] = r.l[f + k];
       if (w <= 0.5 && this.mode === 'foot' && Math.abs(this.slope[1]) > 0.02) { /* the sole lies on a side slope */ const a = Math.atan(Math.tan(this.slope[1])) * 0.5, sa = sin(a), ca = cos(a), X0 = q[f], Y0 = q[f + 1], Z0 = q[f + 2], W0 = q[f + 3]; q[f] = ca * X0 - sa * Y0; q[f + 1] = ca * Y0 + sa * X0; q[f + 2] = ca * Z0 + sa * W0; q[f + 3] = ca * W0 - sa * Z0; }
@@ -338,7 +338,6 @@ export class Animator {
     r.local(B.tip, -this.tip[0], this.tip[2], 0); r.local(B.pack, this.pack[2] + this.pack[0] * 0.6, 0, 0);
     // the lantern hangs straight down, whatever the back does
     const O = this.out, lean = (O[hrx] + O[srx]) * g; S(this.charm, 0, clamp(-lean + clamp(wz * 0.05, -0.8, 0.5) * -1 * 0.6, -1.3, 1.3), 70, 3.2); S(this.charm, 2, clamp(-(O[hrz] + O[srz]) + clamp(wx * 0.04, -0.5, 0.5), -0.7, 0.3), 70, 3.2); r.local(B.charm, this.charm[0], 0, this.charm[2]);
-    this.packY = this.pack[0];
   }
 }
 const mulTo = (o, i, a, b, j) => { const ax = a[0], ay = a[1], az = a[2], aw = a[3], bx = b[j], by = b[j + 1], bz = b[j + 2], bw = b[j + 3]; o[i] = aw * bx + ax * bw + ay * bz - az * by; o[i + 1] = aw * by - ax * bz + ay * bw + az * bx; o[i + 2] = aw * bz + ax * by - ay * bx + az * bw; o[i + 3] = aw * bw - ax * bx - ay * by - az * bz; };   // hips (bone 0) times b

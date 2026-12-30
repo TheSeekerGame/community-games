@@ -1,9 +1,9 @@
 // What lives on a world: plain specs, pure functions of the world's genome. Generators in
 // src/life turn a spec into a body; the scatter in src/planet decides where it stands.
-import { Rng, hash2, hash3 } from '../core/hash.js';
+import { Rng, hash3 } from '../core/hash.js';
 import { mix, shift, scale, toLab } from '../core/color.js';
 import { clamp, lerp } from '../core/math.js';
-import { MUL, TINT, N, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from './tones.js';
+import { MUL, TINT, STILL, TIDE, SPARK } from './tones.js';
 import { cross, pure } from './essence.js';
 import { place, chain } from '../core/numbers.js';
 

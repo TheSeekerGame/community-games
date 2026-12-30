@@ -1,11 +1,8 @@
 // Gathering and making, by ear: the cutter's beam, what is too hard for it, what comes down and comes
-// apart, small things picked by hand, the scanner's wave, a creature becoming known, a shape that comes
-// to mind, and the thing itself when it is made.
+// apart, small things picked by hand, the scanner's wave, a creature becoming known, a goal that is done.
 //
 // The beam sings on the tones of what it cuts: it climbs them, rung by rung, as the cut goes through, and gets to
 // the octave at the end. Off the seam it is thin, and two strings in it disagree; on it they agree, and a low one joins.
-// Every plan has three notes of its own (motif). As an idea they are tiny and high; when the thing is built, the same
-// three come together lower down, with ground under them, and the more the better the tool.
 //
 //   matter   wood: warm, a little dry. stone: low and gritty. metal: narrow, with overtones that lean. crystal: nearly nothing but tone
 //   nodes    one standing voice for each matter (and one for the scanner), made when first needed, kept, unplugged when quiet.
@@ -13,12 +10,11 @@
 //   K        the rack, as seen from here: what is played once goes through a door of our own, so leaving a world can shut it
 //   fallSecs(size)   how long a tree of that height takes to come down; `felled` may say otherwise: { secs }
 import { clamp, lerp, smooth } from '../core/math.js';
-import { hash2, hashStr } from '../core/hash.js';
 import { kindOf } from '../craft/matter.js';
 import { ranked } from '../essence/essence.js';
 import { STILL, TIDE, EMBER, HAZE, GLASS } from '../essence/tones.js';
-import { ROOT, near, inBand, rough, even, intoHall } from './tuning.js';
-import { hum, breath, glass, bend, felt } from './instruments.js';
+import { near, inBand, rough, even } from './tuning.js';
+import { hum, breath, bend, felt } from './instruments.js';
 import { petal } from './fork.js';
 import { to } from './rack.js';
 
@@ -40,11 +36,6 @@ const spread = (list, least) => { const o = []; for (const f of list) if (!o.som
 export function rungs(chord, hz) {
   const T = ranked(chord), f = near(T[0] ?? STILL, hz), all = [...new Set([...T.slice(0, 3), STILL, TIDE, EMBER])].flatMap((t) => inBand(t, f * 1.05, f * 1.9)).sort((a, b) => a - b), o = [f]; for (const x of all) if (o.length < 5 && x / o[o.length - 1] > 1.1) o.push(x); o.push(f * 2); return o;
 }
-// three notes that belong to a plan, as harmonics of the root; the last is one of those that rest (the salt: so that no two of the twelve plans share a tune)
-const TUNES = []; for (const a of [8, 9, 10, 12]) for (const b of [9, 10, 12, 15, 16]) for (const c of [10, 12, 16, 20]) if (a !== b && b !== c && a !== c && Math.max(rough(a * ROOT, c * ROOT), rough(b * ROOT, c * ROOT)) < 0.3 && Math.abs(Math.log2(b / a)) < 0.8 && rough(a * ROOT / 2, b * ROOT / 2) < 0.5) TUNES.push([a, b, c]);
-export const motif = (plan) => TUNES[hash2(hashStr(String(plan || 'thing')), 58) % TUNES.length].map((h) => h * ROOT);
-// 0 .. 1: how much of a tool it is
-export function heft(gear) { const s = gear?.stats || {}, P = Array.isArray(gear?.parts) ? gear.parts : []; const x = s.band ? (s.band - 1) / 3 : s.level ? (s.level - 1) / 3 : P.length ? P.reduce((n, p) => n + (p.props?.hard || 0), 0) / P.length / 6 : 0.2; return Number.isFinite(x) ? clamp(x, 0, 1) : 0.2; }
 
 export class Craft {
   constructor(R, S) {
@@ -159,21 +150,6 @@ export class Craft {
     this.say(hum, f / 2, { when: t, a: 0.06, h: 0.3, r: 2.6, gain: 0.07, hall: 0.4, pan: pan * 0.5, dest: K.here }); this.say(felt, f, { when: t, gain: 0.11, pan, hall: 0.9, dest: K.here }); this.say(felt, f * 2, { when: t + 0.1 * C.length, gain: 0.07, pan, hall: 1, dest: K.here }); C.forEach((x, i) => petal(K, x, { when: t + 0.05 + i * 0.1, a: 0.03, r: 1.9, gain: 0.05 / (1 + i * 0.2), pan: clamp(pan + (i % 2 ? 0.35 : -0.25) * i * 0.6, -1, 1), bright: 1500, hall: 1.1, dest: K.here })); this.speakAt = now + 1.25;
   }
 
-  // ---------------------------------------------------------------- it comes to mind
-  // hardly there: a breath in, three small notes, and the last of them stays a while
-  idea(d) {
-    const K = this.K, now = this.now, r = this.r, t = Math.max(now + 0.12, this.speakAt), f = motif(d.plan?.id || d.plan); if (t > now + 4) return; this.speakAt = t + 1.5; const gap = r.range(0.17, 0.21), side = r.chance(0.5) ? 1 : -1; if (t < now + 0.3) this.S.dim(0.85, 0.55, 1.8, 5);
-    this.say(breath, f[2], { when: t - 0.1, a: 0.06, h: 0.02, r: 0.4, gain: 0.012, q: 14, back: true, hall: 0.8, dest: K.here }); this.say(felt, f[0] / 2, { when: t + 0.25, gain: 0.02, hall: 1.2, bright: 1400, dest: K.here });
-    f.forEach((x, i) => petal(K, x, { when: t + 0.25 + gap * i * (i === 2 ? 1.18 : 1), a: 0.03 + 0.015 * i, r: i === 2 ? 1.9 : 0.8, gain: [0.02, 0.018, 0.025][i], pan: side * (i - 1) * 0.28, bright: 2100, hall: 1.3, wave: 'hum', dest: K.here })); this.say(glass, f[2] * 2, { when: t + 0.8, a: 0.5, h: 0.1, r: 1.7, gain: 0.005, pan: -side * 0.4, hall: 1.8, dest: K.here });
-  }
   // a goal is done: two soft notes, a fifth apart, after whatever is sounding
   goal() { const K = this.K, t = Math.max(this.now + 0.1, Math.min(this.speakAt, this.now + 2.2)); this.speakAt = t + 1; [1, 1.5].forEach((k, i) => { this.say(felt, 294 * k, { when: t + i * 0.16, gain: 0.05, hall: 0.9, dest: K.here }); petal(K, 588 * k, { when: t + i * 0.16, a: 0.03, r: 1.2, gain: 0.014, pan: i ? 0.2 : -0.2, bright: 1800, hall: 1.1, dest: K.here }); }); }
-  // matter closing into a thing: everything is drawn in from both sides, bends to where it belongs, and holds
-  built(d) {
-    const K = this.K, now = this.now, r = this.r, w = heft(d.gear), f = motif(d.gear?.id).map((x) => x / 2), close = 0.62 + 0.2 * w, t = now + close; this.speakAt = Math.max(this.speakAt, t + 1.8); this.S.dim(0.7, 0.6, 2 + w, 4);
-    for (const s of [-1, 1]) this.say(breath, s < 0 ? f[0] : f[2], { when: now + 0.01, a: 0.05, h: 0.02, r: close - 0.07, gain: 0.04 + 0.018 * w, q: 6, pan: s * 0.8, hall: 0.4, back: true, dest: K.here }); for (let i = 0; i < 3; i++) this.shot(['settle', 'tick', 'chip'][i], { gain: 0.035, rate: r.range(0.8, 1.1), lp: 1900, pan: [-0.6, 0.5, -0.2][i], when: now + close * (0.3 + 0.22 * i) });
-    f.forEach((x, i) => this.say(bend, x * (i % 2 ? 0.9439 : 1.0595), x, { when: now + 0.04 + i * 0.05, a: close * 0.9, h: 0.5 + 0.5 * w, r: 2 + 1.6 * w, at: close * 0.45, over: close * 0.13, gain: 0.027 + 0.008 * w, bright: 1400, wave: w > 0.5 ? 'warm' : 'soft', pan: (i - 1) * 0.35, hall: 0.8, dest: K.here }));
-    this.shot('stud', { gain: 0.13 + 0.05 * w, rate: lerp(1.08, 0.72, w), lp: 2200, when: t - 0.02 }); this.shot('thunk', { gain: 0.09 + 0.07 * w, rate: lerp(1.4, 0.75, w), lp: 520, when: t }); this.say(felt, f[0], { when: t, gain: 0.075, hall: 0.8, dest: K.here }); if (w > 0.3) this.say(felt, f[0] / 2, { when: t + 0.005, gain: 0.04 + 0.04 * w, hall: 0.4, dest: K.here });
-    this.say(hum, ROOT * 2, { when: t - 0.05, a: 0.12, h: 0.4 + 0.5 * w, r: 1.8 + 2.4 * w, gain: 0.035 + 0.045 * w, hall: 0.3, dest: K.here }); if (w > 0.6) this.say(hum, ROOT * 3, { when: t, a: 0.2, h: 0.5, r: 3.2, gain: 0.03 * w, hall: 0.3, dest: K.here });
-  }
 }

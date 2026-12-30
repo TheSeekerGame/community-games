@@ -3,7 +3,7 @@
 import { BODY, bone, hull, flat, skin, lit, l3, lerp, clamp, norm, cross, mad, add, tube, swell, TAU } from './kit.js';
 import { Walk, solveLeg } from '../../life/gait.js';
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(a[0], a[1], a[2]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], ease = (u) => u * u * (3 - 2 * u), sin = Math.sin, cos = Math.cos, many = (a, b, r) => a + Math.floor(r * .9999 * (b - a + 1));
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], len = (a) => Math.hypot(a[0], a[1], a[2]), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sin = Math.sin, cos = Math.cos, many = (a, b, r) => a + Math.floor(r * .9999 * (b - a + 1));
 // what things are laid with: shell, dark, pale, glow, each on a bone
 const looks = (X) => { const C = X.C, M = skin(X)(.5, 0, 0, 1); return { shell: (b, k = 0) => ({ col: (v) => l3(l3(C.body, C.dark, k), C.dark, .34 * (1 - v)), mat: M, bone: b }), dark: (b, k = 0) => ({ col: l3(C.dark, C.body, k), mat: { gloss: .5, ao: .85 }, bone: b }), pale: (b) => ({ col: l3(C.bone, C.dark, .3), mat: { gloss: .7, ao: .95 }, bone: b }), glow: (b, g = 1.6) => ({ col: C.glow, mat: lit(g), bone: b }) }; };
 // a closed solid between two rings of as many points, flat faces. It may not be hollow anywhere
@@ -42,7 +42,6 @@ const reach = (P, m, X) => { const C = P.cur, R = X.rig.rel, K = m.s.K; for (let
 // bone b from one place to another, drawn out to reach it
 const shaft = (P, b, x, y, z, fx, fy, fz, l0) => { const C = P.cur, o = b * 12; let dx = fx - x, dy = fy - y, dz = fz - z; const d = Math.hypot(dx, dy, dz) || 1e-5; dx /= d; dy /= d; dz /= d; let ax = -dy, ay = dx; const k = Math.hypot(ax, ay) || 1; ax /= k; ay /= k; C[o] = ax; C[o + 1] = ay; C[o + 2] = 0; C[o + 3] = -dz * ay; C[o + 4] = dz * ax; C[o + 5] = dx * ay - dy * ax; C[o + 6] = dx; C[o + 7] = dy; C[o + 8] = dz; C[o + 9] = x; C[o + 10] = y; C[o + 11] = z; P.scale(b, 1, 1, d / l0); };
 // two ends that go one after the other, S meters each: s.f, s.b how far each is from its place, s.lf, s.lb 0..1 how high it is carried
-const stride2 = (m, S) => { const s = m.s, c = m.went / S, p = c - Math.floor(c), go = Math.min(1, m.v / (S * .3)); s.p = p; s.n = Math.floor(c); s.go = go; s.f = (p > .5 ? S * ease(p * 2 - 1) : 0) - S * p; s.b = S * ease(Math.min(1, p * 2)) - S * p; s.lf = p > .5 ? go * sin(TAU * (p - .5)) : 0; s.lb = p < .5 ? go * sin(TAU * p) : 0; };
 // the root: as base() of the kit, for bodies that are low, long or stand on one line. X.sink: how far it may be pressed down, X.tilt (X.dip: downward), X.push, X.twist: how much of the pitch, the thrust and the yaw it takes, X.side: of the roll of the ground
 const go = (P, m, X, pitch = 0, roll = 0, yaw = 0) => { const a = m.act, K = m.walk, r = X.root, H = X.hip, i = r * 12 + 9, C = P.cur; P.turn(r, m.turn * .06 + a.yaw * (X.twist ?? 1) + yaw, (K ? K.pitch : 0) + a.pitch * (a.pitch > 0 ? X.dip ?? X.tilt ?? 1 : X.tilt ?? 1) + pitch, (K ? K.roll * .7 * (X.side ?? 1) : 0) + a.roll + roll); C[i + 1] += Math.max(a.lift * H, -(X.sink ?? 1e9)) + (K ? K.down + K.bob * .03 * H : 0) + .006 * H * sin(m.br); C[i + 2] += a.fwd * H * (X.push ?? 1); };
 const mt = (p, n, b, k) => ({ p, n, bone: b, k });

@@ -24,6 +24,7 @@ import * as THREE from '../three.js';
 import { Rng } from '../core/hash.js';
 import { mix, shift, scale as dim, INK } from '../core/color.js';
 import { cast, fx, lit, U, NOISE_GLSL } from '../gfx/materials.js';
+import { GONE } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
 import { Mesher } from '../gfx/kit.js';
 import { TINT, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
@@ -271,7 +272,7 @@ void main(){
   float sl = floor(T * (1.3 + h) + h2 * 9.0); vec3 mv = vec3(fract(sl * 0.754 + h), fract(sl * 0.569 + h2), fract(sl * 0.327 + iS.w)) * 26.0;
 #endif
   if (near) p = mod(s * L + mv - uEye, L) - L * 0.5 + uEye; else { float an = s.x * 6.2832, rr = sqrt(s.z) * uRad; p = vec3(sin(an) * rr, 0.0, cos(an) * rr); vec3 w = mv; p.xz += K == 4 ? vec2(0.0) : w.xz * 0.5; if (K == 4) p.z = mod(p.z + w.z + uRad, 2.0 * uRad) - uRad; p.y = ground(p.xz) + mod(s.y * hi + w.y, hi); }
-  float r = length(p.xz) / uRad, g = ground(p.xz), over = p.y - g; if (r > 1.0 || over < 0.02) { gl_Position = vec4(0.0, 0.0, 3.0, 1.0); return; }
+  float r = length(p.xz) / uRad, g = ground(p.xz), over = p.y - g; if (r > 1.0 || over < 0.02) { ${GONE} return; }
   float edge = smoothstep(1.0, 0.93, r) * (near ? smoothstep(0.5, 0.36, length(p - uEye) / L) : 1.0), w = 0.01, l = 0.0, al = 0.0, solid = 1.0; vec3 col = uPale * a, Y = vec3(0.0, 1.0, 0.0);
 #if K == 0
   bool rain = h < 0.55; edge *= smoothstep(1.0, 0.9, length(vec3(p.x, p.y - dot(uTilt, p.xz), p.z) / vec3(uRad, uDome, uRad))); if (rain) { w = 0.007; l = 0.11 + 0.10 * h2; Y = normalize(vec3(0.16, 1.0, 0.05)); col = uPale * a * 1.5 + uSunCol * 0.12; al = 0.75; k.x = 1.0; } else { w = 0.011 + 0.012 * h2; col = uPale * a * 1.15 + uSunCol * 0.08; al = 0.7; }
@@ -290,7 +291,7 @@ void main(){
 #else
   float f = fract(T * (1.3 + h) + h2 * 9.0), li = 0.10 + 0.12 * h; al = step(f, li) * exp(-over / 2.6) * step(uCalm, h); w = 0.010; l = 0.10 + 0.5 * h * h2; vec3 j = vec3(h - 0.5, h2 - 0.5, fract(h * 13.0) - 0.5); Y = normalize(j + 1e-3); col = uTint * uGain * 3.2; k.x = 1.0; solid = 0.0;
 #endif
-  vec3 wp = (modelMatrix * vec4(p, 1.0)).xyz, F = normalize(wp), Yw = mat3(modelMatrix) * Y; float d = length(wp), px = d * uTan.y / uRes.y; al *= edge * smoothstep(0.8, 2.4, d) * air(d); if (al < 0.003) { gl_Position = vec4(0.0, 0.0, 3.0, 1.0); return; }
+  vec3 wp = (modelMatrix * vec4(p, 1.0)).xyz, F = normalize(wp), Yw = mat3(modelMatrix) * Y; float d = length(wp), px = d * uTan.y / uRes.y; al *= edge * smoothstep(0.8, 2.4, d) * air(d); if (al < 0.003) { ${GONE} return; }
   float w2 = max(w, px * 1.05); al *= clamp(w / w2 * 1.7, 0.3, 1.0); if (l <= 0.0) { l = w2; Yw = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]); } vec3 X = normalize(cross(Yw, F) + 1e-5); if (k.x != 1.0) Yw = cross(F, X); k.y = d; k.z = solid; c = vec4(col, al); gl_Position = projectionMatrix * viewMatrix * vec4(wp + X * (q.x * w2) + Yw * (q.y * max(l, w2)), 1.0);
 }`;
 const MOTE_F = `precision highp float; uniform highp sampler2D tScene; varying vec2 q; varying vec4 c; varying vec3 k; void main(){ float r = dot(q, q), m; if (k.x < 0.5) m = 1.0 - smoothstep(0.3, 1.0, r); else if (k.x < 1.5) m = (1.0 - q.y * q.y) * (1.0 - q.x * q.x); else if (k.x < 2.5) m = smoothstep(1.0, 0.8, r) * (0.25 + 0.75 * smoothstep(0.35, 0.85, r)) + smoothstep(0.1, 0.0, dot(q - vec2(-0.35, 0.4), q - vec2(-0.35, 0.4))); else m = max(0.0, 1.0 - r) * exp(-r * 1.5) * clamp((abs(texelFetch(tScene, ivec2(gl_FragCoord.xy), 0).a) * 100.0 - k.y) / 2.0 + 0.5, 0.0, 1.0); float a = c.a * m; if (a < 0.003) discard; gl_FragColor = vec4(c.rgb * a, a * k.z); }`;

@@ -11,9 +11,9 @@
 
 import { factor, isPrime, nameOf, tierOf, LIM } from '../core/numbers.js';
 import { Rng, hash2, hash3, seedOf } from '../core/hash.js';
-import { blend, mix, shift, hex, scale, toLab } from '../core/color.js';
+import { blend, mix, shift, hex, toLab } from '../core/color.js';
 import { clamp, lerp, smooth } from '../core/math.js';
-import { N, toneOf, STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
+import { N, toneOf, STILL, EMBER, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 import { normalize, ranked, pure } from '../essence/essence.js';
 import { PLACES, OTHER } from './palettes.js';
 
@@ -53,7 +53,6 @@ function greatOf(seed, n, sun, moonOf) {
   const o = { cone: { wide: lerp(2100, 3400, u), tall: lerp(620, 1150, v) }, eye: { wide: lerp(1500, 2700, u), tall: lerp(80, 170, v), turns: r.int(4, 7) + 0.05 }, wall: { wide: lerp(1300, 2400, u), tall: lerp(210, 420, v), thick: lerp(26, 48, r.next()), gap: lerp(24, 60, r.next()) }, well: { wide: lerp(620, 1200, u), tall: lerp(300, 620, v), turns: r.int(5, 8) }, tower: { wide: lerp(380, 700, u), tall: lerp(280, 520, v), turns: r.int(5, 8) }, crown: { wide: lerp(480, 1000, u), tall: lerp(130, 300, v), turns: r.int(7, 13), thick: lerp(24, 42, r.next()) } }[kind];
   return { kind, count, at, ...o };
 }
-export const EXP = 1;
 //            Still  Tide  Ember  Haze  Gale  Glass  Loam  Spark
 const HEAT = [-.10,  .02,  .85,  -.05, -.10, -.95,   .35,  .05];
 const WET  = [.30,   .95,  .22,   .70,  .12,  .35,   .85,  .45];

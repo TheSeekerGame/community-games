@@ -5,12 +5,15 @@
 import { Mesher } from '../gfx/kit.js';
 import { Rng } from '../core/hash.js';
 import { mix, shift } from '../core/color.js';
-import { clamp, lerp, smooth, TAU } from '../core/math.js';
-import { sampler } from './build.js';
+import { clamp, lerp, TAU } from '../core/math.js';
 import { toWay } from './plan.js';
+import { toolsOf } from './tools.js';
+import { partsOf } from './families.js';
 import { shard, lamp, drip } from './shapes.js';
 import { growthsOf, grow } from './growths.js';
 import { styleOf } from './kinds.js';
+import { findsOf } from './species.js';
+import { within } from './zones.js';
 import { beatOf } from '../universe/idea.js';
 import { centreOf, raise, CENTRES } from './centre.js';
 import { DRIP, axisOf } from './deep.js';
@@ -18,21 +21,31 @@ import { cavernOf } from './species.js';
 import { dressOf, dress, kinOf, kin } from './dress.js';
 import { heartOf } from './heart-of.js';
 
+// ---- what any cave may ask for (k: the tools of tools.js): stone that drips, small lights on the ceiling and strings of them, families of lashes on the walls (lashes.js)
+export function drips(k, many = 1) {
+  const { r, W, up, down, at, stone, lane, free, put, solids, rooms, ways, hues, rockForm } = k, r2 = k.rng('drips');
+  for (const q of [...rooms, ...ways.filter((w) => !w.mouth).map((w) => ({ x: lerp(w.a.x, w.b.x, 0.5), y: lerp(w.a.y, w.b.y, 0.5), z: lerp(w.a.z, w.b.z, 0.5), r: 5 }))]) for (let g = 0, n = Math.round((1 + q.r * 0.42) * many); g < n; g++) {
+    const cx = q.x + r.range(-0.8, 0.8) * q.r, cz = q.z + r.range(-0.8, 0.8) * q.r; for (let i = 0, m = r.int(3, 8); i < m; i++) { const x = cx + r.gauss() * 1.5, z = cz + r.gauss() * 1.5, y0 = q.y + 1.8, top = up(x, y0, z); if (top === null || W(x, top - 0.5, z) < 5) continue; const room = top - q.y, l = Math.min(r.range(0.35, 1.1) + (i === 0 ? r.range(0.4, 2.4) * Math.max(1, room / 11) : 0), (room - 2.35) * 0.8); if (l < 0.3) continue; const w = 0.06 + l * 0.085, c = stone(r.range(-0.3, 0.5)); r.range(-0.04, 0.04); const bend = r.range(-0.06, 0.06); at(x, top, z, (b) => drip(b, r2, l, w, bend, c, hues, rockForm, false));
+      const fy = down(x, y0, z, 6); if (fy !== null && l > 0.8 && r.chance(0.6) && lane(x, fy, z) > 1.3 && free(x, z, fy, 0.4)) { const h = l * r.range(0.35, 0.8); const lean = r.range(-0.05, 0.05); at(x, fy, z, (b) => drip(b, r2, h, w * 1.45, lean, c, hues, rockForm, true)); if (h > 0.5) solids.push({ x, z, y0: fy - 0.3, y1: fy + h, r: w * 1.8 }); put(x, z, fy, 0.35); } }
+  }
+}
+export function lights(k, many = 0.9) {
+  const { r, W, up, stars, rooms, F } = k;
+  for (const q of rooms) { const n = Math.round(q.r * q.r * many); for (let i = 0; i < n && stars.length < 6 * 2600; i++) { const a = r.next() * TAU, d = q.r * Math.sqrt(r.next()), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, top = up(x, q.y + 2, z); if (top === null || W(x, top - 0.4, z) < 14) continue; const k = F.N.n(x / 5 + 70, 3, z / 5); if (k < -0.1) continue; stars.push(x, top - 0.05, z, r.range(0.05, 0.12), r.chance(0.86) ? 0 : 1, r.next()); if (q.h > 5 && r.chance(0.12)) { const l = r.range(0.5, Math.max(0.6, (top - q.y) * 0.45)); for (let y = 0.22; y < l; y += 0.24) stars.push(x + r.gauss() * 0.02, top - y, z + r.gauss() * 0.02, 0.028 + 0.03 * (y / l), 0, r.next()); } } }
+}
+export function lashesOn(k, many = 1) {
+  const { D, W, tilt, rooms, ways } = k, lashes = [], r7 = k.rng('lashes'), on = (x, y, z, X, Y, Z, far) => { for (let k = 0; k < far; k += 0.12) if (D(x + X * k, y + Y * k, z + Z * k) < 0.02) return [x + X * k, y + Y * k, z + Z * k]; return null; }; for (const q of [...rooms, ...ways.filter((w) => !w.mouth && !w.ledge).map((w) => ({ x: lerp(w.a.x, w.b.x, 0.5), y: lerp(w.a.y, w.b.y, 0.5), z: lerp(w.a.z, w.b.z, 0.5), r: 4 }))]) for (let g = 0, n = Math.round((1 + Math.min(11, q.r * 0.42)) * many); g < n && lashes.length < 8 * 340; g++) {
+    const a = r7.next() * TAU, y = q.y + r7.range(0.9, 3.4), X = Math.sin(a), Z = Math.cos(a); if (D(q.x, y, q.z) < 0.3) continue; const p = on(q.x, y, q.z, X, 0, Z, q.r * 1.5 + 3); if (!p || W(p[0] - X * 0.6, p[1], p[2] - Z * 0.6) < 13) continue; const N = tilt(...p); if (N[1] > 0.75) continue; const e = Math.abs(N[1]) > 0.9 ? [1, 0, 0] : [N[2], 0, -N[0]], l = Math.hypot(...e), E = e.map((v) => v / l), T = [N[1] * E[2] - N[2] * E[1], N[2] * E[0] - N[0] * E[2], N[0] * E[1] - N[1] * E[0]], big = r7.range(0.2, 0.42);
+    for (let i = 0, m = r7.int(5, 12); i < m; i++) { const u = r7.gauss() * 0.65, v = r7.gauss() * 0.5, o = on(p[0] + N[0] * 0.8 + E[0] * u + T[0] * v, p[1] + N[1] * 0.8 + E[1] * u + T[1] * v, p[2] + N[2] * 0.8 + E[2] * u + T[2] * v, -N[0], -N[1], -N[2], 2); if (!o || o[1] < (q.lake ?? -1e9) + 0.2) continue; const M = tilt(...o), s = big * r7.range(0.55, 1.25); if (i && lashes.length && Math.hypot(lashes[lashes.length - 8] - o[0], lashes[lashes.length - 7] - o[1], lashes[lashes.length - 6] - o[2]) < s * 0.7) continue; lashes.push(o[0], o[1], o[2], s, M[0], M[1], M[2], r7.next()); } }
+  return lashes;
+}
+
 const LUSH = { vault: 1, den: 1, gallery: 0.8, well: 0.7, comb: 0.4, rift: 0.5, warren: 0.4, tube: 0.4, slit: 0.5, burrow: 0.4, grid: 0.5, hub: 0.7, stair: 0.5, string: 0.5, meander: 0.4 };      // how much grows in each sort of cave
 
 const PALE_ = [0.6, 0.57, 0.52];
 export function decorOf(world, site, plan, F, way, hues) {
-  const r = new Rng(site.seed, 'decor'), D = sampler({ ...F.grid, d: F.G }, 1, -8), W = sampler(way, 1, 0), { rooms, ways, hall, end, lip } = plan, deep = plan.deep, mood = deep ? 'none' : plan.mood, glows = [], keys = [], solids = [], stars = [], lakes = [], spots = { caps: [], reeds: [], glass: [], ore: [], eggs: [], bloom: [], amber: [], heart: [], sleepers: [], pillars: [], motes: [], path: [], grazers: [], floaters: [], striders: [] };
-  const down = (x, y, z, m = 46) => { if (D(x, y, z) <= 0) return null; for (let k = 0; k < m; k += 0.16) if (D(x, y - k, z) <= 0) return y - k + 0.06; return null; }, up = (x, y, z, m = 46) => { if (D(x, y, z) <= 0) return null; for (let k = 0; k < m; k += 0.16) if (D(x, y + k, z) <= 0) return y + k - 0.06; return null; };
-  const tilt = (x, y, z) => { const e = 0.5, gx = D(x + e, y, z) - D(x - e, y, z), gy = D(x, y + e, z) - D(x, y - e, z), gz = D(x, y, z + e) - D(x, y, z - e), l = Math.hypot(gx, gy, gz) || 1; return [gx / l, gy / l, gz / l]; }, lane = (x, y, z) => { let m = 9; for (const w of ways) if (Math.abs(lerp(w.a.y, w.b.y, 0.5) - y) < 6) m = Math.min(m, toWay(w, x, z)); return m; };
-  const used = [], free = (x, z, y, d) => used.every((o) => Math.hypot(o.x - x, o.z - z) > d + o.d || Math.abs(o.y - y) > 5), put = (x, z, y, d) => used.push({ x, z, y, d });
-  for (const p of plan.pillars) put(p.x, p.z, p.y, p.r * 0.8 + 0.4);
-  const rockForm = plan.deep ? DRIP[plan.deep.built.kind] : plan.rock, rise = plan.deep?.inner?.what === 'steps' ? 0.2 : 0;
-  // somewhere on the floor of a room, or beside a way
-  const inRoom = (q, a = 0, b = 0.95) => { const t = r.next() * TAU, d = q.r * lerp(a, b, Math.sqrt(r.next())), x = q.x + Math.sin(t) * d, z = q.z + Math.cos(t) * d, y = down(x, q.y + (q.hill ? 3.4 : 1.6) + rise * q.r, z, (q.hill ? 9 : 6) + rise * q.r); return y === null || (plan.deep && !(W(x, y + 0.9, z) < 900)) || y < (q.lake ?? -1e9) + 0.1 ? null : { x, y, z }; };
-  const byWay = (w) => { const t = r.range(0.1, 0.9), s = r.sign() * w.r * r.range(0.55, 0.85), dx = w.b.x - w.a.x, dz = w.b.z - w.a.z, l = Math.hypot(dx, dz), x = lerp(w.a.x, w.b.x, t) + dz / l * s, z = lerp(w.a.z, w.b.z, t) - dx / l * s, y = down(x, lerp(w.a.y, w.b.y, t) + 1.2, z, 4); return y === null ? null : { x, y, z }; };
-  const placed = [], parts = new Map(), kit = (x, y, z) => { const k = `${Math.round(x / 22)},${Math.round(z / 22)},${Math.round(y / 14)}`; let o = parts.get(k); if (!o) parts.set(k, o = { at: [x, y, z], b: new Mesher() }); return o; }, at = (x, y, z, f) => { const o = kit(x, y, z), from = o.b.count; o.b.push().translate(x - o.at[0], y - o.at[1], z - o.at[2]); f(o.b); o.b.pop(); placed.push({ x, y, z, o, from, to: o.b.count }); };
-  const shine = (x, y, z, c, k, rad) => glows.push({ x, y, z, c, k, r: rad }), stone = (y) => mix(hues.wall, hues.wall2, clamp(0.4 + y, 0, 1));
+  const k_ = toolsOf(world, site, plan, F, way, hues, 'decor'), { r, D, W, rooms, ways, down, up, tilt, lane, free, put, inRoom, byWay, kit, at, shine, stone, placed, parts, glows, keys, rockForm, rise, solids, stars, lakes, spots } = k_, { hall, end } = plan, deep = plan.deep, mood = deep ? 'none' : plan.mood;
+  for (const k of ['caps', 'reeds', 'glass', 'ore', 'eggs', 'bloom', 'amber', 'heart']) spots[k] = [];
 
   // ---- still water in the hollows of the large ones, and it shines
   for (const q of rooms) if (q.hill && r.chance(styleOf(world).water * (deep ? deep.water : 1) * (q.r > 24 ? 1.3 : 0.9))) { const y = q.lake = q.y - q.hill * r.range(0.3, 0.55), c = r.chance(0.6) ? hues.glow2 : hues.glow; let wet = 0; for (let i = 0, n = Math.round(q.r * q.r / 26); i < n; i++) { const a = r.next() * TAU, d = q.r * 0.9 * Math.sqrt(r.next()), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d; if (D(x, y + 0.2, z) > 0 && D(x, y - 0.35, z) > 0) { wet++; if (wet < 26) shine(x, y + 0.6, z, c, 0.42, 9); } } if (wet < 2) { q.lake = undefined; continue; }
@@ -90,14 +103,10 @@ export function decorOf(world, site, plan, F, way, hues) {
       for (let i = 0, n = Math.min(60, Math.round(1 + A * 0.03)); i < n; i++) { const G = own[2 + (i & 1)], c = plant(q, G, size(G, 0.4), () => inRoom(q, 0.1, 1), 0.5, 0.12); if (c) for (let j = 0, m = r.int(3, 7); j < m; j++) plant(q, G, size(G, 0, 0.7), () => { const x = c.p.x + r.gauss() * 1.1, z = c.p.z + r.gauss() * 1.1, y = down(x, c.p.y + 1.4, z, 4); return y === null || y < (q.lake ?? -1e9) + 0.05 ? null : { x, y, z }; }, 0.45, 0.1); } } }
 
   // ---- stone that drips: from the ceiling in families, and what grew up to meet it
-  const r2 = new Rng(site.seed, 'drips'), many = deep ? deep.drip : mood === 'drops' ? 2 : mood === 'ribs' ? 0.6 : 1;
-  for (const q of [...rooms, ...ways.filter((w) => !w.mouth).map((w) => ({ x: lerp(w.a.x, w.b.x, 0.5), y: lerp(w.a.y, w.b.y, 0.5), z: lerp(w.a.z, w.b.z, 0.5), r: 5 }))]) for (let g = 0, n = Math.round((1 + q.r * 0.42) * many); g < n; g++) {
-    const cx = q.x + r.range(-0.8, 0.8) * q.r, cz = q.z + r.range(-0.8, 0.8) * q.r; for (let i = 0, m = r.int(3, 8); i < m; i++) { const x = cx + r.gauss() * 1.5, z = cz + r.gauss() * 1.5, y0 = q.y + 1.8, top = up(x, y0, z); if (top === null || W(x, top - 0.5, z) < 5) continue; const room = top - q.y, l = Math.min(r.range(0.35, 1.1) + (i === 0 ? r.range(0.4, 2.4) * Math.max(1, room / 11) : 0), (room - 2.35) * 0.8); if (l < 0.3) continue; const w = 0.06 + l * 0.085, c = stone(r.range(-0.3, 0.5)); r.range(-0.04, 0.04); const bend = r.range(-0.06, 0.06); at(x, top, z, (b) => drip(b, r2, l, w, bend, c, hues, rockForm, false));
-      const fy = down(x, y0, z, 6); if (fy !== null && l > 0.8 && r.chance(0.6) && lane(x, fy, z) > 1.3 && free(x, z, fy, 0.4)) { const h = l * r.range(0.35, 0.8); const lean = r.range(-0.05, 0.05); at(x, fy, z, (b) => drip(b, r2, h, w * 1.45, lean, c, hues, rockForm, true)); if (h > 0.5) solids.push({ x, z, y0: fy - 0.3, y1: fy + h, r: w * 1.8 }); put(x, z, fy, 0.35); } }
-  }
+  drips(k_, deep ? deep.drip : mood === 'drops' ? 2 : mood === 'ribs' ? 0.6 : 1);
 
   // ---- small lights on the ceiling, and strings of them
-  if (deep) sky(); else for (const q of rooms) { const n = Math.round(q.r * q.r * (mood === 'ribs' ? 0.5 : 0.9)); for (let i = 0; i < n && stars.length < 6 * 2600; i++) { const a = r.next() * TAU, d = q.r * Math.sqrt(r.next()), x = q.x + Math.sin(a) * d, z = q.z + Math.cos(a) * d, top = up(x, q.y + 2, z); if (top === null || W(x, top - 0.4, z) < 14) continue; const k = F.N.n(x / 5 + 70, 3, z / 5); if (k < -0.1) continue; stars.push(x, top - 0.05, z, r.range(0.05, 0.12), r.chance(0.86) ? 0 : 1, r.next()); if (q.h > 5 && r.chance(0.12)) { const l = r.range(0.5, Math.max(0.6, (top - q.y) * 0.45)); for (let y = 0.22; y < l; y += 0.24) stars.push(x + r.gauss() * 0.02, top - y, z + r.gauss() * 0.02, 0.028 + 0.03 * (y / l), 0, r.next()); } } }
+  if (deep) sky(); else lights(k_, mood === 'ribs' ? 0.5 : 0.9);
 
   // the same on worlds with an idea of their own: in its pattern, or hardly any. And what hangs, falls or rises in the air there: a phase below 0 is one of these, the whole part of it how high it may go (look.js)
   function sky() {
@@ -114,9 +123,7 @@ export function decorOf(world, site, plan, F, way, hues) {
       const dx = (w.b.x - w.a.x) / l, dz = (w.b.z - w.a.z) / l, h0 = r6.next() * 9; for (let m = t0 * l; m < t1 * l; m += 0.42) { const t = m / l, x = lerp(w.a.x, w.b.x, t), z = lerp(w.a.z, w.b.z, t), y = floor(w, t) + 1.35 + 0.3 * Math.sin(m * 0.55 + h0) + r6.gauss() * 0.03, k = wall(x, y, z, dz, 0, -dx, w.r + 3.5), d = W(x, y, z); if (k > 0 && d > 12 && d < 900) stars.push(x + dz * k, y, z - dx * k, r6.range(0.024, 0.04), 0, 2 + d); } } }
 
   // ---- families of lashes on the walls (lashes.js)
-  const lashes = []; { const r7 = new Rng(site.seed, 'lashes'), on = (x, y, z, X, Y, Z, far) => { for (let k = 0; k < far; k += 0.12) if (D(x + X * k, y + Y * k, z + Z * k) < 0.02) return [x + X * k, y + Y * k, z + Z * k]; return null; }; for (const q of [...rooms, ...ways.filter((w) => !w.mouth && !w.ledge).map((w) => ({ x: lerp(w.a.x, w.b.x, 0.5), y: lerp(w.a.y, w.b.y, 0.5), z: lerp(w.a.z, w.b.z, 0.5), r: 4 }))]) for (let g = 0, n = Math.round(1 + Math.min(11, q.r * 0.42)); g < (deep ? Math.round(n * deep.lash) : n) && lashes.length < 8 * 340; g++) {
-    const a = r7.next() * TAU, y = q.y + r7.range(0.9, 3.4), X = Math.sin(a), Z = Math.cos(a); if (D(q.x, y, q.z) < 0.3) continue; const p = on(q.x, y, q.z, X, 0, Z, q.r * 1.5 + 3); if (!p || W(p[0] - X * 0.6, p[1], p[2] - Z * 0.6) < 13) continue; const N = tilt(...p); if (N[1] > 0.75) continue; const e = Math.abs(N[1]) > 0.9 ? [1, 0, 0] : [N[2], 0, -N[0]], l = Math.hypot(...e), E = e.map((v) => v / l), T = [N[1] * E[2] - N[2] * E[1], N[2] * E[0] - N[0] * E[2], N[0] * E[1] - N[1] * E[0]], big = r7.range(0.2, 0.42);
-    for (let i = 0, m = r7.int(5, 12); i < m; i++) { const u = r7.gauss() * 0.65, v = r7.gauss() * 0.5, o = on(p[0] + N[0] * 0.8 + E[0] * u + T[0] * v, p[1] + N[1] * 0.8 + E[1] * u + T[1] * v, p[2] + N[2] * 0.8 + E[2] * u + T[2] * v, -N[0], -N[1], -N[2], 2); if (!o || o[1] < (q.lake ?? -1e9) + 0.2) continue; const M = tilt(...o), s = big * r7.range(0.55, 1.25); if (i && lashes.length && Math.hypot(lashes[lashes.length - 8] - o[0], lashes[lashes.length - 7] - o[1], lashes[lashes.length - 6] - o[2]) < s * 0.7) continue; lashes.push(o[0], o[1], o[2], s, M[0], M[1], M[2], r7.next()); } } }
+  const lashes = lashesOn(k_, deep ? deep.lash : 1);
 
   // ---- what can be taken. The better it is, the further in it stands
   const inward = [...rooms].sort((a, b) => (a.d ??= W(a.x, a.y + 1.2, a.z)) - (b.d ??= W(b.x, b.y + 1.2, b.z))), pick = (from) => inward[Math.min(inward.length - 1, Math.floor(lerp(from, 1, r.next()) * inward.length))];
@@ -148,6 +155,23 @@ export function decorOf(world, site, plan, F, way, hues) {
     if (best) { const { x, y, z, R, H } = best, near = (o, m) => Math.hypot(o.x - x, o.z - z) < R + m, gone = new Map(); const high = (o) => { const e = o.o.b.pos; let a = 0; for (let i = o.from; i < o.to; i += 3) a = Math.max(a, Math.abs(e[i * 3 + 1] + o.o.at[1] - o.y)); return a; }; /* close by nothing, round it nothing tall: one is to see it from the way in */ for (const o of placed) if (near(o, 0.5) || (near(o, R * 1.3 + 1) && Math.abs(o.y - y) < H + 1 && high(o) > 1.5)) { if (!gone.has(o.o)) gone.set(o.o, []); gone.get(o.o).push([o.from, o.to]); } for (const [o, L] of gone) o.b.drop(L); const bare = placed.filter((o) => near(o, R * 1.3 + 1) && gone.get(o.o)?.some((g) => g[0] === o.from)), of = (q, m) => bare.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < m); for (let i = solids.length - 1; i >= 0; i--) if (near(solids[i], 0.4) || of(solids[i], 0.05)) solids.splice(i, 1); for (let i = glows.length - 1; i >= 0; i--) if (near(glows[i], 0.4) || (near(glows[i], R * 1.3 + 1) && of(glows[i], 0.9))) glows.splice(i, 1);
       const swap = plan.dark < 0.4, c = swap ? hues.glow2 : hues.glow, c2 = swap ? hues.glow : hues.glow2, o = kit(x, y, z); let M = null; o.b.push().translate(x - o.at[0], y - o.at[1], z - o.at[2]); M = raise(o.b, q5, own, { H, R, stone: stone(0.2), hues, rock: rockForm, c, c2, face: Math.atan2(hall.x - x, hall.z - z) }); o.b.pop(); for (const [u, v, w, k] of M.solids) solids.push({ x: x + u, z: z + v, y0: y - 0.6, y1: y + k, r: w, big: 1 }); for (const [u, v, w, k, rad] of M.lights) shine(x + u, y + v, z + w, c, k, rad);
       if (M.basin?.r) { const e = M.basin.r, L = []; for (let i = 0; i < 6; i++) { const a0 = i / 6 * TAU, a1 = (i + 0.5) / 6 * TAU, a2 = (i + 1) / 6 * TAU; L.push(0, 0, Math.sin(a0) * e, Math.cos(a0) * e, Math.sin(a1) * e, Math.cos(a1) * e, Math.sin(a2) * e, Math.cos(a2) * e); } lakes.push({ at: [x, y + M.basin.y, z], L, c, top: H }); } centre = { kind: own.kind, at: [x, y, z], H, R, c, c2, basin: M.basin, seed: site.seed }; } }
-  const decor = [...parts.values()].filter((o) => o.b.count).map((o) => ({ at: o.at, geo: o.b.build({ crease: mood === 'glass' ? 20 : 46 }) })); void lip; void smooth;
+  const decor = [...parts.values()].filter((o) => o.b.count).map((o) => ({ at: o.at, geo: o.b.build({ crease: mood === 'glass' ? 20 : 46 }) }));
   return { glows, keys, decor, spots, stars: new Float32Array(stars), solids, lakes, centre, heart, lashes: new Float32Array(lashes) };
 }
+
+// ---- a cave of a family: where the prize lies, the sheets of its liquids, the one thing at its end, and then whatever its own decor.js does (family/README.md)
+export function furnish(world, site, plan, F, way, hues, row) {
+  const k = toolsOf(world, site, plan, F, way, hues, `decor ${row.key}`), kin = partsOf(row), { D, down, up, tilt, W, hall, end } = { ...k, hall: plan.hall, end: plan.end }; k.row = row; k.hall = hall; k.end = end; k.keys = Object.keys(findsOf(world, row).finds); for (const o of k.keys) k.spots[o] = [];
+  // the prize: named by the carve, or on dry level ground off the ways, in the last room or in the hall
+  const dry = (p) => p && W(p.x, p.y + 0.8, p.z) < 1e5 && !plan.zones.some((z) => (z.harm || z.push) && within(z, p.x, p.y, p.z) > 0) && tilt(p.x, p.y + 0.1, p.z)[1] > 0.75 && D(p.x, p.y + 1.6, p.z) > 1.2; let t = plan.treasure || null; if (t) { const y = down(t.x, t.y + 1.6, t.z, 9); t = y === null ? null : { x: t.x, y, z: t.z }; }
+  if (!t && hall.r >= 13 && !site.reach) { const q = k.rng('treasure'), R = end !== hall && end.r > 5 ? [end, hall] : [hall]; for (const o of R) for (let i = 0; i < 60 && !t; i++) { const a = q.next() * TAU, d = o.r * q.range(0.2, 0.85), x = o.x + Math.sin(a) * d, z = o.z + Math.cos(a) * d, y = down(x, o.y + 1.8, z, 9), p = y === null ? null : { x, y, z }; if (dry(p) && !k.wet(x, y, z)) t = p; } } if (t) k.put(t.x, t.z, t.y, 1.3); plan.treasure = t;
+  // where daylight falls in: a crack in the ceiling of the hall, if the carve has not said where
+  if (row.light.beam && !site.reach && !plan.beam) { const q = k.rng('beam'), a = q.next() * TAU, x = hall.x + Math.sin(a) * hall.r * 0.3, z = hall.z + Math.cos(a) * hall.r * 0.3, y = up(x, hall.y + 1.8, z); if (y !== null && y - hall.y > 5) plan.beam = { x, y: y + 0.1, z, yaw: q.next() * TAU, long: q.range(2, 3.2), wide: q.range(0.2, 0.34) }; }
+  for (const o of k.liquids) k.lakes.push(sheet(o, D));
+  let centre = null; if (kin.raise) { const c = plan.centre || hall, y = down(c.x, c.y + 2, c.z, 12), top = up(c.x, (y ?? c.y) + 1, c.z); if (y !== null) { const H = (top ?? y + 8) - y, R = c.R || Math.min(4, hall.r * 0.25), o = k.kit(c.x, y, c.z), q = k.rng('centre'); o.b.push().translate(c.x - o.at[0], y - o.at[1], c.z - o.at[2]); const M = kin.raise(o.b, q, { H, R, k, hues, plan, stone: k.stone(0.2), face: Math.atan2(plan.first.x - c.x, plan.first.z - c.z) }) || {}; o.b.pop(); for (const [u, v, w, h] of M.solids || []) k.solids.push({ x: c.x + u, z: c.z + v, y0: y - 0.6, y1: y + h, r: w, big: 1 }); for (const [u, v, w, s, rad, col] of M.lights || []) k.shine(c.x + u, y + v, c.z + w, col || hues.glow, s, rad); k.put(c.x, c.z, y, R + 0.6); centre = { kind: row.end.kind || row.key, at: [c.x, y, c.z], H, R, c: hues.glow, c2: hues.glow2, seed: site.seed, ...M.keep }; } }
+  if (row.grows.drips) drips(k, row.grows.drips); if (row.grows.stars) lights(k, row.grows.stars); kin.decor?.(k); const lashes = row.grows.lashes ? lashesOn(k, row.grows.lashes) : [];
+  return { glows: k.glows, keys: [], decor: [...k.parts.values()].filter((o) => o.b.count).map((o) => ({ at: o.at, geo: o.b.build({ crease: row.crease || 40 }) })), spots: k.spots, stars: new Float32Array(k.stars), solids: k.solids, lakes: k.lakes, centre, lashes: new Float32Array(lashes) };
+}
+// the squares of a liquid that are not in the rock
+function sheet(o, D) { const N = Math.max(10, Math.min(24, Math.round(o.r * 2 / 2.2))), s = o.r * 2 / N, L = [], e = s / 2; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = (i + 0.5) * s - o.r, v = (j + 0.5) * s - o.r; if (Math.hypot(u, v) > o.r + e) continue; let any = false; for (const a of [-0.5, 0, 0.5]) for (const b of [-0.5, 0, 0.5]) if (D(o.x + u + a * s, o.y, o.z + v + b * s) > -0.5) any = true; if (any) L.push(u - e, v - e, u + e, v - e, u + e, v + e, u - e, v + e); } return { at: [o.x, o.y, o.z], L, top: o.top || 8, kind: o.kind }; }
+

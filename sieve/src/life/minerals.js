@@ -11,6 +11,8 @@ import { mix, shift } from '../core/color.js';
 import { clamp, lerp, TAU, cross, norm, dot } from '../core/math.js';
 import { Loom, GOLD, UP, mad, mad2, ray, across, mix3, ramp, curve, limb, shard, spend } from './plantkit.js';
 import { slides } from './slide.js';
+import { buildRelic } from './relics.js';
+import { firstOld } from '../universe/types.js';
 
 export const MINERAL = { crystal: [260, 70, 16], stone: [260, 70, 16] }, BIG = [760, 260, 84];
 //            Still Tide Ember Haze Gale Glass Loam Spark, how common
@@ -170,7 +172,8 @@ const TOWER = {
 const r01 = (sd) => 0.7 + (sd % 100) / 330;
 
 export function buildMineral(spec, world) {
-  const r = new Rng(spec.seed, 'mineral'), c = spec.chord, { a, b, glow } = spec.colors, pal = world?.pal || { rock: spec.colors.bark, g1: spec.colors.a, f0: spec.colors.a }, gem = spec.role === 'crystal', late = !spec.great && !spec.ore && !spec.loose && world?.sun && world.sun !== 213799 && new Rng(spec.seed, 'later').chance(0.5), T = spec.great ? GREAT : late ? (gem ? CRYSTAL2 : STONE2) : gem ? CRYSTAL : STONE;
+  if (spec.relic) return buildRelic(spec, world);
+  const r = new Rng(spec.seed, 'mineral'), c = spec.chord, { a, b, glow } = spec.colors, pal = world?.pal || { rock: spec.colors.bark, g1: spec.colors.a, f0: spec.colors.a }, gem = spec.role === 'crystal', late = !spec.great && !spec.ore && !spec.loose && world?.sun && !firstOld(world) && new Rng(spec.seed, 'later').chance(0.5), T = spec.great ? GREAT : late ? (gem ? CRYSTAL2 : STONE2) : gem ? CRYSTAL : STONE;
   const ks = Object.keys(T), form = ks[r.weighted(ks.map((k) => Math.pow(c.reduce((s, v, i) => s + v * T[k][i], 0) + (i0(T, k, spec.tone) * 0.15), 1.6) * T[k][8] * (k === 'arch' ? (spec.size > 2.4 ? 2.5 : 0) : 1)))];
   const st1 = ramp([shift(pal.rock, { l: -0.07 }), pal.rock, mix(pal.rock, pal.g1, 0.45), shift(mix(pal.rock, pal.g1, 0.75), { l: 0.05 })]), gm = ramp([shift(mix(a, pal.rock, 0.5), { l: -0.1 }), mix(a, glow, 0.2), mix(b, glow, 0.4), shift(mix(b, glow, 0.55), { l: 0.12, c: 0.8 })]), k = spec.glows > 0 ? (spec.veil >= 0 ? 1.3 : 0.8) : 0;
   const x = { r, C: st1, gemC: gm, st: { bark: st1, barkGloss: 0.07 }, gemSt: { bark: gm, barkGloss: 0.6 }, moss: world && world.life > 0.35 && r.chance(0.6) ? shift(pal.f0, { l: -0.03, c: 0.85 }) : null, glow: k, gc: glow, feet: [], tips: [], parts: [], r0: 0.3, swept: 0, lean: c[4] * 0.8,

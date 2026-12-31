@@ -15,12 +15,12 @@ export const PROPS = ['hard', 'light', 'springy', 'live', 'clear'], word = (p) =
 //               hard light springy live clear
 const BASE = {
   wood: [1.2, 2, 2.7, 0, 0], heart: [3.1, 1, 2.2, 0.8, 0], stone: [3.5, 0, 0, 0.2, 0], crystal: [3.3, 1, 0, 2.6, 3.4], metal: [4, 1, 1, 2.8, 0], fibre: [0, 3.6, 3, 0, 0.3],
-  flower: [0, 3.4, 1, 0.8, 1.2], fungus: [0.4, 3.6, 2, 1, 0], kelp: [0, 2.4, 4, 0.4, 0.8], fish: [0.8, 1.6, 3.2, 1, 0], note: [0, 5, 0, 3, 5], answer: [2, 4, 3, 4, 4], graft: [1, 3, 3, 2, 1],
+  flower: [0, 3.4, 1, 0.8, 1.2], fungus: [0.4, 3.6, 2, 1, 0], kelp: [0, 2.4, 4, 0.4, 0.8], fish: [0.8, 1.6, 3.2, 1, 0], note: [0, 5, 0, 3, 5], answer: [2, 4, 3, 4, 4], graft: [1, 3, 3, 2, 1], residue: [0, 1.2, 1, 0.4, 0], ice: [1.2, 1, 0, 0, 4.4],
 };
 //             Still Tide Ember Haze Gale Glass Loam Spark: what each nature adds, all of it, to something wholly of that nature
 const ADD = { hard: [1.4, 0, 1.2, -0.6, 0, 1.6, 0.6, 0.4], light: [-0.6, 0, 0.2, 2, 2, 0, -0.8, 0.6], springy: [-0.8, 2, 0, 0.4, 1.4, -1, 1.4, 0], live: [0, 0.4, 1.4, 0, 0.4, 0.4, 0, 3.4], clear: [0.6, 1, 0, 0.4, 0.4, 2.2, -0.6, 0.4] };
 const KIND = { tree: 'wood', giant: 'heart', shrub: 'fibre', reed: 'fibre' };
-export const kindOf = (s) => (s.ore ? 'metal' : KIND[s.role] || s.role || s.kind);
+export const kindOf = (s) => (s.fuel ? s.fuel : s.ore ? 'metal' : KIND[s.role] || s.role || s.kind);
 const idOf = (x) => (x.species ?? x.id ?? x.seed) >>> 0;
 export function propsOf(x) {
   if (x.props) return x.props; const kind = x.role ? kindOf(x) : x.kind, B = BASE[kind] || BASE.flower, id = idOf(x), out = {};

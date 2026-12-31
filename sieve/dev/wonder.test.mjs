@@ -1,4 +1,5 @@
 // The rare tiers of life (src/essence/wonder.js): on many worlds everything they add can be built, nothing is without a number, the same world gives the same, and they are as rare as they should be.   node dev/wonder.test.mjs
+import './old.mjs';
 import * as N from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { buildFlora, budgetOf } from '../src/life/flora.js'; import { skins } from '../src/life/creature-lay.js'; import { Swarm } from '../src/life/swarm.js'; import { Rng } from '../src/core/hash.js'; import { fakeTerra } from './scenes/herd.js';
 N.build(); const bad = [], seen = {}, cost = {}; let all = 0, rare = 0, top = 0, built = 0; const fin = (a) => { for (let i = 0; i < a.length; i++) if (!Number.isFinite(a[i])) return false; return true; }, add = (k, v) => { (cost[k] ||= []).push(v); };
 for (let i = 2; built < 90 && i < 9000; i++) {

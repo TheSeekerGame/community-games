@@ -1,5 +1,6 @@
 // Near plants turn into far plants without a seam: slid all the way, each level holds every triangle of the next, corner for corner,
 // and nothing else that could be seen.   node dev/slide.test.mjs [count]
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { buildFlora } from '../src/life/flora.js'; import { buildMineral } from '../src/life/minerals.js'; import { Loom } from '../src/life/plantkit.js';
 Num.build(); const want = Number(process.argv[2] || 200), bad = [], sums = {}; let done = 0, n = 1000;
 const tri = (G, b) => { const a = G.attributes, I = G.index.array, A = (b ? ['posB', 'norB', 'colB', 'matB'] : ['position', 'normal', 'color', 'mat']).map((k) => a[k]), o = []; for (let t = 0; t < I.length; t += 3) { const k = [0, 1, 2].map((j) => A.map((q) => q.array.slice(I[t + j] * q.itemSize, (I[t + j] + 1) * q.itemSize).join()).join('/')); const s = k.indexOf([...k].sort()[0]); o.push([k[s], k[(s + 1) % 3], k[(s + 2) % 3]].join('|')); } return o; };

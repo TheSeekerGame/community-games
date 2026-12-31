@@ -35,6 +35,7 @@ except the SEEKER NET atlas. Read DESIGN.md first.
 | `essence/ecology.js` | `ecologyOf(world)` -> `{ flora, minerals, fauna, fish, singular, veils }` specs |
 | `essence/self.js` | `Self`, `gather brew graft catchOf reach`; item shape is documented at its top |
 | `essence/ledger.js` | `Ledger`: events, their types are listed at its top |
+| `universe/types.js` | what kind of place a planet is: `planetOf(p)` `typeOf` `familyOf` `fuelOf` `reportOf` `TYPES`; by which rules a world is made: `GEN_NOW` `genOf` `keyOf` `KEPT` `PINS`. One folder for each type: `src/types/README.md` |
 | `universe/world.js system.js` | `makeWorld(n, sun)`, `makeSystem(p)`: genome (`pal land air chord heat wet life kind radius ...`) |
 | `gfx/kit.js` | `Mesher`: tube lathe grid box ball blade disc; per-vertex `glow sway gloss ao`; `build({crease})`; `bezier spline ico` |
 | `gfx/materials.js` | `lit({instanced, interior, doubleSide, wrap, extra...})`, `glowMat`, `halo`, `cast(mesh)`, `fx(obj)`, shared uniforms `U`, `LAYER` |
@@ -64,6 +65,9 @@ terra.wet(dir)          0..1 how damp the place is
 `clock`: `{ t, day 0..1 (0.25 noon, 0.75 midnight at the player), night 0..1, hour:'dawn'|'day'|'dusk'|'night' }`.
 `weather`: `{ cloud, fog, storm, wind 0..1, falls:'none'|'rain'|'snow'|..., rain 0..1, sky:'clear'|'cloud'|'rain'|'snow'|'storm'|'fog'|... }`.
 
+Dangerous weather (`game/climate.js`) adds to `weather`: `harsh` 0..1 how bad it is, `next` seconds until it begins (0 while it lasts, Infinity where there is none), and for the picture and the sound
+`veil` 0..1 with `sight` in m, `lull` (all is still, just before), `roar` (heard from afar), `turn` of the wind, `haze`. All of it 0 on a world without a dangerous type.
+
 ## Modules and the shape they must have
 
 Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt, t, ...)`.
@@ -73,6 +77,7 @@ Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt
 - **life/minerals.js** `buildMineral(spec, world)` same shape, 260/70/16.
 - What came to a world later draws from an `Rng` of its own, and in `essence/ecology.js` each group (landmarks, plants, animals) counts its ids from `k0`, so none of them changes the names of another.
 - `land: 1` in a world's memory (`universe/world.js` KEPT): it was first visited when the ground had its great shapes. Without the mark the ground stays as it was. Anything later that moves the ground needs `land: 2`. Test: `dev/endless.test.mjs`.
+- `gen` in a world's memory: the generation of rules it was first landed on in, or named by a buried case (`game.pin`). It keeps that for good; worlds nobody has been to follow `GEN_NOW`, and the first planet follows `home` in the save. Entries lie under `n.moonOf.sun` (`keyOf`); `worldsOf` in `game/save.js` moves older ones. Generation 1 is out since 2026-12-31 (`GEN_NOW = 1`); a later one is tried with `index.html?gen=2`, on a shelf of its own (`core/keep.js`). About 5 % of planets live. Those have an idea of their own (`universe/idea.js`), and either regions (`planet/biomes.js`) or one order all over (`world.order`, `essence/order.js`), half and half. A type that is drawn but not built yet is stood in for by one of its family (`STAND` in `types.js`) or by `bare`: a dead world with an idea of its own, so that no two are alike. `index.html?test` is the test flight: to any type, cave, storm or hour. Residue and ice are only to be looked at until ships burn them (`FUEL` in `game/work.js`). Tests: `dev/gen1.test.mjs`; one that needs a living world whatever the number begins with `import './old.mjs'`. Test: `dev/planet-types.test.mjs`.
 - `land.great` (`terra.great`): the few great places of a world, on the map from the start, with a find in each (`ruins/finds.js` `prizesOf`); old works keep off them. `land.sheet`: a hand of water on a level pan that only the picture knows of, `terra.sea` stays null. `land.scar`: what a moon went through.
 - `land.edges`: the world has a life of its own where one thing turns into another. `planet/edges.js` says where a wood ends and which way is out; `niche.at` of a plant is `rim`, `brink`, `cliff`, `high` or `pole`, laid by `build.js _edge` and nowhere else; on a cliff only in the joints of the painted beds (`edges.js bed`, the same sum as in `ground.js`: change both); trees grow low toward heights and poles (`_hard`), no grass lies on the white; `life/haunt.js` gives herds their places (at the water, before a wood, in the open). Never on worlds visited before, nor at the first sun.
 - What a base is made of: `ruins/built.js`, its machines `ruins/machines.js`, its furniture `ruins/home.js`, the grain of each material `ruins/surface.js`. Not to be confused with `ruins/works.js`, the old works of a world.
@@ -91,9 +96,12 @@ Classes own a `root` (THREE.Object3D) the game adds to the stage, and `update(dt
 - **life/singular.js, life/counters.js** as in the fauna brief.
 - **ship/** `class Ship { root, interior, exterior, update(dt, t, state), anchors, floorAt(x, z), solids }` in the ship's local frame.
 - **seeker/body.js** `class SeekerBody { root, update(dt, t, motion), setSelf(self), hold(tool) }`.
-- **crew/** `class Crew`, `class Voice`. **audio/** `class Sound`. **space/** `class Sky, Stars, Chart`. **ui/** `class UI`. **ruins/**, **gfx/weather.js**.
+- **crew/** `class Crew`, `class Voice`. **audio/** `class Sound`. **space/** `class Sky, Stars, Chart`; the chart goes on into `Dive` (one system, then one globe) with `Surfaces` (its pictures, in steps) and `veil.js` (what is not known: it is given a family and a number, nothing else). `game/starmap.js` holds its keys and `known(world)`, the one place that says what one knows. **ui/** `class UI`. **ruins/**, **gfx/weather.js**.
 
 `bus` (`core/bus.js`): `bus.on(type, fn)`, `bus.emit(type, data)`. Everything that happens is said there.
+
+- **game/climate.js** `Climate` (`game.climate`): the suit's shield (`shield`, bar `ui/shield.js`), `danger` that gets through to one, `sign` while a storm is near. A danger is a line in `DANGERS`, by the type of the world; `stormAt(world, t)` is pure, so everybody there has the same storm.
+  To look at one: `dev/planet.html?danger=blackwell&when=-60&hold=1`, `toWall()` turns to it; in the game `sieve.sky.trial('blackwell', 60)`, `trial(null)` ends it. Test: `dev/climate.test.mjs`.
 
 ## Events on the bus
 
@@ -110,6 +118,10 @@ The rules behind the late game (doors, lamps, the other side):
 - Where things lie: `rocky()` in `planet/terrain.js` says how much bare rock there is (ranges, high ground, steep sides); minerals with `niche.geo: [plains, mountains]`
   (`essence/ecology.js`) are sown by it in `planet/build.js`, on land worlds only. The map (M) is `ui/map.js`, its picture `planet/mapper.js` in a worker of its own. It shows
   only what one has found: `memory(world).found`, filled in `game/face.js`. A course set on it is flown along the ground, `acts.over()`. Test: `dev/map.test.mjs`.
+- **game/atlas.js** `game.atlas`: what one knows of places (`step(at)` 0 to 4) and wrote on them (names, notes, pins, nine keys, home), stars and ways; its keys carry the sun, and nothing in it makes an entry in `game.worlds`. Its page is `ui/log.js` (`LogList`, `LogPlace`, which the map can use too). A place that is not `clear()` is shown as `veiled()`, which is given nothing of the world. Test: `dev/atlas.test.mjs`.
+- The map, from the suns to the ground: **game/starmap.js** `StarMap` (`game.face.map`) opens the chart, reads the hands (`OWN`: its own keys, heard first through `input.own`; `input.fingers` for touch), and hands `state.chart` to **ui/chart.js**, which writes names, filters and keys over the picture. The panel is **ui/panel.js** `panelOf(facts)`, pure; the facts come from **game/facts.js**, which reads nothing of a world one does not know, and what a world is only through `identityOf()` and only after `atlas.read(world)`. **ui/beside.js** is the list over the living picture (window `beside`; the map goes on under it through `map.idle()`). Hearsay: **game/hints.js**, `game.hintOf(p)`, a family or null, only from generation 1 on. The ground of a world one is not at: `face.otherMap(body)`, the same window `map` with `you: null`. Test: `dev/panel.test.mjs`.
+- Setting off: **game/leave.js** `Leave`, asked through `acts.ask(to)` (a sun's number, -1 -2 -3 an artefact, or a body of the system here), is the only one that calls `game.goTo()` or gives the ship a world to fly to. It opens **ui/card.js** (`cardOf(facts, LINES)`, pure; a new line on the card is one function in `LINES`; one with `warn` stands on top and makes Stay the first choice), waits for a yes and three seconds, then goes. On the ground it only sets a course and asks again in the air. `deep._hold()` keeps a ship flown by hand inside the system. Names go through `placeName(g, to)`. Test: `dev/card.test.mjs`.
+- **game/aim.js** `Aim`: what E means at the helm. `Calm` and `Rest` keep the offer still, `hold(to)` locks (Tab, LB, a tap, a choice on the map), `held` is what is locked now. `acts.aim` and `acts.aimSun` are its answer. Test: `dev/aim.test.mjs`.
 - **core/input.js**: Space is one key for faster (`run`, on foot and at the helm) and, tapped or pressed while standing, `jump`; `i.space` says which the moment calls for.
 - **crew/wallet.js** `Wallet`: which seekers are yours. Asks a wallet for its address and for nothing else; `chain.holdings(address)` reads the rest.
 - **space/far.js**, `far-worker.js`: suns past the list of the first million, worked out in workers as one flies, exact to 2^53. A world out there is
@@ -127,6 +139,8 @@ The ids are in saves: never move a `K` or a `J`. `worker.js` builds them and als
 one draw call for all that shines), `caves.js` streams at most four, and has `scan()`, `known()` and `signs()`: a cave that was scanned or seen is in `memory.found` as `cave`, which the map and the compass read.
 In a cave: `look.js` draws the rock in the beds it breaks along (`plan.rock`), `shapes.js drip()` gives hanging and standing stone the same form, `water.js` is every pool (one FX mesh each, it mirrors what is on the screen), `centre.js` the one large thing in a great hall, a kind to a world, `lashes.js` the small life on the walls that shuts before a lamp. New things there draw from an `Rng` of their own name: what can be taken is known by its place in the list. The centre keeps off the spot of the deep rare thing, for which `decor.js` repeats the draws of `game/hunt.js cave()`: change both or neither. `dev/cave.html` shows any cave without the game.
 On worlds with an idea of their own (`world.idea`) all of that is drawn anew by `deep.js deepOf(world)`, null for every other world: how a hall is cut (`roomAt`), what stands in it (`insideAt`), how passages are cut and run (five more sorts in `kinds.js`), the stone as above ground (`builtAt`, and the same lines in `look.js ROCK.built`: change both), light, air, water. `dress.js` makes the two things such caves are dressed with and what grows there, `heart-of.js` says which heart large caves have and `heart.js` moves it (one draw call; what it keeps are finds of `cave.spots` with `held`), `stir.js` is what goes through the rock now and then, `folk.js` the bodies of `beings.js` there. The worker has no tables of numbers, so the forms of life above go with the world (`world.forms`, set in `caves.js`). `dev/deep.test.mjs` walks them: in, to the end, and out from everywhere.
+
+Families of caves (`src/caves/families.js`): on worlds with `gen` 1 or more the type of the planet says what its caves are (`caveOf(world, site)`), and moons have their own; every older world keeps the row `living`, which is today's path line for line (`dev/caves-old.test.mjs` holds 61 of them to their sums). Each family is one folder, `src/caves/family/<key>/`, and its README says what goes in it. What a cave does to whoever is in it (ice, running sand, currents, a water level of its own) comes from `zones.js` through `caves.feel(p)`, which the walker reads once a step; nothing works in the first room (`porch`). `caves.shelter(p)` says how much of the weather is kept off. `beam.js` is daylight through a crack, `prints.js` the steps that stay.
 
 What a ring shows is in `src/ruins/elsewhere.js` (where, how it looks, the buried cases) and `src/ruins/shapes.js` (the forms,
 their names, shared with the book). `memory(world).echoes` and `.opened` hold the ids of what was recorded or dug up,
@@ -157,6 +171,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `scan-out` | `{ pos, far }` a wave from the scanner |
 | `scan-hold` | `{ being, k }` a creature held in its light |
 | `scanned` | `{ being, spec }` it is known now |
+| `identified` | `{ world }` the first scan there has told what it is (`game/identify.js`; written down in `atlas.d.scan`) |
 | `built` | `{ gear, was }` something was made |
 | `machine-fed` | `{ kind, left, pos }` an old machine was given something; left 0: all it wants |
 | `core` | `{ kind, on, pos }` a rare core went into a machine, or came out |
@@ -165,6 +180,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `raid` | creatures of the night are on their way to the base |
 | `lure` `lure-won` | a wave comes to the lure post; the wave is beaten |
 | `pet` | `{ fed, pos, spec, stays }` an animal by the base was given a plant |
+| `leave-note` | `{ on, secs }` the note before she sets off begins to rise; false: it was called off |
 | `guild` | `{ kind }` join, give or news of one's own guild (game/guild.js). Its notices carry `guild: 1`, so the playtest leaves their names out |
 | `goal` | `{ kind, text }` the goal on the screen is done (goals.js) |
 | `cave-seen` `cave` | `{ id, pos }` the mouth of a cave is close for the first time; `{ in, id }` one has gone in under the rock, or come out |
@@ -197,6 +213,7 @@ Ledger types (persist; see `essence/ledger.js`) are emitted with the same name. 
 | `singular-sign` `met-singular` `singular-rung` `took-note` `left-note` | `{ spec, stage }` |
 | `giant-step` `counter-step` `leviathan` | `{ dist, size, pos }`, `{ dist, pos, rest }`, `{ spec, pos, dist }` |
 | `counter-near` `counted` `counter-gone` | `{ item }` for what was taken |
+| `storm` | `{ kind, on }` a dangerous storm has reached one, or is over |
 | `read` | `{ remainder, text }`; `sit` `{ on, where }`; `idle` `{ seconds }` |
 | `hour` | `{ hour }` dawn, day, dusk, night begins; `weather` `{ sky }` changed; `veil` `{ tone, open }` |
 | `door` `ramp` `engine` `sit-helm` `stand-helm` | the ship |

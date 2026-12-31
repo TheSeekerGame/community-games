@@ -1,0 +1,10 @@
+// Time the zoom: await window.zoomTimes(places, skip) -> one line for each star: there and back, all its worlds known, so that every step of every surface is
+// made and shown. Load it as dev/perf.js is loaded, with the chart open. { frames, ms (work of a frame: median, p95, most), gap (between frames: p95, most), over: gaps over 33 ms, gpu }
+window.zoomTimes = async (places = 5, skip = 0) => {
+  const g = window.sieve, C = g.chart, gl = g.pipe.renderer.getContext(), X = gl.getExtension('EXT_disjoint_timer_query_webgl2'), wait = (ms) => new Promise((r) => setTimeout(r, ms)), step = g.step.bind(g), known = g.face.map.known, out = []; let R = null, last = 0; const open = [];
+  g.face.map.known = () => ({ step: 3, real: true }); C.dive.known = g.face.map.known; C.calm = false;
+  g.step = (dt) => { const now = performance.now(), q = X && R && open.length < 6 ? gl.createQuery() : null; if (q) gl.beginQuery(X.TIME_ELAPSED_EXT, q); step(dt); if (q) { gl.endQuery(X.TIME_ELAPSED_EXT); open.push(q); } while (open.length && gl.getQueryParameter(open[0], gl.QUERY_RESULT_AVAILABLE)) { const o = open.shift(); R?.gpu.push(gl.getQueryParameter(o, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(o); } if (R) { R.ms.push(performance.now() - now); R.gap.push(now - last); } last = now; };
+  const at = (a, p) => +(a.sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * p))] || 0).toFixed(1), start = C.p, L = C.stars.gather(C.home, 40, C.farL), ps = skip ? [] : [start]; for (let i = skip; ps.length < places && i < L; i += 7) if (C.farL.n[i] !== start) ps.push(C.farL.n[i]);
+  for (const p of ps) { C.zoomTo(24); C.choose(p); await wait(1300); R = { ms: [], gap: [], gpu: [] }; C.go(1); await wait(2200); C.go(1); await wait(2600); C.go(-1); await wait(1500); C.go(-1); await wait(1700); const r = R; R = null; out.push(`${p}: ${r.ms.length} frames, ms ${at(r.ms, 0.5)} ${at(r.ms, 0.95)} ${at(r.ms, 1)}, gap ${at(r.gap, 0.95)} ${at(r.gap, 1)}, over ${r.gap.filter((x) => x > 33.4).length}, gpu ${at(r.gpu, 0.5)} ${at(r.gpu, 0.95)}, ${(C.dive.surfaces.bytes / 1e6).toFixed(1)} MB`); }
+  delete g.step; g.face.map.known = known; return out.join('\n');
+};

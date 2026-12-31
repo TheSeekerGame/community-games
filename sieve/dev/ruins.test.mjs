@@ -25,7 +25,7 @@ const tris = (g) => g.index.count / 3, all = {};
 
 // where things are
 for (const n of LIST) {
-  const w = W(n), a = landmarksOf(w), L = a.list, again = landmarksOf(W(n)).list; A(JSON.stringify(L.map((s) => [s.id, s.kind, s.size, s.seed, s.dir])) === JSON.stringify(again.map((s) => [s.id, s.kind, s.size, s.seed, s.dir])), `${n} landmarks repeat`); A(w.kind === 'silent' ? L.length > 20 : L.length > 200 && L.length < 2900, `${n} landmarks ${L.length}`);
+  const w = W(n), a = landmarksOf(w), L = a.list, again = landmarksOf(W(n)).list; A(JSON.stringify(L.map((s) => [s.id, s.kind, s.size, s.seed, s.dir])) === JSON.stringify(again.map((s) => [s.id, s.kind, s.size, s.seed, s.dir])), `${n} landmarks repeat`); A(w.kind === 'silent' ? L.length > 20 : L.length > 200 && L.length < (w.gen ? 6800 : 2900), `${n} landmarks ${L.length}`);
   for (let i = 0; i < 40; i++) { const d = norm([Math.sin(i * 7.1), Math.cos(i * 3.3), Math.sin(i * 1.7 + 1)]), R = 3200, near = a.near(d, R, []).map((s) => s.id).sort(), want = L.filter((s) => dot(s.dir, d) > Math.cos(R / w.radius)).map((s) => s.id).sort(); A(near.join() === want.join(), `${n} near() finds what is there: ${near.length} of ${want.length}`); }
   const r = remaindersOf(w).list; if (n === 30030) console.log(`${n}: ${L.length} landmarks, ${r.length} small places`); for (const s of L) all[s.kind] = (all[s.kind] || 0) + 1;
 }

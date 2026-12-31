@@ -22,7 +22,13 @@ export function styleOf(world) {
   { const h = world.heat ?? 0, w = world.wet ?? 0.4, m = h < -0.25 ? 'glass' : h > 0.4 ? 'pipes' : w > 0.6 ? 'drops' : null; if (m) s.moods = [m, ...s.moods.filter((x) => x !== m)].slice(0, 3); s.water = Math.min(0.95, 0.2 + w); if (world.kind === 'moon') { s.water = 0.12; s.lush *= 0.7; } }      // an enormous one is to be found on every world
   { const D = deepOf(world); if (D) { s.large = D.ways.large; s.small = D.ways.small; s.deep = D; } } memo.set(world, s); return s;
 }
-export function kindOf(world, seed, small) { const L = styleOf(world)[small ? 'small' : 'large']; let n = 0; for (const x of L) n += x[1]; n *= unit(hash2(seed, 0x91d)); for (const x of L) if ((n -= x[1]) <= 0) return x[0]; return L[0][0]; }
+// the same for a cave of a family (families.js): its layouts and rocks from the row, which of them is usual here from the world
+const other = new WeakMap();
+export function styleFor(world, row) {
+  if (row.key === 'living') return styleOf(world); let M = other.get(world); if (!M) other.set(world, M = {}); let s = M[row.key]; if (s) return s; const r = new Rng(hash2(world.seed, 0x57e1), `cave style ${row.key}`), list = (o) => { const L = Object.entries(o).map(([k, v]) => [k, v.w ?? 1]); if (L.length > 1) L[r.int(0, L.length - 1)][1] *= 2; return L; };
+  return (M[row.key] = { large: list(row.shape.large), small: list(row.shape.small), rock: r.pick(row.rock.breaks), moods: [row.key, row.key, row.key], lush: 0, own: [], water: row.liquid.chance });
+}
+export function kindOf(world, seed, small, row = null) { const L = (row ? styleFor(world, row) : styleOf(world))[small ? 'small' : 'large']; let n = 0; for (const x of L) n += x[1]; n *= unit(hash2(seed, 0x91d)); for (const x of L) if ((n -= x[1]) <= 0) return x[0]; return L[0][0]; }
 
 const chain = (c, n, hall, step) => { let at = c.first, turn = -c.side; const main = [c.first]; for (let i = 0; i < n; i++) { const q = step(at, turn, i === n - 1, i); if (!q) continue; main.push(q); at = q; turn = c.r.chance(0.7) ? -turn : turn; } return { main, at }; };
 const pockets = (c, main, n) => { for (let i = 0; i < n; i++) { const q = main[(i + 1) % main.length]; c.grow(q, (q.a || 0) + c.r.sign() * c.r.range(1.1, 1.9), 0.7, [6, 14], c.r.range(3.4, 5.4), c.r.range(3.4, 5), 'pocket'); } };

@@ -6,6 +6,9 @@ import { clamp, lerp } from '../core/math.js';
 import { MUL, TINT, STILL, TIDE, SPARK } from './tones.js';
 import { cross, pure } from './essence.js';
 import { place, chain } from '../core/numbers.js';
+import { firstOld } from '../universe/types.js';
+import { livesOf, kitOf } from './lives.js';
+import { settle } from './biota.js';
 import { orderOf } from './order.js';
 import { arrange } from './cast.js';
 
@@ -62,7 +65,7 @@ export function ecologyOf(w) {
     let a = shift(q.chance(0.65) ? p.f0 : p.f2, jit()), b = shift(q.chance(0.7) ? p.f1 : p.f2, jit()), glow = shift(p.accent, { h: q.gauss() * 0.2 });
     if (veil >= 0) { a = mix(a, shift(TINT[veil], jit()), 0.55); b = mix(b, shift(TINT[veil], { l: 0.1 }), 0.7); glow = mix(glow, shift(TINT[veil], { l: 0.12, c: 1.3 }), 0.75); }
     const s = o.size || R.size, u = q.next();
-    return { id, seed: id, chord: e.chord, tone, role, veil, ...(o.ore ? { ore: true } : o.loose ? { loose: true } : o.great ? { great: true } : {}), ...(o.kin ? { kin: o.kin } : {}), ...(o.scenery ? { scenery: true } : {}), size: lerp(s[0], s[1], role === 'fungus' || role === 'crystal' ? u * u : u), per: lerp(R.per[0], R.per[1], q.next()) * clamp(0.35 + w.life, 0.3, 1.25) * (o.per ?? 1),
+    return { id, seed: id, chord: e.chord, tone, role, veil, ...(o.ore ? { ore: true } : o.loose ? { loose: true } : o.great ? { great: true } : {}), ...(o.kin ? { kin: o.kin } : {}), ...(o.scenery ? { scenery: true } : {}), ...(o.bio ? { bio: o.bio } : {}), size: lerp(s[0], s[1], role === 'fungus' || role === 'crystal' ? u * u : u), per: lerp(R.per[0], R.per[1], q.next()) * clamp(0.35 + w.life, 0.3, 1.25) * (o.per ?? 1),
       take: o.take ?? ['flower', 'fungus', 'shrub', 'crystal', 'kelp'].includes(role), glows: o.glows ?? (veil >= 0 ? 1 : q.chance(0.22) ? 0.6 : 0),      // glow at night, 0..1
       colors: { a, b, bark: shift(p.bark, jit()), glow },
       // where it is happy: wetness and height bands (0..1 of the world's own range), steepest slope, how patchy, which patches
@@ -94,6 +97,7 @@ export function ecologyOf(w) {
       temper: o.temper ?? q.pick(role === 'stalker' ? ['hunter', 'hunter', 'proud'] : role === 'giant' || role === 'leviathan' ? ['calm'] : ['calm', 'shy', 'shy', 'curious', 'proud']), herd: { critter: [2, 7], grazer: [1, 9], stalker: [1, 2], flyer: [3, 24], drifter: [1, 6], giant: [1, 2], fish: [2, 12], leviathan: [1, 1] }[role],
       night: q.chance(0.3), glows: veil >= 0 ? 0.8 : q.chance(0.3) ? 0.5 : 0, colors: { body, belly: shift(body, { l: 0.12, c: 0.8 }), mark: shift(veil >= 0 ? TINT[veil] : q.pick([p.accent2, p.f1, p.sand]), { h: q.gauss() * 0.2 }), glow: veil >= 0 ? shift(TINT[veil], { l: 0.12, c: 1.3 }) : p.accent } };
   };
+  { const own = livesOf(w); if (own) { const veils = [...new Set([...nat.slice(0, 4), MUL[t0][t1]])]; return own(w, kitOf(w, { spec, beast, at: (q) => { k = q; }, nat, veils, GEO, r })); } }      // a type has lives of its own, from here on
   if (!moon) {
     const B = out.fauna;
     if (!dark) {
@@ -113,9 +117,9 @@ export function ecologyOf(w) {
   const bare = { wet: [0, 2], high: [0, 2], slope: 1.1 }; out.minerals.push(spec('stone', t0, { ...bare, size: [0.45, 0.95], per: 1.1, patch: 0.3, loose: true, geo: GEO.loose }), spec('stone', t1, { ...bare, size: [1.2, 2.2], per: 0.32, patch: 0.55, ore: true, geo: GEO.ore }));
   const k0 = k;                                                     // what came later counts from here, each group for itself, so that one may be taken or left without another changing its names
   // landmarks (life/minerals.js GREAT): a few to a square kilometre, in groups, on dry ground and in shallow water. Not at the sun where everyone begins
-  if (w.sun !== 213799) { k = k0 + 500; const q = new Rng(w.seed, 'great'), m = q.chance(moon ? 0.4 : 0.75) ? (q.chance(0.3) ? 2 : 1) : 0; for (let i = 0; i < m; i++) { const lo = q.range(14, 28), s = spec('stone', q.pick([t0, t0, t1, t2]), { wet: [0, 2], high: [0, 1.3], slope: 0.45, size: [lo, lo * q.range(1.2, 1.7)], great: true, take: false, glows: 0 }); s.per = q.range(0.03, 0.09); s.niche.patch = q.range(0.45, 0.62); s.niche.scale = q.range(900, 2200); s.niche.wade = q.range(2, 9); out.minerals.push(s); } }
+  if (!firstOld(w)) { k = k0 + 500; const q = new Rng(w.seed, 'great'), m = q.chance(moon ? 0.4 : 0.75) ? (q.chance(0.3) ? 2 : 1) : 0; for (let i = 0; i < m; i++) { const lo = q.range(14, 28), s = spec('stone', q.pick([t0, t0, t1, t2]), { wet: [0, 2], high: [0, 1.3], slope: 0.45, size: [lo, lo * q.range(1.2, 1.7)], great: true, take: false, glows: 0 }); s.per = q.range(0.03, 0.09); s.niche.patch = q.range(0.45, 0.62); s.niche.scale = q.range(900, 2200); s.niche.wade = q.range(2, 9); out.minerals.push(s); } }
   // its own tree, after all that, for the same reason. In the dark there is one as well, seldom, and it gives light
-  k = k0; if (!moon && w.seed !== HOME) {
+  k = k0; if (!moon && !(w.seed === HOME && !w.gen)) {
     const q = new Rng(w.seed, 'kin'), kin = kinOf(w), own = { kin, size: TALL[kin], ...(WIDE.has(kin) ? { slope: 0.2 } : {}) };
     if (dark) out.flora.push(spec('tree', q.pick([t0, t1]), { ...own, per: 0.4, patch: 0.5, glows: 1, wet: [0, 1.3], high: [0, 1.1] })); else if (w.life > 0.22) out.flora.push(spec('tree', q.pick([t0, t1, t2]), { ...own, per: 0.6, patch: q.range(0.4, 0.55) }));
     // and where nothing towered over the land, something does now; seldom beside another. A different way to stand than its trees have
@@ -131,7 +135,7 @@ export function ecologyOf(w) {
     if (q.chance(0.7)) out.flora.push(among(low(at(SHADE, x + 2 * y), 1), woods[0], 0)); if (q.chance(0.5)) out.flora.push(low(at(OPEN, (x + y) >> 1), 1, { patch: q.range(0.58, 0.68), scale: q.range(26, 60), wet: [0, 1.3], high: [0, 1] })); if (q.chance(0.6)) out.flora.push(among(low('log', 1), woods[0], 2));
   }
   // the first of its fungi and the first of its flowers grow in a way that is this world's own (life/fungi.js, life/heads.js), told like its tree. Nothing else about them is new
-  if (!moon && w.seed !== HOME) { const [x, y] = place(w.sun), slot = Math.max(1, chain(w.sun).indexOf(w.n)), f = out.flora.find((s) => s.role === 'fungus' && s.veil < 0 && !s.niche.under); if (f) f.form = FUNGI[(((2 * x + y + slot) % 5) + 5) % 5];
+  if (!moon && !(w.seed === HOME && !w.gen)) { const [x, y] = place(w.sun), slot = Math.max(1, chain(w.sun).indexOf(w.n)), f = out.flora.find((s) => s.role === 'fungus' && s.veil < 0 && !s.niche.under); if (f) f.form = FUNGI[(((2 * x + y + slot) % 5) + 5) % 5];
     const h = out.flora.find((s) => s.role === 'flower' && s.veil < 0 && !s.scenery && !s.niche.under); if (h) h.form = HEADS[(((x + 2 * y + slot) % 6) + 6) % 6]; }
   // drifts of one small flower between the woods, higher than the tallest grass
   if (!moon && !dark && w.life > 0.3) {
@@ -178,5 +182,5 @@ export function ecologyOf(w) {
   }
   // worlds nobody has been to: a form of their own that plants and animals share, a cast, a pattern (order.js, cast.js)
   k = k0 + 1100; const O = orderOf(w); if (O) { out.order = O; arrange(w, out, O, { spec, beast, natures: [t0, t1, t2] }); }
-  return out;
+  return w.gen && w.kind === 'land' ? settle(w, out, { spec, beast, at: (q) => { k = k0 + q; }, nat: [t0, t1, t2] }) : out;      // from generation 1 each has its place (essence/biota.js)
 }

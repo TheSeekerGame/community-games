@@ -1,4 +1,5 @@
 // Creatures: same in, same out; within budget; nothing infinite; quick to grow.
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { makeCreature, speciesOf, release } from '../src/life/fauna.js'; import { NAME } from '../src/essence/tones.js';
 Num.build(); const A = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } };
 const LIMIT = { critter: [90, 1000], grazer: [350, 2300], stalker: [350, 2300], flyer: [90, 900], drifter: [250, 1900], giant: [700, 5000], fish: [80, 450], leviathan: [600, 2600] };

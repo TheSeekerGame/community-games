@@ -1,12 +1,13 @@
 // Small painted things: what you carry (until the game hands over its own rendered icons),
 // the five vessels, worlds as discs. All of it grown from kind, colours and seed.
-//   itemIcon(item) -> 24x24 canvas     vesselIcon(id) -> 24x24     worldDisc(world, size) -> canvas
+//   itemIcon(item) -> 24x24 canvas     vesselIcon(id) -> 24x24     worldDisc(world, size) -> canvas     veilDisc(veil, size): of a world one does not know
 //   drawAsk(pix, lamp, x, y, color) what a door's lamp asks for
 import { TINT, STILL } from '../essence/tones.js';
 import { ranked } from '../essence/essence.js';
 import { Rng, hash3, unit } from '../core/hash.js';
 import { hex, mix, shift, toLab } from '../core/color.js';
 import { markRows } from './glyph.js';
+import { veilTint } from '../space/veil.js';
 import { shape, hasShape } from './strokes.js';
 import { Pix, ramp, pick, bayer, sift, srgb, finer, FINE, size as sized } from './pix.js';
 
@@ -135,6 +136,12 @@ const lat = (x, y, z, s) => unit(hash3((x * 73856093) ^ (y * 19349663), z, s));
 function noise(x, y, z, s) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), f = (t) => t * t * (3 - 2 * t), u = f(x - X), v = f(y - Y), w = f(z - Z); let r = 0; for (let i = 0; i < 8; i++) r += lat(X + (i & 1), Y + (i >> 1 & 1), Z + (i >> 2), s) * (i & 1 ? u : 1 - u) * (i & 2 ? v : 1 - v) * (i & 4 ? w : 1 - w); return r; }
 const fbm = (x, y, z, s, o = 3) => { let a = 0, k = 0.5, m = 0; for (let i = 0; i < o; i++) { a += noise(x, y, z, s + i) * k; m += k; x *= 2.1; y *= 2.1; z *= 2.1; k *= 0.55; } return a / m; };
 const discs = new Map();
+// what one does not know: the veil of the map (space/veil.js), which is given a family or none and a number to vary by, and nothing of the world
+export function veilDisc(v, of = 48) {
+  const key = `veil|${v.family}|${v.hash}|${of}`; if (discs.has(key)) return sized(discs.get(key).into(document.createElement('canvas'))); const P = finer(of, of, 3), n = P.w, c = n / 2, R = n * 0.42, r = ramp(veilTint(v), { lo: 0.75, hi: 0.3 }), h = v.hash;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = (x + 0.5 - c) / R, b = (y + 0.5 - c) / R, d = Math.hypot(a, b); if (d > 1.15) continue; const z = Math.sqrt(Math.max(0, 1.33 - d * d)), day = Math.max(0, 0.45 + (-0.52 * a - 0.6 * b + 0.61 * z) * 0.4), p = v.family ? fbm(a * 0.9 + 5, b * 0.9 + 3, z * 0.9 + 4, h & 0xffff, 2) - 0.5 : 0; P.set(x, y, pick(r, Math.max(0, Math.min(1, day * 0.62 + p * 0.55)), x, y), 0.9 * sift(1 - Math.max(0, (d - 0.55) / 0.6), x, y)); }
+  if (discs.size > 400) discs.clear(); discs.set(key, P); return sized(P.into(document.createElement('canvas')));
+}
 export function worldDisc(w, of = 48) {
   const key = `${w.seed}|${of}`; if (discs.has(key)) return sized(discs.get(key).into(document.createElement('canvas')));
   const P = finer(of, of, 3), size = P.w, c = size / 2, R = w.rings ? size * 0.3 : size * 0.44, p = w.pal, big = of >= 40, sea = w.land.sea !== null ? 0.36 + 0.24 * w.wet : 0, sky = w.air.density ? p.sky : null, L = [-0.52, -0.6, 0.61];

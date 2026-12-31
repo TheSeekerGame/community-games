@@ -13,7 +13,7 @@ export const A = {                                             // the air's own 
   uAlt: { value: 10 }, uAirTop: { value: 1800 }, uHr: { value: 260 }, uBetaR: C(), uBetaM: { value: 0 }, uSunI: C(12, 12, 12), uSunCos: { value: 0.9990 }, uSunDisc: C(40, 38, 34), uMs: { value: 0.32 },
   uSigma: { value: 0.0007 }, uHazeH: { value: 420 }, uMist: { value: new THREE.Vector4(0.004, 70, 0.8, 0) }, uFogBase: { value: 0 }, uFogAmb: C(0.5, 0.55, 0.6), uFogSun: C(1, 1, 1),
   uTile: C(), uSea: { value: new THREE.Vector4(0, 0, 0.4, 1) },   // on, height, wave strength, clearness
-  uWater: C(0.02, 0.08, 0.1), uAurora: { value: 0 }, uAurKind: { value: 0 }, uFar: { value: new THREE.Vector4(0, 0, 0, 0) }, uFarC: C(), uHigh: { value: new THREE.Vector4(4000, 0, 1, 0) }, uHighC: C(), uMet: { value: new THREE.Vector4(0, 1, 0, 0) }, uMetT: { value: new THREE.Vector4(1, 0, 0, 0) }, uMetC: C(1, 1, 1), uMetL: { value: 0.3 }, uWall: { value: new THREE.Vector4(1, 1, 0, 0) }, uWallC: C(), uHalo: { value: new THREE.Vector4(0, 0, 0, 0) }, uDuskA: { value: new THREE.Vector4(1, 1, 1, 0) }, uDuskB: C(0, 0, 0), uBowA: C(1, 0.8, 0.7), uBowB: C(0.7, 0.8, 1),  uAur1: C(0.3, 0.9, 0.7), uAur2: C(0.5, 0.3, 0.8),
+  uWater: C(0.02, 0.08, 0.1), uAurora: { value: 0 }, uAurKind: { value: 0 }, uFar: { value: new THREE.Vector4(0, 0, 0, 0) }, uFarC: C(), uHigh: { value: new THREE.Vector4(4000, 0, 1, 0) }, uHighC: C(), uMet: { value: new THREE.Vector4(0, 1, 0, 0) }, uMetT: { value: new THREE.Vector4(1, 0, 0, 0) }, uMetC: C(1, 1, 1), uMetL: { value: 0.3 }, uWall: { value: new THREE.Vector4(1, 1, 0, 0) }, uWallC: C(), uWallN: { value: new THREE.Vector2(0, 0) }, uFogFrom: { value: 0 }, uGust: { value: new THREE.Vector4(0, 0, 0, 0) }, uHalo: { value: new THREE.Vector4(0, 0, 0, 0) }, uDuskA: { value: new THREE.Vector4(1, 1, 1, 0) }, uDuskB: C(0, 0, 0), uBowA: C(1, 0.8, 0.7), uBowB: C(0.7, 0.8, 1),  uAur1: C(0.3, 0.9, 0.7), uAur2: C(0.5, 0.3, 0.8),
   uClear: { value: new THREE.Vector4() }, uClearB: { value: new THREE.Vector2() },      // round here (from the eye), this far (m; 0: nowhere), fog hides less: how much less, and only above this height
   uSteps: { value: 12 }, uReflect: { value: 1 }, uSpace: { value: 0 }, uUnder: { value: 0 }, uCloudLit: C(1, 1, 1), uCloudDark: C(0.4, 0.45, 0.5), uFlash: { value: 0 }, uGlim: { value: new THREE.Vector4(0, 0, 0, 0) }, uGlimC: C(0.8, 0.88, 1), uLampFog: { value: 1 }, uMirror: { value: 0 }, uRelief: { value: 1 }, uVeil: { value: new THREE.Vector2(1, 0) }, uCaveAt: { value: new THREE.Vector4(0, 0, 0, 0) }, uCaveN: C(0, 1, 0), uCaveFog: { value: new THREE.Vector4(0, 0, 0, 0.02) },      // uVeil: how much fog stands before the stars (space/sky.js)
 };
@@ -147,13 +147,19 @@ vec3 farFall(vec3 c, vec3 d, float t){
   return c;
 }
 // a front of dust, ash or spores, standing on the ground across the way the wind comes. uWall: how far it is, how high, how thick, how soft
-uniform vec4 uWall; uniform vec3 uWallC;
+// uWallN.x: over how many meters what stands in it goes under (0: at once), .y: how much of its smaller billows is seen, as it is near
+uniform vec4 uWall; uniform vec3 uWallC; uniform vec2 uWallN; uniform float uFogFrom; uniform vec4 uGust;
 vec3 wall(vec3 c, vec3 d, float t, float mu){
-  float k = dot(d, uFront.xyz); if (k < 0.04) return c; float tw = uWall.x / k; if (tw > t || tw > 16000.0) return c; vec3 p = d * tw; float h = altAt(mu, tw) - uFogBase, y = dot(p, cross(up0, uFront.xyz)); if (h > uWall.y * 1.4) return c;
+  float k = dot(d, uFront.xyz); if (k < 0.04) return c; float tw = uWall.x / k, tb = tw; if (uWallN.x > 0.0) { vec3 q = d * min(tw, 9000.0); float y0 = dot(q, cross(up0, uFront.xyz)); tb -= min(0.4 * tw, 70.0) * texture(tNoise, vec3(y0 * 0.0031, uTime * 0.004, 0.4)).r * uWallN.y; } if (tb > t || tw > 16000.0) return c; vec3 p = d * tw; float h = altAt(mu, tw) - uFogBase, y = dot(p, cross(up0, uFront.xyz)); if (h > uWall.y * 1.4) return c;
   float T = uTime * 0.004; vec3 q = vec3(y * 0.8 + h * 0.45, h * 1.2 - y * 0.33, y * 0.5 - h * 0.3), v = vec3(T, -T * 2.0, 0.3), o = vec3(0.045, 0.06, -0.02);      // askew to the grain of the noise, or it shows as squares
   float a = texture(tNoise, q * 0.00016 + v.zxx * 0.5).r, b = texture(tNoise, q * 0.0006 + v).r * 0.7 + texture(tNoise, q * 0.0013 + v).r * 0.3, b2 = texture(tNoise, q * 0.0006 + v + o).r * 0.7 + texture(tNoise, q * 0.0013 + v + o).r * 0.3;
   float top = uWall.y * (0.35 + 0.85 * a + 0.55 * (b - 0.5)), al = smoothstep(top, top * (1.0 - uWall.w), h) * uWall.z, s = max(0.0, dot(d, uSunDir));
   vec3 w = uWallC * max(0.2, 0.34 + 0.42 * h / max(top, 1.0) + (b - b2) * 2.6) + uSunCol * (0.03 + 0.3 * pow(s, 8.0)) * uWallC;
+  if (uWallN.x > 0.0) {                                        // one that will be here: heads that boil up out of it, nearer ones over farther ones, and a skirt that runs ahead along the ground
+    vec3 r = vec3(y * 0.8 + h * 0.55, h * 0.9 - y * 0.4, y * 0.35 + 90.0), m = vec3(0.13, -0.31, 0.21) * uTime * 0.02; float e = texture(tNoise, r * 0.0021 + m).r, f = texture(tNoise, r * 0.0063 + m * 2.0 + e * 0.12).r, e2 = texture(tNoise, r * 0.0021 + m + o * 0.8).r;
+    top *= 1.0 + 0.32 * (e - 0.5); al = smoothstep(top, top * (1.0 - uWall.w * 0.5), h + (f - 0.5) * 90.0 * uWallN.y) * uWall.z; w *= max(0.55, 1.0 + ((e - e2) * 2.0 + (f - 0.5) * 0.7) * uWallN.y); w = mix(w * 0.5, w * 1.1, smoothstep(0.0, 0.55, h / max(top, 1.0))); if (uWall.x < 700.0) { float g = texture(tNoise, r * 0.019 + m * 7.0).r * 0.7 + texture(tNoise, r * 0.047 + m * 14.0).r * 0.3, skirt = smoothstep(60.0, 0.0, h - g * 70.0) * smoothstep(500.0, 150.0, uWall.x); w *= max(0.6, 1.0 + (g - 0.48) * 1.3 * smoothstep(700.0, 250.0, uWall.x)); w = mix(w, uWallC * (0.62 + 0.5 * g), skirt * 0.75); }      // close to, smaller heads in the large ones, and dust rolling at its foot
+    al *= smoothstep(0.04, 0.42, k) * smoothstep(0.0, uWallN.x, t - tb + (f - 0.4) * uWallN.x); w = mix(uFogAmb, w, exp(-uSigma * tw));
+  }
   return mix(c, w, al);
 }
 // a slow falling light, one at a time: its head, the way it goes, how bright the head and how bright the train it leaves
@@ -180,7 +186,7 @@ vec3 sea(vec3 d, float tw, vec3 under, float tFloor, bool sky){
   vec3 e = normalize(cross(up, vec3(0.31, 0.2, 0.93))), f = cross(up, e); vec2 w = (w1 * a * 0.34 + w2 * b * 0.22) * uSea.z;
   vec3 n = normalize(up + e * w.x + f * w.y);
   float deep = sky ? 400.0 : max(0.0, tFloor - tw), vz = max(0.03, -dot(d, up)), z = deep * vz;
-  float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, -d)), 5.0); fr = mix(fr, 0.03 + 0.97 * pow(1.0 - vz, 5.0), 0.35) * 0.92; fr = max(fr, uMirror * (1.0 - 0.45 * vz));
+  float fr = 0.03 + 0.97 * pow(1.0 - max(0.0, dot(n, -d)), 5.0); fr = mix(fr, 0.03 + 0.97 * pow(1.0 - vz, 5.0), 0.35) * 0.92; fr = max(fr, uMirror * (1.0 - 0.45 * vz)); if (uMirror > 0.0) fr *= min(1.0, 0.25 + 1.25 * uMirror);      // a sheet that mirrors little is a dark one: oil
   vec3 k = mix(vec3(0.55, 0.2, 0.16), vec3(0.10, 0.045, 0.04), uSea.w); vec3 abs3 = exp(-k * deep);
   float sun = shadowFar4(p, 10.0) * shadowCloud(p);
   vec3 body = uWater * (uSkyCol * 1.3 + uHorCol + uSunCol * 0.25 * sun * max(0.0, dot(up, uSunDir)));
@@ -273,7 +279,7 @@ void main(){
   // fog first: near the ground, in banks, lit where the sun gets in. What it hides need not be painted
   float tau = 0.0, fa = -1.0, hTop = 0.0, gone = 1.0, vk = 1.0; vec3 L = vec3(0.0), S = vec3(0.0); bool fog = false, lit = uSpace < 0.5 && uFogSun.r + uFogSun.g + uFogSun.b > 0.0;
   if (uSigma + uMist.x > 0.0) {
-    hTop = uFogBase + max(uHazeH * 4.0, uMist.y * 5.0); vec2 f = shell(d, hTop); fa = uAlt > hTop ? f.x : 0.0; float fb = min(t, f.y);
+    hTop = uFogBase + max(uHazeH * 4.0, uMist.y * 5.0); vec2 f = shell(d, hTop); fa = uAlt > hTop ? f.x : uFogFrom; float fb = min(t, f.y);
     if (f.y > 0.0 && fa >= 0.0 && fb > fa) {
       fog = true; float cs = dot(d, uSunDir), g = 0.72, ph = 0.35 + 0.65 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * cs, 1.5) * 0.5;
 #ifdef FOGGED                                                  // from what gfx/mist.js has worked out before
@@ -286,9 +292,10 @@ void main(){
       for (int i = 0; i < N; i++) {
         float u = (float(i) + 1.0) / n, x1 = reach * u * u, x = mix(prev, x1, jit), dt = x1 - prev; prev = x1; float tt = fa + x; vec3 p = d * tt; float h = altAt(mu, tt);
         float den = uSigma * exp(-max(0.0, h - uFogBase) / uHazeH) + (x < 3500.0 ? mistAt(p, h, dt) : 0.0); if (inCloud > 0.0 && x < 700.0) den += inCloud * 0.012 * cloudCover(p) * max(0.0, 1.0 - abs(uCloud.x - h) / 110.0);
+        float gu = 1.0; if (uGust.w > 0.0) { vec3 q = (p + uTile - uGust.xyz) / 512.0; float g = texture(tNoise, q * 5.0).r * 0.65 + texture(tNoise, q * 13.0).r * 0.35 - 0.48; den *= max(0.5, 1.0 + g * 5.0 * uGust.w); gu = max(0.35, 1.0 + g * 3.6 * uGust.w); }      // a storm goes by in gusts: thick and thin, light and dark
         float left = exp(-tau), a = left * (1.0 - exp(-den * dt)); if (left < 0.012) break;
         if (a > 0.006 && x < 900.0 && lit) was = shadowFar3(p, 10.0 + 16.0 * jit); else if (x >= 900.0) was = 1.0;       // shafts, where there is fog to show them
-        L += a * (uFogAmb * (0.5 + 0.5 * smoothstep(-60.0, 260.0, h - uFogBase + mu * 220.0)) + uFogSun * ph * was * mix(clNear, clFar, u)); tau += den * dt;
+        L += a * gu * (uFogAmb * (0.5 + 0.5 * smoothstep(-60.0, 260.0, h - uFogBase + mu * 220.0)) + uFogSun * ph * was * mix(clNear, clFar, u)); tau += den * dt;
       }
 #endif
       if (fb - fa > reach) { float x = fb - fa - reach, h = altAt(mu, fa + reach + x * 0.3), den = uSigma * exp(-max(0.0, h - uFogBase) / uHazeH); float a = exp(-tau) * (1.0 - exp(-den * x)); L += a * (uFogAmb * (0.5 + 0.5 * smoothstep(-60.0, 260.0, h - uFogBase + mu * 220.0)) + uFogSun * ph * 0.8); tau += den * x; }
@@ -297,7 +304,7 @@ void main(){
       if (uClear.w > 0.0 && !sky && t < 4e4 && altAt(mu, t) > uClearB.y) { float k = uClearB.x * (1.0 - smoothstep(0.8, 1.0, length(d * t - uClear.xyz) / uClear.w)); clearK = max(k, 0.0); if (k > 0.0) { float g1 = exp(-tau * vk * (1.0 - k)); L *= gone < 0.999 ? (1.0 - g1) / (1.0 - gone) : 1.0; gone = g1; } }
     }
   }
-  if (fog && gone < 0.012 && fa <= 0.0 && dot(d, uSunDir) < 0.9) c = L / (1.0 - gone);      // not a hundredth of it comes through: then it may as well be fog
+  if (fog && gone < 0.012 && fa <= uFogFrom && dot(d, uSunDir) < 0.9) c = L / (1.0 - gone);      // not a hundredth of it comes through: then it may as well be fog
   else {
   if (dry) c = background(d); else c *= mix(1.0, occlusion(vUv, d, tb0), 0.75);
   if (tw > 0.0) c = sea(d, tw, dry ? uWater * uHorCol : c, tb0, dry);
@@ -329,7 +336,7 @@ void main(){
   c += last * T * (1.0 - clouded);
   c *= 1.0 - 0.76 * shade;                                     // the air under it lies in its shadow too
   if (uFar.w > 0.0 && t > 1800.0 && uAlt < uCloud.x) c = farFall(c, d, t);
-  if (uWall.z > 0.0) c = wall(c, d, t, mu);
+  if (uWall.z > 0.0 && uWallN.x <= 0.0) c = wall(c, d, t, mu);
   if (ice && (sky || t > 150.0)) { vec3 h = halo(d, t) * (1.0 - shade); c = max(c + (sky || t > 4e4 ? h : max(h, vec3(0.0)) * step(dot(d, uSunDir), 0.0)), vec3(0.0)); }
   }
   if (fog) {
@@ -339,5 +346,6 @@ void main(){
       // lamps in the fog, in closed form
       for (int i = 0; i < ${MAX_LIGHTS}; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0 || uLampFog < 0.01) break; float b = dot(l.xyz, d), q2 = max(l.w > 90.0 ? l.w * l.w * 0.004 : 0.04, dot(l.xyz, l.xyz) - b * b), q1 = sqrt(q2); if (q1 > l.w) continue; float I = (atan((min(t, b + l.w) - b) / q1) + atan(b / q1)) / q1; c += uLightCol[i] * max(0.0, I) * uLampFog * min(0.012, uSigma * 4.0 + uMist.x * 1.1 + 0.0006) * (1.0 - q1 / l.w); }
   }
+  if (uWall.z > 0.0 && uWallN.x > 0.0) c = wall(c, d, t, mu);      // a dangerous one hides the haze behind it as well
   gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
 }`;

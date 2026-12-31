@@ -1,4 +1,4 @@
-// One key for going faster: Space held runs and hurries the ship, tapped it jumps; the ship slows by herself when it is let go.
+// One key for going faster: Space held runs and hurries the ship, tapped it jumps; the ship keeps the throttle that was set, and goes back to it when Space is let go.
 import assert from 'node:assert/strict';
 const on = {}; let now = 0; globalThis.addEventListener = (t, f) => { (on[t] ||= []).push(f); }; globalThis.document = { addEventListener() {}, pointerLockElement: null, hasFocus: () => true };
 Object.defineProperty(globalThis, 'performance', { value: { now: () => now }, configurable: true }); Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
@@ -13,8 +13,8 @@ down('KeyW'); down('Space'); now += 5; dispatchBlur(); assert.deepEqual(seen(300
 // the ship, far from everything (there she gathers speed slowly, by the same amount every second) and near the ground
 for (const near of [1e7, 300]) {
   const f = new Flight(); f.pos = [near, 0, 0]; const fly = (s) => { for (let t = 0; t < s; t += 1 / 60) { I.begin(1 / 60); f.update(1 / 60, I, { terra: null, near, air: 0, piloted: true }); I.end(); now += 1000 / 60; } return f.speed; }; I.space = 'fast';
-  const still = fly(1); down('KeyW'); const w = fly(4); down('Space'); const fast = fly(5); up('Space'); const back = fly(4); up('KeyW'); const stop = fly(3); down('Space'); const alone = fly(5); up('Space'); const end = fly(3.5);
-  assert.ok(still === 0 && w > 1 && fast > w * (near > 1e6 ? 2 : 3) && Math.abs(back - w) < w * 0.1 && stop < w * 0.02 && alone > w * (near > 1e6 ? 1.3 : 3) && end < w * 0.02, `${near}: ${[still, w, fast, back, stop, alone, end].map((x) => x.toFixed(1))}`); console.log(near, 'calm', w.toFixed(0), 'Space', fast.toFixed(0), 'let go', stop.toFixed(2));
+  const still = fly(1); down('KeyW'); fly(1); up('KeyW'); const w = fly(8), set = f.set; down('Space'); const fast = fly(8); up('Space'); const back = fly(5); down('KeyS'); fly(2); up('KeyS'); const stop = fly(3); down('Space'); const alone = fly(8); up('Space'); const end = fly(4);
+  assert.ok(still === 0 && w > 1 && fast > w * (near > 1e6 ? 1.3 : 3) && f.set === 0 && set > 0.5 && Math.abs(back - w) < w * (near > 1e6 ? 0.3 : 0.1) && stop < w * 0.02 && alone > w * (near > 1e6 ? 0.7 : 3) && end < alone * 0.02, `${near}: ${[still, w, fast, back, stop, alone, end].map((x) => x.toFixed(1))}`); console.log(near, 'set', w.toFixed(0), 'Space', fast.toFixed(0), 'let go', back.toFixed(0), 'S', stop.toFixed(2));
 }
 // the sign
 const mat = (seed, kind, props, count) => ({ kind, seed, species: seed, count, props: { hard: 0, light: 0, springy: 0, live: 0, clear: 0, ...props }, tint: [0.5, 0.5, 0.5] });

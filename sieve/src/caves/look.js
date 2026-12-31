@@ -1,19 +1,20 @@
 // How the deep looks: the walls (light from the mouth, from what glows, from what one carries), the small lights, and the light that things in there stand in.
 //   IN: what `lit()` things that live in a cave are given instead of the sky's light     MINE: the same for whoever walks between day and dark (the figure)
-//   wallMat(hues, world)   starMat(hues)   moteMat(spec)
+//   wallMat(hues, world, rock, { heart: [x, z] of the rings, beam: does daylight fall in (beam.js), fall: is the light baked into the walls daylight, own: { uniforms, pars, frag } of a family (README.md walls) })   starMat(hues)   moteMat(spec)
 import * as THREE from '../three.js';
 import { U, NOISE_GLSL, SUN_GLSL, LIGHT_GLSL } from '../gfx/materials.js';
 import { FACE } from '../gfx/glsl.js';
 import { A } from '../gfx/composite.js';
+import { BEAM, BEAM_GLSL } from './beam.js';
 import { deepOf } from './deep.js';
 
 const V = (c = [0, 0, 0]) => ({ value: new THREE.Vector3(...c) });
 export const IN = { uSkyCol: V(), uHorCol: V(), uGndCol: V(), uSunCol: V(), uWind: { value: new THREE.Vector4(1, 0, 0, 0) } };
 export const MINE = { uSkyCol: V(), uHorCol: V(), uGndCol: V(), uSunCol: V() };
-export const WAKE = { value: 1 }, LAMP = { value: new THREE.Vector4(0, 0, 0, 0) };
+export const WAKE = { value: 1 }, LAMP = { value: new THREE.Vector4(0, 0, 0, 0) }, FALL = V([1, 1, 1]), DIM = V();
 // something that goes through the walls (stir.js): where its middle is and how far it has come; its way, and what it is (0 a shell, 1 a sheet, 2 a ball); how strong (below 0 it is a shadow), how wide
 export const STIR = { uEv: { value: new THREE.Vector4() }, uEvN: { value: new THREE.Vector4() }, uEvK: { value: new THREE.Vector2(0, 1) } };
-const STIR_GLSL = `uniform vec4 uEv, uEvN; uniform vec2 uEvK; float stir(vec3 p){ if (uEvK.x == 0.0) return 0.0; vec3 o = p - uEv.xyz; float s = (uEvN.w < 0.5 ? length(o) - uEv.w : uEvN.w < 1.5 ? dot(o, uEvN.xyz) - uEv.w : length(o)) / uEvK.y; return exp(-s * s) * uEvK.x; }`;      // how bright what lives there shines; the lamp in the hand: where, how strong
+const STIR_GLSL = `uniform vec4 uEv, uEvN; uniform vec2 uEvK; float stir(vec3 p){ if (uEvK.x == 0.0) return 0.0; vec3 o = p - uEv.xyz; float s = (uEvN.w < 0.5 ? length(o) - uEv.w : uEvN.w < 1.5 ? dot(o, uEvN.xyz) - uEv.w : length(o)) / uEvK.y; return exp(-s * s) * uEvK.x; }`;      // how bright what lives there shines; the lamp in the hand: where, how strong; the daylight that comes down into a cave whose row says light.fall (its live() sets it), and what light the walls have there besides, so that IN is free for the things
 // what somebody wears is lit by where he stands. Back to the sky's own light when `on` is false
 export function relight(root, on = true) { root?.traverse?.((o) => { const u = o.material?.uniforms; if (!u) return; for (const k in MINE) if (u[k] === (on ? U : MINE)[k]) u[k] = (on ? MINE : U)[k]; }); }
 
@@ -26,6 +27,11 @@ const ROCK = {
   cells: `float v = abs(sin(xz.x * 0.8 + n * 2.0) * sin(y * 0.8 + 1.0) * sin(xz.y * 0.8 - n * 2.0)); t = smoothstep(0.02, 0.5, v); e = smoothstep(0.0, 0.16, v); w = 0.45; h = 1.0 - t;`,
   columns: `float j = floor(xz.y / 1.35 + 0.5), a = xz.x / 1.55 + mod(j, 2.0) * 0.5, i = floor(a + 0.5); vec2 c = vec2(abs(a - i), abs(xz.y / 1.35 - j)); float o = hash12(vec2(i, j) + 11.0), m = y / (4.0 + 5.0 * o) + o * 5.0 + c.x * 0.12; t = o * 0.8 + 0.2 * hash12(vec2(floor(m), o * 91.0)); e = min(1.0 - max(c.x, c.y) * 2.0, (0.5 - abs(fract(m) - 0.5)) * 7.0); w = 0.05; h = 0.0;`,
   folds: `float f = y * 1.5 + xz.x * 0.75 + xz.y * 0.3 + n * 4.5, m = f / 1.5708; t = 0.75 * step(0.5, fract(m * 0.5)) + 0.25 * hash12(vec2(floor(m * 3.0), 2.0)); e = 1.0 - abs(fract(m) - 0.5) * 2.0; w = 0.07; h = 0.5 - 0.5 * sin(f);`,
+  packed: `float f = y * 1.15 + n * 0.5, m = f / 3.1416 * 4.0; t = hash12(vec2(floor(m), 13.0)); e = 1.0 - abs(fract(m) - 0.5) * 2.0; w = 0.07; h = 0.5 - 0.5 * clamp(sin(f) * 1.4, -1.0, 1.0);`,
+  // every rib is three years; each is pale where it begins and dark where it ends, with finer lines in it that go with the distance; and cracks that run out from the heart, long ones along a root, upright ones in the trunk
+  rings: `vec2 o = xz - uHeart; float l = length(o), q = l * 1.9 + n * 0.85; q += sin(q * 0.31) * 0.9; float m = q / 3.1416 * 3.0, f = fract(m), fine = 1.0 - smoothstep(5.0, 16.0, length(vP)); t = 0.42 * hash12(vec2(floor(m), 17.0)) + 0.50 * (1.0 - f * f * f) + 0.22 * fine * (hash12(vec2(floor(m * 5.0), 19.0)) - 0.5);
+    float a = atan(o.x, o.y) * 15.0 + n * 0.22 + (sin(m * 1.7) * 0.10 + sin(m * 0.53 + 2.0) * 0.28) * 15.0 / max(l, 3.0), i = floor(a), c = abs(fract(a) - 0.5 - 0.6 * (hash12(vec2(i, 23.0)) - 0.5)) * l / 15.0, on = step(0.80, hash12(vec2(i, floor(m / 11.0 + hash12(vec2(i, 29.0)))))) * smoothstep(3.0, 9.0, l) * smoothstep(0.0, 0.25, abs(fract(m / 11.0 + hash12(vec2(i, 29.0))) - 0.5) * -2.0 + 1.0); e = min(1.0 - f, f * 3.0) * 1.6 + 0.16 * hash12(vec2(floor(m), 31.0)); e = min(e, mix(1.0, c * (5.0 + 9.0 * hash12(vec2(i, floor(m) + 37.0))) + 0.02, on)); w = 0.20; h = 0.62 - 0.62 * abs(sin(q));`,
+  ice: `float v = abs(sin(xz.x * 0.62 + n * 1.7) * sin(y * 0.55 + 2.0) * sin(xz.y * 0.62 - n * 1.7)), k = y * 1.7 + n * 2.6; t = 0.5 + 0.35 * sin(k) + 0.15 * sin(k * 3.7 + 1.0); e = smoothstep(0.0, 0.12, v); w = 0.3; h = 0.0;`,
   // as above ground (deep.js builtAt): uBuilt = kind, how thin, how strong, how much of the second colour
   built: `float K = uBuilt.x, f = uBuilt.y; w = 0.08; h = 0.0;
     if (K < 0.5) { float s = y * 1.25 * f + n * 1.6, m = s / 3.1416 * 2.0; t = hash12(vec2(floor(m), 7.0)); e = 1.0 - abs(fract(m) - 0.5) * 2.0; h = 0.5 - 0.5 * clamp(sin(s) * 1.7, -1.0, 1.0); }
@@ -35,15 +41,15 @@ const ROCK = {
     else if (K < 4.5) { float a = y * 0.62 * f + n * 0.2 + 0.5, j = floor(a); vec2 g = xz * 0.46 * f + mod(j, 2.0) * vec2(0.5, 0.3) + 0.5, c = abs(fract(g) - 0.5); t = hash12(floor(g) + j * 17.0); e = 1.0 - max(max(c.x, c.y), abs(fract(a) - 0.5)) * 2.0; }
     else if (K < 5.5) { float s = abs(sin(n * 5.0 + dot(xz, vec2(0.23, 0.31)) + y * 0.21)), r = abs(sin(n * 3.0 - dot(xz, vec2(0.37, 0.12)) + y * 0.45)); t = 0.45; e = min(s, r * 1.4 + 0.05); w = 0.16; }
     else { float s = y * 0.42 * f + n * 1.5 + dot(xz, vec2(0.05, 0.03)), g = s * 3.0 + sin(s * 7.0) * 0.6; t = 0.5 + 0.5 * sin(g); e = 1.0; }`,
-}, FACET = { built: 0.45, worn: 0.35, shelf: 0.6, smooth: 0, cells: 0.3, columns: 0.8, folds: 0.25 }, SHEEN = { built: 0.8, worn: 0.6, shelf: 0.5, smooth: 1.6, cells: 0.8, columns: 0.5, folds: 1.1 };      // how flat its faces are; how wet it shines
+}, FACET = { built: 0.45, worn: 0.35, shelf: 0.6, smooth: 0, cells: 0.3, columns: 0.8, folds: 0.25, packed: 0.2, rings: 0.3, ice: 0.12 }, SHEEN = { built: 0.8, worn: 0.6, shelf: 0.5, smooth: 1.6, cells: 0.8, columns: 0.5, folds: 1.1, packed: 0.05, rings: 0.12, ice: 2.4 }, SEAM = { ice: -0.7 }, BARE = { rings: '0.62 * smoothstep(0.50, 0.62, n1)' };      // how flat its faces are; how wet it shines; where the floor is bare enough to show them
 function builtU(world) { const B = deepOf(world).built, c = B.color, k = Math.min(1.6, 0.16 / Math.max(0.03, 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2])); return { uBuilt: { value: new THREE.Vector4(B.kind, B.thin, B.much, B.second) }, uRock2: V(c.map((v) => v * k)) }; }
-export function wallMat(hues, world, rock = 'worn') {
+export function wallMat(hues, world, rock = 'worn', { heart = null, beam = false, own = null, fall = false } = {}) {
   return new THREE.ShaderMaterial({
-    name: 'cave', uniforms: { uMid: V(), uMidC: V(), uCX: V(), uCZ: V(), ...U, uAccent: V(world.pal.accent), uGlowA: V(hues.glow), uGlowB: V(hues.glow2), uAmb: IN.uSkyCol, uAmbLow: IN.uGndCol, uWake: WAKE, uFadeIn: { value: 0 }, uSnowFall: { value: 0 }, uWetness: { value: 0 }, ...(rock === 'built' ? { ...builtU(world), ...STIR } : null) },
+    name: 'cave', uniforms: { uMid: V(), uMidC: V(), uCX: V(), uCZ: V(), ...U, uAccent: V(world.pal.accent), uGlowA: V(hues.glow), uGlowB: V(hues.glow2), uAmb: fall ? DIM : IN.uSkyCol, uAmbLow: IN.uGndCol, uWake: WAKE, uFadeIn: { value: 0 }, uSnowFall: { value: 0 }, uWetness: { value: 0 }, ...(rock === 'rings' ? { uHeart: { value: new THREE.Vector2(heart?.[0] || 0, heart?.[1] || 0) } } : null), ...(beam ? BEAM : null), ...(fall ? { uFall: FALL } : null), ...own?.uniforms, ...(rock === 'built' ? { ...builtU(world), ...STIR } : null) },
     vertexShader: `attribute vec4 aPos, aNor, aCol, aLit; varying vec3 vP, vN, vC, vL; varying vec4 vG;
       void main(){ vec3 w = (modelMatrix * vec4(aPos.xyz, 1.0)).xyz; vP = w; vN = aNor.xyz; vC = aCol.rgb * aCol.rgb; vL = aLit.rgb * aLit.rgb * 4.0; vG = vec4(aNor.w, aCol.a, aPos.w, aLit.a * 2.0 - 1.0); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `precision highp float; precision highp sampler3D; ${NOISE_GLSL} ${SUN_GLSL} ${LIGHT_GLSL}
-      uniform vec3 uAccent, uGlowA, uGlowB, uAmb, uAmbLow, uTile; uniform vec3 uMid, uMidC, uCX, uCZ; uniform float uWake, uFadeIn, uWetness, uSnowFall; varying vec3 vP, vN, vC, vL; varying vec4 vG; ${rock === 'built' ? `uniform vec4 uBuilt; uniform vec3 uRock2; ${STIR_GLSL}` : ''}
+      uniform vec3 uAccent, uGlowA, uGlowB, uAmb, uAmbLow, uTile; uniform vec3 uMid, uMidC, uCX, uCZ; uniform float uWake, uFadeIn, uWetness, uSnowFall; varying vec3 vP, vN, vC, vL; varying vec4 vG;${rock === 'rings' ? ' uniform vec2 uHeart;' : ''}${beam ? BEAM_GLSL : ''}${fall ? ' uniform vec3 uFall;' : ''} ${own?.pars || ''} ${rock === 'built' ? `uniform vec4 uBuilt; uniform vec3 uRock2; ${STIR_GLSL}` : ''}
       void bed(float y, vec2 xz, float n, out float t, out float e, out float w, out float h){ ${ROCK[rock] || ROCK.worn} }
       void main(){
         if (uFadeIn < 1.0 && uFadeIn <= bayer4(gl_FragCoord.xy)) discard;
@@ -53,16 +59,16 @@ export function wallMat(hues, world, rock = 'worn') {
         vec3 flat_ = normalize(cross(dFdx(vP), dFdy(vP))), o = vP - uMid; if (dot(flat_, N) < 0.0) flat_ = -flat_; float steep = smoothstep(0.14, 0.5, slope), alt = altitudeOf(vP), y = alt - uMidC.y; N = normalize(mix(N, flat_, ${FACET[rock]?.toFixed(2) || '0.3'} * steep * (1.0 - smoothstep(30.0, 70.0, d))));
         // the beds of the stone: each of one shade, with a dark seam between two
         float t, e, w, h; bed(y, vec2(dot(o, uCX) + uMidC.x, dot(o, uCZ) + uMidC.z), vG.w, t, e, w, h); float fine = exp(-d * 0.035), px = d * 0.004; float seam = w > 0.0 ? 1.0 - smoothstep(w * 0.3 + px * 0.3, w + px, e + (n2 - 0.5) * w * 1.2) : 0.0;
-        float tone = mix(1.0, 0.66 + 0.78 * t, (0.35 + 0.65 * fine)) * (1.0 - 0.34 * h) * (1.0 - 0.55 * seam * fine); vec3 alb = vC * (1.0 + (n1 - 0.5) * 0.3 + (n3 - 0.5) * 0.22 * near) * mix(1.0 + (n2 - 0.5) * 0.35, tone, steep * (1.0 - smoothstep(0.85, 1.0, day)));
+        float tone = mix(1.0, 0.66 + 0.78 * t, (0.35 + 0.65 * fine)) * (1.0 - 0.34 * h) * (1.0 - ${(SEAM[rock] ?? 0.55).toFixed(2)} * seam * fine); vec3 alb = vC * (1.0 + (n1 - 0.5) * 0.3 + (n3 - 0.5) * 0.22 * near) * mix(1.0 + (n2 - 0.5) * 0.35, tone, ${BARE[rock] ? `max(steep, ${BARE[rock]})` : 'steep'} * (1.0 - smoothstep(0.85, 1.0, day)));
         if (near > 0.0) { float e_ = 0.35; vec3 g = vec3(texture(tNoise, (q + vec3(e_, 0., 0.)) * 31.0 / 512.0).g, texture(tNoise, (q + vec3(0., e_, 0.)) * 31.0 / 512.0).g, texture(tNoise, (q + vec3(0., 0., e_)) * 31.0 / 512.0).g) - texture(tNoise, q * 31.0 / 512.0).g; g -= N * dot(g, N); N = normalize(N - g * 0.7 * near); }
         ${rock === 'built' ? 'alb = mix(alb, uRock2 * (0.75 + 0.5 * n2), (uBuilt.x > 4.5 && uBuilt.x < 5.5 ? smoothstep(0.16, 0.05, e) : step(0.7, t)) * uBuilt.w * steep * (1.0 - smoothstep(0.7, 1.0, day)));' : ''}
         float dark = 1.0 - day, run = texture(tNoise, (q - up * alt * 0.93) * 27.0 / 512.0).g, wet = dark * smoothstep(0.50, 0.66, run * 0.6 + n1 * 0.4 + 0.05 * steep), ao = vG.x; ao = mix(ao * ao, ao, 0.35); alb *= 1.0 - 0.3 * wet; if (day > 0.6) { alb = mix(alb, vec3(0.72, 0.78, 0.82), uSnowFall * smoothstep(0.6, 1.0, day) * smoothstep(0.5, 0.1, slope) * smoothstep(0.25, 0.6, n2 + uSnowFall * 0.4)); alb *= 1.0 - 0.42 * uWetness * smoothstep(0.7, 1.0, day) * smoothstep(0.35, 0.65, n2 + 0.12 - slope); }
         float nu = dot(N, up); vec3 out_ = nu > 0.0 ? mix(uHorCol, uSkyCol, nu) : mix(uHorCol, uGndCol, -nu), amb = mix(mix(uAmbLow, uAmb, 0.5 + 0.5 * nu), out_, day * (0.35 + 0.65 * day)) * ao;
         float sun = 0.0, nl = dot(N, uSunDir); if (day > 0.45 && nl > 0.0 && uSunCol.g > 0.002) sun = shadowNear(vP, N) * shadowFar6(vP + N * 0.4, 7.0) * shadowCloud(vP) * smoothstep(0.45, 0.92, day);
-        vec3 lit = amb + uSunCol * (nl * sun * mix(ao, 1.0, 0.6)) + vL * uWake * mix(ao, 1.0, 0.4)${rock === 'built' ? ' * (1.0 + min(0.0, stir(vP)))' : ''}, V = -vP / d; lit += lampLight(vP, N, 0.16) * mix(ao, 1.0, 0.5); vec3 c = max(alb, vec3(0.0)) * lit;
+        vec3 lit = amb + uSunCol * (nl * sun * mix(ao, 1.0, 0.6)) + vL * ${fall ? 'uFall' : 'uWake'} * mix(ao, 1.0, 0.4)${rock === 'built' ? ' * (1.0 + min(0.0, stir(vP)))' : ''}, V = -vP / d; lit += lampLight(vP, N, 0.16) * mix(ao, 1.0, 0.5);${beam ? ' lit += beamLight(vP, N);' : ''} vec3 c = max(alb, vec3(0.0)) * lit;
         if (wet > 0.02) for (int i = 0; i < 3; i++) { vec4 l = uLightPos[i]; if (l.w <= 0.0) continue; vec3 L = l.xyz - vP; float r2 = dot(L, L); if (r2 > l.w * l.w) continue; float h = max(0.0, dot(N, normalize(L / sqrt(r2) + V))); c += uLightCol[i] * (pow(h, 36.0) * wet * wet * ${(0.07 * (SHEEN[rock] || 0.6)).toFixed(3)} / (1.0 + r2 * 0.12)); }      // it runs down the walls
-        ${rock === 'built' ? 'float ev = stir(vP); if (ev > 0.004) c += mix(uGlowA, uGlowB, smoothstep(0.4, 0.65, n1)) * ev * (1.0 - day) * (0.10 + 0.55 * seam + 0.35 * t * t) * (0.5 + n2);' : ''}
-        float v = vG.y; if (v > 0.01) { float beat = 0.7 + 0.3 * sin(uTime * 0.4 + n1 * 14.0 + alt * 0.3), j = v + (n2 - 0.5) * 0.3 + (n3 - 0.5) * 0.2 * near; vec3 g = mix(uAccent, mix(uGlowA, uGlowB, smoothstep(0.45, 0.62, n1)), smoothstep(0.7, 0.2, day)); c += g * ((smoothstep(0.80, 1.02, j) * 0.8 + v * v * v * 0.05) * beat * mix(1.0, uWake, dark)); }
+        ${own ? own.frag : ''} ${rock === 'built' ? 'float ev = stir(vP); if (ev > 0.004) c += mix(uGlowA, uGlowB, smoothstep(0.4, 0.65, n1)) * ev * (1.0 - day) * (0.10 + 0.55 * seam + 0.35 * t * t) * (0.5 + n2);' : ''}
+        float v = ${own ? '0.0' : 'vG.y'}; if (v > 0.01) { float beat = 0.7 + 0.3 * sin(uTime * 0.4 + n1 * 14.0 + alt * 0.3), j = v + (n2 - 0.5) * 0.3 + (n3 - 0.5) * 0.2 * near; vec3 g = mix(uAccent, mix(uGlowA, uGlowB, smoothstep(0.45, 0.62, n1)), smoothstep(0.7, 0.2, day)); c += g * ((smoothstep(0.80, 1.02, j) * 0.8 + v * v * v * 0.05) * beat * mix(1.0, uWake, dark)); }
         gl_FragColor = vec4(c, d * 0.01);
       }`,
   });

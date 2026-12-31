@@ -2,6 +2,7 @@
 //
 //   const ship = new Ship({ bus }); stage.add(ship.root, pos)
 //   ship.update(dt, t, state)   state: { throttle, speed, landed, ramp, night, brewing, power, inside, folding, bank, exposure? } (all 0..1 unless said)
+//        and for a helm one sees through: lines 0..1 how much of its outline is drawn, bare: true: only that, nothing solid; res: [w, h] of the picture, day 0..1 how bright it is out there
 //   ship.anchors.<name> = { pos, dir }, ship.shots = [{ eye, target, fov, seconds, at }]   in the ship's own frame
 //   ship.floorAt(x, z) -> height or null; ship.solids -> [x0, x1, z0, z1] boxes and { x, z, r } circles
 //   ship.lamps(state) -> for the shared lights; ship.ambient(sky, night) -> for U.uCabAmb
@@ -23,6 +24,7 @@ import { CoffeeMachine, Cup, CUP_REST, Liquid, glassware } from './coffee.js';
 import { panes, waterColumn, bubbles, heart, screen, cabinAir, motes } from './glass.js';
 import { Cells, bake } from './bake.js';
 import { Analyser, SOLID } from './analyser.js';
+import { Outline } from './outline.js';
 
 const WAY = [DOOR.z0 + 0.13, DOOR.z1 - 0.13], F = FLOOR, WARM = [1.0, 0.50, 0.19];
 export const ANCHORS = {
@@ -134,7 +136,8 @@ export class Ship {
 
   update(dt, t, state) {
     const st = this._st = state, inside = !!st.inside, d = this.root.position.length(), far = !inside && d > 60;
-    this.interior.visible = !far; this.glass.visible = !far; this.air.visible = this.motes.visible = inside; this.ext.update(dt, t, st, far); this.air.material.uniforms.uThick.value = 1 - 0.85 * (st.space || 0) * (st.helm || 0); if (far) return;
+    const bare = !!st.bare; if (st.lines > 0.003 && !this.outline) { this.outline = new Outline(); this.root.add(this.outline.mesh); } this.outline?.set(st.lines || 0, st.res?.[0], st.res?.[1], st.exposure, st.day || 0); this.exterior.visible = !bare;
+    this.interior.visible = !far && !bare; this.glass.visible = !far && !bare; this.air.visible = this.motes.visible = inside; this.ext.update(dt, t, st, far); this.air.material.uniforms.uThick.value = 1 - 0.85 * (st.space || 0) * (st.helm || 0); if (far) return;
     this._sync(); const S = this.S, br = this._colors(st, t), g = this._gain(st), sky = U.uSkyCol.value, hor = U.uHorCol.value, sun = U.uSunCol.value, sd = this._v.copy(U.uSunDir.value).applyMatrix3(this._m3.copy(S.uL2W.value).transpose());
     let flux = 0; for (const o of this.openings) flux += o.a * Math.max(0, o.n[0] * sd.x + o.n[1] * sd.y + o.n[2] * sd.z); this.bounce = 0.0020 * flux;
     S.uAmb.value.set(sky.x * 0.028 + hor.x * 0.028 + sun.x * this.bounce + 0.013 * g, sky.y * 0.028 + hor.y * 0.028 + sun.y * this.bounce * 0.86 + 0.0115 * g, sky.z * 0.028 + hor.z * 0.028 + sun.z * this.bounce * 0.7 + 0.0125 * g);

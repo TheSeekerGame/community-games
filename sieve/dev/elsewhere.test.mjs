@@ -29,7 +29,7 @@ const count = {}; let near = 0, tries = 0; for (const n of [19110, 1000, 30030, 
 A(near / tries > 0.85, `something in reach of only ${(near / tries * 100).toFixed(0)}% of rings`); for (const f of [...FORMS.free, ...FORMS.stand, 'cache']) A(count[f] > 0, `never met: ${f}`);
 
 // what is in a case
-const me = new Self(), kinds = new Set(), places = new Set(); let slow = 0; for (let i = 0; i < 60; i++) { const t0 = performance.now(), b = treasureOf(i * 104729 + 3); slow = Math.max(slow, performance.now() - t0); A(b && Num.sunOf(b.world.n) === b.world.sun && !b.world.moonOf, 'a world one can go to'); const e = ecologyOf(b.world); A([...e.flora, ...e.minerals].some((s) => s.id === b.spec.id), 'it grows there'); const it = gather(me, b.spec, b.world, {}); it.name = nameThing(it, b.spec, b.world); A(it.from.n === b.world.n && it.name.length > 2, 'an item'); kinds.add(it.kind); places.add(b.world.n); A(treasureOf(i * 104729 + 3) === b, 'the same twice'); }
+const me = new Self(), kinds = new Set(), places = new Set(); let slow = 0; for (let i = 0; i < 60; i++) { const t0 = performance.now(), b = treasureOf(i * 104729 + 3); slow = Math.max(slow, performance.now() - t0); A(b && Num.chain(b.world.sun).includes(b.world.n) && !b.world.moonOf, 'a world one can go to'); const e = ecologyOf(b.world); A([...e.flora, ...e.minerals].some((s) => s.id === b.spec.id), 'it grows there'); const it = gather(me, b.spec, b.world, {}); it.name = nameThing(it, b.spec, b.world); A(it.from.n === b.world.n && it.name.length > 2, 'an item'); kinds.add(it.kind); places.add(b.world.n); A(treasureOf(i * 104729 + 3) === b, 'the same twice'); }
 A(kinds.size >= 3 && places.size > 55, 'cases differ');
 
 // ringing, recording, digging up, coming back

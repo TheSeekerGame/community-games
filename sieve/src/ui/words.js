@@ -8,7 +8,7 @@ import { SHOWN } from '../essence/tones.js';
 export const HINT = {
   carry: 'Items are safe once you reach the ship or a dome.',
   ring: 'Hold E to collect. Let go when the ring closes.', steep: 'Better timing gives better quality.', mix: 'Two things in one drink make something new.', cast: 'Throw the line and wait until the float goes under water.',
-  drink: 'Look out of the window.', ringed: 'What you drink changes what you see and can do.', invite: 'The crew can come outside with you.', companion: 'The crew can come outside with you.', fold: 'Hold Space to travel faster.', chart: 'Pick any star on the star map to go there.',
+  drink: 'Look out of the window.', ringed: 'What you drink changes what you see and can do.', invite: 'The crew can come outside with you.', companion: 'The crew can come outside with you.', fold: 'Hold Space to boost.', chart: 'Pick any star on the star map to go there.',
   space: 'Point at any star and press E to go there.', cabin: 'You use what you find here, in the ship.', back: 'The door is still open.',
   glide: 'You can glide now. Jump, and hold Space.', run: 'You run faster now.', swim: 'You swim faster now.', climb: 'You can climb now. Walk straight up the rock.', step: 'You can jump ahead now. Press R.', machine: 'Old machines work for you now.',
   gate: 'Find three things for the three lamps.', ghost: 'Drink its color to reach it.', otherside: 'You can take one thing from here.', star: 'The door points to another star.', string: 'One light for every door you opened.',

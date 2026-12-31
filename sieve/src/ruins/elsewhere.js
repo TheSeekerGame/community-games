@@ -9,7 +9,7 @@
 //   X.record(site)  X.open(site, done): the case comes up and opens; done() -> true once its thing is taken, false shuts it again
 //   X.thin -> the nearest thing that has not been seen, if it is close enough to feel, or null      X.light -> { pos, radius, color } | null
 //   site: { id, type: 'echo'|'cache', pos, form, seed, tone, chord, size, on 0..1, left (s), kept }
-//   treasureOf(seed) -> { world, spec }   what is in a case: something that grows on another world, a real one
+//   treasureOf(seed, sun) -> { world, spec }   what is in a case: something that grows on another world, a real one. sun: the star one digs at; without it, it comes from far away
 //   says on the bus: 'thin-air' { pos }, 'echo-seen' { site, dist }, 'cache-seen' { pos }
 import * as THREE from '../three.js';
 import { Rng, hash2, hash3, hashStr } from '../core/hash.js';
@@ -23,6 +23,8 @@ import { cross, pure, ranked } from '../essence/essence.js';
 import { nearness } from '../essence/self.js';
 import { ecologyOf } from '../essence/ecology.js';
 import { makeSystem } from '../universe/system.js';
+import { GEN, HOUR_WORLD, planetOf } from '../universe/types.js';
+import { START } from '../game/home-sun.js';
 import * as Num from '../core/numbers.js';
 import { clamp, damp, lerp, smooth, norm, cross as x3, TAU } from '../core/math.js';
 import { Cells } from './landmarks.js';
@@ -59,13 +61,26 @@ function settle(s, T) {
 }
 
 // ---------------------------------------------------------------- what is in a case
-const things = new Map();
-export function treasureOf(seed) {
-  let b = things.get(seed); if (b) return b; const r = new Rng(seed, 'case');
-  for (let i = 0; i < 40 && (i < 5 || !b); i++) {
-    const p = Num.PR[r.int(300, Num.COUNT - 2)], S = makeSystem(p); for (const o of S.bodies) { const w = o.world; if (w.moonOf || o.parent || !['land', 'dark'].includes(w.kind)) continue; const e = ecologyOf(w), L = [...e.flora, ...e.minerals].filter((s) => s.take && ['flower', 'crystal', 'fungus', 'shrub'].includes(s.role)); if (!L.length) continue; const rare = L.filter((s) => s.veil >= 0), spec = r.pick(rare.length && r.chance(0.7) ? rare : L); const v = (w.rings ? 1.2 : 0) + (w.kind === 'dark' ? 1.5 : 0) + (w.air.aurora || 0) + Math.abs(w.heat) * 0.6 + w.life * 0.8 + r.next() * 0.8; if ((!b || v > b.v) && Num.sunOf(w.n) === w.sun) b = { v, world: w, spec }; }      // only where one can go: some numbers are at home at another sun
+const things = new Map(), HOUR = 192, EMBERS = 191651742;       // the case of the very first door (game/gate.js), and its flower: the third lamp asks for just that one
+const takeable = (w) => { const e = ecologyOf(w); return [...e.flora, ...e.minerals].filter((s) => s.take && ['flower', 'crystal', 'fungus', 'shrub'].includes(s.role)); };
+const striking = (w, r) => (w.rings ? 1.2 : 0) + (w.kind === 'dark' ? 1.5 : 0) + (w.air.aurora || 0) + Math.abs(w.heat) * 0.6 + w.life * 0.8 + r.next() * 0.8, rare = (L, r) => { const v = L.filter((s) => s.veil >= 0); return r.pick(v.length && r.chance(0.7) ? v : L); };
+export function treasureOf(seed, sun = 0) {
+  const key = `${seed}.${sun}.${GEN.now}`; let b = things.get(key); if (b) return b; const r = new Rng(seed, 'case');
+  if (seed === HOUR) { const world = makeSystem(Num.sunOf(HOUR_WORLD)).bodies.find((o) => o.world.n === HOUR_WORLD).world, spec = ecologyOf(world).flora.find((s) => s.id === EMBERS); b = spec && { v: 0, world, spec }; }
+  if (!b && GEN.now) b = kind(r, sun);
+  for (let i = 0; i < 40 && !(GEN.now && b) && (i < 5 || !b); i++) {      // as long as no world is of a type: the most striking of five suns
+    const p = Num.PR[r.int(300, Num.COUNT - 2)], S = makeSystem(p); for (const o of S.bodies) { const w = o.world; if (w.moonOf || o.parent || !['land', 'dark'].includes(w.kind)) continue; const L = takeable(w); if (!L.length) continue; const spec = rare(L, r), v = striking(w, r); if ((!b || v > b.v) && Num.sunOf(w.n) === w.sun) b = { v, world: w, spec }; }      // only where one can go: some numbers are at home at another sun
   }
-  if (things.size > 60) things.clear(); if (b) things.set(seed, b); return b;
+  if (things.size > 60) things.clear(); if (b) things.set(key, b); return b;
+}
+// Where things have types, half of the cases tell of a star near by and half of one far away, and always of a world with life in it, or of one that still tries;
+// one in eight of the far ones of a dark world. A living one counts three times as much
+function kind(r, sun) {
+  const alive = (p) => { if (p === sun || p === START || p < 3) return null; const o = planetOf(p); return o && (o.family === 'living' || o.family === 'harsh') ? { ...o, p, k: o.family === 'living' ? 3 : 1 } : null; };
+  const made = (o) => { const w = makeSystem(o.p).bodies.find((x) => !x.parent && x.world.n === o.n).world, L = takeable(w); return L.length ? { world: w, spec: rare(L, r), v: striking(w, r) * (o.k || 1) } : null; };
+  if (sun && r.chance(0.5)) { const [x, y, z] = Num.place(sun), L = Num.sunsNear(x, y, z, 40, 4000).filter((s) => { const q = Num.place(s.n); return Math.hypot(q[0] - x, q[1] - y, q[2] - z) <= 40; }).map((s) => alive(s.n)).filter(Boolean); while (L.length) { const i = r.weighted(L.map((o) => o.k)), b = made(L[i]); if (b) return b; L.splice(i, 1); } }
+  const far = () => Num.PR[r.int(300, Num.COUNT - 2)]; if (r.chance(0.125)) for (let i = 0; i < 60; i++) { const p = far(), c = Num.chain(p); if (c.length < 3) continue; const b = made({ p, n: c[r.int(1, c.length - 2)] }); if (b) return b; }
+  let best = null, met = 0; for (let i = 0; i < 400 && met < 3; i++) { const o = alive(far()), b = o && made(o); if (!b) continue; met++; if (!best || b.v > best.v) best = b; } return best;
 }
 
 // ---------------------------------------------------------------- how they look

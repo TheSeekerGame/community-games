@@ -8,6 +8,7 @@
 //   w.state  'none' | 'reading' | 'ready' | 'failed'                w.listen(() => {}) -> stop listening
 //   await w.discover() -> [{ name, provider }]    await w.connect(provider)    w.look('0x...') any address, read only
 //   w.refresh() reads again      w.forget()
+import { box } from '../core/keep.js';
 const KEY = 'sieve.wallet', ADDRESS = /^0x[0-9a-f]{40}$/;
 export const clean = (a) => { const s = String(a || '').trim().toLowerCase(); return ADDRESS.test(s) ? s : null; };
 export const short = (a) => (a ? `${a.slice(0, 6)}\u2026${a.slice(-4)}` : '');
@@ -42,4 +43,4 @@ export class Wallet {
   forget() { this.job++; this.provider?.removeListener?.('accountsChanged', this._turned); this.provider = null; this.address = null; this.tokens = null; this.state = 'none'; try { this.store.save(null); } catch { /* not kept */ } this._say(); }
   _keep() { try { this.store.save({ address: this.address, tokens: this.tokens }); } catch { /* not kept */ } }
 }
-function shelf() { const L = () => globalThis.localStorage; return { load() { return JSON.parse(L()?.getItem(KEY) || 'null'); }, save(v) { if (v) L()?.setItem(KEY, JSON.stringify(v)); else L()?.removeItem(KEY); } }; }
+function shelf() { const L = box; return { load() { return JSON.parse(L()?.getItem(KEY) || 'null'); }, save(v) { if (v) L()?.setItem(KEY, JSON.stringify(v)); else L()?.removeItem(KEY); } }; }

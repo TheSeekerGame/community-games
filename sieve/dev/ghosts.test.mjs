@@ -1,5 +1,6 @@
 // node dev/ghosts.test.mjs: life behind veils, without a screen. Outlines, finding, and coming up out of the ground.
 // The workers are played by a stand-in that answers in this thread; ground and height maps are never answered.
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js';
 import { Builder, tufts } from '../src/planet/build.js'; import { buildFlora } from '../src/life/flora.js'; import { buildMineral } from '../src/life/minerals.js'; import { Stage } from '../src/core/stage.js'; import { Vector3 } from '../src/three.js';
 const raw = (g) => { const o = { index: g.index.array, attrs: {} }; for (const k in g.attributes) { const a = g.attributes[k]; o.attrs[k] = { array: a.array, size: a.itemSize, norm: a.normalized }; } return o; }, wait = () => new Promise((r) => setTimeout(r, 0));

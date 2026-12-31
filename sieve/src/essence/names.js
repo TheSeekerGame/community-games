@@ -25,13 +25,13 @@ export const colorOf = (s, w) => { const c = hueOf(s, w); return c ? colorWord(c
 // everything it could be called, the best first. How tall is told within its own kind (essence/ecology.js ROLE)
 const TALL = { flower: 0.6, tree: 14, giant: 55, shrub: 1.6, fungus: 1.5, tuft: 0.5, reed: 2.2, kelp: 5, crystal: 1.8, stone: 2.2, critter: 0.4, grazer: 2.3, stalker: 2, flyer: 1.4, drifter: 4, fish: 0.6, leviathan: 20 }, FLAT = new Set(['Metal', 'Stone', 'Rock', 'Grass', 'Fish', 'Flies', 'Bugs', 'Sea Lights', 'Whale']);
 function* called(s, w) {
-  const n = nounOf(s), c = colorOf(s, w), at = TALL[s.medium && s.role === 'giant' ? 'none' : s.role] ?? 40, up = FLAT.has(n) || s.medium ? 'Big' : 'Tall', size = s.size > at ? up : 'Small', other = size === 'Small' ? up : 'Small', all = [[c], [size, c], ['Bright', c], [size], ['Bright'], ['Night', c], ['Night'], [size, 'Bright'], [other, c], [other]];
+  const n = nounOf(s), c = colorOf(s, w), at = TALL[s.medium && s.role === 'giant' ? 'none' : s.role] ?? 40, up = FLAT.has(n) || s.medium ? 'Big' : 'Tall', size = s.size > at ? up : 'Small', other = size === 'Small' ? up : 'Small', all = [[c], [size, c], ['Bright', c], [size], ['Bright'], ['Night', c], ['Night'], [size, 'Bright'], [other, c], [other], ['Wild', c], ['Old', c], ['Wild'], ['Old']];
   if (s.singular) yield `Last ${c} ${n}`; for (const t of all) if ((t[0] !== 'Bright' && t[1] !== 'Bright') || s.glows > 0) { if (t[0] === 'Night' && !s.night) continue; yield [...t, n].filter(Boolean).join(' '); } for (let i = 2; ; i++) yield `${c} ${n} ${i}`;
 }
 // all of one world, the common before the hidden, so that they have the shortest names. What only stands about (scenery) is never named, so it takes no name from anybody
 const worlds = new Map();
 export function namesOf(w) {
-  const key = `${w.seed}`; let M = worlds.get(key); if (M) return M; const e = ecologyOf(w), L = [...e.flora, ...e.minerals, ...e.fauna, ...e.fish].filter((s) => !s.scenery && !s.great), had = new Set(); M = new Map(); if (e.singular) L.push(e.singular);
+  const key = `${w.seed}.${w.gen || 0}`; let M = worlds.get(key); if (M) return M; const e = ecologyOf(w), L = [...e.flora, ...e.minerals, ...e.fauna, ...e.fish].filter((s) => !s.scenery && !s.great), had = new Set(); M = new Map(); if (e.singular) L.push(e.singular);
   for (const s of L.map((s, i) => [s.veil >= 0 ? 1 : 0, i, s]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2])) for (const n of called(s, w)) if (n.length <= LONG && !had.has(n)) { had.add(n); M.set(s.id, n); break; }
   if (worlds.size > 160) worlds.delete(worlds.keys().next().value); worlds.set(key, M); return M;
 }

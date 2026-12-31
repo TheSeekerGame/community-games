@@ -1,5 +1,6 @@
 // Mixing and becoming: do the rules of the glass hold, are all twenty-eight pairs there to be found, and do they do what they
 // say to your feet?   node dev/pairs.test.mjs [more]      more: four times as many people, for tuning
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import * as THREE from '../src/three.js'; import { makeSystem } from '../src/universe/system.js'; import { ecologyOf } from '../src/essence/ecology.js';
 import { Self, gather, brew, steps, mixKey, catchOf, FLIP, DOSE } from '../src/essence/self.js'; import { PAIRS, NONE, pairsOf, modsOf, pairAt } from '../src/essence/pairs.js'; import { selfFrom, selfTo } from '../src/game/save.js';
 import { NAME, TOUCHED, GIVEN } from '../src/essence/tones.js'; import { ranked, pure } from '../src/essence/essence.js'; import { Rng } from '../src/core/hash.js'; import { Walker, WorldEnv } from '../src/seeker/controller.js'; import { Bus } from '../src/core/bus.js';

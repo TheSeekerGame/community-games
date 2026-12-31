@@ -93,25 +93,30 @@ function bones(b, R) {
 }
 
 // ---------------------------------------------------------------- the helm
+// the desk goes round the seat: angle, distance, height over the deck. outline.js draws its lines from the same numbers
+export const DESK = { z: 5.55, wide: 1.72, top: 0.85, profile: [[1.34, 0], [1.30, 0.5], [1.17, 0.64], [1.18, 0.665], [1.54, 0.835], [1.60, 0.85], [1.72, 0.85]] };
+export const desk = (a, r, h) => [Math.sin(a) * r, F + h, DESK.z + Math.cos(a) * r];
+export const slope = (a, t) => desk(a, lerp(1.18, 1.54, t), lerp(0.665, 0.835, t)), TILT = Math.atan2(0.17, 0.36);      // the face that carries the dials: t from the hands to the glass
+export function deskEdge(a) { const s = Math.sin(a), c = Math.cos(a); let lo = 1.7, hi = 4; for (let j = 0; j < 16; j++) { const r = (lo + hi) / 2, z = DESK.z + c * r; Math.abs(s * r) < halfWidth(Math.min(z, 8.6), F + DESK.top, WALL) && z < 8.55 ? (lo = r) : (hi = r); } return lo + 0.08; }      // how far it reaches, to the glass
+// [angle, t, radius] a dial, [angle, t, width, height] a readout
+export const DIALS = [[0, 0.56, 0.088], [0.2, 0.6, 0.058], [-0.2, 0.6, 0.058], [0.36, 0.42, 0.036], [-0.36, 0.42, 0.036], [0.36, 0.78, 0.034], [-0.36, 0.78, 0.034], [0.58, 0.62, 0.2, 0.1], [-0.58, 0.62, 0.2, 0.1], [0.84, 0.6, 0.05], [-0.84, 0.6, 0.05], [1.0, 0.72, 0.036], [-1.02, 0.72, 0.036], [1.24, 0.6, 0.15, 0.12], [-1.26, 0.6, 0.062], [1.48, 0.6, 0.044]];
 function helm(b, R) {
-  const cz = 5.55, y = (v) => F + v, pol = (a, r, h) => [Math.sin(a) * r, y(h), cz + Math.cos(a) * r];
-  const pro = [[1.34, 0], [1.30, 0.5], [1.17, 0.64], [1.18, 0.665], [1.54, 0.835], [1.60, 0.85], [1.72, 0.85]], N = 14, A = 1.72, rows = [];
+  const y = (v) => F + v, pol = desk, pro = DESK.profile, N = 14, A = DESK.wide, rows = [];
   for (let i = 0; i <= N; i++) { const a = lerp(A, -A, i / N); rows.push(pro.map(([r, h]) => pol(a, r, h))); }
   b.grid(rows, { flip: true, color: (u, v, p) => (p[1] > F + 0.8 ? Q.leather : p[1] > F + 0.63 ? Q.panel : Q.dark), mat: (u, v, p) => m(p[1] > F + 0.8 ? KIND.LEATHER : KIND.PAINT, 0.35) });
   // the deck between the console and the glass
-  { const D = []; for (let i = 0; i <= N; i++) { const a = lerp(A, -A, i / N), s = Math.sin(a), c = Math.cos(a); let lo = 1.7, hi = 4; for (let j = 0; j < 16; j++) { const r = (lo + hi) / 2, z = cz + c * r; Math.abs(s * r) < halfWidth(Math.min(z, 8.6), y(0.85), WALL) && z < 8.55 ? (lo = r) : (hi = r); } const r1 = lo + 0.08, r = []; for (let j = 0; j <= 3; j++) r.push(pol(a, lerp(1.72, r1, j / 3), 0.85)); D.push(r); } b.grid(D, { flip: true, color: Q.leather, mat: m(KIND.LEATHER, 0.22) }); }
+  { const D = []; for (let i = 0; i <= N; i++) { const a = lerp(A, -A, i / N), r1 = deskEdge(a), r = []; for (let j = 0; j <= 3; j++) r.push(pol(a, lerp(1.72, r1, j / 3), 0.85)); D.push(r); } b.grid(D, { flip: true, color: Q.leather, mat: m(KIND.LEATHER, 0.22) }); }
   for (const sd of [1, -1]) { const a = sd * A; const E = pro.map(([r, h]) => pol(a, r, h)); for (let i = 0; i < E.length - 1; i++) face(b, [E[i], E[i + 1], [sd * 2.3, E[i + 1][1], E[i + 1][2]], [sd * 2.3, E[i][1], E[i][2]]], [0, 0, -1], { color: Q.dark, mat: m(KIND.PAINT, 0.3) }); }
   // a padded lip where the hands rest
   { const P = []; for (let i = 0; i <= 14; i++) P.push(pol(lerp(A, -A, i / 14), 1.165, 0.655)); b.tube(P, 0.026, { sides: 6, color: Q.leather, mat: m(KIND.LEATHER, 0.4) }); }
   // the sloping face carries the dials. (r, h) at t along the slope
-  let id = 1; const slope = (a, t) => pol(a, lerp(1.18, 1.54, t), lerp(0.665, 0.835, t)), tilt = Math.atan2(0.17, 0.36);
+  let id = 1; const tilt = TILT;
   const on = (a, t, fn) => { const p = slope(a, t); b.push().translate(...p).rotateY(a + Math.PI).rotateX(tilt); fn(); b.pop(); };
   const dial = (a, t, r) => on(a, t, () => { const g = id++ / 64; b.lathe([[r * 1.2, -0.004], [r * 1.14, 0.017], [r, 0.008]], { sides: 9, color: Q.brass, mat: m(KIND.METAL, 0.6) }); b.quad([-r, 0.009, r], [r, 0.009, r], [r, 0.009, -r], [-r, 0.009, -r], { color: (u, v) => [1 - u, v, g], mat: m(KIND.GAUGE, 0.6, 1.0) }); });
   const read = (a, t, w, h) => on(a, t, () => { const g = id++ / 64; bx(b, 0, -0.004, 0, w + 0.02, 0.012, h + 0.02, { color: Q.black, mat: m(0, 0.4) }); b.quad([-w / 2, 0.0095, h / 2], [w / 2, 0.0095, h / 2], [w / 2, 0.0095, -h / 2], [-w / 2, 0.0095, -h / 2], { color: (u, v) => [1 - u, v, g], mat: m(KIND.READOUT, 0.6, 1.0) }); });
   const keys = (a, t, n, step) => on(a, t, () => { for (let i = 0; i < n; i++) { const c = R.pick([Q.bone, Q.bone, Q.steel, Q.ochre, Q.red]), lit_ = R.chance(0.16); bx(b, (i - (n - 1) / 2) * step, 0, 0, step * 0.62, 0.012, 0.018, { color: lit_ ? R.pick([INK.warm, hex('#e05a30')]) : scale(c, 0.8), mat: m(0, 0.4, lit_ ? 1.1 : 0) }); } });
   const flips = (a, t, n, step) => on(a, t, () => { for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * step; b.push().translate(x, 0, 0).rotateX(R.chance(0.5) ? 0.5 : -0.5); b.lathe([[0.004, 0], [0.005, 0.026], [0, 0.031]], { sides: 4, color: Q.steel, mat: m(KIND.METAL, 0.8) }); b.pop(); } });
-  dial(0, 0.56, 0.088); dial(0.2, 0.6, 0.058); dial(-0.2, 0.6, 0.058); dial(0.36, 0.42, 0.036); dial(-0.36, 0.42, 0.036); dial(0.36, 0.78, 0.034); dial(-0.36, 0.78, 0.034); read(0.58, 0.62, 0.2, 0.1); read(-0.58, 0.62, 0.2, 0.1);
-  dial(0.84, 0.6, 0.05); dial(-0.84, 0.6, 0.05); dial(1.0, 0.72, 0.036); dial(-1.02, 0.72, 0.036); read(1.24, 0.6, 0.15, 0.12); dial(-1.26, 0.6, 0.062); dial(1.48, 0.6, 0.044);
+  for (const [a, t, w, h] of DIALS) h ? read(a, t, w, h) : dial(a, t, w);
   keys(0.14, 0.16, 6, 0.028); keys(-0.14, 0.16, 6, 0.028); keys(0.58, 0.2, 9, 0.026); keys(-0.58, 0.2, 9, 0.026); flips(0.92, 0.22, 7, 0.032); flips(-0.92, 0.22, 7, 0.032); keys(1.24, 0.2, 6, 0.028); flips(-1.26, 0.18, 6, 0.032); flips(0.42, 0.14, 3, 0.03); flips(-0.42, 0.14, 3, 0.03);
   // levers in their slots, wooden knobs, on the right hand
   for (let i = 0; i < 3; i++) { const p = slope(-1.5 + i * 0.045, 0.45 + (i % 2) * 0.05), l = 0.14; bx(b, p[0], p[1] - 0.02, p[2], 0.2, 0.03, 0.02, { color: Q.black, mat: m(0, 0.3) }); const e = [p[0] + 0.05 - i * 0.05, p[1] + l, p[2]]; rod(b, p, e, 0.007, Q.steel, m(KIND.METAL, 0.8), 6); at(b, e[0], e[1] - 0.01, e[2]).ball(0.021, { detail: 1, color: i === 1 ? Q.rust : Q.wood, mat: m(KIND.WOOD, 0.5) }); b.pop(); }

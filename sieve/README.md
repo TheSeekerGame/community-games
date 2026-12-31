@@ -45,13 +45,26 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 
 | In the ship | |
 |---|---|
-| Mouse, W, S | steer, fly, brake |
-| Space | hold to fly faster |
+| Mouse | steer |
+| W, S | throttle up, down; it stays where you set it |
+| A, D | roll in space, a banked turn near the ground |
+| Space | hold to boost |
 | R, X | up, down |
+| C | hold to look around |
+| 1 2 3 | cockpit, see-through cockpit, outside view |
+| V | next view |
 | E | go to the star or planet you point at. Between stars the ship stops where you can see the whole system |
 | L | land, lift off |
-| M | star chart |
-| V | outside view |
+| M | map; in space the star map |
+
+| On the map | |
+|---|---|
+| Arrows | jump to the next star, planet or place that way |
+| WASD | turn the view; on the ground map move over it |
+| Mouse | drag to move, near a planet to turn (the right button always turns); wheel to zoom; click to choose, again to go in |
+| Stars, System, Planet, Ground | the tabs at the top: straight to that map |
+| Space, X, M | nearer, further, one map out |
+| E | go to what is chosen |
 
 I equipment, J worlds, Q back, Esc pause. Gamepad and touch work too.
 

@@ -1,7 +1,8 @@
 // node dev/clan.test.mjs [worlds]      What all enemies of one world have in common (src/beasts/clan.js, graft.js, clan-ways.js): the same number gives the same; every body can carry every form and growth; at rest nothing is out of place; no corner is lost; each way of behaving does what it says
+import './old.mjs';
 import assert from 'node:assert/strict';
 import * as N from '../src/core/numbers.js';
-import { makeWorld, FIRST_SEED, SEEN, isNew } from '../src/universe/world.js';
+import { makeWorld, FIRST_SEED, SEEN, isNew, keyOf } from '../src/universe/world.js';
 import { rosterOf, oldOf, STYLES } from '../src/beasts/genome.js';
 import { clanOf, FORMS, GROWS, HOWS, WHERE } from '../src/beasts/clan.js';
 import { planOf, lay } from '../src/life/creature-lay.js';
@@ -23,7 +24,7 @@ for (let i = 0; i < T; i++) {
 console.log(`${beasts} beasts of ${T} worlds, ${(kinds / T).toFixed(1)} kinds each, ${looks.size} different clans; most triangles ${most}; a plan ${(plan / beasts).toFixed(2)} ms, both skins ${(skin / beasts).toFixed(2)} ms`); for (const k in seen) console.log(k, Object.entries(seen[k]).map(([a, b]) => `${a} ${b}`).join(', '));
 assert(looks.size > T * 0.9); assert(most < 7500); if (T >= 50) for (const [k, L] of [['form', FORMS], ['what', GROWS], ['how', HOWS], ['where', WHERE]]) for (const x of L) assert(seen[k][x], `${x} never comes`);
 // where somebody has been, and where all begin, nothing is changed
-{ const w = makeWorld(1003, N.sunOf(1003)); SEEN.add(w.moonOf ? `${w.n}.${w.moonOf}` : '1003.0'); if (!isNew(w.n, w.moonOf, w.seed)) { assert.equal(clanOf(w), null); assert(rosterOf(w).every((s) => !s.clan)); } SEEN.clear(); assert.equal(clanOf({ ...w, seed: FIRST_SEED }), null); }
+{ const w = makeWorld(1003, N.sunOf(1003)); SEEN.add(keyOf(w.n, w.moonOf, w.sun)); if (!isNew(w.n, w.moonOf, w.seed, w.sun)) { assert.equal(clanOf(w), null); assert(rosterOf(w).every((s) => !s.clan)); } SEEN.clear(); assert.equal(clanOf({ ...w, seed: FIRST_SEED }), null); }
 // ---- how they behave: a flat place and one who stands
 const R = 4000, none = new Proxy({}, { get: () => () => {} }), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), w = makeWorld(1003, N.sunOf(1003)), base = rosterOf(w).find((s) => s.cls === 'medium' && s.medium === 'ground' && STYLES[s.style].way === 'melee') || rosterOf(w).find((s) => s.cls === 'medium');
 function pit(ways, places, o = {}) {

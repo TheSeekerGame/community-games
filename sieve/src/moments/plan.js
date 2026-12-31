@@ -95,14 +95,14 @@ export function otherOf(m, i, world) {
 }
 // the one that goes by between a ship and the world under it: vast, and without a sound
 export function spaceOf(world) {
-  if (!isNew(world.n, world.moonOf, world.seed)) return null; const r = new Rng(world.seed, 'above'); if (!r.chance(world.idea?.tier > 1 ? 1 : 0.55)) return null; const m = momentOf(hash2(world.seed, 0x5ace), world, { tier: r.chance(0.12) ? 3 : 2, fam: world.idea?.family || null, beat: world.idea?.beat || 'even' });
+  if (!isNew(world.n, world.moonOf, world.seed, world.sun, world.gen)) return null; const r = new Rng(world.seed, 'above'); if (!r.chance(world.idea?.tier > 1 ? 1 : 0.55)) return null; const m = momentOf(hash2(world.seed, 0x5ace), world, { tier: r.chance(0.12) ? 3 : 2, fam: world.idea?.family || null, beat: world.idea?.beat || 'even' });
   Object.assign(m, { size: lerp(1800, 7000, r.next() ** 1.6), course: 'over', come: m.matter === 'whole' ? 'far' : 'join', light: null, gust: 0, pull: '', minds: '', drops: false, mute: true, sweep: false, space: true, first: r.range(6, 30), when: 'any', every: Infinity, legs: 0, back: false, i: 0 }); if (m.cargo === 'curtain') m.cargo = 'none'; m.beat0 *= 0.45; m.lights = true; return m;
 }
 
 const memo = new WeakMap();
 export function momentsOf(world, force = false) {
   let L = memo.get(world); if (L && !force) return L; L = []; if (!force) memo.set(world, L); if (!force && world.seed === FIRST_SEED) { const m = momentOf(24, world, { tier: 2 }); L.push(Object.assign(m, { course: 'over', first: 150, every: Infinity, drops: false, legs: 0 })); return L; }      // where everyone begins nothing is new but this one great thing, once
-  if (!force && !isNew(world.n, world.moonOf, world.seed)) return L; if (world.kind === 'one') return L;
+  if (!force && !isNew(world.n, world.moonOf, world.seed, world.sun, world.gen)) return L; if (world.kind === 'one') return L;
   const r = new Rng(world.seed, 'moments'), I = world.idea, moon = world.kind === 'moon', fam = I?.family && FAMILY[I.family] ? I.family : r.pick(FAMILIES), beat = I?.beat && BEATS[I.beat] ? I.beat : r.pick(Object.keys(BEATS)), top = I ? I.tier : [0, 1, 2, 3][r.weighted([0.64, 0.25, 0.1, 0.01])], n = moon || world.kind === 'silent' ? (r.chance(moon ? 0.85 : 0.8) ? 1 + (moon && r.chance(0.3) ? 1 : 0) : 0) : 1 + r.weighted([0.5, 0.38, 0.12]), field = r.chance(0.36);
   for (let i = 0; i < n; i++) L.push(momentOf(hash2(world.seed, 0x3a0 + i), world, { i, tier: i ? Math.min(top, r.weighted([0.8, 0.2])) : top, field: i % 2 ? !field : field, fam, beat })); return L;
 }

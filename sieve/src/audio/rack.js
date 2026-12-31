@@ -27,9 +27,11 @@ const BACK = new Map(); export function backward(a, h, r) { const c = swell(a, h
 // move a parameter toward a value; says nothing when it is already going there, and stays where it is if the value is no number
 export function to(p, v, now, tau = 0.1) { if (!Number.isFinite(v)) return; const o = p._to; if (o !== undefined && Math.abs(v - o) <= Math.abs(o) * 0.008 + 1e-6) return; p._to = v; p.setTargetAtTime(v, now, tau); }
 
+const VARY = 0.05, TUNED = new Set(['felt', 'count', 'settle', 'stud', 'hinge', 'thunk', 'hum-on', 'hum-off']);   // how far a pitch may stray each time; drawn in key, or a clock
+
 export class Rack {
   constructor(ctx, seed = 1) {
-    this.ctx = ctx; this.r = new Rng(seed, 'sound'); this.loom = new Loom(ctx); this.live = []; this.cap = 40; this.low = false;
+    this.ctx = ctx; this.r = new Rng(seed, 'sound'); this.stray = new Rng(seed, 'stray'); this.loom = new Loom(ctx); this.live = []; this.cap = 40; this.low = false;
     const g = (v = 1, dest = null) => { const n = ctx.createGain(); n.gain.value = v; if (dest) n.connect(dest); return n; };
     const f = (type, hz, q = 0.5, dest = null) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = hz; n.Q.value = q; if (dest) n.connect(dest); return n; };
     this.g = g; this.f = f;
@@ -108,11 +110,12 @@ export class Rack {
   // is there room for one more? Small things give way first.
   free(weight = 1) { return this.live.length < this.cap * weight; }
 
-  // a sound drawn beforehand, played once: name (a variant is picked, never the same twice running)
-  shot(name, { gain = 0.3, rate = 1, pan = 0, lp = 0, dest = this.here, far = 0, room = 0, hall = 0, when = 0, arg = null, variant = null, secs = 0, weight = 0.9 } = {}, variants = 1) {
+  // a sound drawn beforehand, played once: name (a variant is picked, never the same twice running).
+  // Each time a little higher or lower (`vary`), so that nothing repeated sounds like a machine. What is tuned to the score stays in tune.
+  shot(name, { gain = 0.3, rate = 1, pan = 0, lp = 0, dest = this.here, far = 0, room = 0, hall = 0, when = 0, arg = null, variant = null, secs = 0, weight = 0.9, vary = arg !== null || TUNED.has(name) ? 0 : VARY } = {}, variants = 1) {
     if (!this.free(weight)) return null; const ctx = this.ctx, now = ctx.currentTime;
     let v = variant ?? 0; if (variant === null && variants > 1) { const last = (this._last ||= {}); v = this.r.int(0, variants - 2); if (v >= (last[name] ?? 99)) v++; last[name] = v; }
-    const b = this.loom.get(`${name}:${v}`, arg); if (!b) return null;
+    const b = this.loom.get(`${name}:${v}`, arg); if (!b) return null; if (vary) rate *= this.stray.range(1 - vary, 1 + vary);
     const t = Math.max(now, when || now), s = ctx.createBufferSource(), k = this.g(gain); s.buffer = b; s.playbackRate.value = rate; let n = s;
     if (lp) { const q = this.f('lowpass', lp); s.connect(q); n = q; } n.connect(k); let end = k;
     if (pan) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); k.connect(p); end = p; }

@@ -28,6 +28,7 @@ import { Kit, stoneMat, frame, setFrame, toWorld, toLocal, turn, patchOf, shadeI
 import { Cells, landmarksOf, settle, spanOf, floorOn, pushOut, GLOW } from './landmarks.js';
 import { remaindersOf } from './remainders.js';
 import { holdsOf } from './holds.js';
+import { beginAt } from '../game/home-sun.js';
 import { Terra } from '../planet/terrain.js';
 import { cavesNear } from '../caves/plan.js';
 import { T } from './things.js';
@@ -58,7 +59,7 @@ export function worksOf(world) {
 const KEEP = new Set(['well', 'tower', 'crown']), meet = [], gap = (a, b, R) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * R;
 export function standOf(site, T0) {
   const C = wreck(site) ? wrecksOf(T0.world) : great(site) ? greatsOf(T0.world) : worksOf(T0.world), R = T0.R; let s = C.spots.get(site.id); if (s !== undefined) return s; s = settle(site, T0, 240); const w = T0.world, r = s && reachOf(site);
-  if (s && s.depth > site.size * 0.12) s = null; if (s && w.seed === FIRST.seed && gap(s.up, FIRST.dir, R) < FIRST.far) s = null;
+  if (s && s.depth > site.size * 0.12) s = null; if (s && w.seed === FIRST.seed && gap(s.up, w.gen ? norm(beginAt(w).dir) : FIRST.dir, R) < FIRST.far) s = null;
   if (s && T0.great) for (const p of T0.great) { const G = w.land.great; if (gap(p.d, s.up, R) < r + (KEEP.has(G.kind) ? G.wide * 1.12 : 160)) { s = null; break; } }      // nor on the way up or down a great place, nor on what lies in its middle (finds.js prizesOf)
   if (s) for (const m of landmarksOf(w).near(s.up, r + 700, meet)) { const q = settle(m, T0); if (q && gap(q.up, s.up, R) < r + spanOf(m) + 40) { s = null; break; } }
   if (s) for (const m of remaindersOf(w).near(s.up, r + 130, meet)) if (gap(m.dir, s.up, R) < r + 85) { s = null; break; }

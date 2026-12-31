@@ -4,7 +4,12 @@
 //     alt (m over the sphere), moist 0..1, high 0..1 (alt in the world's own range), veg 0..1,
 //     patch, w[8] (which landforms are here), vein 0..1 (light in dark ground), flat
 // cut: skip shapes shorter than this many meters (for far, coarse meshes)
+//   t.sample(.., cut, true)      also which kind of place it is (biomes.js): bio, bio2, edge, here, gap, kind, place. Without true they are what they were: heights never ask
+//   t.biome(x, y, z)             only that, without the ground: fills t.o and returns it
 import { Noise } from '../core/noise.js';
+import { ownOf } from './own.js';
+import { biomeAt } from './biomes.js';
+import { OWN } from '../types/kit.js';
 import { BEATS } from '../universe/idea.js';
 import { STILL, TIDE, EMBER, HAZE, GALE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 
@@ -28,9 +33,9 @@ const R_ = (R, c) => R * Math.asin(c < -1 ? -1 : c > 1 ? 1 : c);      // metres 
 export class Terrain {
   constructor(world) {
     this.world = world; this.R = world.radius; this.land = world.land; this.sea = world.land.sea; this.N = new Noise(world.land.seed); this.M = new Noise(world.land.seed ^ 0x5bd1e9);
-    this.c = new Float64Array(6); this.o = { alt: 0, moist: 0, high: 0, veg: 0, patch: 0, vein: 0, w: new Float64Array(8), mount: 0 };
+    this.c = new Float64Array(6); this.o = { alt: 0, moist: 0, high: 0, veg: 0, patch: 0, vein: 0, w: new Float64Array(8), mount: 0, bio: null, bio2: null, edge: 0, here: null, gap: 160, kind: 0, place: 0 };
     const g = world.land.grain; this.gx = Math.cos(g); this.gy = Math.sin(g * 1.7) * 0.6; this.gz = Math.sin(g); const l = Math.hypot(this.gx, this.gy, this.gz); this.gx /= l; this.gy /= l; this.gz /= l;
-    this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null;
+    this.forms = world.land.forms; this.kind = world.kind; this.top = 900 * world.land.relief; this.wide = world.land.wide ?? 1; this.tall = world.land.tall ?? 1; this.range = world.land.range ?? 1; this.form = world.land.form ?? 1; this.flat = this.sand = this.mark = 0; this.turn = null; this.mine = null; this.own = ownOf(this); this.great = null; this.wash = this.slow = null; this.lie = world.land.scar?.kind && world.land.scar.kind !== 'dust' ? new Float64Array(3) : null;
     this.pat = this.on = 0; const P = this.land.lay; if (P) { const D = P.dir, t = Math.abs(D[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], e = [D[1] * t[2] - D[2] * t[1], D[2] * t[0] - D[0] * t[2], D[0] * t[1] - D[1] * t[0]], q = Math.hypot(...e), E = e.map((v) => v / q); this.lay = { E, F: [D[1] * E[2] - D[2] * E[1], D[2] * E[0] - D[0] * E[2], D[0] * E[1] - D[1] * E[0]], beat: BEATS[P.beat], sum: BEATS[P.beat].reduce((a, b) => a + b, 0) }; } this._places();
   }
   // The few great places of a world (universe/world.js greatOf): of those named there, the first that lie dry and outside the ranges. Asked for once
@@ -201,19 +206,21 @@ export class Terrain {
       v = Math.max(v, s); } return Math.min(1, v);
   }
   // how much the colour of the other ground covers here, as the globe and the map draw it
-  shows(dx, dy, dz) { const k = this.land.skin.kind; return k === 8 ? this._rays(dx, dy, dz) * SHOWS[8] : S(0.42, 0.58, this.skin(dx, dy, dz)) * SHOWS[k]; }
-  sample(dx, dy, dz, cut = 0) {
+  shows(dx, dy, dz) { const k = this.land.skin.kind; return k === OWN ? (this.mine?.show ?? this.mark) * (this.land.skin.shows ?? 0.8) : k === 8 ? this._rays(dx, dy, dz) * SHOWS[8] : S(0.42, 0.58, this.skin(dx, dy, dz)) * SHOWS[k]; }
+  biome(dx, dy, dz) { return biomeAt(this, dx, dy, dz, this.o); }
+  sample(dx, dy, dz, cut = 0, ask = false) {
+    if (ask) biomeAt(this, dx, dy, dz, this.o);
     const R = this.R, L = this.land, N = this.N, M = this.M, o = this.o, x = dx * R, y = dy * R, z = dz * R, w = o.w; o.vein = 0; o.mount = 0;
     if (this.kind === 'moon') { this.flat = 0; let h = N.fbm(x, y, z, L.continent * 0.6, 4, cut) * 260 * L.relief + this._craters(x, y, z, cut); if (L.scar) h = this._scar(h, dx, dy, dz, x, y, z, cut); if (cut < 80) h += N.fbm(x, y, z, 130, 4, cut) * 7 * L.rough * (1 - 0.8 * this.flat); o.alt = h; o.moist = 0; o.high = S(-300, 400, h); o.veg = 0; o.patch = M.n(x / 420, y / 420, z / 420) * 0.5 + 0.5; for (let i = 0; i < 8; i++) w[i] = 0; return o; }
     if (this.kind === 'silent' || this.kind === 'one') { const h = N.fbm(x, y, z, 1600, 3, cut) * 0.9 + (cut < 60 ? N.fbm(x, y, z, 60, 2, cut) * 0.10 : 0) - 0.17; o.alt = h; o.moist = 1; o.high = 0.2; o.veg = 0; o.patch = 0.5; for (let i = 0; i < 8; i++) w[i] = 0; return o; }
     // the largest shapes, and where each landform rules
     const Q = this.slow, cont = Q ? Q[0] : N.fbm(x, y, z, L.continent, 4, cut); let h = cont * 330 * L.relief + 25, sum = 0;
     for (let i = 0; i < 8; i++) { const f = this.forms[i]; if (f < 0.04) { w[i] = 0; continue; } const m = 0.5 + 0.5 * (Q ? Q[3 + i] : this._rules(i, x, y, z)); let v = f * (0.18 + 1.6 * m * m); v = v * v * v; w[i] = v; sum += v; }
-    for (let i = 0; i < 8; i++) if (w[i] > 0) { w[i] /= sum; if (w[i] < 0.03) w[i] = 0; else h += w[i] * this._form(i, x, y, z, cut) * L.relief; }
+    for (let i = 0; i < 8; i++) if (w[i] > 0) { w[i] /= sum; if (w[i] < 0.03) w[i] = 0; else h += w[i] * this._form(i, x, y, z, cut) * L.relief * this.form; }
     // ranges: every world has some, somewhere
-    const mk = S(0.12, 0.55, (Q ? Q[1] : M.fbm(x + 777, y, z, 8800, 2, cut)) + 0.12 * (this.forms[STILL] + this.forms[GLASS] + this.forms[SPARK])); o.mount = mk;
-    if (mk > 0.01) h += mk * N.ridge(x, y, z, 3100, 6, cut) * 820 * L.relief;
-    this.flat = this.sand = 0; if (L.shape) h = this._shape(h, x, y, z, cut); else if (L.lay) h = this._lay(h, dx, dy, dz, x, y, z, cut);
+    const mk = S(0.12, 0.55, (Q ? Q[1] : M.fbm(x + 777, y, z, 8800 * this.wide, 2, cut)) + 0.12 * (this.forms[STILL] + this.forms[GLASS] + this.forms[SPARK])) * this.range; o.mount = mk;
+    if (mk > 0.01) h += mk * N.ridge(x, y, z, 3100 * this.wide, 6, cut) * 820 * L.relief * (this.tall === 1 ? 1 : this.tall * (1 + 0.154 * S(0.15, 0.45, M.n(x / 5200 + 23, y / 5200, z / 5200 - 41))));      // on large worlds a few peaks stand higher still, or outlines get flat
+    this.flat = this.sand = this.mark = 0; if (L.shape) h = this._shape(h, x, y, z, cut); else if (L.lay) h = this._lay(h, dx, dy, dz, x, y, z, cut); if (this.own) h = this.own(this, h, x, y, z, cut);      // the landform of its type (src/types)
     if (this.great) h = this._great(h, dx, dy, dz, x, y, z, cut);
     if (L.craters > 0.1) h += this._craters(x, y, z, Math.max(cut, 300)) * L.craters * 0.7;
     if (cut < 160) h += (N.fbm(x, y, z, 170, 5, cut, 0.46) * 11 + (mk > 0.05 ? mk * N.fbm(x, y, z, 90, 3, cut) * 9 : 0)) * L.rough * (this.kind === 'dark' ? 0.5 : 1) * (1 - (L.sheet === undefined ? 0.96 : 0.983) * this.flat);
@@ -222,7 +229,7 @@ export class Terrain {
     if (L.sea !== null) { const d = h - L.sea, a = Math.abs(d); if (a < 16) h = L.sea + d * (0.3 + 0.7 * S(0, 16, a)); }      // beaches and shallows
     o.alt = h; const above = L.sea !== null ? h - L.sea : h + 60;
     const F = this.wash, wet = this.world.wet, mo = 0.5 + 0.75 * (F ? F[0] : M.fbm(x, y - 555, z, 2600, 3, cut)); o.moist = Math.max(0, Math.min(1, wet * 0.75 + (mo - 0.5) * 0.9 + (above < 40 ? 0.12 : 0) - above / 2600));
-    o.high = S(-20, 760 * L.relief, above); o.patch = 0.5 + 0.5 * (F ? F[3] : this.patches(dx, dy, dz));
+    o.high = S(-20, 760 * L.relief * this.tall, above); o.patch = 0.5 + 0.5 * (F ? F[3] : this.patches(dx, dy, dz));
     o.veg = this.kind === 'dark' ? 0.12 : Math.max(0, Math.min(1, (this.world.life * 1.15 + o.moist * 0.35 - 0.12) * (1 - S(0.55, 0.95, o.high)) * (0.45 + 0.8 * S(0.22, 0.66, o.patch * 0.6 + mo * 0.4))));
     if (this.sand) o.veg *= 1 - 0.8 * this.sand; if (L.sheet !== undefined) o.veg *= S(0.05, 0.6, h - L.sheet);      // nothing stands in the thin water
     if (L.veins && cut < 400) { const v = Math.abs(M.n(x / 210, y / 210, z / 210) + 0.4 * M.n(x / 64, y / 64, z / 64 + 4)), g = S(0.22, 0.6, 0.5 + 0.5 * M.n(x / 1900, y / 1900 + 7, z / 1900)); o.vein = S(0.045, 0.0, v) * g; }
@@ -232,12 +239,12 @@ export class Terrain {
   // ground (build.js) asks this at every fourth point, fills in what lies between, and hands it to sample(), skin() and cap() as this.wash
   washes(dx, dy, dz, cut, F, at) {
     const R = this.R, M = this.M, x = dx * R, y = dy * R, z = dz * R, K = this.land.skin; F[at] = this.kind === 'land' || this.kind === 'dark' ? M.fbm(x, y - 555, z, 2600, 3, cut) : 0;
-    F[at + 1] = K && K.kind && K.kind !== 8 && this.land.scar?.kind !== 'dust' ? this._other(x, y, z) : 0; F[at + 2] = this._nearPole(dx, dy, dz) ? M.fbm(x + 900, y, z, 7000, 3) : 0;
+    F[at + 1] = K && K.kind && K.kind !== 8 && K.kind !== OWN && this.land.scar?.kind !== 'dust' ? this._other(x, y, z) : 0; F[at + 2] = this._nearPole(dx, dy, dz) ? M.fbm(x + 900, y, z, 7000, 3) : 0;
   }
   // and what of the heights changes slowly, as this.slow: the largest shapes, the ranges, where the great shape lies and where each landform rules. Near the eye the mesh lies a centimetre off at most
   slows(dx, dy, dz, cut, F, at) {
     if (this.kind === 'moon') return this._lie(dx * this.R, dy * this.R, dz * this.R, F, at);
-    const R = this.R, L = this.land, M = this.M, x = dx * R, y = dy * R, z = dz * R; F[at] = this.N.fbm(x, y, z, L.continent, 4, cut); F[at + 1] = M.fbm(x + 777, y, z, 8800, 2, cut); F[at + 2] = L.shape || L.lay ? this._where(x, y, z) : 0;
+    const R = this.R, L = this.land, M = this.M, x = dx * R, y = dy * R, z = dz * R; F[at] = this.N.fbm(x, y, z, L.continent, 4, cut); F[at + 1] = M.fbm(x + 777, y, z, 8800 * this.wide, 2, cut); F[at + 2] = L.shape || L.lay ? this._where(x, y, z) : 0;
     for (let i = 0; i < 8; i++) F[at + 3 + i] = this.forms[i] < 0.04 ? 0 : this._rules(i, x, y, z);
   }
   _where(x, y, z) { return this.M.n(x / 6200 + 51, y / 6200, z / 6200 - 17); }
@@ -247,7 +254,7 @@ export class Terrain {
   _nearPole(dx, dy, dz) { const at = this.land.cap, A = this.world.axis; return at !== undefined && Math.abs(dx * A[0] + dy * A[1] + dz * A[2]) > at - 0.28; }
   // how much of the other ground lies here, 0..1, asked right after sample() of the same place. The border is drawn finer in ground.js
   skin(dx, dy, dz) {
-    const K = this.land.skin, o = this.o, R = this.R; if (!K || !K.kind || K.kind === 8) return 0; if (this.land.scar?.kind === 'dust') return this.flat; const n = 0.5 + (this.wash ? this.wash[1] : this._other(dx * R, dy * R, dz * R)), low = 1 - S(0.02, 0.4, o.high);
+    const K = this.land.skin, o = this.o, R = this.R; if (!K || !K.kind || K.kind === 8) return 0; if (K.kind === OWN) return this.mark; if (this.land.scar?.kind === 'dust') return this.flat; const n = 0.5 + (this.wash ? this.wash[1] : this._other(dx * R, dy * R, dz * R)), low = 1 - S(0.02, 0.4, o.high);
     if (this.land.shape?.kind === 'pan') return Math.max(this.flat, 0);
     if (this.sand > 0) return Math.min(1, 0.35 + 0.65 * this.sand);
     if (K.side && this.on > 0) { const v = 0.5 + ((this.pat - (K.side > 0 ? 0.62 : 0.3)) * K.side * 1.7 + (n - 0.5) * 1.1) * this.on + (n - 0.62) * 2 * (1 - this.on); return v < 0 ? 0 : v > 1 ? 1 : v; }      // the pattern of the land in two colours: on what stands up, or in what lies low

@@ -67,7 +67,7 @@ const HEADS = { plated: ['visor', 'plate', 'maw'], flesh: ['maw', 'skull', 'viso
 const GROWN = { plated: ['plates', 'plates', 'stones', 'sail'], flesh: ['fringe', 'sail', 'antennae', 'mantle'], crystal: ['shards', 'shards', 'plates'], jelly: ['sacs', 'veil', 'antennae', 'mantle'], dark: ['mantle', 'sail', 'plates', 'veil'] };
 const CLS = { small: { size: [.55, 1.0], hp: 30, power: .7, speed: 1.1, pack: [3, 6], arms: 1 }, medium: { size: [1.3, 2.3], hp: 75, power: 1, speed: 1, pack: [1, 3], arms: 2 }, large: { size: [3.2, 5.2], hp: 190, power: 1.45, speed: .85, pack: [1, 1], arms: 2 }, mighty: { size: [8, 15], hp: 950, power: 2, speed: .8, pack: [1, 1], arms: 3 } };
 const natures = (w) => (w.nature?.length ? w.nature : [STILL]);
-export function hidesOf(w) { const n = natures(w), a = HIDE_OF[n[0]][0], b = [HIDE_OF[n[1] ?? n[0]][0], HIDE_OF[n[1] ?? n[0]][1], HIDE_OF[n[0]][1]].find((h) => h !== a); return [a, b]; }
+export function hidesOf(w) { if (w.land?.own?.hides) return w.land.own.hides; const n = natures(w), a = HIDE_OF[n[0]][0], b = [HIDE_OF[n[1] ?? n[0]][0], HIDE_OF[n[1] ?? n[0]][1], HIDE_OF[n[0]][1]].find((h) => h !== a); return [a, b]; }
 export const dangerOf = (w) => clamp(1 + Math.floor(Math.log2(Math.max(2, w.n)) / 4.2) + (w.kind === 'dark' ? 1 : 0), 1, 6);
 
 const STEEL = hex('#3A4047'), RAW = hex('#6E4A47'), INKY = hex('#0B0C10'), PALE = hex('#A9B0B4');
@@ -79,7 +79,7 @@ function coloursOf(w, hide, element, q) {
 // one beast. o: { cls, when, where, frames, hide, element }: what is already decided about it
 export function beastOf(w, i, o = {}) {
   const id = hash3(w.seed, 0xbea57, i), q = new Rng(id, 'beast'), C = CLS[o.cls || 'medium'], n = natures(w), tone = q.chance(.6) ? n[0] : q.pick(n), [h0, h1] = hidesOf(w);
-  const hide = o.hide || (q.chance(o.clan ? .78 : .62) ? o.clan?.hide || h0 : q.chance(.7) ? h1 : q.pick(Object.keys(HEADS))), element = o.element ?? (q.chance(o.cls === 'small' ? .3 : .55) ? ELEMENT_OF[tone] : q.chance(.12) ? q.pick(['fire', 'ice', 'shock', 'acid']) : '');
+  const hide = o.hide || (q.chance(o.clan ? .78 : .62) ? o.clan?.hide || h0 : q.chance(.7) ? h1 : q.pick(w.land?.own?.hides || Object.keys(HEADS))), element = o.element ?? (q.chance(o.cls === 'small' ? .3 : .55) ? ELEMENT_OF[tone] : q.chance(.12) ? q.pick(['fire', 'ice', 'shock', 'acid']) : '');
   const fitsSize = (F) => !F.size || (F.size[0] <= C.size[1] && F.size[1] >= C.size[0]), all = [...Object.keys(FRAMES), ...Object.keys(BODY)], of = (f) => FRAMES[f] || { ...BODY[f], role: 'own', own: true, body: { plan: f } };
   const kinds = all.filter((f) => fitsSize(of(f)) && !(o.air && !of(f).air) && !(o.where === 'cave' && of(f).air && C.size[0] > 2)).filter((f) => (!o.frames || o.frames.includes(f)) && !(o.cls === 'mighty' && ['wing', 'hound', 'drone'].includes(f)) && !(o.where === 'cave' && f === 'wing')), frame = o.frame || q.pick(kinds), F = of(frame);
   const own = q.shuffle ? q.shuffle(F.fits.slice()) : F.fits.slice().sort((a, b) => (hash3(id, a.length, a.charCodeAt(1)) >>> 0) - (hash3(id, b.length, b.charCodeAt(1)) >>> 0)), fits = o.clan ? own.slice().sort((a, b) => o.clan.gear.includes(b) - o.clan.gear.includes(a)) : own, arms = fits.slice(0, C.arms), lead = arms[0];

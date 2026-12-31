@@ -16,6 +16,7 @@ import { gradesOf, plantOf } from '../craft/grades.js';
 import { BAND, lodeKey, lodeMatter, lodesOf } from '../craft/lodes.js';
 import { growthsOf, grow } from '../caves/growths.js';
 import { heapsOf } from '../craft/scrap.js';
+import { beginAt } from '../game/home-sun.js';
 import { MODS } from '../craft/tree.js';
 
 const memo = new WeakMap(), FAR = 420, matter = (k) => (k.startsWith('mod ') ? lodeMatter(k) : matterOf(k)), off = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), COPPER = [1, 0.55, 0.24];
@@ -25,13 +26,13 @@ const flat = (terra, u, d, most) => { const h = (a) => { const q = aside(u, a, d
 // on the floor of the sea, not in the shallows and not where nobody gets to
 export function sunkOf(terra, v) { const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'sunk'), g = v.kind.startsWith('mod ') ? 7 : gradesOf(terra.world).sea, lo = g > 7 ? 22 : 11, hi = g > 7 ? 85 : 55; s = null; if (terra.sea !== null) for (let i = 0; i < 18 && !s; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(40, 260), terra.R) : v.dir, a = terra.alt(u), d = terra.sea - a; if (d > lo && d < hi && flat(terra, u, 3, 4)) s = u.map((c) => c * (terra.R + a)); } S.set(v.id, s); return s; }
 // on level, dry ground: a strange tree
-export function groveOf(terra, v) { const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'grove'); s = null; for (let i = 0; i < 12 && !s; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(30, 220), terra.R) : v.dir, a = terra.alt(u); if ((terra.sea === null || a > terra.sea + 1.5) && flat(terra, u, 4, 3)) s = u.map((c) => c * (terra.R + a)); } S.set(v.id, s); return s; }
+export function groveOf(terra, v) { const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'grove'); s = null; if (terra.mine?.lone) { const u = terra.mine.lone(v.dir, 200, v.seed, 'slab'); s = u && u.map((c) => c * (terra.R + terra.alt(u))); S.set(v.id, s); return s; } for (let i = 0; i < 12 && !s; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(30, 220), terra.R) : v.dir, a = terra.alt(u); if ((terra.sea === null || a > terra.sea + 1.5) && flat(terra, u, 4, 3)) s = u.map((c) => c * (terra.R + a)); } S.set(v.id, s); return s; }
 // the stone of level 12 beside the first landing (game/opening.js): the first thing one sees, and the last one can cut
 export const FIRST = { id: 'D12first', seed: 77, kind: GRADES[12], at: [-0.19243, 0.25886, 0.94655], a: 0.91, d: 34 }, HOMELAND = 2907729923;
 const aside = (u, a, d, R) => { const F = frame(u, a); return norm([0, 1, 2].map((i) => u[i] + F.z[i] * d / R)); };
 // the rockiest place about there, or null if there is none: a vein lies in rock
 export function spotOf(terra, v) {
-  const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'vein'); let best = null, bk = 0.12; for (let i = 0; i < 16; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(60, 640), terra.R) : v.dir, o = terra.sample(u[0], u[1], u[2]), k = rocky(o, terra.world.kind) ?? 0.31 + r.next() * 0.3; if (k > bk && !(terra.sea !== null && o.alt < terra.sea + 3)) { const h = (a) => { const q = aside(u, a, 4, terra.R); return terra.sample(q[0], q[1], q[2]).alt; }; if (Math.hypot(h(0) - h(Math.PI), h(Math.PI / 2) - h(-Math.PI / 2)) < 4.4) { bk = k; best = u; } } }
+  const S = cells(terra.world).spots; let s = S.get(v.id); if (s !== undefined) return s; const r = new Rng(v.seed, 'vein'); let best = terra.mine?.lone?.(v.dir, 640, v.seed) || null, bk = best ? 9 : 0.12;      /* some types of world have places where such things lie */ for (let i = 0; i < 16; i++) { const u = i ? aside(v.dir, r.next() * TAU, r.range(60, 640), terra.R) : v.dir, o = terra.sample(u[0], u[1], u[2]), k = rocky(o, terra.world.kind) ?? 0.31 + r.next() * 0.3; if (k > bk && !(terra.sea !== null && o.alt < terra.sea + 3)) { const h = (a) => { const q = aside(u, a, 4, terra.R); return terra.sample(q[0], q[1], q[2]).alt; }; if (Math.hypot(h(0) - h(Math.PI), h(Math.PI / 2) - h(-Math.PI / 2)) < 4.4) { bk = k; best = u; } } }
   s = best && best.map((c) => c * (terra.R + terra.alt(best))); S.set(v.id, s); return s;
 }
 
@@ -64,7 +65,7 @@ export class Finds {
   _look(p, u, T) {
     for (const v of this.c.veins.near(u, FAR + 680, this.f1)) { const left = LAYERS - (this.gone[v.id] || 0); if (this.live.has(v.id) || left <= 0) continue; const q = spotOf(T, v); if (q && off(p, q) < FAR) { this._vein(v, q, left); break; } }
     const put = (v, q, far, guard = 0) => { const left = LAYERS - (this.gone[v.id] || 0); if (!q || left <= 0 || this.live.has(v.id) || off(p, q) > far) return false; this._vein(v, q, left, guard); return true; };
-    if (this.world.seed === HOMELAND) { const q = this.first || (this.first = (() => { const w = aside(norm(FIRST.at), FIRST.a, FIRST.d, T.R); return w.map((c) => c * (T.R + T.alt(w))); })()); put(FIRST, q, FAR); }
+    if (this.world.seed === HOMELAND) { const q = this.first || (this.first = (() => { const w = aside(norm(this.world.gen ? beginAt(this.world).dir : FIRST.at), FIRST.a, FIRST.d, T.R); return w.map((c) => c * (T.R + T.alt(w))); })()); put(FIRST, q, FAR); }
     { const q = this.legend?.(); if (q && !this.live.has(q.id) && !this.gone[q.id] && off(p, q.pos) < 760) { if (q.relic) this._relic(q); else this._vein(q, q.pos, 1); } }
     for (const v of prizesOf(T)) if (v.core) { if (!this.live.has(v.id) && !this.gone[v.id] && off(p, v.pos) < 260) this._core(v); } else put(v, v.pos, FAR);
     for (const v of this.c.held.near(u, FAR + 680, this.f1)) if (!this.live.has(v.id) && put(v, spotOf(T, v), FAR, v.guard)) break;

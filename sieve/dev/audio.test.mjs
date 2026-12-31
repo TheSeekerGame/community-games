@@ -1,6 +1,7 @@
 // The sound, without a sound card: the drawn sounds are sane, the tuning is one tuning, and
 // hours of the score run against a stand-in audio context to see that it stays in key, stays
 // uncrowded, lets go of what it used, and follows who you are.   node dev/audio.test.mjs
+import './old.mjs';
 import assert from 'node:assert/strict';
 import { draw, NAMES, VARIANTS } from '../src/audio/draw.js';
 import { ROOT, tone, near, rough, themeOf, scaleOf, intoHall, mirror } from '../src/audio/tuning.js';

@@ -11,6 +11,7 @@
 //   chain.onMove = (move) => {}          // { tokens, charge, shared, pool, block, tx, at }: somewhere, seekers changed hands
 //   chain.listen((type, data) => {})     // 'state' { token, state }, 'live' { live }, 'move' move, 'activated' { token }
 import * as Art from './art.js';
+import { box } from '../core/keep.js';
 
 export const RPCS = ['https://rpc.mainnet.chain.robinhood.com', 'https://robinhood.drpc.org'];
 export const SEEKER_NET = '0x5aC790269A6c71a51Ba68BF6a3a2647F86788792', MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
@@ -127,4 +128,4 @@ export function groupLogs(logs) {
   }
   return out.filter((e) => e.kind !== 'move' || (!e.mint && e.tokens.length)).sort((a, b) => a.block - b.block);
 }
-function shelf() { return { load() { try { return JSON.parse(globalThis.localStorage?.getItem(KEY) || 'null'); } catch { return null; } }, save(v) { try { globalThis.localStorage?.setItem(KEY, JSON.stringify(v)); } catch { /* not kept */ } } }; }
+function shelf() { return { load() { try { return JSON.parse(box()?.getItem(KEY) || 'null'); } catch { return null; } }, save(v) { try { box()?.setItem(KEY, JSON.stringify(v)); } catch { /* not kept */ } } }; }

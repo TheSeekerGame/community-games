@@ -233,7 +233,7 @@ export class CutView {
   // ---- it comes down
   fell(hit, dir, job = null, fine = false) {
     const s = hit.spec, wood = WOODY.has(s.role), o = this.of?.id === hit.id ? this.of : null; this.hot = this._hot(s); this.wound.visible = false; this.pn = 0; this.glare = 1.6; let out;
-    if (!hit.sp?.lods) { if (job) job.all = 3; this._pieces({ spec: s, job }, hit.pos, 0.1, 1); out = { down: 0.3, home: 1.6 }; } else out = wood ? this._topple(hit, dir, o, job) : this._crack(hit, dir, job); this.of = null; this.mark.k = 0; if (fine) { const h = this.last; if (h && hit.sp?.lods) { h.t = -BREATH; h.fine = true; } out.down += BREATH; out.home += BREATH; } return out;
+    if (!hit.sp?.lods) { if (job) job.all = 3; this._pieces({ spec: s, job }, hit.pos, 0.1, 1); out = { down: 0.3, home: 1.6 }; } else out = wood && !hit.sp.feet /* what lies cannot fall */ ? this._topple(hit, dir, o, job) : this._crack(hit, dir, job); this.of = null; this.mark.k = 0; if (fine) { const h = this.last; if (h && hit.sp?.lods) { h.t = -BREATH; h.fine = true; } out.down += BREATH; out.home += BREATH; } return out;
   }
   _slot(L) { let b = L[0]; for (const h of L) { if (!h.on) return h; if (h.t > b.t) b = h; } return b; }
   _wear(h, hit, geo) {      // the thing's own leaves on one of our hangers

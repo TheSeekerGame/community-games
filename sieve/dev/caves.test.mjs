@@ -1,6 +1,7 @@
 // node dev/caves.test.mjs [part]: the caves. Same for everybody; mouths over the sea; every room reached on foot from outside and back, at 20 and 60 frames a second,
 // one within a short walk of nearly everywhere, found by the scan and by looking, and kept on the map;
 // every sort of cave (kinds.js) with nobody falling out of the world or getting stuck; and going in is a walk like any other: feet, eye and daylight never jump, and the cave stands before one can look in.
+import './old.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';

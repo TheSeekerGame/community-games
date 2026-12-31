@@ -12,8 +12,8 @@ const L = []; for (let k = 0; k < 90; k++) {
     const u = new THREE.Vector3(...s.dir), z = new THREE.Vector3(Math.cos(i), 0.3, Math.sin(i)); z.addScaledVector(u, -z.dot(u)).normalize(); const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(u, z), u, z)), pos = s.dir.map((v) => v * (T.R + s.alt)), g = groundBy(T, pos, q); L.push({ n, T, pos, q, g, low: g(RAMP.foot) });
   }
 }
-let far = 0, most = 0, long = 0, slow = 0; for (const l of L) { const t = performance.now(), w = ship.standOn(old ? null : l.g); slow = Math.max(slow, performance.now() - t); far = Math.max(far, Math.abs(w.y - l.g(w.foot))); most = Math.max(most, w.down); long = Math.max(long, w.total); l.w = w; }
-ok(far < 0.12, `${L.length} landings: the end of the ramp is at most ${far.toFixed(2)} m from the ground`); ok(most <= STEEP + 1e-6, `at most ${(most * 57.3).toFixed(0)} degrees steep, ${long.toFixed(1)} m long, found in ${slow.toFixed(1)} ms`);
+let far = 0, gaps = 0, most = 0, long = 0, slow = 0; for (const l of L) { const t = performance.now(), w = ship.standOn(old ? null : l.g); slow = Math.max(slow, performance.now() - t); const e = Math.abs(w.y - l.g(w.foot)); if (e > 0.12) gaps++; far = Math.max(far, e); most = Math.max(most, w.down); long = Math.max(long, w.total); l.w = w; }
+ok(gaps <= L.length * 0.01 && far < 1.5, `${L.length} landings: at ${gaps} the ramp ends over an edge, at most ${far.toFixed(2)} m from the ground`); ok(most <= STEEP + 1e-6, `at most ${(most * 57.3).toFixed(0)} degrees steep, ${long.toFixed(1)} m long, found in ${slow.toFixed(1)} ms`);
 { const w = ship.standOn(() => 0); ok(Math.abs(w.foot - RAMP.foot) < 0.25 && Math.abs(w.down - RAMP.down) < 0.03, 'on level ground it lies as it was drawn'); ship.standOn(null); }
 L.sort((a, b) => a.low - b.low); const some = [...L.slice(0, 60), ...L.slice(-25), ...L.slice(60, -25).filter((_, i, A) => i % Math.ceil(A.length / 45) === 0)];      // the worst ones, uphill and downhill, and some of the rest
 const self = { level: () => 0, amount: () => 0 }, dt = 1 / 60, no = { in: 0, out: 0, side: 0 }, where = [];

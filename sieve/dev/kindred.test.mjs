@@ -1,4 +1,5 @@
 // The form a world's life shares: every way to stand with every rule, line, body and end builds, is finite, within budget, the same twice.   node dev/kindred.test.mjs [count]
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { Rng } from '../src/core/hash.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { formOf } from '../src/essence/order.js'; import { PLANS, DIVS, LINES, BODIES, ENDS } from '../src/life/figure.js'; import { planOf, lay as skinOf } from '../src/life/creature-lay.js'; import { buildFlora, budgetOf } from '../src/life/flora.js';
 Num.build(); const err = console.error; console.error = () => {}; const want = Number(process.argv[2] || 330), bad = [], w = makeWorld(1000, Num.sunOf(1000)), base = ecologyOf(w).flora, P = (L, i) => L[i % L.length], ms = {}; let most = 0;
 for (let i = 0; i < want; i++) {

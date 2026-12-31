@@ -9,6 +9,7 @@ import { Bus } from '../src/core/bus.js';
 import { Sound } from '../src/audio/sound.js';
 import { clamp, lerp } from '../src/core/math.js';
 import { Ring } from '../src/game/ring.js';
+import { Conditions } from '../src/game/conditions.js';
 
 let built = false; export const world = (n) => { if (!built) { Num.build(); built = true; } return makeWorld(n, Num.sunOf(n)); };
 export const chord = (o) => { const c = new Array(8).fill(0); for (const k in o) c[k] = o[k]; return normalize(c); };
@@ -31,6 +32,7 @@ export const BLOWS = [...[0, 1, 2].map((n) => ['strike', { n, pos: P0 }]), ...PA
   ...PACK.map((by) => ['rouse', { by, pos: [-6, 0, -12] }]), ...PACK.map((by, i) => ['wind', { by, move: ['pounce', 'charge', 'volley', 'lob', 'slash', 'barrage'][i], pos: [-6, 0, -12] }]), ['swing', { by: PACK[1], pos: [2, 0, -4], size: 1.8 }], ['swing', { by: PACK[5], pos: [4, 0, -10], size: 12 }], ...PACK.map((b) => ['fell', { beast: b, by: YOU, pos: [2, 0, -6], size: b.size }]), ['stun', { on: PACK[1], pos: P0 }], ['mote', { pos: P0 }], ['form', { form: { spec: PACK[4].spec } }], ['wear', { form: {} }], ['down', { pos: P0 }]];
 export const EACH = [['echo-seen', { dist: 20, site: { chord: chord({ 5: 0.6, 3: 0.4 }) } }], ['echo-recorded', { echo: { chord: chord({ 5: 0.6, 3: 0.4 }) } }], ['cache-seen', { dist: 20 }], ['unearth', {}], ['cache-open', { item: IT, from: { chord: chord({ 4: 0.5, 7: 0.5 }) } }], ['ghosts', { tones: [2, 5] }], ['sprout', {}], ['pair', { a: 2, b: 5, first: true }], ['made', { item: IT }], ['mix', { kind: 'flower', tone: 2, step: 0 }], ['mix', { kind: 'crystal', tone: 2, step: 1 }], ['mix', { kind: 'fish', tone: 2, step: 2 }], ['mix', { kind: 'note', tone: 5, step: 2 }], ['button', { tone: 2, first: true }], ['flask', { on: true, brew: IT }], ['flask', { on: false, brew: IT }], ['creature-watch', { dist: 20 }], ['stalker-near', { dist: 12, seen: false }], ['stalker-near', { dist: 12, seen: true }], ['stalker-took', { item: IT }], ['hold', { tone: 3, near: 1, depth: 0.5, ready: 0.2, close: 0, grow: 0.08 }], ['hold', { tone: 4, near: 1, depth: 0.8, ready: 1, close: 0, grow: 0 }], ['hold-rim', { hold: { tone: 3 }, ready: 0.3 }], ['hold-lost', {}], ['gather', { item: { kind: 'flower', ...IT } }], ['found', IT], ['coil', {}], ['jump', { again: true }], ['soar', { on: true }], ['breach', {}]];
 
+const harsh = (type) => (s, t, bus, mem) => { const C = mem.C || (mem.C = new Conditions()); C.now = () => 1.7e9 + t; C.tried = { type, at: 1.7e9 + 45 }; C.update(s.world, [0, 1, 0], [0.3, 0.9, 0.2], true, 0.02); Object.assign(s.weather, C.weather); };
 // name: { secs, set(s), run(s, t, bus, mem, sound), solo }
 export const SCENES = {
   boot: { secs: 60, set: S({ mode: 'boot' }) },
@@ -41,6 +43,7 @@ export const SCENES = {
   dusk: { secs: 120, set: (s) => S({ world: world(1000), self: SELF.ember, clock: { hour: 'day' }, near: { trees: 0.6 } })(s), run: at([[1, (s, bus) => { s.clock.hour = 'dusk'; bus.emit('hour', { hour: 'dusk' }); }]]) },
   night: { secs: 90, set: (s) => S({ world: world(30030), self: SELF.deep, clock: { hour: 'night', night: 1 }, near: { trees: 0.6 }, weather: { wind: 0.15 } })(s) },
   storm: { secs: 90, set: (s) => S({ world: world(4095), self: SELF.ember, weather: { storm: 0.9, wind: 0.9, rain: 0.95, falls: 'rain', sky: 'storm' }, near: { trees: 0.3 } })(s) },
+  sandstorm: { secs: 80, set: (s) => S({ world: world(5999), self: SELF.tide, near: { trees: 0 } })(s), run: harsh('blackwell') }, whiteout: { secs: 80, set: (s) => S({ world: world(1735), self: SELF.tide, near: { trees: 0 } })(s), run: harsh('underglass') },      // from 45 s before one is here
   rain: { secs: 60, set: (s) => S({ world: world(30030), self: SELF.tide, weather: { rain: 0.6, falls: 'rain', sky: 'rain', wind: 0.2 }, near: { trees: 0.7 } })(s), run: walk('soil') },
   snow: { secs: 60, set: (s) => S({ world: world(121), self: SELF.deep, weather: { rain: 0.6, falls: 'snow', sky: 'snow', wind: 0.2 }, near: { trees: 0 } })(s), run: walk('snow', 0.62) },
   shore: { secs: 60, set: (s) => S({ world: world(1001), self: SELF.tide, weather: { wind: 0.55 }, near: { water: 0.85, trees: 0.1 } })(s), run: walk('sand') },

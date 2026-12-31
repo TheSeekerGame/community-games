@@ -70,7 +70,7 @@ export const GOALS = [
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star map' }] : [{ ...M, text: 'star map' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },
   { id: 'drive', text: 'Order a better engine', plan: 'drive' },
-  { id: 'artefact', text: 'Fly to an artifact', has: (g) => !!g.known.artefact, how: (g) => away(g, [{ ...M, text: 'open the star map' }, { key: '1', pad: 'Y', text: 'choose one' }]) },
+  { id: 'artefact', text: 'Fly to an artifact', has: (g) => !!g.known.artefact, how: (g) => away(g, [{ ...M, text: 'open the star map' }, { key: 'L', pad: 'RB', text: 'choose one from the list' }]) },
   { id: 'machine', text: 'Help an old machine', has: (g) => helped(g) > 0, how: (g) => [{ text: g.requests?.now ? 'Bring what it asks for' : 'They are near ruins' }, { ...F, text: 'find one' }] },
   { id: 'fallen', text: 'Mine a fallen star', has: (g) => g.hunt.count('S') > 0, how: (g) => (g.hunt.at?.star ? [{ ...M, text: 'map: fallen star' }, { ...E, hold: true, text: 'cut' }] : [{ text: 'Walk outside, one will fall soon' }]) },
   { id: 'vein', text: 'Mine a rich rock', has: (g) => g.hunt.count('V') > 0, how: () => [{ ...M, text: 'map: rich rock' }, { ...E, hold: true, text: 'cut' }] },

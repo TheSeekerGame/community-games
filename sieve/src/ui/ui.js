@@ -27,16 +27,19 @@ import { Kit } from './kit.js';
 import { Smith } from './smith.js';
 import { Pot } from './pot.js';
 import { You } from './you.js';
-import { Worlds, Life, Words, Elsewhere } from './codex.js';
+import { Worlds } from './log.js';
+import { Life, Words, Elsewhere } from './codex.js';
 import { Still } from './still.js';
 import { Storage } from './storage.js';
 import { Terminal, headOf } from './terminal.js';
 import { PlanetMap } from './map.js';
+import { Beside } from './beside.js';
 import { Keeps } from './keeps.js';
 import { GuildPage } from './guild.js';
 import { Pause } from './pause.js';
+import { Card } from './card.js';
 
-export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, smith: Smith, bag: Kit, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, keeps: Keeps, guild: GuildPage };
+export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, smith: Smith, bag: Kit, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, beside: Beside, map: PlanetMap, keeps: Keeps, guild: GuildPage, card: Card };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {
@@ -61,7 +64,7 @@ export class UI {
 
   // the size of one interface pixel: the picture's own, unless that would be too small to read
   resize(force = false) {
-    const typing = this.win && document.activeElement?.tagName === 'INPUT' ? document.activeElement : null; if (typing && !force) { if (!typing._wait) { typing._wait = true; typing.addEventListener('blur', () => this.resize(), { once: true }); } return; }   // a phone's keyboard is not a new window
+    const typing = this.win && /INPUT|TEXTAREA/.test(document.activeElement?.tagName) ? document.activeElement : null; if (typing && !force) { if (!typing._wait) { typing._wait = true; typing.addEventListener('blur', () => this.resize(), { once: true }); } return; }   // a phone's keyboard is not a new window
     const dpr = globalThis.devicePixelRatio || 1, w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight, doc = document.documentElement;
     const given = parseFloat(this.state.px || getComputedStyle(this.host).getPropertyValue('--px')) || Math.max(1, Math.round(h * dpr / (this.settings.lines || 400))) / dpr;
     const least = Math.ceil(1.3 * dpr), more = this.settings.textSize || 0; let k = Math.max(1, least, Math.round(given * dpr)); if (more) k = Math.max(k + more, Math.round(k * (1 + more * 0.3)));
@@ -81,11 +84,11 @@ export class UI {
   }
 
   set(state) { const s = this.state; for (const k in state) s[k] = state[k]; if (state.px !== undefined && state.px !== this._px) { this._px = state.px; this.resize(); } }
-  open(name, data = null) {
+  open(name, data = null, keep) {
     if (name === 'codex') name = 'worlds'; const S = SCREENS[name]; if (!S) throw new Error(`no window called ${name}`);
     data = data || this.sources[name]?.() || {}; const was = this.win, turning = !!was; if (was) this._drop(false);
     if (!was) this.nav.pad.b = []; try { if (this.input?.unlock) this.input.unlock(); else document.exitPointerLock?.(); } catch { /* not locked */ }
-    this.name = name; this.data = data; const w = this.win = new S(this, data); w.root.classList.add('win', `win-${name}`); w.root.setAttribute('role', 'dialog'); w.root.setAttribute('aria-modal', 'true'); this.stage.append(w.root); this.root.classList.add('busy');
+    this.name = name; this.data = data; const w = this.win = new S(this, data, keep); w.root.classList.add('win', `win-${name}`); w.root.setAttribute('role', 'dialog'); w.root.setAttribute('aria-modal', 'true'); this.stage.append(w.root); this.root.classList.add('busy');
     if (turning) w.root.classList.add('turned'); w.placed?.(); this._shade(); (w.root.querySelector('[data-first]') || focusables(w.root)[0])?.focus({ preventScroll: true }); this.bus.emit('ui-open', { name }); return w;
   }
   reopen() {                                                    // the same window again, at another size: same place in it

@@ -1,4 +1,5 @@
 // Who has to do with whom on a new world, played out on a stand-in for the ground: a herd comes to its plant in the dusk, small ones go where a herd goes, what is rooted stands still by day and walks at night, plants are told who is near.   node dev/web.test.mjs
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { Stage } from '../src/core/stage.js'; import { Bus } from '../src/core/bus.js'; import { Herd } from '../src/life/herd.js'; import { fakeTerra } from './scenes/herd.js';
 Num.build(); const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), out = { gather: [], follow: [], still: [], walks: [], told: 0 }, W = []; for (let n = 2; W.length < 60 && n < 4000; n += 13) { const w = makeWorld(n, Num.sunOf(n)), e = ecologyOf(w); if (e.order && e.fauna.some((s) => s.gathers || s.follows || s.rooted)) W.push([w, e]); }
 const play = (w, e, only, night, secs, plant) => {      // -> the herd after so long, and where all stood when half of it was over

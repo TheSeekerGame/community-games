@@ -1,5 +1,6 @@
 // What each kind of creature asks of whoever comes close, played through without a screen: somebody
 // careful gets there, somebody careless does not, and nothing cheats.
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js'; import { Stage } from '../src/core/stage.js'; import { Bus } from '../src/core/bus.js'; import { Self } from '../src/essence/self.js'; import { fakeTerra } from './scenes/herd.js'; import { Herd } from '../src/life/herd.js'; import { Singular } from '../src/life/singular.js'; import { Counters } from '../src/life/counters.js';
 Num.build(); let failed = 0; const A = (c, m) => { if (!c) { failed++; console.error('FAIL', m); process.exitCode = 1; } };
 const ONLY = process.argv[2], DT = 1 / 30, far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);

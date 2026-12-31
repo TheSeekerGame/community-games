@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs';
 import * as Num from '../src/core/numbers.js';
 import { makeSystem } from '../src/universe/system.js';
 import { SEEN } from '../src/universe/world.js';
-import * as W from '../src/universe/world.js'; const { makeWorld } = W, LATER = new Set(['shape', 'great', 'cap', 'shore', 'skin', 'g2']);
+import * as W from '../src/universe/world.js'; const { makeWorld } = W, LATER = new Set(['shape', 'great', 'cap', 'shore', 'skin', 'g2', 'gen', 'family', 'type']);
 import { hash2, hash3, hash4, hashStr, Rng } from '../src/core/hash.js';
 globalThis.location ??= { search: '' };
 const L = await import('../src/space/lattice.js'), { Terra } = await import('../src/planet/terrain.js');

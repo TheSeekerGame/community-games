@@ -6,6 +6,8 @@ import { A } from '../gfx/composite.js';
 import { DRAWN } from '../gfx/drawn.js';
 import { cellTexture } from '../gfx/noise3d.js';
 import { SHOWS } from './terrain.js';
+import { skinOf, dressed } from './skins.js';
+import { OWN } from '../types/kit.js';
 import { BUILT } from '../universe/idea.js';
 
 export function groundMaterial(world) {
@@ -14,9 +16,9 @@ export function groundMaterial(world) {
   const a = world.air.windDir, W = [Math.cos(a) * 0.8, Math.sin(a * 1.7) * 0.5, Math.sin(a) * 0.8], l = Math.hypot(...W), rip = new THREE.Vector3(...W.map((x) => Math.round(x / l * 300)));
   // strokes of a brush: a noise drawn out along one direction. Whole numbers again, for the same reason
   const t = Math.abs(W[1]) < 0.6 * l ? [0, 1, 0] : [1, 0, 0], u = W.map((x) => x / l), s = [u[1] * t[2] - u[2] * t[1], u[2] * t[0] - u[0] * t[2], u[0] * t[1] - u[1] * t[0]], m = Math.hypot(...s), f = [u[1] * s[2] - u[2] * s[1], u[2] * s[0] - u[0] * s[2], u[0] * s[1] - u[1] * s[0]], I = (v, k) => v.map((x) => Math.round(x * k)), brush = new THREE.Matrix3().set(...I(s, 6), ...I(u, 34), ...I(f, 34 / m));
-  const none = { d: [0, 1, 0], wide: 1, reach: 0, seed: 0 }, young = Array.from({ length: 5 }, (_, i) => world.land.scar?.young[i] || none);      // craters with rays, five at most
-  return new THREE.ShaderMaterial({
-    name: 'ground', uniforms: { ...U, uTan: A.uTan, uRes: A.uRes, tCells: { value: cellTexture() }, uFine: { value: 0 }, uMorph: { value: new THREE.Vector2(1e9, 2e9) }, uAccent: v(p.accent), uRock: v(p.rock), uHigh: v(p.g1), uOther: v(p.g2 || p.g1), uSkin: { value: world.land.skin?.kind || 0 }, uShows: { value: SHOWS[world.land.skin?.kind || 0] }, uYoung: { value: young.map((c) => new THREE.Vector4(...c.d, c.wide)) }, uThrow: { value: young.map((c) => new THREE.Vector3(c.reach / c.wide, c.seed, world.radius / c.wide)) }, uRip: { value: rip }, uBrush: { value: brush }, uSnow: v(p.snow), uSnowAt: { value: land ? world.land.snow + (world.land.sea ?? 0) : 1e6 }, uWetness: { value: 0 }, uSnowFall: { value: 0 }, uStrata: { value: K ? { beds: 1, folds: 1, courses: 0.8 }[K.kind] ?? 0 : land ? 1 : 0.3 }, uSeaH: { value: world.land.sea ?? world.land.sheet ?? -1e5 }, uSteps: { value: world.land.sheet === undefined ? new THREE.Vector2(5, 16) : new THREE.Vector2(-2, -1) }, uPulse: { value: 1 }, uBuilt: { value: new THREE.Vector4(K ? BUILT.indexOf(K.kind) : 0, K ? K.thick : 1, K ? K.much : 1, K ? K.second : 0.34) }, uRock2: v(K ? K.color : p.g1) },
+  const skin = skinOf(world), kind = world.land.skin?.kind || 0, none = { d: [0, 1, 0], wide: 1, reach: 0, seed: 0 }, young = Array.from({ length: 5 }, (_, i) => world.land.scar?.young[i] || none);      // craters with rays, five at most
+  const M = new THREE.ShaderMaterial({
+    name: 'ground', uniforms: { ...U, uTan: A.uTan, uRes: A.uRes, tCells: { value: cellTexture() }, uFine: { value: 0 }, uMorph: { value: new THREE.Vector2(1e9, 2e9) }, uAccent: v(p.accent), uRock: v(p.rock), uHigh: v(p.g1), uOther: v(p.g2 || p.g1), uSkin: { value: kind === OWN ? 0 : kind }, uShows: { value: SHOWS[kind] ?? 0 }, uYoung: { value: young.map((c) => new THREE.Vector4(...c.d, c.wide)) }, uThrow: { value: young.map((c) => new THREE.Vector3(c.reach / c.wide, c.seed, world.radius / c.wide)) }, uRip: { value: rip }, uBrush: { value: brush }, uSnow: v(p.snow), uSnowAt: { value: land ? world.land.snow + (world.land.sea ?? 0) : 1e6 }, uWetness: { value: 0 }, uSnowFall: { value: 0 }, uStrata: { value: K ? { beds: 1, folds: 1, courses: 0.8 }[K.kind] ?? 0 : land ? 1 : 0.3 }, uSeaH: { value: world.land.sea ?? world.land.sheet ?? -1e5 }, uSteps: { value: world.land.sheet === undefined ? new THREE.Vector2(5, 16) : new THREE.Vector2(-2, -1) }, uPulse: { value: 1 }, ...(skin?.uniforms?.(world) || {}), uBuilt: { value: new THREE.Vector4(K ? BUILT.indexOf(K.kind) : 0, K ? K.thick : 1, K ? K.much : 1, K ? K.second : 0.34) }, uRock2: v(K ? K.color : p.g1) },
     vertexShader: `attribute vec4 aPos, aNor, aCol, aMore; uniform vec3 uPlanet; uniform vec2 uMorph; varying vec3 vP, vN, vC; varying vec2 vG; varying vec3 vM;
       void main(){ vec3 w = (modelMatrix * vec4(aPos.xyz, 1.0)).xyz; float m = smoothstep(uMorph.x, uMorph.y, length(w)); w += normalize(w - uPlanet) * (aPos.w * m); vP = w; vN = aNor.xyz; vC = aCol.rgb * aCol.rgb; vG = vec2(aNor.w, aCol.a); vM = aMore.xyz; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
     fragmentShader: `precision highp float; precision highp sampler3D; ${NOISE_GLSL} ${SUN_GLSL} ${LIGHT_GLSL}
@@ -129,6 +131,8 @@ export function groundMaterial(world) {
         gl_FragColor = vec4(c, d * 0.01 * (1.0 + (alt < uSeaH ? 0.0016 : -0.0016) * smoothstep(uSteps.x, uSteps.y, px)));
       }`,
   });
+  if (skin) { M.defines = { [skin.define]: '' }; M.fragmentShader = dressed(M.fragmentShader, skin); }      // the ground of its type (skins.js). For all others the text is what it always was
+  return M;
 }
 // before each picture: which of the two looks it is for
 export const groundLook = (m) => { m.uniforms.uFine.value = DRAWN.on ? 1 : 0; };

@@ -122,6 +122,13 @@ export class Hands {
     let x = t; o.frequency.setValueAtTime(base, t); for (let i = 0; i < n; i++) { const d = r.range(0.09, 0.21) * (i === n - 1 ? 1.7 : 1), k = 1 + r.range(-0.1, 0.12) - (i === n - 1 ? 0.12 : 0); o.frequency.exponentialRampToValueAtTime(base * k, x + d * 0.6); a.frequency.linearRampToValueAtTime(f1 * r.range(0.75, 1.35), x + d * 0.5); b.frequency.linearRampToValueAtTime(f2 * r.range(0.75, 1.25), x + d * 0.5); e.gain.setValueAtTime(0.02, x); e.gain.linearRampToValueAtTime(r.range(0.6, 1), x + d * 0.35); e.gain.linearRampToValueAtTime(0.02, x + d); x += d + r.range(0.01, 0.07); } e.gain.linearRampToValueAtTime(0, x + 0.05); o.start(t); o.stop(x + 0.08); R.hold(x + 0.08, lp);
   }
 
+  // ---------------------------------------------------------------- before she goes: one note that climbs an octave and a fifth while one may still say no
+  leaving({ on = true, secs = 3 } = {}) {
+    const R = this.R, ctx = R.ctx, t = ctx.currentTime, L = this.rising; if (L) { this.rising = null; if (!on) { L.e.gain.cancelScheduledValues(t); L.e.gain.setTargetAtTime(0, t, 0.09); for (const o of L.o) { o.frequency.cancelScheduledValues(t); o.frequency.setTargetAtTime(L.f * 0.8, t, 0.2); o.stop(t + 0.7); } } } if (!on) return;
+    const f = near(this.tone(0), 110), end = t + secs, e = R.g(0, null), lp = R.f('lowpass', 420, 0.7, e), o = [[1, 0.5], [2.006, 0.3], [3, 0.14]].map(([k, a]) => { const x = ctx.createOscillator(); x.setPeriodicWave(R.waves.warm); x.frequency.setValueAtTime(f * k, t); x.frequency.exponentialRampToValueAtTime(f * k * 3, end); x.connect(R.g(a, lp)); x.start(t); x.stop(end + 1.2); return x; });
+    lp.frequency.setValueAtTime(420, t); lp.frequency.exponentialRampToValueAtTime(2600, end); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.05, t + 0.35); e.gain.linearRampToValueAtTime(0.13, end); e.gain.setTargetAtTime(0, end, 0.25); e.connect(R.here); e.connect(R.g(0.3, R.hall)); R.hold(end + 1.4, e); this.rising = { e, o, f };
+  }
+
   // ---------------------------------------------------------------- the interface: soft, few, in key
   face(what) {
     const R = this.R, now = R.ctx.currentTime, a = this.tone(0), b = this.tone(1), o = { dest: R.face, hall: 0.18, bright: 1100, a: 0.018, r: 0.3 };

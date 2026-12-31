@@ -5,7 +5,7 @@ import { el, clear, button, holdButton, Grain, centre } from './dom.js';
 import { smooth } from '../core/math.js';
 import { words } from './text.js';
 
-const CREDITS = [['Set in the universe of', 'The Seeker, by The Seeker contributors. CC BY 4.0'], ['Seekers aboard', 'SEEKER NET, from TheSeekerGame/collections. MIT or Apache-2.0'], ['Letters', 'Seeker Pixel and Seeker Display, CC BY 4.0. Tektur and Chakra Petch, SIL OFL 1.1'], ['Made with', 'three.js, MIT'], ['Guild messages', 'noble-secp256k1, MIT'], ['After', 'Low Pass, community games'], ['With', 'antoni-minkiewicz: close-up mining, ideas for clearer crafting'], ['', 'A compatible extension. Not an official release of The Seeker.']];
+const CREDITS = [['Set in the universe of', 'The Seeker, by The Seeker contributors. CC BY 4.0'], ['Seekers aboard', 'SEEKER NET, from TheSeekerGame/collections. MIT or Apache-2.0'], ['Letters', 'Seeker Pixel and Seeker Display, CC BY 4.0. Tektur and Chakra Petch, SIL OFL 1.1'], ['Made with', 'three.js, MIT'], ['Guild messages', 'noble-secp256k1, MIT'], ['After', 'Low Pass, community games'], ['With', 'antoni-minkiewicz: planet types and their caves, storms, maps, flight, close-up mining, ideas for clearer crafting'], ['', 'A compatible extension. Not an official release of The Seeker.']];
 export function credits(parent) { const l = el('dl', 'credits', parent), W = words()?.CREDITS; if (W) { for (const c of W) { el('dt', '', l, c.title); el('dd', '', l, c.lines.join(' ')); } return l; } for (const [a, b] of CREDITS) { el('dt', '', l, a); el('dd', '', l, b); } return l; }
 export class Boot {
   constructor(ui, d, keep) {
@@ -17,7 +17,7 @@ export class Boot {
   say(t) { this.load.textContent = t; centre(this.load, this.ui.W / 2); }
   ready() {
     if (this.ok) return; this.ok = true; this.root.classList.remove('wait'); const m = clear(this.menu), d = this.d, go = (f) => { this.ui.pick(); f?.(); };
-    if (d.going) { button(m, 'big', 'Continue', () => go(() => d.onBegin?.(false))).setAttribute('data-first', ''); if (d.onAgain) holdButton(m, 'big', 'New game (hold)', 2, () => go(d.onAgain), this.ui.bus); } else button(m, 'big', 'Start', () => go(() => d.onBegin?.(true))).setAttribute('data-first', '');
+    if (d.only) { button(m, 'big', d.only, () => go(() => d.onBegin?.(false))).setAttribute('data-first', ''); button(m, 'big', 'Leave the test flight', () => go(d.back)); } else if (d.going) { button(m, 'big', 'Continue', () => go(() => d.onBegin?.(false))).setAttribute('data-first', ''); if (d.onAgain) holdButton(m, 'big', 'New game (hold)', 2, () => go(d.onAgain), this.ui.bus); } else button(m, 'big', 'Start', () => go(() => d.onBegin?.(true))).setAttribute('data-first', '');
     button(m, 'big', 'Settings', () => go(() => { d.seen = 9; this.ui.open('pause', { from: 'boot', page: 'settings', onResume: () => this.ui.open('boot', d) }); })); button(m, 'big', 'Credits', () => go(() => { d.seen = 9; this.ui.open('pause', { from: 'boot', page: 'credits', onResume: () => this.ui.open('boot', d) }); }));
     if (!this.ui.win || this.ui.win === this) m.querySelector('button').focus({ preventScroll: true });
   }

@@ -2,6 +2,10 @@
 //   skyOf(world) -> { cloud 0..6, aurora 0..3, fall, ring, ring2, pillar, bow, bowA, bowB, duskA, duskB, sheet, high 0..3, highPow, highC, starEach, starRun, starSlow }      airOf(world).sky is the same thing
 import { Rng } from '../core/hash.js';
 import { toLab, fromLab, hex } from '../core/color.js';
+import { sky as tally } from '../types/tally/sky.js';
+import { sky as blackwell } from '../types/blackwell/sky.js';
+import { sky as stillwood } from '../types/stillwood/sky.js';
+import { sky as underglass } from '../types/underglass/sky.js';
 import { STILL, TIDE, HAZE, GLASS, LOAM, SPARK } from '../essence/tones.js';
 
 // clouds: 0 banks, 1 streets (long rolls side by side), 2 cells (many small ones), 3 whales (large, smooth, alone), 4 strands (thin, combed by the wind), 5 ripples, 6 lace (a net with holes)
@@ -44,9 +48,10 @@ function highOf(w) {
 // lights that fall slowly at night: seconds from one to the next, and how many come together. Rare on most worlds, on a few the sky is hardly ever without one
 const fallingOf = (w) => { const r = new Rng(w.seed, 'falling'), much = r.chance(0.18); return { starEach: w.air.density ? (much ? r.range(14, 30) : r.range(90, 260)) : 0, starRun: much ? r.int(1, 3) : 1, starSlow: r.range(2.6, 6) }; };
 
+const TYPE = { tally, blackwell, stillwood, underglass };      // a type may fix some of all this, and name the sounds of its place: sound: { beds } (audio/outside.js)
 const kept = new WeakMap();
 export function skyOf(w) {
   let s = kept.get(w); if (s) return s; const of = (tag, table) => { const r = new Rng(w.seed, tag), N = w.nature; return r.pick(table[N.length ? N[r.weighted(N.map((t) => w.chord[t]))] : 0]); };
   const I = w.air.way ? new Rng(w.seed, 'heavens') : null;      // on worlds with an idea clouds and lights are free of the natures, and rings about the sun are not on most of them
-  s = { cloud: of('clouds', CLOUDS), aurora: of('auroras', AURORA), fall: fallOf(w), ...haloOf(w), ...duskOf(w), sheet: sheetOf(w), ...highOf(w), ...fallingOf(w) }; if (I) { s.cloud = I.int(0, 6); s.aurora = I.int(0, 3); if (I.chance(0.55)) s.ring = s.ring2 = 0; if (I.chance(0.5)) s.pillar = 0; } kept.set(w, s); return s;
+  s = { cloud: of('clouds', CLOUDS), aurora: of('auroras', AURORA), fall: fallOf(w), ...haloOf(w), ...duskOf(w), sheet: sheetOf(w), ...highOf(w), ...fallingOf(w) }; if (TYPE[w.type]) s = TYPE[w.type](w, s) || s; if (I) { s.cloud = I.int(0, 6); s.aurora = I.int(0, 3); if (I.chance(0.55)) s.ring = s.ring2 = 0; if (I.chance(0.5)) s.pillar = 0; } kept.set(w, s); return s;
 }

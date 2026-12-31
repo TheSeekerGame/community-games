@@ -1,4 +1,5 @@
 // 400 species: within budget, finite, the right height, quick to grow.   node dev/flora.test.mjs [count]
+import './old.mjs';
 import * as Num from '../src/core/numbers.js'; import { makeWorld } from '../src/universe/world.js'; import { ecologyOf } from '../src/essence/ecology.js';
 import { buildFlora, budgetOf } from '../src/life/flora.js'; import { buildMineral } from '../src/life/minerals.js'; import { Mesher } from '../src/gfx/kit.js';
 Num.build(); console.error = () => {};      // (three prints whole geometries when a number is off; the list below is enough)

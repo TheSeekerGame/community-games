@@ -1,5 +1,6 @@
 // The sound of cutting, gathering, scanning and making, without a sound card: in key, a few nodes that stay, nothing left behind
 // after thousands of events, and quiet when the beam, the page or the world is gone.   node dev/craft-sound.test.mjs
+import './old.mjs';
 import assert from 'node:assert/strict';
 import { rungs, fallSecs } from '../src/audio/craft.js';
 import { ROOT } from '../src/audio/tuning.js';

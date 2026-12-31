@@ -58,6 +58,6 @@ export class Branches {
 
   // ---- what one does
   choose(p) { this.f.ui.pick(); this.here = p; this.ghost = null; this._tree(); this._says(); this._shelf(); this.f.show(); }
-  set(id) { const fresh = !at(this.tree, this.here || []), S = T.plant(this.S, this.place, this.here, id); if (!S || !this.f.d.onArm({ S, pay: [] })) return this.f.no(); const was = this.here; this.ghost = null; this.f.hush(); this.f.ui.bus.emit('card', { id }); this.here = !fresh ? was : size(S.weapons[S.on].tree[this.place]) < this.room ? [...was, 0] : null; this.f.draw(); this.nodes.get(`n${was.join()}`)?.animate?.([{ transform: 'translate(-50%, -50%) scale(1.35)' }, {}], { duration: 380, easing: 'cubic-bezier(.2,1.6,.4,1)' }); }
-  out() { const m = this.here && at(this.tree, this.here); if (!m) return; const S = T.pluck(this.S, this.place, this.here); if (!S || !this.f.d.onArm({ S, pay: [] })) return this.f.no(); this.ghost = null; this.f.hush(); this.f.ui.pick(); this.f.draw(); }
+  set(id) { const fresh = !at(this.tree, this.here || []), S = T.plant(this.S, this.place, this.here, id); if (!S || !this.f.arm({ S, pay: [] })) return this.f.no(); const was = this.here; this.ghost = null; this.f.hush(); this.f.ui.bus.emit('card', { id }); this.here = !fresh ? was : size(S.weapons[S.on].tree[this.place]) < this.room ? [...was, 0] : null; this.f.draw(); this.nodes.get(`n${was.join()}`)?.animate?.([{ transform: 'translate(-50%, -50%) scale(1.35)' }, {}], { duration: 380, easing: 'cubic-bezier(.2,1.6,.4,1)' }); }
+  out() { const m = this.here && at(this.tree, this.here); if (!m) return; const S = T.pluck(this.S, this.place, this.here); if (!S || !this.f.arm({ S, pay: [] })) return this.f.no(); this.ghost = null; this.f.hush(); this.f.ui.pick(); this.f.draw(); }
 }

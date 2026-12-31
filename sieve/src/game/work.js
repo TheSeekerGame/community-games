@@ -22,6 +22,8 @@ import { bandOf, kindOf, lootOf, propsOf, tintOf } from '../craft/matter.js';
 import { clamp, damp, norm, len, dot, cross } from '../core/math.js';
 import { hash3, hash2, unit } from '../core/hash.js';
 import { ranked } from '../essence/essence.js';
+import { looks } from '../craft/armor.js';
+import { bench as benchFrom } from '../ui/frame.js';
 
 const REACH = 3.4, SEE = 13;      // how far the beam goes, how close a creature must be
 const FAR = 260, LONG = 9, RINGS = 38;                                    // seconds a mark stays after a scan; how fast the wave runs, m/s
@@ -36,7 +38,7 @@ export class Work {
   save() { return { ...this.C.save(), potions: this.g.potions.save() }; }
   get band() { return Math.min(12, this.C.stat('cutter', 'band', 1) + this.fed.band); }
   // a thing made is a thing one has: what it does to the body
-  apply() { const w = this.g.walker, C = this.C, m = this.fed = this.g.potions.E, K = this.perk = perks(this.g.known?.keep); if (w) w.gear = { leap: C.stat('boots', 'leap', 1) * m.leap, pace: C.stat('boots', 'pace', 1) * m.pace * K.pace, glide: C.stat('wing', 'glide', 0), swim: m.swim * K.swim, tow: C.stat('scooter', 'swim', 1) }; const f = this.g.flight; if (f) { f.fast = C.stat('drive', 'speed', 1); f.jet = C.stat('jets', 'jet', 1); } this.g.ship?.fit?.(C.gear); this.g.body3?.setBoots?.(C.gear.boots || null); this.g.ship?.simple?.(this.early); this.lamp = C.stat('lamp', 'light', 1); this.view?.setTool?.(C.gear.cutter); this.changed = true; }
+  apply() { const w = this.g.walker, C = this.C, m = this.fed = this.g.potions.E, K = this.perk = perks(this.g.known?.keep); if (w) w.gear = { leap: C.body.leap * m.leap, pace: C.body.pace * m.pace * K.pace, glide: C.stat('wing', 'glide', 0), swim: m.swim * K.swim, tow: C.stat('scooter', 'swim', 1) }; const f = this.g.flight; if (f) { f.fast = C.stat('drive', 'speed', 1); f.jet = C.stat('jets', 'jet', 1); } this.g.ship?.fit?.(C.gear); this.g.body3?.wears?.(looks(C.arms)); this.g.ship?.simple?.(this.early); this.lamp = C.stat('lamp', 'light', 1); this.view?.setTool?.(C.gear.cutter); this.changed = true; }
   enter(P) { this.leave(); const M = this.g.mods.cutview; if (!M) return; try { this.view = new M.CutView({ stage: this.g.stage, bus: this.g.bus, planet: P.planet, body: this.g.body3 }); this.view.setTool(this.C.gear.cutter); } catch (e) { console.error('cutter:', e); this.view = null; } }
   leave() { this.stop(); this.view?.dispose(); this.view = null; this.half.clear(); this.cutting.clear(); this.found.length = 0; this.late.length = 0; }
 
@@ -55,8 +57,8 @@ export class Work {
   way(T) { return this.simple ? '' : wayOf(T.spec, T.tall, T.band, this.band, this.C.basic); }
   // seconds of beam a thing takes, at a middling hand with the first cutter
   need(T) { return (T.spec.role === 'stone' && T.spec.loose ? 0.9 : 1.5) + 0.7 * Math.min(4, T.band) + 0.25 * Math.max(0, T.band - 4) + (T.spec.role === 'giant' ? 6 : Math.min(2, T.tall * 0.05)); }
-  // with the glove, all of its kind that stand about it come along
-  pick(T) { const g = this.g; let n = lootOf(T.spec); const R = this.C.stat('glove', 'pick', 0), more = R ? g.place.planet.near(T.hit.pos, R, []).filter((h) => h.id !== T.hit.id && h.spec.id === T.spec.id && !g.place.planet.taken.has(h.id)).slice(0, 14) : []; this.take(T); this.view?.pick?.(T.hit); more.forEach((h, i) => { n += lootOf(h.spec); this.take({ hit: h }); if (i < 5) this.view?.pick?.(h); }); g.acts.act('reach', 0.8); g.bus.emit('picked', { pos: T.pos, item: this.gain(T.spec, n, 0.35) }); }
+  // with gloves, all of its kind that stand about it come along
+  pick(T) { const g = this.g; let n = lootOf(T.spec); const R = this.C.body.pick, more = R ? g.place.planet.near(T.hit.pos, R, []).filter((h) => h.id !== T.hit.id && h.spec.id === T.spec.id && !g.place.planet.taken.has(h.id)).slice(0, 14) : []; this.take(T); this.view?.pick?.(T.hit); more.forEach((h, i) => { n += lootOf(h.spec); this.take({ hit: h }); if (i < 5) this.view?.pick?.(h); }); g.acts.act('reach', 0.8); g.bus.emit('picked', { pos: T.pos, item: this.gain(T.spec, n, 0.35) }); }
   take(T) { if (T.hit.find) return this.g.hunt.cut(T); const P = this.g.place, m = P.memory; P.planet.take(T.hit); m.taken.push(T.hit.id); if (m.taken.length > 3000) m.taken.shift(); }
   stop(done = false) { const o = this.on; if (!o) return; this.on = null; this.cutting.stop(done); if (o.what === 'cut') { if (!o.dull) { this.half.set(o.T.hit.id, done ? 0 : o.k); this.g.bus.emit('cut-stop', { done }); } this.view?.beam?.(null); } else this.view?.setTool?.(this.C.gear.cutter); if (this.g.acts.gesture?.name === 'cut') this.g.acts.gesture = null; }
 
@@ -132,12 +134,15 @@ export class Work {
   // one order may be many goods: all are paid for, or none
   order(ids, tints) { const C = this.C; if (!C.order(ids, this.pool(), tints)) return false; this._spent(); this.apply(); this.g.parcel?.send(ids); this.g.goals.t = 0; this.g.save(); return true; }
   // r: what grow, change, take or rankUp of craft/weapon.js gave, paid for here
-  arm(r) { if (!r || (r.pay?.length && !this.pay(r.pay))) return false; this.C.arms = r.S; if (this.g.fight) this.g.fight.bl = null; this.changed = true; this.g.save(); return true; }
+  arm(r) { if (!r || (r.pay?.length && !this.pay(r.pay))) return false; this.C.arms = r.S; if (this.g.fight) this.g.fight.bl = null; this.apply(); this.changed = true; this.g.save(); return true; }
   // the pages, one window: what each is given. where(heap): how to get it, in words
   page(name) { const g = this.g, C = this.C, o = { craft: C, items: this.pool(), have: (k) => this.has(k), where: (k) => whereFrom(k, g), plan: this.plan, cost: this.cost(), onClose: () => { this.changed = true; } }; return name === 'shop' ? { ...o, onOrder: (ids, tints) => this.order(ids, tints) } : name === 'forge' ? { ...o, roster: g.fight?.wild?.roster?.filter((b) => b.medium !== 'water') || [], onArm: (r) => this.arm(r), lode: (id) => this.lode(id), legends: (place) => g.legend?.where(place) || [], legendHere: () => g.legend?.L && says(g.legend.L) } : o; }
   // a module: where the nearest one lies, for the page of the weapons. near: 0 on this world, 1 round this star, 2 further off
   lode(id) { const g = this.g, l = id === 'p5' ? g.legend?.where(null)[0] : null; if (l) return { near: l.near, text: l.text, needs: this.C.level('cutter') < BAND.p5 ? BAND.p5 : 0 }; const w = whereLode(id, g.sys, g.body?.world), b = this.C.level('cutter'), n = w ? lodeMatter(lodeKey(id, w.place)).band : BAND[id]; return { near: !w ? 3 : w.world === g.body?.world ? 0 : w.sun ? 2 : 1, text: !w ? 'On worlds farther away' : `${LIES[w.place]}${w.world === g.body?.world ? ', on this planet' : `, ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`, needs: n > b ? n : 0 }; }
   shop() { this.g.ui?.open('shop'); }
+  // weapons are made and changed on the ship alone, at the table
+  get aboard() { const g = this.g; return g.mode === 'cabin' || g.mode === 'helm' || (g.mode === 'foot' && !!g.walker?.inside); }
+  bench() { benchFrom.from = false; if (this.aboard) this.g.ui?.open('forge'); else this.g.face.tell('The workbench is on your ship'); }
   // where a rare matter lies, in words: the place, and which world has it
   where(n) { const g = this.g, w = whereIs(n, g.sys, g.body?.world); if (!w) return 'On worlds farther away'; return `${PLACE[w.place]}${w.world === g.body?.world ? ', on this world' : `, on ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`; }
   // the boxes of this world: what lies in them can be used like what one carries. A heap that lies in both is one thing on the pages, a stand-in

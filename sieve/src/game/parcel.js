@@ -47,7 +47,7 @@ class Machine {
 // where to look for a place: [turned from where one looks, how far, how even: the least a normal may point up]. What is in sight comes first, on steep ground too
 const TRY = [[0.3, -0.3, 0, 0.6, -0.6], [1, -1, 1.5, -1.5, 2.1, -2.1, 2.7, -2.7, PI]].flatMap((A) => [0.92, 0.79].flatMap((n) => [7.5, 9.5, 12, 6, 15].flatMap((d) => A.map((a) => [a, d, n])))), ROUND = Array.from({ length: 6 }, (_, i) => [sin(i / 3 * PI), cos(i / 3 * PI)]), T_ = [];
 // where a thing goes: how high on the figure. The better engine goes to the ship
-const HIGH = { boots: 0.15, plating: 1.25, wing: 1.35 };
+const HIGH = { wing: 1.35 };
 const DIR = new THREE.Vector3(...FROM).normalize(), UP = new THREE.Vector3(0, 1, 0), FLAT = new THREE.Quaternion(), M4 = new THREE.Matrix4(), V = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 
 export class Parcel {

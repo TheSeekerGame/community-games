@@ -29,7 +29,7 @@ const slot = (g, i) => { const q = cost(g, 'cutter')[i]; return q ? [Math.min(q.
 // what is still missing and where the first of it comes from; with all of it at hand, the page that takes it
 const rows = (g, what) => { const L = lacks(cost(g, what)); return L.length ? [...L.map((q) => ({ text: q.name, count: `${q.have}/${q.n}` })), L[0].k === 'metal' ? { ...F, text: 'find it' } : { text: whereFrom(L[0].k, g) }].filter((x) => x.text) : [{ key: 'O', pad: 'up', text: 'shop' }]; };
 // the same for the weapons: with another part, or with what one is made of in the bag, the page; else an enemy
-const gear = (g) => { const S = arms(g), can = (id) => MAKE[id].every(([k, n]) => g.work.has(k) >= n); return found(S).length || PLACES.some((p) => makes(S, p).some(can)) ? [{ ...K, text: 'weapons' }] : [{ text: 'Enemies drop weapon parts' }, near(g) ? SIGN : { text: 'They are far from the ship' }]; };
+const bench = (g) => (g.work.aboard ? [{ ...E, text: 'at the workbench' }] : [{ text: 'At the workbench on your ship' }]), gear = (g) => { const S = arms(g), can = (id) => MAKE[id].every(([k, n]) => g.work.has(k) >= n); return found(S).length || PLACES.some((p) => makes(S, p).some(can)) ? bench(g) : [{ text: 'Enemies drop weapon parts' }, near(g) ? SIGN : { text: 'They are far from the ship' }]; };
 // on the way to somewhere: what the hands do next, from where one is
 const away = (g, there) => (g.mode !== 'helm' ? [{ text: 'Sit in the pilot seat' }] : g.flight.landed ? [{ ...L, text: 'take off' }] : there);
 const LAST = matterOf(GRADES[MOST]), RISE = Array.from({ length: MOST - 4 }, (_, i) => 5 + i).map((n) => ({ id: `level${n}`, text: `Order cutter ${n}`, plan: 'cutter', to: n, when: (g) => g.work.C.level('cutter') >= n - 1 }));
@@ -44,7 +44,8 @@ export const GOALS = [
   { id: 'metal', text: 'Mine metal', has: (g) => knew(g, (x) => x.kind === 'metal'), how: () => [{ ...F, text: 'find it' }, { ...E, hold: true, text: 'cut' }, { ...M, text: 'map: most is in the mountains' }] },
   { id: 'enemy', text: 'Defeat an enemy', has: foe, how: (g) => [near(g) ? SIGN : { text: 'One is near your ship' }, { ...E, text: 'attack' }, { ...SPACE, pad: 'B', text: 'dash' }] },
   { id: 'arm', text: 'Change a part of your weapon', when: foe, has: altered, how: gear },
-  { id: 'second', text: 'Build a second weapon', when: altered, has: (g) => mine(g).length > 1, how: () => [{ ...K, text: 'weapons' }] },
+  { id: 'second', text: 'Build a second weapon', when: altered, has: (g) => mine(g).length > 1, how: bench },
+  { id: 'armor', text: 'Craft a piece of armor', when: altered, has: (g) => Object.keys(arms(g).gear || {}).length > 0, how: bench },
   { id: 'potion', text: 'Make a potion', on: 'potion-made', how: () => [{ text: 'Use the pot in the ship' }, { text: 'Combine any 3 ingredients' }] },
   { id: 'drink', text: 'Drink the potion', on: 'potion', ok: (d) => d.on && d.potion?.key !== 'coffee', when: (g) => !!g.potions?.belt.some((b) => b?.n), how: (g) => [{ ...(g.potions.belt[0]?.n ? { key: 'X', pad: 'up' } : { key: 'Z', pad: 'R3' }), text: g.input?.last === 'pad' ? 'in a fight' : 'outside' }] },
   { id: 'cutter3', text: 'Order cutter 3', plan: 'cutter', to: 3 },

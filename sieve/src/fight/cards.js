@@ -13,7 +13,7 @@ export class Cards {
   constructor(H) { this.H = H; this.W = H.W; this.E = H.E; this.P = H.pieces; this.of = new Map(); this.ties = []; this.falls = []; this.beads = []; this.flung = []; this.gifts = new Gifts(this); this.powers = new Powers(this); this.clear(); }
   clear() { this.of.clear(); this.ties.length = this.falls.length = this.beads.length = this.flung.length = 0; this.shield = this.wait = this.swell = this.swellT = this.answer = 0; this.power = false; this.gifts.clear(); this.powers.clear(); }
   // all over again, as if nothing had been struck yet (a round of ui/preview.js): what lies about or stands there may stay
-  renew() { this.of.clear(); this.ties.length = this.falls.length = 0; this.shield = this.wait = this.swell = this.answer = 0; this.power = false; const G = this.gifts; G.n = G.dashed = G.ghost = 0; G.fresh = new WeakSet(); this.powers.renew(); for (const o of G.G) { o.last = -9; o.met = new Map(); } }
+  renew() { this.of.clear(); this.ties.length = this.falls.length = 0; this.shield = this.wait = this.swell = this.answer = 0; this.power = false; const G = this.gifts; G.n = G.dashed = G.ghost = 0; G.fresh = new WeakSet(); G.armed = new WeakSet(); this.powers.renew(); for (const o of G.G) { o.last = -9; o.met = new Map(); } }
   // what is remembered of a beast for a few seconds
   note(b) { let q = this.of.get(b); if (!q) this.of.set(b, q = { n: 0, sum: 0, stun: 0, burst: 0, el: null, side: rnd(TAU) }); q.t = 0; return q; }
   over(p, h) { const u = this.W.you.up; return [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h]; }
@@ -35,7 +35,7 @@ export class Cards {
     this.gifts.hit(b, p, a, cold); this.powers.hit(b, p, a, dealt, cold);
     if (K.has('drain')) for (let i = 0; i < 4; i++) this.beads.push({ from: p.slice(), t: -i * 0.045, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.75, 0.35) }); if (K.has('shell')) this.raise(); if (K.has('stun') && a.whole) this.daze(b, a.key === 'hit' ? 0.9 : 1.7); this.words(b, K, K.el, dealt, power, cold);
   }
-  shot(b, h) { if (h.shot.own) { if (b.dead) this.powers.kill(b); } else if (h.by === this.W.you) this.powers.hit(b, b.mid, null, h.dmg, this.cold(b)); if (b.dead) this.gifts.hit(b, b.mid, null, false); const W = h.shot.words, K = { has: (m) => W.includes(m) }; if (K.has('stun')) this.daze(b, 0.9); if (K.has('drain')) this.beads.push({ from: b.mid.slice(), t: 0, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.75, 0.35) }); if (K.has('shell')) this.raise(); for (const e of h.shot.also || []) if (!b.dead) this.deal(b, h.dmg * 0.22, e, h.dir, { small: true }); if (K.has('pull')) { const q = this.note(b); if (!(this.H.t < q.pull)) { q.pull = this.H.t + 0.7; this.round(b.mid, 4.2, b).slice(0, 6).forEach((c, i) => { const w = this.way(b.mid, c); c.drag?.(this.W.drop(b.mid.map((v, j) => v + w[j] * (b.half + c.half * 0.6 + 0.1 * i))), 0.26); }); } } this.words(b, K, h.element, h.dmg, 0.9, this.cold(b)); }
+  shot(b, h) { if (h.shot.own) { if (b.dead) this.powers.kill(b); } else if (h.by === this.W.you) this.powers.hit(b, b.mid, null, h.dmg, this.cold(b)); if (h.by === this.W.you) this.gifts.flown(b, h); if (b.dead) this.gifts.hit(b, b.mid, null, false); const W = h.shot.words, K = { has: (m) => W.includes(m) }; if (K.has('stun')) this.daze(b, 0.9); if (K.has('drain')) this.beads.push({ from: b.mid.slice(), t: 0, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.75, 0.35) }); if (K.has('shell')) this.raise(); for (const e of h.shot.also || []) if (!b.dead) this.deal(b, h.dmg * 0.22, e, h.dir, { small: true }); if (K.has('pull')) { const q = this.note(b); if (!(this.H.t < q.pull)) { q.pull = this.H.t + 0.7; this.round(b.mid, 4.2, b).slice(0, 6).forEach((c, i) => { const w = this.way(b.mid, c); c.drag?.(this.W.drop(b.mid.map((v, j) => v + w[j] * (b.half + c.half * 0.6 + 0.1 * i))), 0.26); }); } } this.words(b, K, h.element, h.dmg, 0.9, this.cold(b)); }
   cold(b) { return b.stun > 0 || b.frozen > 0 || b.slow > 0; }
   // nobody is stunned without end
   daze(b, s) { const q = this.note(b); if (this.H.t < q.stun) return; q.stun = this.H.t + 2.6; b.daze?.(s); }
@@ -67,7 +67,7 @@ export class Cards {
   }
   raise() { if (!this.shield && this.H.t > this.wait) this.shield = 1e-3; }
   guard(h) {
-    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) { this.powers.hurt(); return false; }
+    const H = this.H, a = H.act, b = h.by, Y = this.W.you; if (h.pool) { this.gifts.hurt(); this.powers.hurt(); return false; }
     if (a && !a.dash && a.K.has('riposte') && b?.mid && H.t > this.answer && dist(b.mid, Y.mid) < 4 + b.half) { this.answer = H.t + 1.5; this._clang(); const d = this.way(Y.pos, b); this.deal(b, a.dmg * 1.2, a.K.el, d, { heavy: 1 }); b.fling?.(d.map((c) => c * 4), 3.6); return true; }
     if (!this.shield) { this.gifts.hurt(); this.powers.hurt(); return false; } this.shield = 0; this.wait = H.t + 4; this._clang(); this.powers.broke(); for (let i = 0; i < 9; i++) { const d = this.E.dir(rnd(TAU)), v = rnd(3.4, 1.5), k = rnd(4, 1.5); this.P.fly(Y.mid, d.map((c, j) => c * v + Y.up[j] * k), [0.1, 0.16, 0.035], STEEL, 1.3); } return true;
   }

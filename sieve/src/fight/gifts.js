@@ -1,25 +1,29 @@
 // What a weapon head does by itself, and what the crossed modules do (craft/parts.js: when, where, what), and the weapon that stands by itself for a while. All of it goes through the harm of the fight, so hides, elements and numbers are as everywhere.
-//   const G = new Gifts(cards)      arm(own | null, blow, crossed, special)      hit(b, p, a, cold) once for each beast a blow or a shot meets      landed(a)      hurt()      update(dt)      clear()      stands: [{ S, t, yaw }] what hand.js draws
-// How much one does is reckoned from how often it can happen (WHEN) and in how many places (HOW), so that all of them are worth about the same.
-import { HOW, WHAT, WHEN } from '../craft/parts.js';
+//   const G = new Gifts(cards)      arm(own | null, blow, crossed, special)      hit(b, p, a, cold) once for each beast a blow or a shot meets      landed(a)      hurt()      dash() one begins to dash      flown(b, h) a shot of one's own meets b      update(dt)      clear()      stands: [{ S, t, yaw }] what hand.js draws
+// How much one does is reckoned from how often it can happen (whenOf) and in how many places (HOW), so that all of them are worth about the same.
+import { HOW, WHAT } from '../craft/parts.js';
+import { whenOf } from '../craft/armor.js';
 import { ELEMENTS } from './shots.js';
 import { growTree, walk } from './chain.js';
 import { rnd } from './bits.js';
 import { dist, TAU } from '../core/math.js';
 
-const PALE = [0.8, 0.86, 0.9], SHARE = [0.16, 0.24, 0.3], STAND = 5.2, REST = { hurt: 2.5, move: 1.2, kill: 0.15, low: 0.9, crowd: 0.8 }, up_ = (p, u, h) => [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h];
+const PALE = [0.8, 0.86, 0.9], SHARE = [0.16, 0.24, 0.3], STAND = 5.2, REST = { hurt: 2.5, dashing: 1.4, move: 1.2, kill: 0.15, low: 0.9, crowd: 0.8 }, up_ = (p, u, h) => [p[0] + u[0] * h, p[1] + u[1] * h, p[2] + u[2] * h];
 export class Gifts {
   constructor(C) { this.C = C; this.H = C.H; this.W = C.W; this.E = C.E; this.G = []; this.stands = []; this.clear(); }
-  clear() { this.stands.length = 0; this.n = 0; for (const o of this.G) { o.last = -9; o.met = new Map(); } this.fresh = new WeakSet(); this.dashed = this.ghost = 0; }
+  clear() { this.stands.length = 0; this.n = 0; for (const o of this.G) { o.last = -9; o.met = new Map(); } this.fresh = new WeakSet(); this.armed = new WeakSet(); this.dashed = this.ghost = 0; }
   // blow: what one blow does by itself on average. own: the head, crossed: [{ gift, el }] the modules of that sort (craft/parts.js CROSSED). special: is there one? Without it, what waits for it comes with the last hit of a combo
   arm(own, blow, crossed = [], special = true) {
-    this.G = [own, ...crossed].filter(Boolean).map((x) => { const g = !special && x.gift.when === 'move' ? { ...x.gift, when: 'combo' } : x.gift, n = HOW[g.how][1], tier = x.tier ?? 0, dmg = g.stand ? blow * 0.42 / n ** 0.75 : blow * Math.min(1.7, SHARE[tier] / WHEN[g.when][2]) / n ** 0.7, o = { g, el: x.el, tier, power: x.tier === undefined ? 0.32 : 0.5, dmg, tint: ELEMENTS[x.el]?.tint || x.glow || own?.glow || PALE, shot: null, last: -9, met: new Map() }; if (g.what === 'shards') { o.shot = growTree({ root: { what: 'needle', mods: [] }, element: x.el || null }); walk(o.shot, (N) => { N.S.dmg = dmg * 0.4; N.S.mix = this.H.mix; N.S.words = []; }); } return o; }); this.own = own; this.clear();
+    this.G = [own, ...crossed].filter(Boolean).map((x) => { const g = !special && x.gift.when === 'move' ? { ...x.gift, when: 'combo' } : x.gift, n = HOW[g.how][1], tier = x.tier ?? 0, dmg = g.stand ? blow * 0.42 / n ** 0.75 : blow * Math.min(1.7, SHARE[tier] / whenOf(g.when)[2]) / n ** 0.7, o = { g, el: x.el, tier, power: x.tier === undefined ? 0.32 : 0.5, dmg, suit: !!x.suit, tint: ELEMENTS[x.el]?.tint || x.glow || own?.glow || PALE, shot: null, last: -9, met: new Map() }; if (g.what === 'shards') { o.shot = growTree({ root: { what: 'needle', mods: [] }, element: x.el || null }); walk(o.shot, (N) => { N.S.dmg = dmg * 0.4; N.S.mix = this.H.mix; N.S.words = []; N.S.gift = true; }); } return o; }); this.own = own; const { fresh, armed, n } = this; this.clear(); this.fresh = fresh; this.armed = armed; this.n = n;      // another weapon in the hand: whom one has hit already, and how often, stays
   }
   hit(b, p, a, cold) {
     if (!this.G.length) return; const t = this.H.t, first = !a?.gave && !a?.dash, dashed = t < this.dashed, fresh = !this.fresh.has(b); if (a) { a.met_ = (a.met_ || 0) + 1; if (first) this.n++; a.gave = true; } this.fresh.add(b);
-    for (const o of this.G) { const w = o.g.when; if (w === 'third' ? first && this.n % 3 === 0 : w === 'kill' ? b.dead : w === 'dash' ? first && dashed : w === 'cold' ? first && cold : w === 'fresh' ? fresh : w === 'combo' ? first && a?.name === 'hit3' : w === 'low' ? first && this.W.you.hp < this.W.you.max * 0.5 : w === 'crowd' ? a?.met_ === 2 : false) { if (w === 'dash') this.dashed = 0; if (o.g.stand) this.stand(o, a, STAND + 0.8); else this.go(o, b.mid, a, b); } }
+    for (const o of this.G) { const w = o.g.when; if (w === 'third' ? first && this.n % 3 === 0 : w === 'fifth' ? first && this.n % 5 === 0 : w === 'kill' ? b.dead : w === 'dash' ? first && dashed : w === 'cold' ? first && cold : w === 'fresh' ? (o.suit ? !this.armed.has(b) : fresh) : w === 'combo' ? first && a?.name === 'hit3' : w === 'low' ? first && this.W.you.hp < this.W.you.max * 0.5 : w === 'crowd' ? a?.met_ === 2 : false) { if (w === 'dash') this.dashed = 0; if (o.g.stand) this.stand(o, a, STAND + 0.8); else this.go(o, b.mid, a, b); } } this.armed.add(b);
   }
+  // something one has sent off meets somebody: for the armor that is a hit like any other, all that flies at once being one
+  flown(b, h) { if (h.shot.gift || h.pool || !this.G.some((o) => o.suit)) return; const t = this.H.t, one = t > (this.at_ ?? -9) + 0.12 || t < this.at_; if (one) { this.n++; this.at_ = t; } for (const o of this.G) if (o.suit && (o.g.when === 'fresh' ? !this.armed.has(b) : o.g.when === 'fifth' && one && this.n % 5 === 0)) this.go(o, b.mid, null, b); this.armed.add(b); }
   landed(a) { if (a.dash) { this.dashed = this.H.t + 2.5; return; } if (a.key !== 'move' || !a.whole) return; for (const o of this.G) if (o.g.when === 'move') { if (o.g.stand) this.stand(o, a); else { const f = this.W.you.cur?.f; this.go(o, f && !f.b.dead && f.l < 5 ? f.b.mid : up_(this.H._ahead(1.6), this.W.you.up, 0.5), a, f?.b); } } }
+  dash() { for (const o of this.G) if (o.g.when === 'dashing') this.go(o, this.W.you.mid.slice(), null, null); }
   hurt() { for (const o of this.G) if (o.g.when === 'hurt') this.go(o, this.W.you.mid, null, null); }
   stand(o, a, rest = 1.2) { if (this.H.t < o.last + rest) return; o.last = this.H.t; const S = this.E.flat(this.H._ahead(1.9)); if (this.stands.length > 1) this.stands.shift(); this.stands.push({ o, S, t: 0, next: 0.55, a, yaw: this.H.yaw || 0 }); this.E.crash(S, 1); this.W.jolt(0.3); }
   // the places it happens at, one after another
@@ -47,11 +51,11 @@ export class Gifts {
       case 'chill': for (let i = 0; i < 9; i++) { const d = E.dir(rnd(TAU)); E.bit(2, 3, up_([0, 1, 2].map((j) => p[j] + d[j] * rnd(1.8)), u, 0.1), { out: 0.6, up: 1.6, life: 0.8, size: 0.09, color: [0.62, 0.86, 0.96] }); } E.scar(S, 1.7, 3); this.all(o, p, 2.3, 0.7, null, 0, 'ice'); break;
       case 'quake': E.scar(S, 1.5); E.slabs(S, 1.5, 9, 0.01, 1.3); E.chips(S, 6); E.ring(S, 1.7, 7); W.jolt(0.35); this.all(o, p, 1.9, 1, (q, d) => q.fling?.(d.map((c) => c * 2.6), 2.4)); break;
       case 'lift': E.puff(S.p, 8, 2); E.ring(S, 1.4, 6); for (let i = 0; i < 6; i++) E.bit(1, 0, up_(p, u, 0.2 * i), { out: 0.5, up: 5, life: 0.5, size: 0.3, color: E.dust, a: 0.5 }); this.all(o, p, 1.9, 0.7, (q, d) => q.fling?.(d.map((c) => c * 0.8), 6.4)); break;
-      case 'heal': { const n = o.g.stand ? 2 : 6; for (let i = 0; i < n; i++) C.beads.push({ from: p.slice(), t: -i * 0.05, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.8, 0.4) }); W.heal?.(o.g.stand ? 3 : Math.min(9, 1.6 / WHEN[o.g.when][2])); break; }
+      case 'heal': { const n = o.g.stand ? 2 : 6; for (let i = 0; i < n; i++) C.beads.push({ from: p.slice(), t: -i * 0.05, T: rnd(0.7, 0.5), a: rnd(TAU), r: rnd(0.8, 0.4) }); W.heal?.(o.g.stand ? 3 : Math.min(9, 1.6 / whenOf(o.g.when)[2])); break; }
       case 'shield': C.raise(); break;
       case 'power': C.power = C.power || o.power; W.X.glow(H.right.b, T, 0.8, 1.6); break;
       case 'ghost': this.ghost = 0.4 + 0.15 * o.tier; break;
-      case 'ready': H.waits.move = Math.max(0, H.waits.move - Math.min(3, 0.45 / WHEN[o.g.when][2])); W.X.glow(H.right.b, T, 0.7, 1.4); break;
+      case 'ready': H.waits.move = Math.max(0, H.waits.move - Math.min(3, 0.45 / whenOf(o.g.when)[2])); W.X.glow(H.right.b, T, 0.7, 1.4); break;
     }
   }
   // the shadow comes once the blow is over: then there is a whole blow to repeat

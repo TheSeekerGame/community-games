@@ -3,6 +3,7 @@
 //   gearTool(gear) -> { geometry, tip: [x,y,z], grip: [0,0,0], length }      gear: { id, mark, tints } as Craft has it (craft/gear.js)
 //     tints: colours of what was paid, linear [r, g, b]. The first paints it; a second one, if there is any, the lesser part. null: its own
 //   gearGeometry(id, { mark = 1, tints = null }) -> the same
+//   armorParts({ visor, chest, gloves }: { mark, tints } each, or null) -> geometry      the same for the rest of the armor, all in one; null for nothing
 //   bootParts(mark, tints) -> { geometry, lift }      both boots in the figure's rest pose, each face on its bone: for SeekerBody._skinned(). lift: how much higher one stands
 // Meters. +y runs out past the thumb, +z is where a thing looks. boots, pocket, cooker stand on y = 0; the lamp hangs from the origin; the wing is worn on the back,
 // its back to +z; bike (big-model.js), scooter and drive have +z ahead. One mesh, at most 3,000 triangles.
@@ -139,6 +140,11 @@ const MAKE = {
       for (let i = 0; i < n; i++) { const l = i ? 0.042 : 0.104, w = 0.056 - i * 0.005, c = 0.018; m.at(O, [PI / 2, 0, 0], () => m.plate(mirror(s, [0, -w * 0.7, c, -w, l - c, -w, l, c - w, l, w - c, l - c, w, c, w, 0, w * 0.7]), 0.014, i % 2 ? D2 : D)); if (!i) m.block([s * (l - 0.018), 0.007, 0], [0.009, 0.004, w * 1.3], A.c); m.translate(s * (l + 0.001), -0.004, 0).rotateZ(-s * (i ? 0.16 : 0.75)); } m.pop(); });
     for (let i = 0; i < 2; i++) S.lay(0.026 - i * 0.043, 0.062 - i * 0.043, 0.01 - i * 0.003, D2, FRONT); return [0, 0.2, 0.08];
   },
+  // a bar across the eyes: a dark frame bent round the face, in it one long lens, and an ear on each side. More of it with every mark
+  visor(m, n, A, B, hot) {
+    const bow = (x) => -x * x * 5.2, seg = (x0, x1, y0, y1, z, d, c) => m.solid([z - d, z].map((q) => [[x0, y0, q + bow(x0)], [x1, y0, q + bow(x1)], [x1, y1, q + bow(x1)], [x0, y1, q + bow(x0)]]), c), X = [-0.082, -0.05, -0.017, 0.017, 0.05, 0.082]; for (let i = 0; i < 5; i++) { const a = X[i], b = X[i + 1], mid = i === 2; seg(a, b, -0.03 + (mid ? 0.008 : 0), 0.03, 0, 0.022, D2); seg(a, b, 0.019, 0.032 + (n > 1 ? 0.004 : 0), 0.006, 0.02, A.c); seg(a, b, mid ? -0.006 : -0.013, 0.015, 0.004, 0.01, hot); if (n > 1 && !mid) seg(a, b, -0.034, -0.02, 0.005, 0.016, D); }
+    both((s) => { m.pin([s * 0.088, 0, -0.04], X, 0.024, 0.016); m.block([s * 0.09, 0, -0.075], [0.012, 0.024, 0.07], D); if (n > 2) m.plate(mirror(s, [0.084, 0.018, 0.1, 0.018, 0.108, 0.085, 0.098, 0.09]), 0.012, P); }); return [0, 0, 0.01];
+  },
   // straight prongs round a mouth, between their ends the block it is just making, in layers, the last still hot
   builder(m, n, A, B, hot) {
     const N = n + 1, b = 0.019 + 0.002 * n, d = [0, 1, 0.254]; m.grip([0, -0.092, -0.08], d, 0.15); m.pin([0, 0.062, -0.041], X, 0.019, 0.022); m.push().translate(0, 0.1, 0); new Shell(m, [-0.115, 0.018, 0.018, 0.018, 0.006, -0.098, 0.03, 0.03, 0.03, 0.01, 0.02, 0.032, 0.032, 0.032, 0.01, 0.036, 0.026, 0.026, 0.026, 0.008], Z).body(D).lay(-0.085, -0.005, 0.005, A.c, FRONT);
@@ -176,6 +182,14 @@ export const gearGeometry = (id, o = {}) => gearTool({ ...o, id });
 export function gearTool({ id, mark = 1, tints = null }) {
   const m = new Bench(), [a, b = a] = tints || [], big = BIG[id], A = big ? paint(a && mix(a, D, 0.7), INK.hull4) : paint(a), hot = a ? lamp(mix(paint(a).glow, INK.core, 0.45)) : LIGHT;
   const tip = (big || MAKE[id] || MAKE.cutter)(m, MAKE[id] === MAKE.cutter ? mark : clamp(mark, 1, 3), A, big ? BARE : paint(b, OWN[1]), hot), geometry = m.build({ crease: 28 }), box = geometry.boundingBox; return { geometry, tip, grip: O, length: box.max.y - box.min.y };
+}
+// on the figure: the vest over the mantle, a cuff and a plate on the back of each hand (the fingers stay free), the visor before the light in the hood
+export function armorParts({ visor = null, chest = null, gloves = null }) {
+  if (!visor && !chest && !gloves) return null; const m = new Bench(), of_ = (g) => [clamp(g.mark, 1, 3), paint(g.tints?.[0]), paint(g.tints?.[1], OWN[1]), g.tints?.[0] ? lamp(mix(paint(g.tints[0]).glow, INK.core, 0.45)) : LIGHT];
+  if (chest) { m.setBone(BONE.chest); m.push().translate(0, 1.035, 0.05).scale(1.62, 1.1, 1.72); MAKE.plating(m, ...of_(chest)); m.pop(); }
+  if (visor) { m.setBone(BONE.head); m.push().translate(0, 1.512, 0.128).scale(1.04, 1, 1); MAKE.visor(m, ...of_(visor)); m.pop(); }
+  if (gloves) { const [n, A, , hot] = of_(gloves); both((s) => { const K_ = s > 0 ? 'L' : 'R', y = -0.507; m.push().translate(s * 0.152, 1.312, -0.016).rotateZ(s * 0.61); m.setBone(BONE[`fore${K_}`]); new Shell(m, [y - 0.004, 0.046, 0.05, 0.05, 0.016, y + 0.006, 0.05, 0.054, 0.054, 0.016, y + 0.09 + 0.02 * n, 0.06, 0.062, 0.062, 0.018, y + 0.1 + 0.02 * n, 0.054, 0.056, 0.056, 0.018]).body(D2).lay(y + 0.012, y + 0.03, 0.004, P).lay(y + 0.042, y + 0.076 + 0.012 * n, 0.006, A.c); m.setBone(BONE[`hand${K_}`]); m.block([s * 0.026, y - 0.05, 0], [0.014, 0.062, 0.07], D); m.block([s * 0.034, y - 0.046, 0], [0.007, 0.04, 0.044], A.c); if (n > 1) m.block([s * 0.0385, y - 0.046, 0], [0.003, 0.006, 0.03], hot, null, 0); m.pop(); }); }
+  return m.build({ crease: 28 });
 }
 export function bootParts(mark, tints = null) {
   const m = new Bench(), A = paint(tints?.[0]); let lift = 0; both((s) => { m.push().translate(s * 0.086, 0, 0); lift = boot(m, clamp(mark, 1, 3), A, s, (k) => m.setBone(BONE[k + (s > 0 ? 'L' : 'R')])); m.pop(); });

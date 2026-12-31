@@ -30,10 +30,10 @@ No recipes to look up, no hunger, no voxels; it all looks like science fiction. 
 Everything one carries counts as one of the heaps wood, stone, metal, crystal, plant, fish, an enemy part (plate, sinew, membrane, splinter, tissue; fire, ice, shock, acid) or rare ore of grade 4 to 12. Metal is metal, whatever world it is from.
 `heapOf(item)`, `groupOf(heap)` (enemy parts and rare ore are a group each: a price may ask for "any enemy part"), `have(items, heap)`, `bill`, `pay` (the most plentiful first), `whereFrom(heap, game)`: the words that say where it is.
 A rare part of a large enemy counts for two (`worth`), and a better thing (`star`) makes a potion stronger. What a thing is made of, 0..5 of hard, light, springy, live, clear (`craft/matter.js`), still says how hard it is to cut and how it looks, not what it pays for.
-The bag has no end and shows the same heaps (`ui/bag.js`). There is no storage aboard.
+The bag has no end; what lies in it is on the Equipment page (`ui/kit.js`), among all one has and wears. There is no storage aboard.
 
 ## The shop: `src/craft/goods.js` `gear.js`, `src/ui/shop.js`, `src/game/parcel.js`
-- `GOODS` is the whole list: gear of the body, vehicles, parts of the ship, the bigger pot. Each has marks, and each mark a price in heaps, one line, and the numbers now and after. Nothing else decides what a thing does: `C.stat(id, key)`.
+- `GOODS` is the whole list: tools, vehicles, parts of the ship, the bigger pot. Each has marks, and each mark a price in heaps, one line, and the numbers now and after. Nothing else decides what a thing does: `C.stat(id, key)`.
 - The shop shows six things at most, and never many that are new at once (`open(marks)`); a thing waits for the one before it.
 - What was paid for belongs to one at once. It comes down in one parcel near whoever ordered it, at a free, even place in sight; what is not down yet is in `C.parcel` and is sent again after loading. Then `built` for each thing.
 - `Craft` (`gear.js`) is what one owns: marks, the weapons, the potions one knows, the parcel. `C.gear[id]` `{ id, mark, tints }` is what the models are drawn from (`gear-model.js`, `big-model.js`); the colors are those of what was paid, or chosen.
@@ -41,7 +41,7 @@ The bag has no end and shows the same heaps (`ui/bag.js`). There is no storage a
 Tests: `craft`, `parcel`, `gear-model`, `convert`, `path` (one player from the first stone to the last mark), `start`, all `dev/*.test.mjs`.
 
 ## The weapons: `src/craft/trio.js`, `src/ui/forge.js`
-How a weapon is built and what its keys do is in COMBAT.md. Swapping parts is free, a few plain parts are made of wood, stone, metal and crystal (`MAKE`), and every part can be upgraded: metal and what such a beast is made of, from the fifth level on rare ore.
+How a weapon is built and what its keys do is in COMBAT.md. Another part costs a little metal, a few plain parts are made of wood, stone, metal and crystal (`MAKE`), and every part can be upgraded: metal and what such a beast is made of, from the fifth level on rare ore.
 Modules and prisms are cut out of large crystals with a good cutter, and legendary parts are won in four ways; both are in COMBAT.md.
 
 ## The pot: `src/craft/potion.js` (rules), `src/game/potions.js`, `src/ui/pot.js`, `src/ui/potion-signs.js`

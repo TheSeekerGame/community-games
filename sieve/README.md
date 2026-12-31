@@ -33,10 +33,11 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | F | scan the area |
 | Space | hold to run, tap to jump; swim up |
 | X, Z | drink a potion; X in water: swim down |
-| 1 2 3 | take out a weapon, again to put it away |
+| Q | take out a weapon, again for the other one |
+| 1 2 | the same, and put it away |
 | 4 5 6 | take a form you have learnt, again to change back |
-| Mouse, R, Q, Shift | with a weapon out: hit and shoot, second shot, throw back, dash |
-| K | arsenal |
+| E, F, Space | with a weapon out: hit, special attack, dash |
+| K | workbench, on the ship |
 | C | sit |
 | Tab | hold for the compass; with E, back to the ship |
 | H | get on or off the hoverbike, once you have built one |
@@ -52,7 +53,7 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | M | star chart |
 | V | outside view |
 
-I satchel, J worlds, Q back, Esc pause. Gamepad and touch work too.
+I equipment, J worlds, Q back, Esc pause. Gamepad and touch work too.
 
 ## SEEKER NET and your wallet
 

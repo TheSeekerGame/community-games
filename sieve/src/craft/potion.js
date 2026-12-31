@@ -19,7 +19,7 @@ export const EFFECTS = {
   cool: { name: 'Cooldown', secs: 20, v: [0.35, 0.5, 0.62], tint: [0.2, 0.5, 1], fight: 1, splash: 'push', says: 'Reduces Special and dash cooldowns' },
   echo: { name: 'Double shot', secs: 20, v: [0.5, 0.7, 0.9], tint: [0.95, 0.55, 0.85], fight: 1, splash: 'push', says: 'Doubles your projectiles' },
   prism: { name: 'Triple shot', secs: 20, v: [0.45, 0.55, 0.65], tint: [0.75, 0.95, 0.9], fight: 1, splash: 'push', says: 'Triples your projectiles' },
-  run: { name: 'Speed', secs: 20, v: [0.25, 0.35, 0.5], tint: [1, 0.78, 0.2], fight: 1, splash: 'push', says: 'Increases movement speed in combat' },
+  run: { name: 'Speed', secs: 20, v: [0.25, 0.35, 0.5], tint: [1, 0.78, 0.2], fight: 1, splash: 'push', says: 'Increases movement speed' },
   skin: { name: 'Armor', secs: 20, v: [0.35, 0.5, 0.65], tint: [0.55, 0.52, 0.5], fight: 1, splash: 'push', says: 'Reduces damage taken' },
   drain: { name: 'Lifesteal', secs: 20, v: [0.06, 0.1, 0.15], tint: [0.7, 0.04, 0.12], fight: 1, splash: 'push', says: 'Attacks restore health' },
   shade: { name: 'Invisibility', secs: 8, v: [2, 3, 4], tint: [0.2, 0.14, 0.36], fight: 1, says: 'Enemies cannot see you. Your first hit deals bonus damage' },

@@ -15,7 +15,7 @@
 //   under  true = below the surface in 'swim'   mist  > 0 = thinned out (Haze)
 //   wall   distance to the wall in 'climb' (0.30)
 // In 'sit' and 'seat' the origin is on the floor under the hips. In 'swim' the surface is WATERLINE above the root.
-import { bootParts } from '../craft/gear-model.js';
+import { armorParts, bootParts } from '../craft/gear-model.js';
 import * as THREE from '../three.js';
 import { cast, casters, U } from '../gfx/materials.js';
 import { TINT, TIDE, EMBER, HAZE, LOAM, SPARK, STILL } from '../essence/tones.js';
@@ -46,9 +46,13 @@ export class SeekerBody {
   }
   _skinned(g, m) { const s = new THREE.SkinnedMesh(g, m); s.bindMode = THREE.DetachedBindMode; s.skeleton = this.skeleton; s.bindMatrix.identity(); s.bindMatrixInverse.identity(); s.frustumCulled = false; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); return cast(s); }
   // aboard, the light is the cabin's
-  setInside(on) { on = !!on; if (on === this.inside) return; this.inside = on; if (on && !this.mats.in) this.mats.in = [clothMat(this.u, { interior: true }), clothMat(this.u, { cloak: true, interior: true })]; const m = this.mats[on ? 'in' : 'out']; this.body.material = m[0]; this.cloth.material = m[1]; if (this.grown) this.grown.material = m[0]; if (this.boots) this.boots.material = this.tools._solid(on); this.tools.setInside(on); }
+  setInside(on) { on = !!on; if (on === this.inside) return; this.inside = on; if (on && !this.mats.in) this.mats.in = [clothMat(this.u, { interior: true }), clothMat(this.u, { cloak: true, interior: true })]; const m = this.mats[on ? 'in' : 'out']; this.body.material = m[0]; this.cloth.material = m[1]; if (this.grown) this.grown.material = m[0]; for (const o of [this.boots, this.armor]) if (o) o.material = this.tools._solid(on); this.tools.setInside(on); }
   // gear: { mark, tints } of the boots one wears, or null. One stands as much higher as their soles are thick
   setBoots(gear) { if (gear === this.shod) return; this.shod = gear; if (this.boots) { casters.delete(this.boots); this.root.remove(this.boots); this.boots.geometry.dispose(); this.boots = null; } this.anim.sole = 0; if (!gear) return; const p = bootParts(gear.mark, gear.tints); this.anim.sole = p.lift; this.boots = this._skinned(p.geometry, this.tools._solid(this.inside)); this.boots.visible = !this.fp; this.root.add(this.boots); }
+  // all four at once, as craft/armor.js looks() gives them
+  wears(L) { const b = JSON.stringify(L?.boots || null); if (b !== this.shoes) { this.shoes = b; this.setBoots(L?.boots || null); } this.setArmor(L && { visor: L.visor, chest: L.chest, gloves: L.gloves }); }
+  // the rest of the armor: { visor, chest, gloves }, each { mark, tints } or null
+  setArmor(L) { const k = JSON.stringify(L || null); if (k === this.clad) return; this.clad = k; if (this.armor) { casters.delete(this.armor); this.root.remove(this.armor); this.armor.geometry.dispose(); this.armor = null; } const g = L && armorParts(L); if (!g) return; this.armor = this._skinned(g, this.tools._solid(this.inside)); this.armor.visible = !this.fp; this.root.add(this.armor); }
   // null|'fork'|'cup'|'thermos'|'rod'|'lantern'|'slate'|'specimen'. opts: { model } for a specimen, { line: [x,y,z]|null } for the rod
   // the buttons one has been given, [tone, ...], in the order they came: down the front of the coat, and each one's
   // light again on the webbing of the pack, two and two, because it is from behind that one mostly sees oneself
@@ -58,7 +62,7 @@ export class SeekerBody {
   setBeat(hz) { this.tools.beat = hz * TAU; }                  // while ringing: how fast the note beats against the thing's own (0 = still, matched)
   ring(k = 1) { this.anim.release(k); this.cloak.ring(k); this.pulse = k; }      // the note goes out through the body (done by itself when action 'ring' ends)
   // seen from inside the hood: the arms and what they hold, nothing else of oneself, and no shadow of it
-  setFirst(on) { if (on === this.fp) return; this.fp = this.anim.fp = on; this.anim.first = true; if (!this.arms) { const g = new THREE.BufferGeometry(), b = this.body.geometry; for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.userData.arms); this.arms = this._skinned(g, this.mats.out[0]); cast(this.arms, false); this.root.add(this.arms); } this.arms.visible = on; for (const o of [this.body, this.grown, this.boots, this.cloth, this.motes.mesh]) if (o) o.visible = !on; if (!on) this.reset(); }
+  setFirst(on) { if (on === this.fp) return; this.fp = this.anim.fp = on; this.anim.first = true; if (!this.arms) { const g = new THREE.BufferGeometry(), b = this.body.geometry; for (const k in b.attributes) g.setAttribute(k, b.attributes[k]); g.setIndex(b.userData.arms); this.arms = this._skinned(g, this.mats.out[0]); cast(this.arms, false); this.root.add(this.arms); } this.arms.visible = on; for (const o of [this.body, this.grown, this.boots, this.armor, this.cloth, this.motes.mesh]) if (o) o.visible = !on; if (!on) this.reset(); }
   reset() { this.cloak.reset(); this.anim.first = true; }      // after a jump in place: no trailing
   set groundAt(f) { this.anim.groundAt = f; }                  // optional (x, z) -> height of the ground in the root's frame: steps, stones
   // who you have become

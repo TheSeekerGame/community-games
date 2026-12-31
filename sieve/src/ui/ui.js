@@ -23,7 +23,8 @@ import { artIcon } from './art.js';
 import { Boot } from './boot.js';
 import { Shop } from './shop.js';
 import { Forge } from './forge.js';
-import { Bag } from './bag.js';
+import { Kit } from './kit.js';
+import { Smith } from './smith.js';
 import { Pot } from './pot.js';
 import { You } from './you.js';
 import { Worlds, Life, Words, Elsewhere } from './codex.js';
@@ -35,7 +36,7 @@ import { Keeps } from './keeps.js';
 import { GuildPage } from './guild.js';
 import { Pause } from './pause.js';
 
-export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, bag: Bag, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, keeps: Keeps, guild: GuildPage };
+export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, smith: Smith, bag: Kit, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, map: PlanetMap, keeps: Keeps, guild: GuildPage };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {

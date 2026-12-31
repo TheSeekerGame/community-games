@@ -60,3 +60,16 @@ html:not(.fine) .fg { --f1: calc(var(--px) * 10); --f2: var(--f1); --f3: var(--f
 @media (prefers-reduced-motion: reduce) { .fg * { transition-duration: .01s !important; } }
 
 /* a power said on a phone, where there is room for nothing else; what is legendary here */ .wsl .pw { display: block; margin-top: 4px; font-size: 12px; line-height: 1.2; color: var(--text); } .fg .wnear { margin: 0; font-size: var(--f5); color: #ffc24d; } .fg:is(.up, .side) .wnear { display: none; } .fg.low .wname h2 { font-size: 24px; white-space: nowrap; } .low.open .scene:where(.fg *, .fg) { top: 124px; }
+
+/* armor at the same bench (src/ui/smith.js) */
+.fg .wname p { margin: 6px 0 0; font-size: var(--f3); } .fg .wname :is(.more, .less) { color: #9fe0a8; } .fg .wname .less { color: #ff8f7a; } .smith .wlist:where(.fg *, .fg) { grid-template-rows: auto minmax(0, 1fr); } .fg .dimmed { color: var(--dim); margin: 6px 2px; } .up .wslots:where(.smith *) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.smith .fg .wit { grid-template-columns: auto minmax(0, 1fr) auto; } .smith .fg .wit > .pic { width: 56px !important; height: 56px !important; } .fg .wn { color: var(--text); font-size: var(--f3); } .fg .wn.no { color: #ff8f7a; } .up .wname:where(.smith *) { max-width: 150px; } .smith .wname p { text-shadow: 0 1px 4px #000; }
+
+/* the same plates and buttons as the page of what one wears (kit.css) */
+.fine .fg :is(.wsl, .cur, .wit, .mods, .md) { border-radius: 0; background: linear-gradient(180deg, #1b2026f2, #0f1216f2); border-color: #3a434d; } .fine .fg :is(.wsl.on, .cur) { background: linear-gradient(180deg, #33261b, #15110d); border-color: var(--glow); } .fine .fg :is(.wit, .md):is(.on, :hover, :focus-visible) { background: linear-gradient(180deg, #332a22, #14110e); border-color: var(--glow); }
+.fine .fg :is(.go, .do, .try) { border-radius: 0; } .fine .fg .go:not(.lack) { background: linear-gradient(180deg, #ffc994, #e8954c); border: 1px solid #ffdcb5; } .fine .fg .go:not(.lack):is(:hover, :focus-visible) { background: #ffdcb5; } .fine .fg :is(.do, .try) { color: #fff; background: linear-gradient(180deg, #2d353d, #1a2026); border: 1px solid #55606b; } .fine .fg :is(.do, .try):is(:hover, :focus-visible, .on) { border-color: var(--glow); } .fine .fg .do.on { background: #33261b; }
+.wide .scene:where(.fg *, .fg) { top: 124px; }
+/* the row of what one has: it runs on by itself, and nothing behind it makes it hard to read */
+.fg .wguns { max-width: calc(100% - 60px); overflow-x: auto; scrollbar-width: none; } .open .wguns:where(.fg *) { max-width: calc(100% - 540px); } .mid.open .wguns { max-width: calc(100% - 430px); } .fg.up .wguns { max-width: calc(100% - 24px); } .fg.side.open .wguns { max-width: calc(100% - 370px); } .fg .gun { flex: none; }
+.smith::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 150px; background: linear-gradient(180deg, #0c0d11f2 40%, #0c0d1100); pointer-events: none; } .smith .fg.side.open .wacts { left: 250px; right: 350px; transform: none; justify-content: center; }
+.fg .go.lack .key { color: var(--dim); border-color: var(--rim); }

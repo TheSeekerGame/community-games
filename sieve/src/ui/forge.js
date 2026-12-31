@@ -1,9 +1,10 @@
-// The weapons. One sees the weapon itself, turning in the air, and three places on it: top, middle, bottom. Press one, and beside it lies all one has for it; what is pointed at is tried on at once, what is pressed stays on. ui.open('forge'), given by game/work.js page('forge'): { craft, have, where, items, roster, onArm({ S, pay }) -> bool }
+// The workbench on the ship: weapons. One sees the weapon itself, turning in the air, and three places on it: top, middle, bottom. Press one, and beside it lies all one has for it; what is pointed at is tried on at once, what is pressed stays on. ui.open('forge'), given by game/work.js page('forge'): { craft, have, where, items, roster, onArm({ S, pay }) -> bool }
 //   The rules are in craft/trio.js, the picture in ui/preview.js, how it lies on the page in forge.css. Three ways to lie: wide, up (a phone), side (a phone on its side)
 //   The page is laid out in CSS pixels of its own and made larger as a whole on a large screen: k CSS pixels on the screen are one here
+//   `gun_`: the weapon one works on, or 'new'      `draft`: its three parts as one has laid them, not paid for yet, or null. What is laid costs nothing until one presses Craft or Modify
 //   `at`: the place one works on, or null      `pick`: the part that is tried on      `deep`: its modules are open (ui/branches.js)      `how`: 'desk' the weapon by itself, 'watch' the figure shows what the part does, 'play' one fights oneself
 import { el, button, key } from './dom.js';
-import { heading, footing, pages } from './frame.js';
+import { benching, footing, bench } from './frame.js';
 import { cardSign, heapPic } from './cards.js';
 import { FINE } from './pix.js';
 import { Preview } from './preview.js';
@@ -13,7 +14,7 @@ import { sources, partThing } from '../craft/modules.js';
 import { bill, enough } from '../craft/heaps.js';
 import * as T from '../craft/trio.js';
 import { MODS, all, size } from '../craft/tree.js';
-import { card, SLOTS, KEYS } from '../craft/weapon.js';
+import { card, KEYS } from '../craft/weapon.js';
 import { Branches } from './branches.js';
 
 { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = new URL('../../forge.css', import.meta.url); document.head.append(l); }
@@ -21,19 +22,27 @@ const NS = 'http://www.w3.org/2000/svg', HEAD = { top: 'How you attack', mid: 'L
 
 export class Forge {
   constructor(ui, d, was = null) {
-    this.ui = ui; this.d = d; this.at = this.pick = null; this.how = 'desk'; this.deep = false; Object.assign(this, was); const r = this.root = el('section', 'forge'), p = this.page_ = el('div', 'fg', r); heading(ui, r, 'forge'); this.page = pages(ui, 'forge'); this.foot = footing(ui, r, []);
+    this.ui = ui; this.d = d; this.at = this.pick = null; this.how = 'desk'; this.deep = false; this.gun_ = d.craft.arms.weapons[bench.gun] ? bench.gun : d.craft.arms.on; bench.gun = null; this.draft = null; Object.assign(this, was); const r = this.root = el('section', 'forge'), p = this.page_ = el('div', 'fg', r); this.page = benching(ui, r, 'forge'); this.foot = footing(ui, r, []);
     this.scene = el('div', 'scene', p); this.wires = document.createElementNS(NS, 'svg'); this.wires.setAttribute('class', 'wires'); p.append(this.wires); for (const c of ['guns', 'name', 'slots', 'list', 'acts']) this[`${c}_`] = el('div', `w${c}`, p); this.name_.setAttribute('role', 'status');
     // after a press the list lies anew under a pointer that has not moved: what is there now is not what one points at, until it moves
     this.quiet = null; this.last_ = [0, 0]; p.addEventListener('pointermove', (e) => { const q = this.quiet; this.last_ = [e.clientX, e.clientY]; if (!q || Math.hypot(e.clientX - q[0], e.clientY - q[1]) < 5) return; this.quiet = null; e.target.closest?.('.wit, .md')?.onpointerenter?.(e); }); p.addEventListener('pointerdown', (e) => { this.last_ = [e.clientX, e.clientY]; }, true); this.seen_ = new Set();
     this.slot = {}; for (const k of T.PLACES) { const b = this.slot[k] = button(this.slots_, 'wsl', null, () => this.open(k)); b.k = k; } this.branches = new Branches(this); this.paths = {}; for (const k of T.PLACES) { const g = this.paths[k] = document.createElementNS(NS, 'g'); g.append(document.createElementNS(NS, 'path'), document.createElementNS(NS, 'circle')); this.wires.append(g); }
   }
   hush() { this.quiet = this.last_; }
-  get S() { return this.d.craft.arms; }
+  // what one has, as if what is laid were done already
+  get S() {
+    const A = this.d.craft.arms; if (this.gun_ !== 'new' && !A.weapons[this.gun_]) { this.gun_ = A.on; this.draft = null; } const k = this.gun_, D = this.draft, v = this.v_; if (v && v.A === A && v.k === k && v.D === D) return v.S;
+    const S = { ...A, on: k, weapons: { ...A.weapons, ...(D && { [k]: T.build(D, A, A.weapons[k]?.tree) }) } }; this.v_ = { A, k, D, S }; return S;
+  }
+  get fee() { return this.draft ? T.costs(this.d.craft.arms, this.gun_ === 'new' ? null : this.gun_, this.draft, this.d.have) : []; }
+  // what was done to all one has goes into the save; what is only laid does not
+  arm(r) { const A = this.d.craft.arms, k = this.gun_, W = { ...r.S.weapons }; if (this.draft) { const w = A.weapons[k]; if (w) W[k] = T.build(w.trio, r.S, w.tree); else delete W[k]; } return this.d.onArm({ S: { ...r.S, on: A.on, weapons: W }, pay: r.pay }); }
+  lay(trio) { const w = this.d.craft.arms.weapons[this.gun_]; this.draft = w && T.PLACES.every((p) => w.trio[p] === trio[p]) ? null : trio; }
   get w() { return this.S.weapons[this.S.on]; }
   get playing() { return this.how === 'play'; }
   get shown() { const t = this.deep && this.branches.trial; return t ? T.build(this.w.trio, this.S, { ...this.w.tree, [this.at]: t }) : this.pick ? T.build({ ...this.w.trio, [this.at]: this.pick }, this.S, this.w.tree) : this.w; }
   get fight() { return this.pv.fight; }
-  keep() { const { at, pick, how, pv, deep } = this; this.kept = true; return { at, pick, how, pv, deep }; }
+  keep() { const { at, pick, how, pv, deep, gun_, draft } = this; this.kept = true; return { at, pick, how, pv, deep, gun_, draft }; }
   placed() { this.fit(); if (this.pv) this.pv.move(this.scene); else this.pv = new Preview(this.ui, this.scene); this.playing ? this.play(true, true) : this.draw(); }
   dispose() { this.gone = true; if (!this.kept) this.pv?.dispose(); }
   refresh(d) { this.d = d; if (!this.playing) this.draw(); }
@@ -57,8 +66,9 @@ export class Forge {
   show() {
     const V = this.pv; if (!V) return; if (this.how === 'desk') { V.desk(this.shown, this.at); return; } V.desk(null); if (this.deep) { const w = this.shown, k = { top: 'hit', mid: 'move', low: 'hit' }[this.at], p = T.part(w.trio[this.at]), F = w.fly[{ top: 'hit', mid: 'move', low: 'low' }[this.at]]; V.set(this.w, 'plates'); V.with(this.branches.trial ? w : null); V.key(k); V.about({ tree: { far: w.kind === 'staff' || w.kind === 'wand', cure: JSON.stringify(F).includes('drain') || p.cards.includes('drain') } }); return; } const lit_ = T.PLACES.find((q) => T.part(this.w.trio[q]).power), id = this.pick || (this.at ? this.w.trio[this.at] : lit_ ? this.w.trio[lit_] : null), p = id && T.part(id), k = id ? this.keyFor(id) : 'hit', c = p?.cards.at(-1); V.set(this.w, 'plates'); V.with(this.pick ? this.shown : null); V.key(k); V.about(p?.power ? { power: p.power, far: T.isCast(this.shown.trio.top) } : c ? { card: c } : null); V.foes(1);
   }
+  get order() { const A = this.d.craft.arms; return [...A.worn.filter(Boolean), ...T.rest(A), 'new']; }
   drawTop() {
-    const E = this.guns_, S = this.S; E.replaceChildren(); let free = false; SLOTS.forEach((k, i) => { const w = S.weapons[k]; if (w) { const b = button(E, `gun ${k === S.on ? 'on' : ''}`, null, () => this.gun(k)); if (!this.ui.touchscreen) key(b, `${i + 1}`); b.append(w.name); } else if (!free) { free = true; const b = button(E, 'gun new', null, () => this.gun(k)); if (!this.ui.touchscreen) key(b, `${i + 1}`); b.append(this.up || this.side ? '+' : 'New weapon'); b.setAttribute('aria-label', 'New weapon'); } });
+    const E = this.guns_, S = this.S; E.replaceChildren(); this.order.forEach((k, i) => { const fresh = k === 'new', b = button(E, `gun ${k === S.on ? 'on' : ''} ${fresh ? 'new' : ''}`, null, () => this.gun(k)); if (!this.ui.touchscreen && i < 9) key(b, `${i + 1}`); b.append(fresh ? (this.up || this.side ? '+' : 'New weapon') : S.weapons[k].name); if (fresh) b.setAttribute('aria-label', 'New weapon'); if (k === S.on) E.scrollLeft = Math.max(0, (b.offsetLeft || 0) - 40); });
   }
   drawName() {
     const E = this.name_, a = T.stats(this.w), b = T.stats(this.shown); if (!this.bars) { E.replaceChildren(); this.h = el('h2', '', E); this.bars = {}; const B = el('div', 'bars', E); for (const [k, n] of [['speed', 'Speed'], ['damage', 'Damage'], ['reach', 'Reach']]) { el('span', '', B, n); const i = el('i', '', B); this.bars[k] = [el('u', '', i), el('u', 'd', i)]; } } this.h.textContent = this.shown.name;
@@ -80,14 +90,14 @@ export class Forge {
     if (mk.length) { el('h4', '', B, 'Make'); for (const id of mk) this.item(B, id, bill(T.MAKE[id], this.d.have)); } for (const [i, q] of (this.d.legends?.(k) || []).slice(0, 3).entries()) { if (!i) el('h4', '', B, 'Legendary'); this.item(B, q.id, null, q.needs ? `${q.text}. ${q.needs}` : q.text); } if (L.length) { el('h4', '', B, 'Dropped on this planet'); for (const { spec, id } of L) this.item(B, id, null, spec.name); } B.scrollTop = same ? was : 0;
   }
   // the way into the modules of that part: what is in it, and how many there is room for
-  mods_(c, k) { const t = this.w.tree[k], n = size(t), b = button(c, 'mods', null, () => this.enter()); this.hint('M', b); el('b', '', b, 'Modules'); el('em', '', b, `${n}/${T.room(this.S, this.w.trio[k])}`); this.chips(t, b, 20); if (T.newMods(this.S).length) el('i', 'wnew', b, 'New'); return b; }
+  mods_(c, k) { if (this.draft) return; const t = this.w.tree[k], n = size(t), b = button(c, 'mods', null, () => this.enter()); this.hint('M', b); el('b', '', b, 'Modules'); el('em', '', b, `${n}/${T.room(this.S, this.w.trio[k])}`); this.chips(t, b, 20); if (T.newMods(this.S).length) el('i', 'wnew', b, 'New'); return b; }
   chips(t, p, s) { const L = all(t).slice(0, 8); if (!L.length) return; const c = el('span', 'chips', p); for (const id of L) this.sign(id, s, c, MODS[id].col); }
   item(B, id, P, from = '', whose = '') {      // whose: said where two have the same name
     const b = button(B, `wit ${this.pick === id ? 'on' : ''} ${from ? 'far' : ''}`, null, () => (from ? this.try_(id) : P ? this.make(id, P) : this.put(id))), n = T.levelOf(this.S, id); b.id_ = id; b.append(thingArt(partThing(id), this.up || this.side ? 40 : 56)); const t = el('span', 'wtx', b), m = el('b', `nm ${T.part(id).power ? 'leg' : ''}`, t, T.part(id).name); if (n && !from) el('em', '', m, ` ${n}`); if (this.S.fresh?.[id] && !this.seen_.has(id)) el('i', 'wnew', m, 'New'); this.say(id, t); if (from) el('small', 'fr', t, from); else if (whose) el('small', '', t, `From ${whose}`); { const o = !from && T.ousted(this.S, id); if (o) el('small', 'fr', t, `Replaces ${T.part(o).name}: one legendary part per weapon`); } if (P) this.cost(P, t);
     b.onpointerenter = (e) => { if (e.pointerType !== 'touch' && !this.quiet) this.try_(id); }; b.onpointerleave = (e) => { if (e.pointerType !== 'touch' && !(P && this.held === id)) this.try_(null); }; b.onfocus = () => { if (b.matches(':focus-visible')) this.try_(id); };
   }
   drawActs() {
-    const A = this.acts_; A.replaceChildren(); const w = button(A, `do ${this.how === 'watch' ? 'on' : ''}`, null, () => this.watch()); this.hint('V', w); w.append(this.how === 'watch' ? 'Show weapon' : 'See it in action'); const b = button(A, 'try', null, () => this.play(true)); this.hint('T', b); b.append('Try it');
+    const A = this.acts_, D = this.draft; A.replaceChildren(); this.page_.classList.toggle('laid', !!D); if (D) { const P = this.fee, no = button(A, 'do', null, () => this.undo()); no.append(this.gun_ === 'new' ? 'Cancel' : 'Undo'); if (P.length) this.cost(P, A); const g = button(A, `go ${enough(P) ? '' : 'lack'}`, null, () => this.pay()); this.hint('C', g); g.append(this.gun_ === 'new' ? 'Craft' : 'Modify'); if (this.up) return; } else if (!this.S.worn.includes(this.gun_)) { const g = button(A, 'go', null, () => this.wear()); this.hint('G', g); g.append('Equip'); } const w = button(A, `do ${this.how === 'watch' ? 'on' : ''}`, null, () => this.watch()); this.hint('V', w); w.append(this.how === 'watch' ? 'Show weapon' : 'See it in action'); const b = button(A, 'try', null, () => this.play(true)); this.hint('T', b); b.append('Try it');
   }
   // the lines from the three places to the weapon
   wire() {
@@ -96,17 +106,20 @@ export class Forge {
 
   // ---- what one does
   open(k) { if (this.playing) return; this.ui.pick(); this.pick = this.held = null; const was = this.at; this.at = was === k ? null : k; if (was) this.look(was); this.draw(); if (this.at && this.list_.querySelector) requestAnimationFrame(() => { if (document.activeElement?.matches?.(':focus-visible')) this.pool?.querySelector('.wit')?.focus({ preventScroll: true }); }); }
-  look(k) { if (T.news(this.S, k).length) this.d.onArm({ S: T.looked(this.S, k), pay: [] }); }
-  enter() { if (!this.at || this.playing) return; this.ui.pick(); this.pick = this.held = null; this.deep = true; this.was_ = this.how; this.how = 'watch'; this.draw(); }
-  close() { const k = this.at; if (!k) return false; if (this.deep) { this.deep = false; this.branches.leave(); this.how = this.was_ || 'desk'; if (T.newMods(this.S).length) this.d.onArm({ S: T.lookedMods(this.S), pay: [] }); this.ui.pick(); this.draw(); return true; } this.at = this.pick = this.held = null; if (this.how === 'watch') this.how = 'desk'; this.look(k); this.draw(); this.slot[k].focus({ preventScroll: true }); return true; }
+  look(k) { if (T.news(this.S, k).length) this.arm({ S: T.looked(this.S, k), pay: [] }); }
+  enter() { if (!this.at || this.playing || this.draft) return; this.ui.pick(); this.pick = this.held = null; this.deep = true; this.was_ = this.how; this.how = 'watch'; this.draw(); }
+  close() { const k = this.at; if (!k && this.draft) { this.undo(); return true; } if (!k) return false; if (this.deep) { this.deep = false; this.branches.leave(); this.how = this.was_ || 'desk'; if (T.newMods(this.S).length) this.arm({ S: T.lookedMods(this.S), pay: [] }); this.ui.pick(); this.draw(); return true; } this.at = this.pick = this.held = null; if (this.how === 'watch') this.how = 'desk'; this.look(k); this.draw(); this.slot[k].focus({ preventScroll: true }); return true; }
   try_(id) { if (this.pick === id) return; this.pick = id; if (id) this.seen_.add(id); if (id !== this.held) this.held = null; for (const b of this.pool?.querySelectorAll('.wit') || []) b.classList.toggle('on', b.id_ === id); this.drawName(); this.drawSlots(); this.show(); }
-  put(id) { const S = T.fit(this.S, this.at, id); if (!S || !this.d.onArm({ S, pay: [] })) return this.no(); this.done('card', id); }
+  put(id) { const S = T.fit(this.S, this.at, id); if (!S) return this.no(); this.lay(S.weapons[this.gun_].trio); if (this.up) { this.look(this.at); this.at = null; } this.done('card', id); }
+  pay() { const A = this.d.craft.arms, fresh = this.gun_ === 'new', r = this.draft && (fresh ? T.craft(A, this.draft, this.d.have) : T.alter(A, this.gun_, this.draft, this.d.have)); if (!r || !this.d.onArm(r)) return this.no(); if (fresh) this.gun_ = r.k; this.draft = null; this.done('rank', this.gun_); }
+  undo() { if (!this.draft) return; this.ui.pick(); if (this.gun_ === 'new') this.gun_ = this.d.craft.arms.on; this.draft = this.pick = null; this.draw(); }
   // what is not made yet is tried on by the first touch, made by the second; with a mouse it is on already while one points at it
-  make(id, P) { if (this.ui.touchscreen && this.pick !== id) { this.held = id; return this.try_(id); } if (!enough(P)) return this.no(); const r = T.make(this.S, id, this.d.have); if (!r || !this.d.onArm({ S: T.fit(r.S, this.at, id), pay: r.pay })) return this.no(); this.done('card', id); }
-  raise(id) { const r = T.raise(this.S, id, this.d.have); if (!r || !this.d.onArm(r)) return this.no(); this.done('rank', id); }
+  make(id, P) { if (this.ui.touchscreen && this.pick !== id) { this.held = id; return this.try_(id); } if (!enough(P)) return this.no(); const r = T.make(this.S, id, this.d.have); if (!r || !this.arm(r)) return this.no(); this.put(id); }
+  raise(id) { const r = T.raise(this.S, id, this.d.have); if (!r || !this.arm(r)) return this.no(); this.done('rank', id); }
   no() { this.ui.bus.emit('ui-no', {}); }
   done(what, id) { this.hush(); this.pick = this.held = null; this.ui.bus.emit(what, { id }); this.draw(); const s = this.slot[this.at]; s?.animate?.([{ background: '#ffb877' }, {}], { duration: 450 }); }
-  gun(k) { const S = this.S.weapons[k] ? T.turn(this.S, k) : T.first(this.S, k); if (!S || k === this.S.on || this.playing) return; this.ui.pick(); this.pick = null; this.d.onArm({ S, pay: [] }); this.draw(); }
+  gun(k) { if (!k || k === this.gun_ || this.playing) return; this.ui.pick(); this.pick = null; this.gun_ = k; this.draft = k === 'new' ? { ...T.START } : null; this.draw(); }
+  wear() { const r = !this.draft && T.wear(this.d.craft.arms, this.gun_, Math.max(0, this.S.worn.includes(null) ? this.S.worn.indexOf(null) : this.S.worn.indexOf(this.d.craft.arms.on))); if (r && this.d.onArm({ S: r, pay: [] })) this.done('card', this.gun_); }
   watch() { this.ui.pick(); this.how = this.how === 'watch' ? 'desk' : 'watch'; this.draw(); }
 
   // ---- Try it: the picture takes the whole window, and one fights in it
@@ -119,9 +132,9 @@ export class Forge {
 
   // ---- hands
   key(c, e) {
-    if (this.playing) { if (c === 'KeyT' || c === 'Escape' || c === 'KeyQ') { if (!e.repeat) this.play(false); } else if (!e.repeat) this.pv.down(c); return true; } if (e.repeat && !/Arrow|Key[WASD]/.test(c)) return true; const n = /^Digit([1-3])$/.exec(c);
-    if (this.deep && c === 'KeyC') this.branches.out(); else if (c === 'KeyM' && this.at && !this.deep) this.enter(); else if (c === 'KeyT') this.play(true); else if (c === 'KeyV') this.watch(); else if (c === 'KeyX' && this.at) this.raise(this.w.trio[this.at]); else if (n) this.gun(n[1]); else return false; return true;
+    if (this.playing) { if (c === 'KeyT' || c === 'Escape' || c === 'KeyQ') { if (!e.repeat) this.play(false); } else if (!e.repeat) this.pv.down(c); return true; } if (e.repeat && !/Arrow|Key[WASD]/.test(c)) return true; const n = /^Digit([1-9])$/.exec(c);
+    if (this.deep && c === 'KeyC') this.branches.out(); else if (c === 'KeyM' && this.at && !this.deep) this.enter(); else if (c === 'KeyT') this.play(true); else if (c === 'KeyV') this.watch(); else if (c === 'KeyX' && this.at) this.raise(this.w.trio[this.at]); else if (c === 'KeyC' && this.draft) this.pay(); else if (c === 'KeyG') this.wear(); else if (c === 'KeyK') this.ui.close(); else if (n) this.gun(this.order[n[1] - 1]); else return false; return true;
   }
   main() { this.watch(); }
-  back() { if (this.playing) this.play(false); else return this.close(); return true; }
+  back() { if (this.playing) this.play(false); else if (!this.close()) { if (!bench.from) return false; this.ui.turn('bag'); } return true; }
 }

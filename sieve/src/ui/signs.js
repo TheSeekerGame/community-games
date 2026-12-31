@@ -6,6 +6,7 @@
 //   Eye    how much a creature minds you              Flask  the one you carry
 //   Letter a page of the letter, in the hand
 import { word } from '../craft/matter.js';
+import { RARITY } from '../craft/rarity.js';
 import { HIDES } from '../fight/hides.js';
 import { ELEMENTS } from '../fight/shots.js';
 import { el, centre, clear, key } from './dom.js';
@@ -231,6 +232,7 @@ export function drawLines(P, x, y, { need = 0, have = 0, c = [240, 242, 232], k 
 }
 export function armPix(id) { const P = new Pix(22); ARMS[id].forEach((r, j) => [...r].forEach((q, i) => { if (q !== '.') P.set(3 + i, 3 + j, q === '1' ? (ARMS[id][j - 1]?.[i] === '1' ? [184, 194, 206] : [226, 232, 236]) : [116, 126, 140]); })); return P; }
 
+const inkOf = (r) => [1, 3, 5].map((i) => parseInt(RARITY[r].ink.slice(i, i + 2), 16));
 // a number of up to two digits, k dots to a dot, its middle at x, from y down
 const NUM = { 0: '111101101101111', 1: '010110010010111', 2: '111001111100111', 3: '111001111001111', 4: '101101111001001', 5: '111100111001111', 6: '111100111101111', 7: '111001010010010', 8: '111101111101111', 9: '111101111001111' };
 export function drawNumber(P, n, x, y, c, k = 2) { if (FINE.on) return P.text(String(n), x, y + 5 * k, 7.2 * k, c, VOID, true); const T = String(n), w = T.length * 4 * k - k, x0 = Math.round(x - w / 2); for (const pass of [0, 1]) [...T].forEach((d, i) => { for (let q = 0; q < 15; q++) if (NUM[d][q] === '1') for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) { const X = x0 + i * 4 * k + (q % 3) * k + a, Y = y + Math.floor(q / 3) * k + b; if (pass) P.set(X, Y, c); else for (const [u, v] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) P.set(X + u, Y + v, VOID, 0.75); } }); }
@@ -266,9 +268,10 @@ export class Found {
   }
   update(list) {
     const { ui } = this.hud, u = ui.u; list = this._metal(list, ui, u); const n = Math.min(24, list?.length || 0); while (this.pool.length < n) this._one();
-    for (let i = 0; i < this.pool.length; i++) { const o = this.pool[i], m = i < n ? list[i] : null, on = !!m && m.a > 0.02 && m.x > 6 * u && m.x < (ui.W - 6) * u && m.y > 12 * u && m.y < (ui.H - 8) * u; fade(o.cv, on); if (!on) continue; const k = `${m.kind}|${m.band}|${m.tool}|${m.tint}|${!!m.want}`; if (k !== o.k) { o.k = k; this._draw(o, m); } const a = Math.min(1, m.a).toFixed(2); if (a !== o.o) o.cv.style.opacity = o.o = a; o.cv.style.transform = `translate(${(Math.round(m.x / u) - 6) * u}px,${(Math.round(m.y / u) - 10) * u}px)`; }
+    for (let i = 0; i < this.pool.length; i++) { const o = this.pool[i], m = i < n ? list[i] : null, on = !!m && m.a > 0.02 && m.x > 6 * u && m.x < (ui.W - 6) * u && m.y > 12 * u && m.y < (ui.H - 8) * u; fade(o.cv, on); if (!on) continue; const k = `${m.kind}|${m.band}|${m.tool}|${m.tint}|${!!m.want}|${m.rare}`; if (k !== o.k) { o.k = k; this._draw(o, m); } const a = Math.min(1, m.a).toFixed(2); if (a !== o.o) o.cv.style.opacity = o.o = a; o.cv.style.transform = `translate(${(Math.round(m.x / u) - 6) * u}px,${(Math.round(m.y / u) - 10) * u}px)`; }
   }
-  _draw(o, m) { const P = o.P.clear(); if (m.want && FINE.on) P.vec((g) => { g.strokeStyle = css([255, 236, 190]); g.lineWidth = 0.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (const [x, y, i, j] of [[0.5, 0.5, 1, 1], [12.5, 0.5, -1, 1], [0.5, 12.5, 1, -1], [12.5, 12.5, -1, -1]]) { g.moveTo(x + i * 2.6, y); g.lineTo(x, y); g.lineTo(x, y + j * 2.6); } g.stroke(); }); else if (m.want) for (const [x, y, i, j] of [[0, 0, 1, 1], [12, 0, -1, 1], [0, 12, 1, -1], [12, 12, -1, -1]]) for (let q = 0; q < 3; q++) { P.set(x + i * q, y, [255, 236, 190]); P.set(x, y + j * q, [255, 236, 190]); }      // four corners: this fits an empty place
+  // the corners: the goal asks for it; else, from Rare on, in the color of how rare it is
+  _draw(o, m) { const P = o.P.clear(), hot = m.want ? [255, 236, 190] : m.rare > 1 ? inkOf(m.rare) : null; if (hot && FINE.on) P.vec((g) => { g.strokeStyle = css(hot); g.lineWidth = 0.9; g.lineCap = g.lineJoin = 'round'; g.beginPath(); for (const [x, y, i, j] of [[0.5, 0.5, 1, 1], [12.5, 0.5, -1, 1], [0.5, 12.5, 1, -1], [12.5, 12.5, -1, -1]]) { g.moveTo(x + i * 2.6, y); g.lineTo(x, y); g.lineTo(x, y + j * 2.6); } g.stroke(); }); else if (hot) for (const [x, y, i, j] of [[0, 0, 1, 1], [12, 0, -1, 1], [0, 12, 1, -1], [12, 12, -1, -1]]) for (let q = 0; q < 3; q++) { P.set(x + i * q, y, hot); P.set(x, y + j * q, hot); }      // four corners: this fits an empty place
     const able = (m.tool ?? 9) >= (m.band || 0), c = vivid(m.tint || [0.5, 0.5, 0.5]); drawKind(P, m.kind, 2, 2, able ? c : mixed(c, [120, 128, 140], 0.6), { halo: true }); if (m.band > 4) drawNumber(P, m.band, 6, 13, able ? [240, 242, 232] : [255, 150, 116], 1); else if (m.band && FINE.on) P.vec((g) => { for (let i = 0; i < m.band; i++) { const y = 13 + (m.band - 1 - i) * 2, on = i < m.tool; g.fillStyle = css(VOID, 0.6); g.fillRect(2.4, y - 0.6, 8.2, 2.2); g.fillStyle = css(on ? [240, 242, 232] : [224, 112, 92]); if (on) g.fillRect(3, y, 7, 1); else { g.fillRect(3, y, 2, 1); g.fillRect(8, y, 2, 1); } } }); else if (m.band) for (let i = 0; i < m.band; i++) { const w = 7, y = 13 + (m.band - 1 - i) * 2; for (let x = -1; x <= w; x++) { P.set(3 + x, y - 1, VOID, 0.7); P.set(3 + x, y + 1, VOID, 0.7); } for (let x = 0; x < w; x++) if (i < m.tool || x < 2 || x > w - 3) P.set(3 + x, y, i < m.tool ? [240, 242, 232] : [224, 112, 92]); } P.into(o.cv); }
 }
 

@@ -5,6 +5,10 @@
 import { reportOf, TYPES, FAMILIES } from '../universe/types.js';
 import { dangerOf } from '../beasts/genome.js';
 import { Terrain } from '../planet/terrain.js';
+import { ecologyOf } from '../essence/ecology.js';
+import { kindOf } from '../craft/matter.js';
+import { HEAPS, heapOf } from '../craft/heaps.js';
+import { RARITY, rareOf } from '../craft/rarity.js';
 
 export const UNREAD = 'Not scanned yet. Land and scan to find out what it is';
 const an = (w) => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`, cap = (s) => s && s[0].toUpperCase() + s.slice(1), list = (L) => (L.length > 1 ? `${L.slice(0, -1).join(', ')} and ${L[L.length - 1]}` : L[0] || ''), step = (v, L) => { for (const [most, w] of L) if (v < most) return w; };
@@ -28,6 +32,11 @@ function landSays(w, s) {
   const L = w.land, form = L.shape ? (L.shape.kind === 'pan' && L.sheet !== undefined ? 'a pan of shallow water like a mirror' : SHAPE[L.shape.kind]) : LAND[w.nature[0]] || 'hills';
   const more = [L.great && GREAT[L.great.kind], L.cap && L.cap < 0.86 && 'white poles', w.rings && 'rings around it'].filter(Boolean); return `${cap(form)}. ${cap(list([L.sea !== null ? sea(s) : 'no sea', ...more]))}`;
 }
+// the best material there is to take, if it is Rare at least: '. Best: Epic metal'
+function bestOf(w) {
+  const e = ecologyOf(w), B = {}; for (const s of [...e.minerals, ...e.flora]) { if (s.veil >= 0 || s.fuel || s.scenery || s.role === 'tuft') continue; const k = kindOf(s), h = heapOf({ kind: k, species: s.id, grade: s.grade }), r = rareOf(s, w, k); if (h && r > (B[h] || 1)) B[h] = r; }
+  const top = Math.max(0, ...Object.values(B)); return top ? `. Best: ${RARITY[top].name} ${list(Object.keys(B).filter((h) => B[h] === top).map((h) => HEAPS[h].name.toLowerCase()))}` : '';
+}
 const KNOWN = new WeakMap();
 export function identityOf(w) {
   if (KNOWN.has(w)) return KNOWN.get(w); const R = reportOf(w), T = w.gen && R.type && !['remnant', 'bare'].includes(R.type) ? TYPES[R.type] : null, land = w.kind === 'land', L = [], add = (id, name, text) => { if (text) L.push({ id, name, text }); }, s = land ? seaOf(w) : 0, climate = `${heat(w.heat)} and ${wet(w.wet)}`;
@@ -37,5 +46,5 @@ export function identityOf(w) {
   if (land) add('climate', 'Climate', `${climate}${w.land.sea !== null ? `, ${s < 0.01 ? 'hardly any' : `${Math.round(s * 100)}%`} sea` : ', no sea'}`);
   const a = w.air; add('air', 'Air', !a.density ? 'none. The sky is black by day too' : `${a.see > 6500 ? 'clear' : a.see > 3000 ? 'hazy' : 'thick fog'}, you see about ${a.see < 950 ? `${Math.round(a.see / 100) * 100} m` : `${(a.see / 1000).toFixed(a.see < 9500 ? 1 : 0)} km`}${FALLS[a.falls] ? `, ${FALLS[a.falls]}` : ''}${a.storm > 0.35 ? ', lightning' : ''}`);
   add('life', 'Life', { land: () => (w.life <= 0 ? 'nothing grows' : w.life < 0.2 ? 'very little grows' : w.life < 0.45 ? 'some plants' : w.life < 0.75 ? 'many plants' : 'plants nearly everywhere'), moon: () => 'nothing grows', dark: () => 'a few plants, few animals', silent: () => 'none', one: () => 'none' }[w.kind]());
-  const quiet = w.kind === 'silent' || w.kind === 'one'; add('danger', 'Dangers', quiet ? 'none' : list([...R.dangers, `hostile animals, ${dangerOf(w)} of 6`])); add('gives', 'There is', quiet ? 'nothing to gather' : list(R.resources)); KNOWN.set(w, L); return L;
+  const quiet = w.kind === 'silent' || w.kind === 'one'; add('danger', 'Dangers', quiet ? 'none' : list([...R.dangers, `hostile animals, ${dangerOf(w)} of 6`])); add('gives', 'There is', quiet ? 'nothing to gather' : `${list(R.resources)}${bestOf(w)}`); KNOWN.set(w, L); return L;
 }

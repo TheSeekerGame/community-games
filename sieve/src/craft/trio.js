@@ -4,7 +4,8 @@
 //   part(id) -> { id, place, name, line-parts.., cards, tier, hide, el, body, glow, look, long (mid: metres), nums, base (levels it has by itself), genes, organ } | null
 //      top: how one hits. mid: how long the weapon is, and the special attack. low: one thing more. One part does one thing
 //   says(id, t) -> 'one plain line' of what the part does on the weapon t { top, mid, low }
-// WEAPON   build(t, S) -> the weapon with .trio = t, .name, .nums      its kind follows from the top and from how long the middle is      stats(w) -> { speed, damage, reach } 0..1
+// WEAPON   t.r: how rare the metal is it was made of, 0..4 (craft/rarity.js): each step is EDGE more damage
+//          build(t, S) -> the weapon with .trio = t, .name, .nums      its kind follows from the top and from how long the middle is      stats(w) -> { speed, damage, reach } 0..1
 // STORE    fresh() -> S = { v: 6, on, worn: [k, k | null], weapons: { k: w }, next, have: { id: 1 }, level: { id: n }, from: { id: whose }, seen }      as many weapons as one likes, two of them worn, one of these in the hand (on)
 //   a part one has can be on every weapon at once; its level goes with it, and taken off a weapon it is still there
 //   owned(S, place) -> [id], the best first      give(S, id, from) -> S: one more of the same makes it a level better      fit(S, place, id, k) -> S, with nothing said of what it costs
@@ -16,7 +17,7 @@
 import { Rng } from '../core/hash.js';
 import { partOf, baseOf, codeIn, codeFrom, WHAT, saysGift } from './parts.js';
 import { HEADS, CARDS, CROWNS, BODY, card, bare, assemble, force, line, isShot, isMove, isEl, isCrossed, raw } from './weapon.js';
-import { bill, enough } from './heaps.js';
+import { bill, enough, ranked } from './heaps.js';
 import { POWERS, plain, powerOf } from './legends.js';
 import { clean as cleanArmor } from './armor.js';
 import { MODS, all, clean, compile, first as nearest, may, size, swap, take, tell, at } from './tree.js';
@@ -64,6 +65,7 @@ export function part(id) {
 }
 
 // ---- the three together
+export const EDGE = 0.06, rareness = (w) => (w.power ? 4 : w.trio.r || 0);
 export const levelOf = (S, id) => (part(id)?.base || 0) + (S?.level?.[id] || 0);
 const formOf = (t) => FORM[sortOf(t.top)][part(t.mid).long > LONG ? 1 : 0];
 // how many modules a part has room for
@@ -77,7 +79,7 @@ function sends(w, t, P, tree) {
 export function build(t, S = null, tree = BARE) {
   const P = Object.fromEntries(PLACES.map((p) => [p, part(t[p])])), { top: T, mid: M, low: L } = P, [kind, name] = formOf(t), lv = PLACES.map((p) => levelOf(S, t[p])), nums = mixed([T.nums, M.nums, L.nums]); for (const k in nums) nums[k] = round(nums[k]);
   const w = assemble({ kind, head: shapeOf(t.top), look: T.look || null, hit: T.sent ? [] : T.cards, move: M.cards, low: L.cards, trio: { ...t }, tree: { ...BARE, ...tree }, name: T.sent ? `${{ fire: 'Fire', ice: 'Ice', shock: 'Lightning', acid: 'Acid' }[T.el] || MADE[T.hide]} ${name}` : name, nums, tier: L.tier, el: L.el || '', steps: lv.reduce((a, l) => a + Math.min(TOP, l), 0), over: lv.reduce((a, l) => a + Math.max(0, l - TOP), 0) });
-  w.r = raw(w) / raw(bare(kind)); return sends(w, t, P, Object.fromEntries(PLACES.map((p) => [p, nearest(w.tree[p], room(S, t[p]))])));
+  w.r = raw(w) / raw(bare(kind)); if (t.r) w.nums = { ...w.nums, dmg: round(w.nums.dmg * (1 + EDGE * t.r)) }; return sends(w, t, P, Object.fromEntries(PLACES.map((p) => [p, nearest(w.tree[p], room(S, t[p]))])));
 }
 const span = (v, a, b) => Math.max(0.04, Math.min(1, (v - a) / (b - a)));
 export function stats(w) {
@@ -114,11 +116,11 @@ export const ousted = (S, id, w = S.weapons[S.on]) => (powerOf(id) && PLACES.map
 export const turn = (S, k) => (S.weapons[k] && S.worn.includes(k) ? { ...S, on: k } : null), swapped = (S) => { const k = S.worn.find((q) => q && q !== S.on); return k ? { ...S, on: k } : null; }, rest = (S) => Object.keys(S.weapons).filter((k) => S.weapons[k] && !S.worn.includes(k)).sort((a, b) => b - a);
 export function wear(S, k, i = S.worn.indexOf(S.on)) { if (!S.weapons[k] || S.worn[i] === k) return null; const W = [...S.worn], j = W.indexOf(k), was = W[i]; if (j >= 0) W[j] = was; W[i] = k; return { ...S, worn: W, on: W.includes(S.on) && was !== S.on ? S.on : k }; }
 // a new weapon, and each part that is changed. Going back to what one began with costs nothing
-export const NEW = 12, EACH = 4;
-export const costs = (S, k, trio, have = null) => { const w = k && S.weapons[k], n = w ? PLACES.filter((p) => w.trio[p] !== trio[p] && trio[p] !== START[p]).length * EACH : NEW; return n ? bill([['metal', n]], have) : []; };
+export const NEW = 12, EACH = 4;      // better metal takes as much as a new one, and new parts with it cost nothing more
+export const costs = (S, k, trio, have = null) => { const w = k && S.weapons[k]; if (!w || (w.trio.r || 0) !== (trio.r || 0)) return bill([[ranked('metal', trio.r), NEW]], have); const n = PLACES.filter((p) => w.trio[p] !== trio[p] && trio[p] !== START[p]).length * EACH; return n ? bill([['metal', n]], have) : []; };
 const sound = (S, trio) => PLACES.every((p) => has(S, trio[p]) && placeOf(trio[p]) === p) && PLACES.filter((p) => powerOf(trio[p])).length < 2;
 export function craft(S, trio, have) { const P = costs(S, null, trio, have); if (!sound(S, trio) || !enough(P)) return null; const k = String(S.next), i = S.worn.indexOf(null); return { S: { ...S, next: S.next + 1, worn: i < 0 ? S.worn : S.worn.map((q, j) => (j === i ? k : q)), weapons: { ...S.weapons, [k]: build(trio, S) } }, pay: P, k }; }
-export function alter(S, k, trio, have) { const w = S.weapons[k]; if (!w || !sound(S, trio) || PLACES.every((p) => w.trio[p] === trio[p])) return null; const P = costs(S, k, trio, have); return enough(P) ? { S: { ...S, weapons: { ...S.weapons, [k]: build(trio, S, w.tree) } }, pay: P } : null; }
+export function alter(S, k, trio, have) { const w = S.weapons[k]; if (!w || !sound(S, trio) || (PLACES.every((p) => w.trio[p] === trio[p]) && (w.trio.r || 0) === (trio.r || 0))) return null; const P = costs(S, k, trio, have); return enough(P) ? { S: { ...S, weapons: { ...S.weapons, [k]: build(trio, S, w.tree) } }, pay: P } : null; }
 
 const MATTER = { plated: 'plate', flesh: 'sinew', crystal: 'splinter', jelly: 'membrane', dark: 'tissue' };
 export function price(S, id, have = null) {      // metal and what such a beast is made of; from the fifth level on rare matter
@@ -156,5 +158,5 @@ export function named(w, place) { const F = w.fly[{ top: 'hit', mid: 'move', low
 export function treeSays(w, place) { const p = part(w.trio[place]), flown = !!p.sent || p.cards.some((c) => SENT[c]), one = named(w, place).split(' ').at(-1), when = { top: 'Each swing', mid: 'Your Special', low: 'Every third hit' }[place]; return tell(w.tree[place], { one, when, flown: flown || false, does: flown ? `Each ${one}` : place === 'top' ? 'Each hit' : when }); }
 
 // a save of before is not carried over (the user's choice, while the game is being made): from version 4 on it is
-export function lift(S) { if (!S || S.v < 4 || !S.weapons || !S.have) return fresh(); const o = { ...fresh(), ...S, v: 6, mods: Object.fromEntries(Object.entries(S.mods || {}).filter(([k, n]) => MODS[k] && n > 0)) }; for (const id of Object.keys(o.have)) if (!part(id)) { o.have = { ...o.have }; delete o.have[id]; } for (const p of PLACES) o.have[START[p]] = 1; o.weapons = Object.fromEntries(Object.keys(S.weapons).filter((k) => S.weapons[k]?.trio).map((k) => { const w = S.weapons[k]; return [k, { trio: Object.fromEntries(PLACES.map((p) => [p, part(w.trio[p]) && placeOf(w.trio[p]) === p ? w.trio[p] : START[p]])), tree: Object.fromEntries(PLACES.map((p) => [p, clean(w.tree?.[p])])) }]; })); const K = Object.keys(o.weapons); if (!K.length) { o.weapons[1] = { trio: START, tree: BARE }; K.push('1'); } o.worn = [0, 1].map((i) => (S.worn ? (o.weapons[S.worn[i]] ? S.worn[i] : null) : K[i] || null)); if (o.worn[0] === o.worn[1]) o.worn[1] = null; if (!o.worn[0]) o.worn = [o.worn[1] || K[0], null]; if (!o.worn.includes(o.on)) o.on = o.worn[0]; Object.assign(o, cleanArmor(o)); { const n = Math.max(0, ...[...K, ...Object.keys(o.gear)].map(Number).filter((q) => q > 0)); o.next = Math.max(S.next || 0, n + 1); } return again(o); }
+export function lift(S) { if (!S || S.v < 4 || !S.weapons || !S.have) return fresh(); const o = { ...fresh(), ...S, v: 6, mods: Object.fromEntries(Object.entries(S.mods || {}).filter(([k, n]) => MODS[k] && n > 0)) }; for (const id of Object.keys(o.have)) if (!part(id)) { o.have = { ...o.have }; delete o.have[id]; } for (const p of PLACES) o.have[START[p]] = 1; o.weapons = Object.fromEntries(Object.keys(S.weapons).filter((k) => S.weapons[k]?.trio).map((k) => { const w = S.weapons[k]; return [k, { trio: { ...Object.fromEntries(PLACES.map((p) => [p, part(w.trio[p]) && placeOf(w.trio[p]) === p ? w.trio[p] : START[p]])), ...(w.trio.r > 0 && { r: Math.min(4, Math.floor(w.trio.r)) }) }, tree: Object.fromEntries(PLACES.map((p) => [p, clean(w.tree?.[p])])) }]; })); const K = Object.keys(o.weapons); if (!K.length) { o.weapons[1] = { trio: START, tree: BARE }; K.push('1'); } o.worn = [0, 1].map((i) => (S.worn ? (o.weapons[S.worn[i]] ? S.worn[i] : null) : K[i] || null)); if (o.worn[0] === o.worn[1]) o.worn[1] = null; if (!o.worn[0]) o.worn = [o.worn[1] || K[0], null]; if (!o.worn.includes(o.on)) o.on = o.worn[0]; Object.assign(o, cleanArmor(o)); { const n = Math.max(0, ...[...K, ...Object.keys(o.gear)].map(Number).filter((q) => q > 0)); o.next = Math.max(S.next || 0, n + 1); } return again(o); }
 export { raw, isCrossed };

@@ -4,7 +4,8 @@
 import { FINE } from './pix.js';
 import { thingArt } from './art.js';
 import { card } from '../craft/weapon.js';
-import { heapOf } from '../craft/heaps.js';
+import { heapOf, baseOf, rankOf } from '../craft/heaps.js';
+import { rarityOf } from '../craft/rarity.js';
 import { beastItem, BEASTLY } from '../beasts/matter.js';
 import { findItem, GRADES } from '../craft/finds.js';
 
@@ -45,4 +46,4 @@ export function cardSign(id, size, { col = colOf(id), k = 1 } = {}) {
 }
 const HIDE = Object.fromEntries(Object.entries(BEASTLY).map(([h, b]) => [b.key === 'dark tissue' ? 'tissue' : b.key, h]));
 const RAW = { wood: [0.24, 0.13, 0.07], stone: [0.3, 0.3, 0.29], crystal: [0.3, 0.62, 0.8] }, like = (k) => (HIDE[k] ? beastItem(HIDE[k]) : GRADES[+k.slice(4)] ? findItem(GRADES[+k.slice(4)]) : COL[k] ? { ...beastItem('crystal'), el: k, tint: [1, 3, 5].map((i) => (parseInt(COL[k].slice(i, i + 2), 16) / 255) ** 2.2), name: k } : RAW[k] ? { kind: k, species: 7, seed: 7, tint: RAW[k], props: {} } : { kind: 'metal', species: 7, seed: 7, tint: k === 'metal' ? [0.34, 0.38, 0.43] : [0.6, 0.45, 0.25], props: {} });
-export const heapPic = (k, items = []) => thingArt(items.find((it) => heapOf(it) === k) || like(k), FINE.on ? 24 : 20);
+export const heapPic = (q, items = [], k = baseOf(q)) => thingArt(items.find((it) => heapOf(it) === k && rarityOf(it) === rankOf(q)) || items.find((it) => heapOf(it) === k) || like(k), FINE.on ? 24 : 20);

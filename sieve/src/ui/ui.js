@@ -25,6 +25,8 @@ import { Shop } from './shop.js';
 import { Forge } from './forge.js';
 import { Kit } from './kit.js';
 import { Smith } from './smith.js';
+import { Modify } from './modify.js';
+import { bench } from './frame.js';
 import { Pot } from './pot.js';
 import { You } from './you.js';
 import { Worlds } from './log.js';
@@ -39,7 +41,7 @@ import { GuildPage } from './guild.js';
 import { Pause } from './pause.js';
 import { Card } from './card.js';
 
-export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, smith: Smith, bag: Kit, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, beside: Beside, map: PlanetMap, keeps: Keeps, guild: GuildPage, card: Card };
+export const SCREENS = { boot: Boot, shop: Shop, forge: Forge, smith: Smith, modify: Modify, bag: Kit, pot: Pot, you: You, worlds: Worlds, life: Life, words: Words, elsewhere: Elsewhere, still: Still, storage: Storage, terminal: Terminal, pause: Pause, beside: Beside, map: PlanetMap, keeps: Keeps, guild: GuildPage, card: Card };
 const NOBUS = { on: () => () => {}, emit() {} };
 
 export class UI {
@@ -99,7 +101,7 @@ export class UI {
   // the window that is open leaves next to nothing of the world behind it to be seen, and has done so since the veil came down
   get veiled() { return !!this.win && this.least > 0.65 && performance.now() - this._opened > 400; }
   _drop(gone) { const w = this.win; this.win = null; w.dispose?.(); if (gone && !this.calm) { w.root.classList.add('gone'); w.root.inert = true; setTimeout(() => w.root.remove(), 260); } else w.root.remove(); }
-  close() { if (!this.win) return; const n = this.name, d = this.data; this._drop(true); this.name = null; this.data = null; this.shade.classList.remove('on'); this.root.classList.remove('busy'); document.activeElement?.blur?.(); this.bus.emit('ui-close', { name: n }); d?.onClose?.(); }
+  close() { if (!this.win) return; bench.here = false; bench.back = null; const n = this.name, d = this.data; this._drop(true); this.name = null; this.data = null; this.shade.classList.remove('on'); this.root.classList.remove('busy'); document.activeElement?.blur?.(); this.bus.emit('ui-close', { name: n }); d?.onClose?.(); }
   back() { if (!this.win || this.win.back?.()) return; if (this.win.stay) return; this.close(); }
   turn(name) { this.bus.emit('ui-move', {}); this.open(name); }                     // a page of the book
   pick() { this.bus.emit('ui-pick', {}); }

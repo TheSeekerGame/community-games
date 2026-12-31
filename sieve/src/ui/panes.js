@@ -4,7 +4,7 @@
 //   lying(items, heap | group) -> those that lie in it, the better ones last      change(parent, k)      few(q) -> 'Need 4 more metal'
 //   moving(canvas, id, mark, next, t)      how it is with that mark, still and dim, or next: how it will be, moving
 import { el, button } from './dom.js';
-import { heading, pages } from './frame.js';
+import { heading, pages, benching, bench } from './frame.js';
 import { FINE, css, canvas } from './pix.js';
 import { thingArt } from './art.js';
 import { said } from '../craft/goods.js';
@@ -30,7 +30,7 @@ export const few = (q) => `Need ${q.n - q.have} more ${q.name.toLowerCase()}`;
 export function change(p, k) { const a = k.now && said(k.now), b = said(k.then), d = el('span', 'chg', p); if (a && /^\d/.test(a.value) && /^\d/.test(b.value)) { if (b.lead) d.append(b.lead); el('i', '', d, a.value.replace(/ .*/, '')); d.append(sign(RIGHT, 6, '#ffb877', { w: 3 })); el('b', '', d, b.value); } else el('b', '', d, k.then); return d; }
 
 export class Page {
-  constructor(ui, d, name) { this.ui = ui; this.d = d; const r = this.root = el('section', 'craft'); heading(ui, r, name === 'pot' ? 'Pot' : name); this.page = pages(ui, name); const x = button(r, 'shut', null, () => ui.back()); x.setAttribute('aria-label', 'Close'); x.tabIndex = -1; x.append(sign(CROSS, 9, '#8f97a3')); this.body = el('div', `body ${name}`, r); }
+  constructor(ui, d, name) { this.ui = ui; this.d = d; const r = this.root = el('section', 'craft'); if (name === 'shop' && bench.here) this.page = benching(ui, r, name); else { heading(ui, r, name === 'pot' ? 'Pot' : name); this.page = pages(ui, name); } const x = button(r, 'shut', null, () => ui.back()); x.setAttribute('aria-label', 'Close'); x.tabIndex = -1; x.append(sign(CROSS, 9, '#8f97a3')); this.body = el('div', `body ${name}`, r); }
   dark = (x, y) => 0.74 + 0.24 * Math.min(1, Math.hypot(x - 0.42, y - 0.48) * 1.5);
 }
 

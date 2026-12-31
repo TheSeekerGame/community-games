@@ -23,13 +23,13 @@ const B = { key: 'B', pad: 'right' }, HOME = ['lamp', 'table', 'chair', 'bench',
 const lacks = (L) => L.filter((q) => q.have < q.n), arms = (g) => g.work.C.arms, mine = (g) => Object.values(arms(g).weapons).filter(Boolean), altered = (g) => mine(g).some((w) => PLACES.some((p) => w.trio?.[p] !== BARE[p]));
 const cost = (g, what) => bill(g.work.C.next(what)?.price || [], (k) => g.work.has(k));
 // which enemy to go to: the one that waits near the ship for whoever has no module yet (beasts/wild.js); else the nearest that leaves what the goal wants, else the nearest
-const SIGN = { text: 'Look for the enemy sign' }, K = { key: 'K', pad: 'up' };
+const SIGN = { text: 'Look for the enemy sign' };
 const near = (g) => { const L = (g.fight?.actors || []).filter((b) => b.side === 'wild' && !b.dead && !b.elite && b.spec.cls !== 'mighty'), q = g.fight?.wild?.green && L.find((b) => b.cell === 'first'), d = (b) => Math.hypot(...b.pos.map((c, i) => c - g.walker.pos[i])); if (q) return q; L.sort((a, b) => d(a) - d(b)); return L[0] || null; };
 const slot = (g, i) => { const q = cost(g, 'cutter')[i]; return q ? [Math.min(q.have, q.n), q.n] : [0, 1]; }, there = (g, q) => q.has?.(g) || (q.plan && g.work.C.level(q.plan) >= (q.to || GOODS[q.plan].own + 1));
 // what is still missing and where the first of it comes from; with all of it at hand, the page that takes it
-const rows = (g, what) => { const L = lacks(cost(g, what)); return L.length ? [...L.map((q) => ({ text: q.name, count: `${q.have}/${q.n}` })), L[0].k === 'metal' ? { ...F, text: 'find it' } : { text: whereFrom(L[0].k, g) }].filter((x) => x.text) : [{ key: 'O', pad: 'up', text: 'shop' }]; };
+const rows = (g, what) => { const L = lacks(cost(g, what)); return L.length ? [...L.map((q) => ({ text: q.name, count: `${q.have}/${q.n}` })), L[0].k === 'metal' ? { ...F, text: 'find it' } : { text: whereFrom(L[0].k, g) }].filter((x) => x.text) : [{ key: 'O', pad: 'up', text: 'tools' }]; };
 // the same for the weapons: with another part, or with what one is made of in the bag, the page; else an enemy
-const bench = (g) => (g.work.aboard ? [{ ...E, text: 'at the workbench' }] : [{ text: 'At the workbench on your ship' }]), gear = (g) => { const S = arms(g), can = (id) => MAKE[id].every(([k, n]) => g.work.has(k) >= n); return found(S).length || PLACES.some((p) => makes(S, p).some(can)) ? bench(g) : [{ text: 'Enemies drop weapon parts' }, near(g) ? SIGN : { text: 'They are far from the ship' }]; };
+const bench = (g) => (g.work.aboard ? [{ ...E, text: 'at the crafting bench' }] : [{ text: 'At the crafting bench on your ship' }]), gear = (g) => { const S = arms(g), can = (id) => MAKE[id].every(([k, n]) => g.work.has(k) >= n); return found(S).length || PLACES.some((p) => makes(S, p).some(can)) ? bench(g) : [{ text: 'Enemies drop weapon parts' }, near(g) ? SIGN : { text: 'They are far from the ship' }]; };
 // on the way to somewhere: what the hands do next, from where one is
 const away = (g, there) => (g.mode !== 'helm' ? [{ text: 'Sit in the pilot seat' }] : g.flight.landed ? [{ ...L, text: 'take off' }] : there);
 const LAST = matterOf(GRADES[MOST]), RISE = Array.from({ length: MOST - 4 }, (_, i) => 5 + i).map((n) => ({ id: `level${n}`, text: `Order cutter ${n}`, plan: 'cutter', to: n, when: (g) => g.work.C.level('cutter') >= n - 1 }));
@@ -43,7 +43,7 @@ export const GOALS = [
   { id: 'tow', text: 'Swim with the sea scooter', when: (g) => built(g, 'scooter'), has: (g) => (g.face?._learnt().scoot || 0) >= 0.7, how: () => [{ ...SPACE, hold: true, text: 'in water' }] },
   { id: 'metal', text: 'Mine metal', has: (g) => knew(g, (x) => x.kind === 'metal'), how: () => [{ ...F, text: 'find it' }, { ...E, hold: true, text: 'cut' }, { ...M, text: 'map: most is in the mountains' }] },
   { id: 'enemy', text: 'Defeat an enemy', has: foe, how: (g) => [near(g) ? SIGN : { text: 'One is near your ship' }, { ...E, text: 'attack' }, { ...SPACE, pad: 'B', text: 'dash' }] },
-  { id: 'arm', text: 'Change a part of your weapon', when: foe, has: altered, how: gear },
+  { id: 'arm', text: 'Craft a weapon with an enemy part', when: foe, has: altered, how: gear },
   { id: 'second', text: 'Build a second weapon', when: altered, has: (g) => mine(g).length > 1, how: bench },
   { id: 'armor', text: 'Craft a piece of armor', when: altered, has: (g) => Object.keys(arms(g).gear || {}).length > 0, how: bench },
   { id: 'potion', text: 'Make a potion', on: 'potion-made', how: () => [{ text: 'Use the pot in the ship' }, { text: 'Combine any 3 ingredients' }] },
@@ -65,7 +65,7 @@ export const GOALS = [
   { id: 'belt', text: 'Connect it to a box by belt', has: (g) => (g.known.pieces?.belt || 0) > 0 && (g.known.pieces?.box || 0) > 0, how: () => [{ text: 'Build a box, then the belt' }] },
   { id: 'refiner', text: 'Build a refiner', of: (g) => made(g, ['refiner'], 1), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'machines' }, { text: 'It turns 20 metal into rich ore' }] },
   { id: 'gun', text: 'Build a gun on the dome', of: (g) => made(g, ['gun'], 1), how: () => [{ ...B, text: 'builder: roof gun' }, { text: 'It shoots while you are near' }] },
-  { id: 'cozy', text: 'Furnish the dome', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: shop. Fireplace: potions' }] },
+  { id: 'cozy', text: 'Furnish the dome', of: (g) => made(g, HOME, 3), how: () => [{ ...B, text: 'builder' }, { key: 'Tab', text: 'furniture' }, { text: 'Table: tools. Fireplace: potions' }] },
   { id: 'moon', text: 'Land on a moon', has: (g) => worlds(g).some((w) => w.moonOf), how: (g) => away(g, [{ ...E, text: 'point at a moon' }, { ...L, text: 'land' }]) },
   { id: 'star', text: 'Fly to another star', has: (g) => (!!g.sys && g.sys.p !== START) || worlds(g).some((w) => w.sun !== START), how: (g) => away(g, g.body && g.flight.h < g.body.world.radius * 0.6 ? [{ ...M, text: 'map' }, { ...M, text: 'again: star map' }] : [{ ...M, text: 'star map' }]) },
   { id: 'planet', text: 'Land on a planet there', has: (g) => worlds(g).some((w) => w.sun !== START), how: (g) => away(g, [{ ...E, text: 'point at a planet' }, { ...L, text: 'land' }]) },

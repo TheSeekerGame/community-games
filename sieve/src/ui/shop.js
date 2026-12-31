@@ -1,4 +1,4 @@
-// The shop: on the left what can be ordered, in the middle the thing itself, on the right what one has, an arrow, and what one gets with its price. The accent color means one thing only: you get this.
+// The page Tools, at the crafting bench and everywhere: tools and vehicles are ordered and come down in a parcel. On the left what can be ordered, in the middle the thing itself, on the right what one has, an arrow, and what one gets with its price. The accent color means one thing only: you get this.
 //   ui.open('shop'), given by game/work.js page(): { craft, items, have, where, onOrder(ids, tints) -> bool }
 // Arrows go through the list, E orders what one can pay for.
 import { el, button, key, clear } from './dom.js';

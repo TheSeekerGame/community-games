@@ -25,3 +25,6 @@
 
 /* how rare it is (craft/rarity.js); the fourth is .leg */
 .kp .r1 { --r: #8fdc8a; } .kp .r2 { --r: #7fb6ff; } .kp .r3 { --r: #cf9cff; } .kp :is(.kit_, .kslot):is(.r1, .r2, .r3) { border-color: color-mix(in srgb, var(--r) 62%, #14181c); background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--r) 24%, #0c0f12), #0b0e11 85%); } .kcard:is(.r1, .r2, .r3) { border-color: color-mix(in srgb, var(--r) 55%, #14181c); } .kcard:is(.r1, .r2, .r3) h3 { color: var(--r); }
+
+/* what was just crafted: its place is empty until it is there; the thing on its way, and the ring where two parts met (src/ui/made.js) */
+.kp .coming > :is(.kpic, canvas) { visibility: hidden; } .ui .flies, .ui .snaps { position: absolute; left: 0; top: 0; z-index: 9; pointer-events: none; } .ui .flies { will-change: transform; } .flies canvas { display: block; } .snaps { width: 150px; height: 150px; margin: -75px 0 0 -75px; border-radius: 50%; border: 3px solid #ffdcb5; box-shadow: 0 0 34px #ffb877, inset 0 0 34px #ffb87799; }

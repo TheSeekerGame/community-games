@@ -37,7 +37,6 @@ Needs WebGL 2 (current Chrome, Edge, Firefox or Safari). Headphones recommended.
 | 1 2 | the same, and put it away |
 | 4 5 6 | take a form you have learnt, again to change back |
 | E, F, Space | with a weapon out: hit, special attack, dash |
-| K | workbench, on the ship |
 | C | sit |
 | Tab | hold for the compass; with E, back to the ship |
 | H | get on or off the hoverbike, once you have built one |

@@ -1,7 +1,7 @@
 # Gathering and making
 
 What it is: land on a planet and enjoy it; gather plants, cut trees with a device, take stones; what one carries lies in heaps, and heaps pay for everything.
-There are three ways to use them: the **shop** (order gear, it comes down in a parcel), the **weapons** (three parts: top, middle, bottom, taken off enemies or made), the **pot** (any three things make a potion).
+There are three ways to use them: the **tools** (ordered, they come down in a parcel), the **weapons and armor** (put together of parts taken off enemies and of materials), the **pot** (any three things make a potion).
 No recipes to look up, no hunger, no voxels; it all looks like science fiction. New in 2026-12-30: the Workshop, its plans, refining and levels made of matter are gone.
 
 ## The loop
@@ -34,9 +34,13 @@ A species is as rare as it is everywhere, so each planet has one metal, good or 
 A rare part of a large enemy counts for two (`worth`), and a better thing (`star`) makes a potion stronger. What a thing is made of, 0..5 of hard, light, springy, live, clear (`craft/matter.js`), still says how hard it is to cut and how it looks, not what it pays for. It is not shown.
 The bag has no end; what lies in it is on the Equipment page (`ui/kit.js`), among all one has and wears. There is no storage aboard.
 
-## The shop: `src/craft/goods.js` `gear.js`, `src/ui/shop.js`, `src/game/parcel.js`
+## The crafting bench
+
+One place, by the door of the ship (`ship.anchors.analyser`, `work.bench()`), with four pages along the top (`ui/frame.js` BENCH): Weapons, Armor, Tools, Modify. No key opens it from elsewhere; Tools alone opens anywhere with O. Weapons and Armor only make new things: lay it, press Craft, or it says Not enough materials. The parts snap together (`preview.js join()`), and the thing flies to its place on the page Equipment (`ui/made.js`): a free frame, else the grid. Modify first asks which weapon or piece (`ui/modify.js`), then shows its page with parts, levels and modules. A part one can make (`trio.js` MAKE) is in the price of the weapon.
+
+## Tools: `src/craft/goods.js` `gear.js`, `src/ui/shop.js`, `src/game/parcel.js`
 - `GOODS` is the whole list: tools, vehicles, parts of the ship, the bigger pot. Each has marks, and each mark a price in heaps, one line, and the numbers now and after. Nothing else decides what a thing does: `C.stat(id, key)`.
-- The shop shows six things at most, and never many that are new at once (`open(marks)`); a thing waits for the one before it.
+- The page shows six things at most, and never many that are new at once (`open(marks)`); a thing waits for the one before it.
 - What was paid for belongs to one at once. It comes down in one parcel near whoever ordered it, at a free, even place in sight; what is not down yet is in `C.parcel` and is sent again after loading. Then `built` for each thing.
 - `Craft` (`gear.js`) is what one owns: marks, the weapons, the potions one knows, the parcel. `C.gear[id]` `{ id, mark, tints }` is what the models are drawn from (`gear-model.js`, `big-model.js`); the colors are those of what was paid, or chosen.
 - An older journey is made into one of now by `convert.js`: no tool comes back weaker (`C.floor`), and no heap gets smaller. Weapons start anew with a bare sword, since their parts are won from beasts now (user's choice, 2026-12-30); `lift` in `trio.js` does the same for saves made between, and turns what was won since (heads, modules) into parts.

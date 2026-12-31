@@ -151,9 +151,9 @@ export class Work {
   // a module: where the nearest one lies, for the page of the weapons. near: 0 on this world, 1 round this star, 2 further off
   lode(id) { const g = this.g, l = id === 'p5' ? g.legend?.where(null)[0] : null; if (l) return { near: l.near, text: l.text, needs: this.C.level('cutter') < BAND.p5 ? BAND.p5 : 0 }; const w = whereLode(id, g.sys, g.body?.world), b = this.C.level('cutter'), n = w ? lodeMatter(lodeKey(id, w.place)).band : BAND[id]; return { near: !w ? 3 : w.world === g.body?.world ? 0 : w.sun ? 2 : 1, text: !w ? 'On worlds farther away' : `${LIES[w.place]}${w.world === g.body?.world ? ', on this planet' : `, ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`, needs: n > b ? n : 0 }; }
   shop() { this.g.ui?.open('shop'); }
-  // weapons are made and changed on the ship alone, at the table
+  // weapons and armor are made and changed on the ship alone, at the crafting bench by the door. Before the first fight it opens at the tools
   get aboard() { const g = this.g; return g.mode === 'cabin' || g.mode === 'helm' || (g.mode === 'foot' && !!g.walker?.inside); }
-  bench() { benchFrom.from = false; if (this.aboard) this.g.ui?.open('forge'); else this.g.face.tell('The workbench is on your ship'); }
+  bench() { Object.assign(benchFrom, { here: true, gun: null }); this.g.ui?.open((this.g.fight?.kills || 0) > 0 ? 'forge' : 'shop'); }
   // where a rare matter lies, in words: the place, and which world has it
   where(n) { const g = this.g, w = whereIs(n, g.sys, g.body?.world); if (!w) return 'On worlds farther away'; return `${PLACE[w.place]}${w.world === g.body?.world ? ', on this world' : `, on ${w.world.name}${w.sun ? `, star ${w.sun}` : ''}`}`; }
   // the boxes of this world: what lies in them can be used like what one carries. A heap that lies in both is one thing on the pages, a stand-in

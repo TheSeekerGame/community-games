@@ -86,7 +86,7 @@ test('the wallet is asked for its address and one signature on a plain message, 
   assert.equal(said, linkMessage(p.address, p.key.pk, l));
   assert.match(said, /^SEEKER - kinetic bounce: Top 10\.\n\nPlease sign this message to verify ownership of your wallet and to check for a SEEKER NET\.\n/);
   assert.match(said, /\nSigning is free, requires no gas\.\n/);
-  assert.match(said, /\nVersion: 2\nChain ID: 4663\nNonce: [0-9a-f]{16}\nIssued At: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\nURI: https:\/\/theseekergame\.github\.io\/community-games\/seeker-kinetic-bounce\/$/);
+  assert.match(said, /\nVersion: 2\nChain ID: 4663\nNonce: [0-9a-f]{16}\nIssued At: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\nURI: https:\/\/theseeker\.xyz\/seeker-kinetic-bounce\/$/);
   assert.match(said, /It is not a transaction: it sends nothing, approves nothing and cannot move anything you own\./);
   assert.ok(said.includes(p.address) && said.includes(p.key.pk));
   assert.equal(signer(said, p.kept.link.signature), p.address);

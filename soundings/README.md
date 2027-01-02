@@ -6,7 +6,7 @@ lives below, with a SEEKER NET seeker as your sonar.
 
 *Sounding*: measuring the depth of water. Also sound, tuning, and probing the unknown.
 
-**Play it at <https://theseekergame.github.io/community-games/soundings/>** (any current
+**Play it at <https://theseeker.xyz/soundings/>** (any current
 Chrome, Edge, Firefox or Safari with WebGL 2; keyboard and mouse, a gamepad, or touch).
 
 ## Play locally

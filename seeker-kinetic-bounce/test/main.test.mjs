@@ -1297,7 +1297,7 @@ async function ended(options) {
 const SAYS = (game) => { const b = best(game); return ['SEEKER - kinetic bounce', `${b.score} points, ${b.height} m, stage ${b.stage}`]; };
 const POST = (game, more = []) => {
   const b = best(game);
-  return ['GM ☀️', 'I just played SEEKER - kinetic bounce', '', ...more, `\u{1F4AA} ${b.score} points, ${b.height} m, stage ${b.stage}`, '', 'try to beat my score: https://theseekergame.github.io/community-games/seeker-kinetic-bounce/'];
+  return ['GM ☀️', 'I just played SEEKER - kinetic bounce', '', ...more, `\u{1F4AA} ${b.score} points, ${b.height} m, stage ${b.stage}`, '', 'try to beat my score: https://theseeker.xyz/seeker-kinetic-bounce/'];
 };
 const SHARE = (game, items, note = ['', '']) => out({ title: 'SHARE', lines: [...SAYS(game), '', ...note], items });
 const END = (game) => WIN.over(best(game), '*NEW BEST', ['LOST TO THE FOG', ...news(game)]);

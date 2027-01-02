@@ -44,7 +44,7 @@ export function discover(wait = 400) {
 // the wording; links signed under an earlier one stay good (checkLink tries each).
 export const WORDINGS = [2, 1];                           // the newest first: what a wallet is asked to sign today
 export const CHAIN_ID = 4663;                             // Robinhood Chain, where SEEKER NET lives
-export const HOME = 'https://theseekergame.github.io/community-games/seeker-kinetic-bounce/';
+export const HOME = 'https://theseeker.xyz/seeker-kinetic-bounce/';
 export function linkMessage(address, key, more, version = WORDINGS[0]) {
   if (!more) return oldMessage(address, key);
   return [

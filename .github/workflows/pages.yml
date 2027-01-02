@@ -1,0 +1,35 @@
+# The games are played at https://theseeker.xyz/, which takes them from this repository by
+# itself a few minutes after every push. What this publishes is the old address,
+# theseekergame.github.io/community-games/: every page there leads to the new one and brings
+# along what the player has saved in this browser.
+name: old address
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  pages:
+    if: ${{ github.repository == 'TheSeekerGame/community-games' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: .github/moved/site.sh site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5

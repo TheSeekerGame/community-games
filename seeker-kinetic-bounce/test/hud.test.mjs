@@ -757,7 +757,7 @@ test('help and credits name things as the game does: T and the house lead HOME, 
   assert.equal(does(HELP, 'T'), 'Home', 'no window names a title: the way there is called HOME everywhere');
   assert.equal(does(HELP_TOUCH, '@title'), 'Pause and home');
   for (const [, what] of [...HELP, ...HELP_TOUCH]) assert.doesNotMatch(what, /title/i, `"${what}"`);
-  const low = CREDITS_MORE.indexOf('*https://theseekergame.github.io/community-games/lowpass/'), sign = CREDITS_MORE.indexOf('*https://github.com/paulmillr/noble-secp256k1');
+  const low = CREDITS_MORE.indexOf('*https://theseeker.xyz/lowpass/'), sign = CREDITS_MORE.indexOf('*https://github.com/paulmillr/noble-secp256k1');
   assert.ok(low > 0 && /Low Pass/.test(CREDITS_MORE[low - 1]) && /licensed MIT or Apache-2\.0:$/.test(CREDITS_MORE[low - 1]), 'the address of Low Pass follows what is said of it');
   assert.ok(sign > low && /noble-secp256k1 by Paul Miller, licensed MIT:$/.test(CREDITS_MORE[sign - 1]), 'the address of the code that signs');
   assert.deepEqual(CREDITS_MORE.filter((l) => l.startsWith('*')), [CREDITS_MORE[low], CREDITS_MORE[sign]], 'two addresses, both full');

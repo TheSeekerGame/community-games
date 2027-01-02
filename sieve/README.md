@@ -11,7 +11,7 @@ It runs in the browser from static files: no build step, no server of its own, n
 Set in the universe of [The Seeker](https://github.com/TheSeekerGame/the-seeker) as a compatible
 extension, not an official release.
 
-**[Play](https://theseekergame.github.io/community-games/sieve/)**
+**[Play](https://theseeker.xyz/sieve/)**
 
 An early version.
 
@@ -82,8 +82,7 @@ The game never asks for a seed phrase or a private key. Your address stays in th
 the public RPCs of Robinhood Chain to read what it holds; Disconnect forgets it.
 
 The page carries a Content Security Policy: only its own files may run, and it may connect only to those two
-RPCs (`rpc.mainnet.chain.robinhood.com`, `robinhood.drpc.org`). MetaMask may show a warning on github.io
-addresses in general.
+RPCs (`rpc.mainnet.chain.robinhood.com`, `robinhood.drpc.org`).
 
 ## Where things are
 

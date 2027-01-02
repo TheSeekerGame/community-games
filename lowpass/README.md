@@ -18,7 +18,7 @@ Codex computer, where your records are, where holders share scans on a public bo
 rank on a leaderboard and see their seekers' charge, live, and room for one of your own
 seekers to come aboard and talk.
 
-**Play it at <https://theseekergame.github.io/community-games/lowpass/>.**
+**Play it at <https://theseeker.xyz/lowpass/>.**
 
 *Low pass*: a flight close to the ground. Also the filter that softens a sound, as fog
 softens light.

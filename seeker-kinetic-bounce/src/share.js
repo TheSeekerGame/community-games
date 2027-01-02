@@ -35,7 +35,7 @@ export function resultLines(result) {
 }
 
 // Where the game is to be played once it is published: a post invites others there.
-export const HOME = 'https://theseekergame.github.io/community-games/seeker-kinetic-bounce/';
+export const HOME = 'https://theseeker.xyz/seeker-kinetic-bounce/';
 // The signs of a post, written as code points: the sun carries a selector (FE0F) that no editor shows.
 const SUN = '☀️', CALENDAR = '\u{1F4C5}', ARM = '\u{1F4AA}', MEDALS = { gold: '\u{1F947}', silver: '\u{1F948}', bronze: '\u{1F949}' };
 const WATCH = '\u23F1\uFE0F', FLAG = '\u{1F3C1}', DOT = '\u00B7';

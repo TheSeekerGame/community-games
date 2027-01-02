@@ -228,7 +228,7 @@ export const CREDITS = [
 // The second page of the credits: whose way and whose code the lists of the best use.
 export const CREDITS_MORE = [
   "The TOP 10 works like the lists of Low Pass, one of The Seeker's community games: signed entries on public relays, holders checked on the chain. With code from it, licensed MIT or Apache-2.0:",
-  '*https://theseekergame.github.io/community-games/lowpass/',
+  '*https://theseeker.xyz/lowpass/',
   '',
   'Signatures: noble-secp256k1 by Paul Miller, licensed MIT:',
   '*https://github.com/paulmillr/noble-secp256k1',

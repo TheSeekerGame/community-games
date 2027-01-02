@@ -60,16 +60,16 @@ test('the words of a result: on its picture and in a post, with medal and day on
   assert.deepEqual(resultLines(plain), ['SEEKER - kinetic bounce', '395 points, 33 m, stage 1']);
   assert.deepEqual(resultLines(full), ['SEEKER - kinetic bounce', '79365 points, 1210 m, stage 7']);
   // the post: a greeting, the day and the medal where there are any, the numbers, and where to play
-  assert.equal(HOME, 'https://theseekergame.github.io/community-games/seeker-kinetic-bounce/');
+  assert.equal(HOME, 'https://theseeker.xyz/seeker-kinetic-bounce/');
   assert.deepEqual(resultText(plain), [
     'GM ☀️', 'I just played SEEKER - kinetic bounce', '',
     '\u{1F4AA} 395 points, 33 m, stage 1', '',
-    'try to beat my score: https://theseekergame.github.io/community-games/seeker-kinetic-bounce/',
+    'try to beat my score: https://theseeker.xyz/seeker-kinetic-bounce/',
   ]);
   assert.deepEqual(resultText(full), [
     'GM ☀️', 'I just played SEEKER - kinetic bounce', '',
     '\u{1F4C5} TODAY \u00B7 shaft of 2026-11-22', '\u{1F948} Silver medal', '\u{1F4AA} 79365 points, 1210 m, stage 7', '',
-    'try to beat my score: https://theseekergame.github.io/community-games/seeker-kinetic-bounce/',
+    'try to beat my score: https://theseeker.xyz/seeker-kinetic-bounce/',
   ]);
   assert.equal(resultText({ ...full, medal: 'gold' })[4], '\u{1F947} Gold medal');
   assert.equal(resultText({ ...full, medal: 'bronze', daily: '' })[3], '\u{1F949} Bronze medal');
@@ -148,7 +148,7 @@ test('the words of a sprint: the time large on its picture with TIME above it, S
   assert.deepEqual(resultText(fast), [
     'GM \u2600\uFE0F', 'I just played SEEKER - kinetic bounce', '',
     '\u23F1\uFE0F SPRINT \u00B7 shaft of 2026-11-29', '\u{1F947} Gold medal', '\u{1F3C1} 1:34.3', '',
-    'try to beat my time: https://theseekergame.github.io/community-games/seeker-kinetic-bounce/',
+    'try to beat my time: https://theseeker.xyz/seeker-kinetic-bounce/',
   ]);
   assert.equal(resultText(slow)[4], '\u{1F3C1} 2:05.0, 2 hits +6 s');
   for (const line of [...resultWords(slow).lines, ...resultLines(slow)]) assert.ok(textW(art.font, line) <= T.VIEW_W - 36, line);

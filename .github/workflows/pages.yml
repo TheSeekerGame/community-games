@@ -27,9 +27,9 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: .github/moved/site.sh site
+      - run: .github/moved/site.sh "$RUNNER_TEMP/site"
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: site
+          path: ${{ runner.temp }}/site
       - id: deploy
         uses: actions/deploy-pages@v5

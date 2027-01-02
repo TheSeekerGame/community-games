@@ -1,6 +1,6 @@
 #!/bin/sh
 # The old address of the games: every file as it is, and in place of every page one that leads
-# to https://theseeker.xyz/.      .github/moved/site.sh <a new folder>
+# to https://theseeker.xyz/.      .github/moved/site.sh <a new folder somewhere else>
 set -eu
 here=$(dirname "$0")
 mkdir "$1"

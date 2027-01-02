@@ -320,10 +320,12 @@ export const TREES = {
   uLod: { value: new THREE.Vector4(250, 560, 60, 16) },
   uClear: { value: Array.from({ length: MAX_CLEARINGS }, () => new THREE.Vector4()) },
   uClearN: { value: 0 },
+  uLift: { value: 0 },            // how high the eye is over them, once that is far (vista.js)
+  uHigh: { value: 0 },            // 0..1: from higher still, how many have let go
 };
 
 const TREE_VERT = /* glsl */ `
-uniform float uAnim, uWind, uStrange;
+uniform float uAnim, uWind, uStrange, uLift, uHigh;
 uniform vec3 uCamPos;
 uniform vec4 uLod;
 uniform vec4 uClear[${MAX_CLEARINGS}];
@@ -337,7 +339,7 @@ void main() {
   // which never shifts)
   vec3 base = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xyz;
   float hsh = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453);
-  float d = length(base.xz - uCamPos.xz);
+  float d = length(vec3(base.xz - uCamPos.xz, uLift));
   float f0 = clamp((d - uLod.x - hsh * uLod.z) / uLod.w, 0.0, 1.0);
   float f1 = clamp((d - uLod.y - hsh * uLod.z) / uLod.w, 0.0, 1.0);
   // drawn where the dither falls in [vLo, vHi): the levels share every pixel between them
@@ -349,6 +351,9 @@ void main() {
   vLo = 0.0; vHi = f1;
 #else
   vLo = 0.0; vHi = 1.0;   // the giants: one level, at every distance
+#endif
+#if TREE_LOD != 3
+  vLo = max(vLo, uHigh);
 #endif
   // not this level's tree: nothing to draw (most of them, in a chunk between two bands)
   if (vHi <= vLo) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }

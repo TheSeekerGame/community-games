@@ -140,12 +140,21 @@ Why this shape:
 
 ### The Obelisk: one place to start from, a reason to come back
 
-Every pilot's first flight takes off from one roof: the Obelisk (src/world/home.js,
+Every pilot's first flight begins in sight of one tower: the Obelisk (src/world/home.js,
 obelisk.js), a dark slab some nine hundred meters tall out of the forest, after the cover
 of qntm's *There Is No Antimemetics Division* (the owner's reference; the trees at its
 foot a thirty-fifth of its height, as there). So the shared world has a middle that
 everyone knows, and a landmark seen from tens of kilometers (drawn nearer than it is, at
 the size it would look, fogged as where it truly stands, and only partly).
+
+The first flight began on its roof at first, and the first thing a pilot saw was fog: the
+forest was too far below to be drawn, and the ship took a minute and a half to come down
+to it. So it begins over the forest now, the tower ahead, its whole height on the screen;
+the ship goes up and down its face in some ten seconds (ship.js lays homeRise() over its
+height above the trees, and tips the camera with it); and from above the forest is there
+to the horizon (src/world/vista.js): one still mesh about the tower, its trees drawn in
+the shader, that takes the place of every chunk and tree once one is high enough, so the
+roof costs less to draw than the forest does.
 
 It is also the reason to come back. The owner chose both of these:
 - **the uplink**: transmitting (DATA, and a holder's finds) works only within 12 km of

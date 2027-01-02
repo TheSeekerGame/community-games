@@ -113,12 +113,14 @@ to it and press E.
   seconds ahead, foresees the curve of a turn, starts a climb sooner at speed, and never
   goes into the ground; the camera keeps over the trees and never has a ridge between it
   and the ship.
-- **The Obelisk.** Every ship's first flight takes off from the roof of the Obelisk, a
-  slab of dark stone some nine hundred meters tall standing out of the forest (its
-  trees reach a thirty-fifth of it), split down one side by a narrow slit, after the
-  cover of qntm's *There Is No Antimemetics Division*. Its roof has the pad (rings of
+- **The Obelisk.** Every pilot's first flight begins low over the forest with the Obelisk
+  ahead, a slab of dark stone some nine hundred meters tall standing out of the trees
+  (they reach a thirty-fifth of it), split down one side by a narrow slit, after the
+  cover of qntm's *There Is No Antimemetics Division*. Its roof has a pad (rings of
   light) and red lights on its corners; it stands out of the fog over the horizon from
-  tens of kilometers. The ship rises along it coming in and comes down off it going out.
+  tens of kilometers. The ship keeps low until it is close, then goes up along its face,
+  over the roof, and down the other side, in some ten seconds each way; from up there one
+  sees the forest to the horizon.
   It is home, and the reason to come back:
   - **the uplink**: scans are transmitted for DATA (and a holder's finds told to the
     relays) only within 12 km of it. Farther off, TRANSMIT at the top of the Codex says
@@ -659,7 +661,8 @@ src/render/               the pipeline (opaque, fog and sky, glows, grade and di
                           materials, the geometry builder
 src/world/                terrain, the sites (where every artifact stands), trees, chunks
                           with a floating origin, the canopy map for light shafts, day,
-                          night and fog, the anomalies
+                          night and fog, the anomalies, the Obelisk and the forest as it
+                          is seen from it (vista.js)
 src/ground/               what happens off the ship
 src/ship/                 the ships (their designs and hulls) and their flight, cameras,
                           the cabins and their books, the Seeker, the coffee scene, the
@@ -686,8 +689,8 @@ src/ui/                   HUD, the Codex computer, menus, reading, touch
 assets/                   fonts, SEEKER NET art atlas and metadata, shipped moves
 vendor/                   three.js r170, noble-secp256k1
 tools/                    local server, test relay, moves snapshot, the stylesheet stamp;
-                          check/: headless checks (the world, site density, a set of
-                          families, a file of forms) and how to write new artifacts
+                          check/: headless checks (the world, the flight over the
+                          Obelisk, site density, a set of families, a file of forms) and how to write new artifacts
 ```
 
 ## Credits and licenses

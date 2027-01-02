@@ -441,7 +441,7 @@ export class Terminal {
     const st = el('div', 'hcard', wrap);
     el('div', 'name', st, 'THE OBELISK');
     el('div', near ? 'pos' : 'muted', st, near ? `UPLINK IN REACH · ${km(d)} from it` : `OUT OF REACH · ${km(d)} from it · the uplink reaches ${UPLINK_R / 1000} km`);
-    el('div', 'fine muted', st, 'Every ship took off from its roof. Scans are transmitted for DATA only within reach of its uplink, and the first to transmit a place is its first finder.');
+    el('div', 'fine muted', st, 'Every pilot starts out within sight of it. Scans are transmitted for DATA only within reach of its uplink, and the first to transmit a place is its first finder.');
     const acts = el('div', 'acts', st);
     const un = pr.unsent(g.codex);
     if (un.list.length) {

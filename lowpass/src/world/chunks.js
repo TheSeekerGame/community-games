@@ -58,7 +58,7 @@ const waterMat = new THREE.ShaderMaterial({ uniforms: waterUniforms, vertexShade
 
 // Ground colors: dark moss under the trees, glades of moss and grass, frost up high,
 // rock on the steeps, a pale rim at the shore.
-function groundColor(x, z, h, steep, dens) {
+export function groundColor(x, z, h, steep, dens) {
   // patches of a few meters, not a checkerboard of triangles
   const n = fbm2(x * 0.045 + 7.7, z * 0.045 - 3.1, 2) * 0.85 + hash2(Math.floor(x * 0.25), Math.floor(z * 0.25)) * 0.15;
   if (h < WATER + 0.6) return 0x20242a;
@@ -175,8 +175,8 @@ export class CanopyMap {
 // The levels of detail a chunk must draw: whatever the bands (decided per tree, on the
 // GPU) can ask of a tree inside it, from its nearest and farthest point to the camera.
 function lodNeed(dc) {
-  const L = TREES.uLod.value, far0 = L.x + L.z + L.w, far1 = L.y + L.z + L.w;
-  const d0 = Math.max(0, dc - CHUNK * 0.71 - 4), d1 = dc + CHUNK * 0.71 + 4;
+  const L = TREES.uLod.value, far0 = L.x + L.z + L.w, far1 = L.y + L.z + L.w, up = TREES.uLift.value;
+  const d0 = Math.hypot(Math.max(0, dc - CHUNK * 0.71 - 4), up), d1 = Math.hypot(dc + CHUNK * 0.71 + 4, up);
   return [d0 < far0, d1 > L.x && d0 < far1, d1 > L.y];
 }
 
@@ -497,6 +497,7 @@ export class World {
     this.radius = opts.radius ?? 900;
     this.instant = true;        // chunks made now appear at once (the start, behind the loading screen)
     this.onShift = null;
+    this.hidden = false;        // seen from so high that vista.js stands in for all of it
   }
 
   key(cx, cz) { return cx + ',' + cz; }
@@ -657,7 +658,9 @@ export class World {
 
   // Which levels of detail each chunk draws, from where the camera is this frame (call
   // it once the camera has moved, before drawing; x, z in world space).
+  // (from high over the Obelisk none of it is drawn: vista.js)
   lods(x, z) {
-    for (const ch of this.chunks.values()) ch.setLods(lodNeed(Math.hypot((ch.cx + 0.5) * CHUNK - x, (ch.cz + 0.5) * CHUNK - z)));
+    for (const ch of this.chunks.values()) ch.group.visible = !this.hidden;
+    if (!this.hidden) for (const ch of this.chunks.values()) ch.setLods(lodNeed(Math.hypot((ch.cx + 0.5) * CHUNK - x, (ch.cz + 0.5) * CHUNK - z)));
   }
 }

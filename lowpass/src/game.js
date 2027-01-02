@@ -12,7 +12,8 @@ import { CoffeeScene } from './ship/coffee.js';
 import { Plasma } from './ship/plasma.js';
 import { Teleport } from './ship/teleport.js';
 import { Obelisk } from './world/obelisk.js';
-import { homeTop, homeStart, homeDist, UPLINK_R } from './world/home.js';
+import { Vista } from './world/vista.js';
+import { homeStart, homeDist, roofAt, UPLINK_R } from './world/home.js';
 import { Cameras } from './ship/camera.js';
 import { Input } from './core/input.js';
 import { Audio, BPM } from './core/audio.js';
@@ -83,7 +84,8 @@ export class Game {
     this.seeker = new Seeker(this.interior.group);
     this.cams = new Cameras(this.px.width / this.px.height);
     // the outside cameras keep over the trees (render space in, render space out)
-    this.cams.floor = (x, z) => canopyTop(x + this.world.origin.x, z + this.world.origin.z) + 3;
+    // (and over the Obelisk's roof)
+    this.cams.floor = (x, z) => { const X = x + this.world.origin.x, Z = z + this.world.origin.z; return Math.max(canopyTop(X, Z), roofAt(X, Z)) + 3; };
     this.input = new Input(canvas);
     this.audio = new Audio();
     // (?mute: no sound at all, ever: for testing)
@@ -143,7 +145,8 @@ export class Game {
     else this.moves.status = 'offline';
     art.loadMeta().then(() => { this.artReady = true; }).catch(() => {});
     this.field = new Field(this);
-    this.obelisk = new Obelisk(this.scene);     // home: where every ship first takes off (home.js)
+    this.obelisk = new Obelisk(this.scene);     // home: what every pilot first sees (home.js)
+    this.vista = new Vista(this.scene);         // the forest, seen from up there
     this.teleport = new Teleport(this);
     this.shot = new Shot(this.scene);
     // anomalies bought in the SHOP (anomaly.js): how fast the world's time runs, how fast
@@ -158,8 +161,7 @@ export class Game {
     this.field.onAppear = (a) => this._appear(a);
     this.field.onWave = (list) => this._appear(list[0], list);
     this.field.onScanned = (a) => this._scanned(a);
-    // (and the Obelisk, its roof and the air it stands in: home.js)
-    this.ship.obstacle = (x, z, cruise) => Math.max(this.field.topAt(x, z, cruise), homeTop(x, z));
+    this.ship.obstacle = (x, z, cruise) => this.field.topAt(x, z, cruise);
     // one missed alone is said; a sweep's, quietly (there were more than one could scan)
     this.field.onMissed = (a) => { if (!a.wave) this.hud.say('LOST IN THE FOG', 'It has gone back into the fog', 4); };
     // a creature that saw the ship, and a creature's scan let go: heard, never said (the
@@ -198,13 +200,14 @@ export class Game {
     for (const e of this.codex) { e.img = new Image(); e.img.src = e.photo; }
     this.interior.drawScreen(this.codex, 'connecting');
 
-    // a new pilot starts on the Obelisk's roof (home.js); one who has flown before, where
-    // they left off
+    // a new pilot starts out over the forest, the Obelisk ahead (home.js); one who has flown
+    // before, where they left off
     // (a saved place that is not a place, too, is home)
     const H = homeStart(), was = Number.isFinite(s.x) && Number.isFinite(s.z);
     const x = q.has('x') ? Number(q.get('x')) : was ? s.x : H.x;
     const z = q.has('z') ? Number(q.get('z')) : was ? s.z : H.z;
-    this.ship.place(x, z, !was && !q.has('x') ? H.heading : Number.isFinite(s.heading) ? s.heading : 0.4);
+    this._new = !was && !q.has('x');
+    this.ship.place(x, z, this._new ? H.heading : Number.isFinite(s.heading) ? s.heading : 0.4);
     this.boot.step(0.2, 'growing the forest');
     await new Promise((r) => setTimeout(r, 30));     // let the screen show first
     while (this.world.update(this.ship.x, this.ship.z, 0, 1, 64) > 0);
@@ -275,7 +278,10 @@ export class Game {
     this.mode = 'fly';
     this.cams.auto = false;
     this.cams._cut = true;
-    if (homeDist(this.ship.x, this.ship.z) < 2500) this.hud.say('THE OBELISK', 'every ship takes off from its roof · come back within sight of it to transmit what you find', 6);
+    // (behind the title a new pilot's ship circles where it starts: back to the very place,
+    // the Obelisk ahead)
+    if (this._new) { const H = homeStart(Math.atan(Math.tan((28 * Math.PI) / 180) * this.cams.cam.aspect)); this.ship.place(H.x, H.z, H.heading); this.ship.yawRate = this.ship.bank = 0; }
+    if (this._new) this.hud.say('THE OBELISK', 'the tower ahead is home · come back within sight of it to transmit what you find', 7);
     else this.hud.say('THE FOG BELT', 'A survey flight over the planet’s warm band', 5);
     this._keysShown = this.time;
     // the relays, a little after (news of rare finds, finders' shares: finds.js)
@@ -822,7 +828,7 @@ export class Game {
     steer = this.course.steer(dt, steer);
     // following a river: turned along one, the ship keeps to it until steered away
     steer = this._river(dt, steer);
-    if (this.mode === 'title') steer = Math.sin(this.time * 0.05) * 0.25;
+    if (this.mode === 'title') steer = this._new ? 0.25 : Math.sin(this.time * 0.05) * 0.25;
     // the boost burns plasma; spent, it waits until the core has gathered some back
     if (this.plasmaLeft <= 0) this._spent = true;
     else if (this._spent && this.plasmaLeft >= RELIGHT) this._spent = false;
@@ -850,8 +856,10 @@ export class Game {
     this.obelisk.update(this.cams.cam.position, this.world.origin, this.time);
     this.ship.sync(this.world.origin, this.beat);
     // the boost's plasma, shed from the core behind the ship, and its roar
-    if (this.ship.corePos) this.plasma.emit(this.ship.corePos, this._back.set(-fx, 0, -fz), this.ship.boost, dt);
-    this.audio.engine(this.ship.boost);
+    // (and going up or down the Obelisk's face, which it does in a rush)
+    const sl = this.ship.slope, burn = Math.max(this.ship.boost, Math.min(0.6, Math.abs(sl) * 0.5));
+    if (this.ship.corePos) this.plasma.emit(this.ship.corePos, this._back.set(-fx * Math.cos(sl), -Math.sin(sl), -fz * Math.cos(sl)), sl < 0 ? this.ship.boost : burn, dt);
+    this.audio.engine(burn);
     this.stats_.distance += this.ship.speed * dt;
 
     // The wild artifacts stand where they stand (sites.js; the field builds the near ones).
@@ -916,6 +924,7 @@ export class Game {
     this.cams.cam.updateMatrixWorld();
     this.companion.update(dt, this.time);
     const cw = this.cams.cam.position;
+    this.vista.update(this.ship, cw, this.world, this.cams.cam);
     this.world.lods(cw.x + this.world.origin.x, cw.z + this.world.origin.z);
     this._turned(dt, cw, overlay);
     U.uPxScale.value = this.px.height / 2 / Math.tan((this.cams.cam.fov * Math.PI) / 360);

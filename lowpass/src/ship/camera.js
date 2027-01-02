@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { damp, lerp, hash1 } from '../core/math.js';
+import { homeOutside, homeRise } from '../world/home.js';
 
 // The cameras: a chase camera that trails the ship and leans into its turns, a few
 // cinematic angles that take over when nobody touches anything for a while, the eyes of
@@ -44,25 +45,34 @@ export class Cameras {
     const h = ship.heading;
     const fx = Math.sin(h), fz = Math.cos(h);
     const rx = Math.cos(h), rz = -Math.sin(h);
-    const mode = this.auto ? 'cinematic' : this.mode;
+    // (by the Obelisk no fixed shots: one could stand inside it, or be left far below)
+    let mode = this.auto ? 'cinematic' : this.mode;
+    if (mode === 'cinematic' && homeOutside(ship.x, ship.z) < 420) mode = 'chase';
     let want, look, lag = 3.2, roll = ship.bank * 0.35, fov = 56;
     // a longer ship (or a wider one), a camera farther back
     const ex = ship.H ? Math.max(0, ship.H.extra) + Math.max(0, ship.span - 8) * 0.9 : 0;
     // (rolled over by an inversion, what was above the ship is below it: the camera keeps
     // to its back)
     const u = Math.cos(Math.PI * (ship.flip || 0));
+    // up or down the Obelisk's face it leans with the ship: looking up it, then down at the
+    // forest (c, s: the way ahead tipped; less going up, to keep the ground in the frame)
+    const tip = ship.slope * (ship.slope > 0 ? 0.6 : 0.85), c = Math.cos(tip), s = Math.sin(tip);
+    // over its roof it rises and looks down a little, over the edge, at the forest below
+    const roof = homeRise(ship.x, ship.z) * c * c;
+    // a place beside the ship: ahead, over it, to its side
+    const at = (v, a, o, d) => v.set(p.x + fx * (a * c - o * s) + rx * d, p.y + a * s + o * c, p.z + fz * (a * c - o * s) + rz * d);
     if (mode === 'chase') {
       const side = -ship.yawRate * 9, back = 34 + ex * 0.9 + ship.boost * 9;
-      want = this._tmp.set(p.x - fx * back + rx * side, p.y + (10 + ex * 0.15 + ship.boost * 2) * u, p.z - fz * back + rz * side);
-      look = new THREE.Vector3(p.x + fx * 70, p.y + u, p.z + fz * 70);
+      want = at(this._tmp, -back, (10 + ex * 0.15 + ship.boost * 2) * u + roof * 18, side);
+      look = at(new THREE.Vector3(), 70, u - roof * 17, 0);
     } else if (mode === 'far') {
-      want = this._tmp.set(p.x - fx * (62 + ex) - rx * 18, p.y + 22 * u, p.z - fz * (62 + ex) - rz * 18);
-      look = new THREE.Vector3(p.x + fx * 40, p.y - 6 * u, p.z + fz * 40);
+      want = at(this._tmp, -(62 + ex), 22 * u, -18);
+      look = at(new THREE.Vector3(), 40, -6 * u, 0);
       lag = 2.2;
       fov = 50;
     } else if (mode === 'low') {
-      want = this._tmp.set(p.x - fx * (20 + ex * 0.6) + rx * 14, p.y - 5 * u, p.z - fz * (20 + ex * 0.6) + rz * 14);
-      look = new THREE.Vector3(p.x + fx * 8, p.y + 1.5 * u, p.z + fz * 8);
+      want = at(this._tmp, -(20 + ex * 0.6), -5 * u, 14);
+      look = at(new THREE.Vector3(), 8, 1.5 * u, 0);
       lag = 4;
       roll = ship.bank * 0.6;
       fov = 60;
@@ -102,6 +112,8 @@ export class Cameras {
       fov = 46;
       roll = 0;
     }
+    // (it goes up and down faster than it flies: the camera keeps closer to it there)
+    lag += Math.abs(tip) * 5;
     // never in the ground or the trees, nor with a ridge between it and the ship: raised
     // until the line to the ship clears what is under it
     if (this.floor) this._clear(want, p);

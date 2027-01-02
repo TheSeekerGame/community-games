@@ -5,6 +5,7 @@ import { FOG, LAYER_FX } from '../render/pipeline.js';
 import { damp, clamp, lerp, smoothstep, TAU } from '../core/math.js';
 import { mixHex } from '../core/palette.js';
 import { canopyTop, mountainEnv, riverAt, height, WATER } from '../world/terrain.js';
+import { homeRise, ROOF } from '../world/home.js';
 import { Hull, DOOR } from './hull.js';
 import { SHIPS } from './designs.js';
 
@@ -24,6 +25,7 @@ const CLEARANCE = 17;               // above the canopy
 const LEG = 1.5;                    // landed, its belly stands this high over the ground
 const CLIMB = 0.45;                 // the slope it climbs a mountain at
 const RIVER_SPEED = 46;             // the most it flies following a river (m/s), boosting
+const OVER = ROOF + CLEARANCE;      // its height over the Obelisk's roof
 
 const v3 = (p) => new THREE.Vector3(p[0], p[1], p[2]);
 const lift = (c, k) => mixHex(c, 0xffffff, k);
@@ -335,6 +337,7 @@ export class Ship {
     this.lift = 0;            // meters more over the canopy than it would fly (an anomaly's)
     this.flip = 0;            // 0..1: rolled over (an inversion)
     this.follow = 0;          // 0..1: following a river (the game decides), down in its cut
+    this.slope = 0;           // radians: how steeply it goes up (or down) the Obelisk's face
     this._t = 0;
   }
 
@@ -399,8 +402,9 @@ export class Ship {
     this.x = x;
     this.z = z;
     this.heading = heading;
-    this.y = this._target();
-    this._ty = this.y;
+    this._low = this._ty = this._target();
+    this.y = this._y = this._low + (OVER - this._low) * homeRise(x, z);
+    this.slope = 0;
     this.vy = 0;
   }
 
@@ -516,8 +520,18 @@ export class Ship {
     // into them)
     this.bank = damp(this.bank, clamp(-this.yawRate * 1.05, -0.55, 0.55) * Math.cos(Math.PI * this.flip), 2.6, dt);
     const [fx, fz] = this.forward();
-    this.x += fx * this.speed * dt;
-    this.z += fz * this.speed * dt;
+    // its height over the forest, which it keeps to everywhere but about the Obelisk
+    // (landing.js may have moved it meanwhile)
+    let low = this._y === this.y ? this._low : this.y;
+    // about the Obelisk: as steep as its face asks, it goes up (or down) at a good pace,
+    // and so much slower over the ground
+    const s0 = homeRise(this.x, this.z), tall = OVER - low;
+    const climb = (homeRise(this.x + fx * 2, this.z + fz * 2) - s0) * tall * 0.5;
+    const over = this.speed / Math.hypot(1, (climb * this.speed) / (70 + this.speed * 0.9));
+    this.x += fx * over * dt;
+    this.z += fz * over * dt;
+    this.slope = damp(this.slope, Math.atan2(climb * over, over), 6, dt);
+    if (!climb && Math.abs(this.slope) < 1e-3) this.slope = 0;
     this.distance += this.speed * dt;
     // height follows the canopy ahead: a spring, quicker to climb than to sink, toward a
     // height eased over a moment (a ridge coming into view must not jolt it), and the
@@ -525,18 +539,20 @@ export class Ship {
     const raw = this._target();
     const quick = Math.sqrt(Math.max(1, this.speed / 24));
     this._ty = this._ty === undefined ? raw : damp(this._ty, raw, raw > this._ty ? 2.2 * quick : 1.2, dt);
-    const err = this._ty + Math.sin(this._t * 0.37) * 1.2 - this.y;
+    const err = this._ty + Math.sin(this._t * 0.37) * 1.2 - low;
     const k = (0.55 + 1.05 * smoothstep(-6, 6, err)) * (err > 0 ? quick : 1);
     this.vy += (err * k * k - 2 * k * this.vy) * dt;
     // (it climbs as fast as its speed asks: a mountain's slope, boosting, is a steep climb)
     this.vy = clamp(this.vy, -9, Math.max(14, this.speed * 0.62));
-    this.y += this.vy * dt;
+    low += this.vy * dt;
     // and never into the ground: pushed up as it nears what is under it, and stopped at it
     const floor = this._floor();
-    const push = (floor + 8 - this.y) * 2.5;
+    const push = (floor + 8 - low) * 2.5;
     if (push > this.vy) this.vy += (push - this.vy) * Math.min(1, dt * 7);
-    if (this.y < floor) { this.y = floor; this.vy = Math.max(this.vy, 0); }
-    this.pitch = damp(this.pitch, clamp(-this.vy / this.speed, -0.25, 0.3), 1.6, dt);
+    if (low < floor) { low = floor; this.vy = Math.max(this.vy, 0); }
+    this._low = low;
+    this.y = this._y = low + (OVER - low) * homeRise(this.x, this.z);
+    this.pitch = damp(this.pitch, clamp(-this.vy / this.speed, -0.25, 0.3) - clamp(this.slope * 0.8, -1.05, 1.05), 1.6 + Math.abs(this.slope) * 3, dt);
   }
 
   // Place the model in render space; light the canopy under it and the fog around it.

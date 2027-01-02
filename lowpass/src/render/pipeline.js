@@ -88,6 +88,7 @@ export const FOG = {
   uFogLights: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -9999, 0, 0)) },
   uFogLightColor: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
   uSteps: { value: 12 },
+  uAbove: { value: 0 },            // 1 high over the fog, by the Obelisk (vista.js)
   uMist: { value: 0 },             // 1 while a turned stand is near enough to have its mist
 };
 
@@ -110,7 +111,7 @@ uniform sampler2D tCanopy;
 uniform mat4 uProjInv, uViewInv;
 uniform vec3 uNoiseOff, uSkyTop, uSkyHorizon, uSkyGlow, uFogLow, uFogDrift, uCloudColor;
 uniform vec2 uCanopyOff;
-uniform float uFogNoise, uNight, uAurora, uAuroraPulse, uCloud, uSunVis, uCloudH, uCloudCover, uCloudShadow, uShafts, uSunPower, uMist;
+uniform float uFogNoise, uNight, uAurora, uAuroraPulse, uCloud, uSunVis, uCloudH, uCloudCover, uCloudShadow, uShafts, uSunPower, uMist, uAbove;
 uniform vec4 uFogLights[4];
 uniform vec3 uFogLightColor[4];
 uniform int uSteps;
@@ -234,7 +235,8 @@ vec3 skyColor(vec3 d) {
   vec3 sunC = uSunColor * uSunPower;
   // the overcast: a deck of cloud at a height, lit at its edges by the sun
   if (e > 0.0) {
-    float tc = (uCloudH - uCamPos.y) / max(e, 0.012);
+    // (never nearer overhead than this: the Obelisk's roof stands higher than the deck)
+    float tc = max(uCloudH - uCamPos.y, 400.0) / max(e, 0.012);
     vec3 cp = uCamPos + d * tc;
     float cover = cloudCover(cp.xz);
     float far = smoothstep(26000.0, 5000.0, tc);
@@ -277,6 +279,9 @@ void main() {
   vec3 dir = normalize(wp - uCamPos);
   bool sky = depth > 0.9999999;
   float dist = sky ? 2400.0 : length(wp - uCamPos);
+  // from high up, under the horizon the sky is air as deep as the ground there is far, so
+  // the forest (vista.js) goes over into it without an edge
+  if (sky && uAbove > 0.0 && dir.y < 0.0) dist = mix(dist, min(9000.0, (uCamPos.y - uFogBase) / -dir.y), uAbove * smoothstep(0.0, 0.07, -dir.y));
   vec3 col = sky ? skyColor(dir) : sc.rgb;
   float mask = sky ? 1.0 : sc.a;
   if (!sky && mask > 0.5 && dist < 1600.0) {
@@ -305,12 +310,24 @@ void main() {
   float jit = bayer4(gl_FragCoord.xy);
   int N = uSteps;
   float fN = float(N);
+  // from high over the fog: the clear air down to it in two strides, with its haze alone,
+  // so every step of the march is left for the fog itself
+  float t0 = 0.0, lid = uFogBase + 5.0 / uFogFalloff;
+  if (uAbove > 0.0 && uCamPos.y > lid + 60.0) {
+    t0 = dir.y < -1e-4 ? min(dist, (uCamPos.y - lid) / -dir.y) : dist;
+    for (int i = 0; i < 2; i++) {
+      float a = 1.0 - exp(-uHaze * t0 * 0.5);
+      ins += exp(-tau) * a * (uFogColor + sunIn * sunVis(uCamPos + dir * t0 * (0.25 + 0.5 * float(i)), 9000.0));
+      tau += uHaze * t0 * 0.5;
+    }
+  }
+  float span = dist - t0;
   for (int i = 0; i < 24; i++) {
-    if (i >= N) break;
+    if (i >= N || span < 0.5) break;
     float fi = float(i);
     float f = (fi + jit) / fN;
-    float t = dist * f * f;
-    float dt = dist * (2.0 * fi + 1.0) / (fN * fN);
+    float t = t0 + span * f * f;
+    float dt = span * (2.0 * fi + 1.0) / (fN * fN);
     vec3 p = uCamPos + dir * t;
     float d = density(p);
     float low = smoothstep(uFogBase - 60.0, uFogBase + 25.0, p.y);

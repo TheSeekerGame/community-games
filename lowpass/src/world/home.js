@@ -1,9 +1,9 @@
-// The Obelisk: where every ship first takes off from, the same for every pilot. A slab
+// The Obelisk: what every pilot first sees ahead, the same for every pilot. A slab
 // of dark stone some nine hundred meters tall standing out of the forest (its trees come
 // up to a thirty-fifth of it, as on the cover of qntm's "There Is No Antimemetics
-// Division" that it is after), split down one side by a narrow slit. The ships' pad is
-// on its roof. It is the uplink: scans are transmitted within sight of it (UPLINK_R), and
-// it posts the day's commissions (commissions.js).
+// Division" that it is after), split down one side by a narrow slit. A pad is on its
+// roof. It is the uplink: scans are transmitted within sight of it (UPLINK_R), and it
+// posts the day's commissions (commissions.js).
 //
 // Only numbers here, and the shape's footprint, so that anything (the terrain's trees,
 // the ship's height) may ask without importing the world. obelisk.js builds it.
@@ -50,20 +50,24 @@ export function roofAt(x, z) {
   return -Infinity;
 }
 
-// What the ship must fly over about it: its roof, and the air about it falling away at a
-// slope it can climb (it rises along it coming in, and comes down off it going out).
-const RAMP = 0.55;
-export function homeTop(x, z) {
-  const out = homeOutside(x, z);
-  if (out > ROOF / RAMP) return -Infinity;
-  return ROOF - Math.max(0, out) * RAMP;
+// How a ship flies over it: low over the forest until it is close, then up along its face,
+// over the roof, and down the other side as steeply (ship.js). 0 out over the forest, 1
+// over the roof and a little way out from its edges: eased at both ends, so nothing jolts.
+export const RISE_FAR = 300, RISE_NEAR = 34;
+export function homeRise(x, z) {
+  const dx = x - HOME.x, dz = z - HOME.z;
+  if (dx * dx + dz * dz > 360000) return 0;       // (600 m: farther than any of it reaches)
+  const t = (RISE_FAR - homeOutside(x, z)) / (RISE_FAR - RISE_NEAR);
+  return t <= 0 ? 0 : t >= 1 ? 1 : t * t * t * (t * (t * 6 - 15) + 10);
 }
 
-// where a new ship stands at first: at the end of the taller slab's roof, facing along
-// it, over the pad, the slit and the lower slab, and off the far end (the ship's
-// heading: its way is (sin h, cos h); the obelisk's length runs (cos yaw, -sin yaw))
-export function homeStart() {
-  const [x, z] = homeWorld(-HOME_W / 2 + 30, 0);
-  return { x, z, heading: Math.atan2(Math.cos(HOME.yaw), -Math.sin(HOME.yaw)) };
+// where a new ship starts: out over the forest, its broad face and the slit ahead and a
+// little to the right, its whole height on the screen; straight on, the ship passes it by
+// (and comes, past it, to a stand of gold birches). view: how far to either side one sees
+// (radians): on a phone held upright the tower is nearer the middle, to be seen whole
+const START = { bearing: 0.42, dist: 2700, aside: 0.2, half: 0.1 };
+export function homeStart(view = 1) {
+  const { bearing, dist } = START, aside = Math.max(0.05, Math.min(START.aside, view - START.half));
+  return { x: HOME.x + Math.sin(bearing) * dist, z: HOME.z + Math.cos(bearing) * dist, heading: bearing + Math.PI + aside };
 }
 export const homeDist = (x, z) => Math.hypot(x - HOME.x, z - HOME.z);

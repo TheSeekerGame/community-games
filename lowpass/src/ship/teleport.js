@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { glowMaterial, pointsMaterial } from '../render/materials.js';
 import { LAYER_FX, POST } from '../render/pipeline.js';
 import { clamp, smoothstep, TAU } from '../core/math.js';
+import { homeDist } from '../world/home.js';
 
 // The teleporter kit (bought in the SHOP, three jumps a kit: progress.js): from wherever
 // one is aboard, out to the ship's view, and the ship goes. It gathers itself in rings of
@@ -14,6 +15,7 @@ import { clamp, smoothstep, TAU } from '../core/math.js';
 const CHARGE = 1.9;          // gathering itself (s)
 const ARRIVE = 2.2;          // coming out the other side
 export const APPROACH = 420; // how far short of the place it comes out (m)
+const TOWER = 1500;          // and short of the Obelisk, to see it whole
 const RINGS = 5;
 
 export class Teleport {
@@ -65,7 +67,7 @@ export class Teleport {
     if (g.mode === 'walk' || g.mode === 'seat') g.exitCabin();
     // where it comes out: short of the place, on the line from here, facing it
     const s = g.ship, dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) || 1;
-    const back = Math.min(APPROACH, d * 0.5);
+    const back = Math.min(homeDist(x, z) < 300 ? TOWER : APPROACH, d * 0.5);
     this.to = { x: x - (dx / d) * back, z: z - (dz / d) * back, heading: Math.atan2(dx, dz), label };
     if (g.course.on) g.course.clear();
     this.phase = 'charge';

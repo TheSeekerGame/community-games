@@ -1,6 +1,7 @@
 import { load, save } from '../core/store.js';
 import { angleDelta, clamp } from '../core/math.js';
 import { placeCode } from '../world/sites.js';
+import { homeDist } from '../world/home.js';
 
 // A course: a place the ship flies to by itself (set at the Codex computer: on its MAP, from
 // a record in the LOG, or from a place someone named on the BOARD). It turns the ship
@@ -12,6 +13,7 @@ import { placeCode } from '../world/sites.js';
 
 const ARRIVE = 320;           // meters: arrived
 const ORBIT = 300;            // the circle it keeps about the place, waiting
+const TOWER = 3;              // the Obelisk, a great deal larger, from this many times as far
 const LET_GO = 1.6;           // seconds of firm steering that let the course go
 
 export class Course {
@@ -62,8 +64,9 @@ export class Course {
     if (Math.abs(pilot) > 0.6) this._firm += dt; else this._firm = Math.max(0, this._firm - dt * 2);
     if (this._firm > LET_GO) { this._firm = 0; this.clear('COURSE RELEASED'); return pilot; }
     const dx = this.to.x - s.x, dz = this.to.z - s.z, r = Math.hypot(dx, dz), toward = Math.atan2(dx, dz);
+    const wide = homeDist(this.to.x, this.to.z) < 300 ? TOWER : 1, orbit = ORBIT * wide;
     let want = toward;
-    if (this.phase === 'go' && r < ARRIVE) this._arrive(atControls);
+    if (this.phase === 'go' && r < ARRIVE * wide) this._arrive(atControls);
     if (!this.to) return pilot;
     if (this.phase === 'hold') {
       // circling it, waiting; someone at the controls: turn in toward it, then let go
@@ -74,7 +77,7 @@ export class Course {
         this._face = 0;
         // (the place kept on one side, chosen on arrival; nearer than the circle, it bears
         // away, farther, in)
-        want = toward + (this.to.side || 1) * (Math.PI / 2 - clamp((r - ORBIT) / ORBIT, -0.6, 0.6));
+        want = toward + (this.to.side || 1) * (Math.PI / 2 - clamp((r - orbit) / orbit, -0.6, 0.6));
       }
     }
     const e = angleDelta(s.heading, want);
